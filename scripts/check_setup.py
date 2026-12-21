@@ -7,6 +7,7 @@ Each check prints PASS, FAIL, BLOCKED (a credential in .env is missing) or UNAVA
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import smtplib
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, field_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -45,20 +46,19 @@ def record(check: str, status: str, detail: str) -> None:
 
 
 class Probe(BaseModel):
-    """The structured reply every model must produce."""
+    """The structured reply every model must produce. Checked by the model service, like any schema."""
     ok: bool
     answer: int
 
+    @field_validator("answer")
+    @classmethod
+    def must_be_five(cls, value: int) -> int:
+        if value != 5:
+            raise ValueError("2+3 must be 5")
+        return value
 
-PROMPT = 'Return JSON only: {"ok": true, "answer": <the value of 2+3>}'
 
-
-def valid_probe(text: str) -> bool:
-    try:
-        probe = Probe.model_validate_json(text)
-    except ValidationError:
-        return False
-    return probe.ok and probe.answer == 5
+PROMPT = 'Synthetic setup check. Return JSON only: {"ok": true, "answer": <the value of 2+3>}'
 
 
 # ---------- Supabase ----------
@@ -115,100 +115,65 @@ def check_storage() -> None:
     record("supabase.storage_s3", "PASS", f"list_buckets ok: {names or 'no buckets yet'}")
 
 
-# ---------- Models ----------
-def gemini_call(client, model: str) -> tuple[bool, str]:
-    from google.genai import types
+# ---------- Models: through the same module the worker uses ----------
+sys.path.insert(0, str(ROOT / "worker"))
+from verity_worker.llm import (AllModelsUnavailable, ErrorKind, GeminiProvider, ModelService,  # noqa: E402
+                               OllamaProvider, parse_chain)
 
-    resp = client.models.generate_content(
-        model=model,
-        contents=PROMPT,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json", temperature=0, max_output_tokens=1024  # thinking models spend tokens before answering
-        ),
-    )
-    return valid_probe(resp.text or ""), resp.model_version or model
+# External or local-availability problems: not a pass, but not our bug either.
+NOT_OUR_FAULT = {ErrorKind.UNAVAILABLE.value, ErrorKind.TIMEOUT.value, ErrorKind.RATE_LIMITED.value}
 
 
-def ollama_call(model: str) -> tuple[bool, str]:
-    base = env("OLLAMA_BASE_URL") or "http://localhost:11434"
-    r = httpx.post(
-        f"{base}/api/chat",
-        json={
-            "model": model,
-            "messages": [{"role": "user", "content": PROMPT}],
-            "format": Probe.model_json_schema(),
-            "think": False,
-            "stream": False,
-            "keep_alive": 0,  # unload right away so Spark gets the memory back
-            "options": {"num_ctx": 4096, "temperature": 0},
-        },
-        timeout=180,
-    )
-    r.raise_for_status()
-    return valid_probe(r.json()["message"]["content"]), r.json().get("model", model)
-
-
-def call_model(entry: str, gemini_client) -> tuple[bool, str]:
-    if entry.startswith("ollama:"):
-        return ollama_call(entry.removeprefix("ollama:"))
-    if gemini_client is None:
-        raise RuntimeError("GEMINI_API_KEY not set")
-    return gemini_call(gemini_client, entry)
+def run_chain(chain, providers):
+    try:
+        return asyncio.run(ModelService(chain, providers).generate(PROMPT, Probe)), None
+    except AllModelsUnavailable as exc:
+        return None, exc
 
 
 def check_models() -> None:
-    chain = (env("MODEL_CHAIN") or "gemini-helium,gemini-3.8-flash,ollama:mimo-v2.6:9b").split(",")
-    key = env("GEMINI_API_KEY")
-    client = None
+    chain_text = env("MODEL_CHAIN")
+    if not chain_text:
+        return record("models", "BLOCKED", "MODEL_CHAIN not set in .env")
+    chain = parse_chain(chain_text)
+    key, base = env("GEMINI_API_KEY"), env("OLLAMA_BASE_URL")
+    providers = {"gemini": GeminiProvider(key), "ollama": OllamaProvider(base)}
+
     if key:
         from google import genai
 
-        from google.genai import types
+        lister = genai.Client(api_key=key)  # keep a reference: a collected client closes mid-listing
+        listed = {m.name.removeprefix("models/") for m in lister.models.list()}
+        for provider, model in chain:
+            if provider == "gemini":
+                record(f"gemini.list.{model}", "PASS" if model in listed else "FAIL",
+                       "listed by the API" if model in listed else "NOT in the live model list")
 
-        # 30 s per call, one retry: a busy model fails fast and the chain moves on.
-        client = genai.Client(api_key=key, http_options=types.HttpOptions(
-            timeout=30_000, retry_options=types.HttpRetryOptions(attempts=2)))
-        listed = {m.name.removeprefix("models/") for m in client.models.list()}
-        for model in [c for c in chain if not c.startswith("ollama:")]:
-            record(f"gemini.list.{model}", "PASS" if model in listed else "FAIL",
-                   "listed by the API" if model in listed else "NOT in the live model list")
+    for provider, model in chain:
+        if provider == "gemini" and not key:
+            record(f"model.{model}", "BLOCKED", "GEMINI_API_KEY not set in .env")
+            continue
+        if provider == "ollama" and not base:
+            record(f"model.ollama:{model}", "BLOCKED", "OLLAMA_BASE_URL not set (expected in the cloud)")
+            continue
+        name = f"model.{model}" if provider == "gemini" else f"model.ollama:{model}"
+        result, failure = run_chain([(provider, model)], providers)
+        if result:
+            record(name, "PASS", f"answered by {result.model}; structured output valid ({result.calls} call(s))")
+        else:
+            last = failure.attempts[-1]
+            status = "UNAVAILABLE" if last.outcome in NOT_OUR_FAULT else "FAIL"
+            record(name, status, ", ".join(f"{a.outcome}" + (f" {a.status}" if a.status else "") for a in failure.attempts))
+
+    # Fallback: a deliberately unknown first model must fail, then the real chain takes over.
+    invalid = ("gemini", "gemini-verity-invalid-model") if key else ("ollama", "verity-invalid-model")
+    result, failure = run_chain([invalid, *chain], providers)
+    attempts = (result or failure).attempts
+    trail = " -> ".join(f"{a.model}={a.outcome}" + (f" {a.status}" if a.status else "") for a in attempts)
+    if result and attempts[0].outcome == ErrorKind.MODEL_NOT_FOUND.value:
+        record("model.fallback", "PASS", f"{trail} (validated)")
     else:
-        record("gemini", "BLOCKED", "GEMINI_API_KEY not set in .env")
-
-    tags = httpx.get(f"{env('OLLAMA_BASE_URL') or 'http://localhost:11434'}/api/tags", timeout=10).raise_for_status().json()
-    local = {m["name"] for m in tags.get("models", [])}
-    for entry in chain:
-        if entry.startswith("ollama:") and entry.removeprefix("ollama:") not in local:
-            record(f"ollama.{entry}", "FAIL", "model not installed")
-
-    for entry in chain:
-        if not entry.startswith("ollama:") and client is None:
-            continue
-        try:
-            ok, answered_by = call_model(entry, client)
-            record(f"model.{entry}", "PASS" if ok else "FAIL",
-                   f"answered by {answered_by}; structured output {'valid' if ok else 'INVALID'}")
-        except Exception as exc:
-            record(f"model.{entry}", "UNAVAILABLE" if overloaded(exc) else "FAIL", describe(exc))
-
-    # Fallback: a deliberately invalid first entry must fail, then the chain moves on.
-    invalid = "gemini-verity-invalid-model" if client else "ollama:verity-invalid-model"
-    attempts = []
-    for entry in [invalid, *chain]:
-        if not entry.startswith("ollama:") and client is None:
-            attempts.append(f"{entry}=skipped(no key)")
-            continue
-        try:
-            ok, answered_by = call_model(entry, client)
-        except Exception as exc:
-            attempts.append(f"{entry}={describe(exc)}")
-            continue
-        if ok:
-            record("model.fallback", "PASS",
-                   f"{' -> '.join(attempts)} -> answered by {answered_by} (validated)")
-            return
-        attempts.append(f"{entry}=invalid-output")
-    record("model.fallback", "FAIL", " -> ".join(attempts))
+        record("model.fallback", "FAIL", trail)
 
 
 # ---------- Email ----------

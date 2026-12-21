@@ -1,54 +1,207 @@
-# Verity
+<p align="center">
+  <img src="docs/assets/verity-hero.svg" width="100%" alt="Verity: three insurance CSV files pass through a validation step and come out as approved tables and a chart.">
+</p>
 
-Verity is an agentic data-preparation and question-answering app for **invented** insurance data. This README describes only what exists today.
+<p align="center">
+  <b>Agentic data preparation and question answering for insurance data, with a person in charge of every load.</b><br>
+  Angular 22 · ASP.NET Core 10 · Python 3.12 · LangGraph · PySpark · Great Expectations · Supabase · Gemini + Ollama
+</p>
 
-**The plan (not built yet):** you upload CSV files; an AI agent profiles them, writes PySpark cleaning code, runs it in a locked-down Docker sandbox, checks the result with Great Expectations, and asks you to approve one load into Supabase Postgres. Then you ask questions in plain English and get SQL, a chart and a short explanation. The frontend is Angular, the API is ASP.NET Core, and the worker is Python (LangGraph, PySpark). Models: Gemini on the free tier, with a local Ollama fallback.
+> **Status: Phase 2 of 7 complete (model module).** Foundations, synthetic data and the AI model layer are built and tested. The Prepare and Ask workflows below are **target workflows**: they're designed, but not built yet. Each section says which parts exist.
 
-> **Status: Phase 1 (fake data) built.** The repository holds project skeletons, setup checks and a synthetic data generator. The app itself has no features yet. See [Known limitations](#known-limitations).
+All data in this project is synthetic. Verity is a learning project; it is not an official Verisk product and is not affiliated with Verisk.
 
-All data in this project is synthetic. Verity is not an official Verisk product and is not affiliated with Verisk.
+## Contents
 
-## What exists today
+[Problem](#the-problem) · [What it does](#what-verity-does) · [Architecture](#system-architecture) · [Prepare](#prepare-workflow-target) · [Ask](#ask-workflow-target) · [Responsibilities](#agent-system-and-human-responsibilities) · [Security boundaries](#security-boundaries) · [Models](#ai-models-and-fallback) · [Stack](#technology-stack) · [Status](#implementation-status) · [Repository](#repository-structure) · [Setup](#local-setup) · [Config](#environment-configuration) · [Running](#running-the-project) · [Tests](#testing) · [Data](#synthetic-data) · [Security](#security-practices) · [Limitations](#known-limitations) · [Roadmap](#roadmap) · [Learning docs](#learning-documentation)
 
-| Part | Folder | State |
+## The problem
+
+Insurance data arrives as CSV exports full of small mistakes: impossible ages, duplicate customers, claims dated before their policy, negative amounts, regions spelled five ways. Cleaning it by hand is slow. Letting an AI clean it unchecked is worse, because nobody can say what changed or why.
+
+Verity lets an AI agent do the tedious part: profiling, writing cleaning code, repairing it. Meanwhile, ordinary code enforces the rules and a person approves every load.
+
+## What Verity does
+
+| | **Prepare** | **Ask** |
 |---|---|---|
-| Frontend | `frontend/` | Angular 22 skeleton with Tailwind CSS 4, Angular CDK and ECharts installed |
-| API | `backend/` | ASP.NET Core 10 skeleton with a `/health` endpoint, OpenAPI and Swagger UI |
-| Worker | `worker/` | Python 3.12 (uv) project with LangGraph, PySpark 4.1.4 and Great Expectations 1.25.0 installed |
-| Sandbox | `worker/sandbox/` | Docker image that runs untrusted Spark code in isolation |
-| Fake data | `data_gen/` | Generates the three insurance CSVs with 745 planted errors from a private seed; the answer key is written outside the repo |
-| Database | `supabase/` | Local Supabase CLI config only. Nothing has been changed on the hosted project. |
+| Input | CSV files (customers, policies, claims) | A question in plain English |
+| AI's job | Find issues, propose rules, write and repair PySpark code | Turn the question into one SQL query, explain the answer |
+| Checked by | Great Expectations, with rules frozen before the code runs | A SQL validator and a read-only database transaction |
+| Ends with | A person approving or rejecting the load | A chart, key numbers and a short explanation |
+| Status | Planned (Phases 3–5) | Planned (Phase 6) |
 
-## Prerequisites
+## System architecture
+
+<img src="docs/assets/verity-architecture.svg" width="100%" alt="Architecture: a data steward uses the Angular frontend, which calls the ASP.NET Core API. The API uses Supabase Postgres and Storage and hands jobs to the Python worker. The worker's model module calls Gemini or a local Ollama model. Generated PySpark runs in an isolated Docker sandbox; Great Expectations validates the output in a separate trusted run. Nothing loads without human approval.">
+
+The same structure as text:
+
+```mermaid
+flowchart LR
+  user([Data steward]) --> fe[Angular 22]
+  fe -- JWT --> api[ASP.NET Core 10 API]
+  api --> db[(Supabase Postgres)]
+  api --> st[(Supabase Storage)]
+  api -- jobs --> wk[Python worker<br/>LangGraph]
+  wk --> llm[Model module]
+  llm --> gem[Gemini, cloud]
+  llm -.local only.-> oll[Ollama]
+  wk -- generated code --> sb[Docker sandbox<br/>no network, no secrets]
+  sb -- output --> gx[Great Expectations]
+  gx --> rev{Human approval}
+  rev -- approve --> db
+```
+
+**Key rule:** the browser never holds a secret. Database, storage, model and email credentials live only in the API and worker environments.
+
+## Prepare workflow (target)
+
+<img src="docs/assets/verity-prepare-workflow.svg" width="100%" alt="Prepare workflow in four lanes, human, AI agent, system and validation, with 15 steps from upload to load. Failed validation sends code back to the agent for at most three repairs. Rejection loads nothing.">
+
+The agent proposes and the system enforces. A failed check sends the code back for **at most three** repairs, never an open loop. Rules are frozen before any code runs, so the agent can't weaken a check to make its own code pass. Rejection loads nothing.
+
+## Ask workflow (target)
+
+<img src="docs/assets/verity-ask-workflow.svg" width="100%" alt="Ask workflow in nine steps: question, interpretation, approved schema, SQL draft, then inside a read-only boundary SQL validation, a read-only query on approved views and result checks, then a chart and an explanation.">
+
+The model only *drafts* SQL. Verity validates it and runs it inside a `READ ONLY` transaction, against approved views only, with a time limit and a row cap.
+
+## Agent, system and human responsibilities
+
+<img src="docs/assets/verity-trust-boundaries.svg" width="100%" alt="Trust boundaries: an untrusted Docker sandbox and a trusted validation step inside the worker; protected secrets and the answer key outside, never reachable; an approval gate before any load; and four lists of what the agent may decide, what the system enforces, what the agent cannot access and what a person must approve.">
+
+Verity uses **controlled autonomy**. The agent has room to make choices about analysis and code. It has no access to secrets, the network from the sandbox, the database, or the evaluation answer key, and it never makes the final decision.
+
+## Security boundaries
+
+| Boundary | How it is enforced | Status |
+|---|---|---|
+| Untrusted code | Docker sandbox: `--network none`, read-only root, non-root user, all capabilities dropped, no env vars, 2 GB / 2 CPUs / 512 processes | Implemented |
+| Model calls | One module, keys from env only, no prompts or keys in logs, validated JSON only | Implemented |
+| Answer key | Written outside the repo (`~/verity-eval`, `700`/`600`), never mounted or sent to a model | Implemented |
+| Database reads | Per-transaction `read_only`, SSL required | Implemented (checks) |
+| Browser | No secrets in Angular; the build is scanned | Implemented |
+| Approval gate | Load only after a person approves, in one transaction | Planned |
+
+## AI models and fallback
+
+All model calls go through [`worker/verity_worker/llm/`](worker/verity_worker/llm/). Callers write:
+
+```python
+result = await ModelService.from_env().generate(prompt, MySchema)
+result.data            # a validated MySchema instance
+result.provider        # "gemini" or "ollama"
+result.fallback_used   # True if the first model didn't answer
+result.attempts        # what happened at each step, with no prompt text or keys
+```
+
+The chain is set by `MODEL_CHAIN`, in order:
+
+```mermaid
+flowchart LR
+  A[gemini-helium] -- 429 / 503 / 504 / timeout / bad output --> B[gemini-3.8-flash]
+  B -- same --> C[ollama:mimo-v2.6:9b<br/>local only]
+  C -- fails --> X[AllModelsUnavailable]
+  A -- valid JSON --> OK([validated result])
+  B -- valid JSON --> OK
+  C -- valid JSON --> OK
+```
+
+| Rule | Why |
+|---|---|
+| One call per model; the SDK's own retries are off | Don't hammer an overloaded free-tier model |
+| Only invalid JSON or a schema failure earns **one** corrective call | The model may fix its format; an outage won't fix itself in a second |
+| A rejected API key skips that provider's other models | They share the key |
+| At most 2 calls per chain entry, no loops back | Cost and time are bounded |
+| Every reply is checked with Pydantic, even after HTTP 200 | "200 OK" says nothing about the content |
+| Errors are typed: `authentication`, `model_not_found`, `rate_limited`, `unavailable`, `timeout`, `network`, `local_unavailable`, `invalid_json`, `schema_invalid`, `bad_request` | Each one means a different fix |
+| Ollama is used only where `OLLAMA_BASE_URL` is set | A cloud worker reports it as `local_unavailable`; it never pretends |
+
+## Technology stack
+
+| Layer | Choice (pinned) |
+|---|---|
+| Frontend | Angular 22.3, TypeScript 6.0, Tailwind CSS 4, Angular CDK, ECharts |
+| API | ASP.NET Core 10 (SDK 10.0.405), OpenAPI + Swagger UI, xUnit v3 |
+| Worker | Python 3.12 (uv), LangGraph 1.3.5, PySpark 4.1.4, Great Expectations 1.25.0, Pydantic 2.14, google-genai 3.12, httpx |
+| Data | Supabase Postgres 17 and Storage (S3 API), free tier |
+| Models | Gemini (free tier) with a local Ollama fallback |
+| Isolation | Docker, Eclipse Temurin 21 image pinned by digest, hashed lockfile |
+
+## Implementation status
+
+| Area | Status |
+|---|---|
+| Project skeletons, setup checks, secret scanning | Implemented |
+| Docker sandbox (ARM64 and AMD64) | Implemented |
+| Synthetic data generator with private seed and answer key | Implemented |
+| Model module: Gemini + Ollama, fallback, validation | Implemented |
+| File detection, storage events, email notices | Planned (Phase 3) |
+| LangGraph agent: profiling, rules, cleaning, repair | Planned (Phase 4) |
+| Live activity, review screen, approved load | Planned (Phase 5) |
+| Ask: question → SQL → chart | Planned (Phase 6) |
+
+## Repository structure
+
+```text
+frontend/          Angular 22 app (skeleton)
+backend/           ASP.NET Core 10 API + tests
+worker/
+  verity_worker/
+    llm/           the model module: errors, providers, service
+  sandbox/         Docker image for untrusted Spark code
+  tests/           worker tests (Spark + GX, model module)
+data_gen/          synthetic data generator + tests
+scripts/           check_setup.py, sandbox_selftest.sh, secret_scan.sh
+supabase/          local Supabase CLI config only
+docs/
+  assets/          README diagrams (SVG)
+  learn/           plain-English notes for each phase
+```
+
+## Local setup
+
+You need:
 
 - macOS or Linux, with Docker Desktop running
-- Node.js 24.15 or newer (`^22.22.3 || ^24.15.0 || >=26` for Angular 22)
-- .NET SDK 10.0.405 (pinned in `backend/global.json`)
-- uv, and Java 21 (the worker needs it; Spark 4.1 supports Java 17 and 21)
-- Ollama with `mimo-v2.6:9b`, used for local fallback only
-
-## Quick start
+- Node.js 24.15 or newer
+- .NET SDK 10.0.405
+- uv and Java 21
+- Ollama with `mimo-v2.6:9b` (optional; local fallback only)
 
 ```bash
 cp .env.example .env && chmod 600 .env   # then fill in real values; .env is git-ignored
 ```
 
+```bash
+npm ci                                    # repo tools: Supabase CLI 3.7.0 (use npx supabase)
+```
+
 Where to get each value: [docs/learn/phase-0.md, "Setting up `.env`"](docs/learn/phase-0.md#setting-up-env).
 
-```bash
-npm ci                        # repo-level tools: Supabase CLI 3.7.0 (use npx supabase)
-```
+## Environment configuration
+
+| Variable | Used by | Secret? |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_JWKS_URL` | API, checks | No |
+| `SUPABASE_PUBLISHABLE_KEY` | Browser (later) | No: protected by row-level security |
+| `DATABASE_URL` | API, worker | **Yes** |
+| `SUPABASE_S3_*` | Worker | **Yes** |
+| `GEMINI_API_KEY` | Worker model module | **Yes** |
+| `MODEL_CHAIN` | Worker model module | No. Default: `gemini-helium,gemini-3.8-flash,ollama:mimo-v2.6:9b` |
+| `OLLAMA_BASE_URL` | Worker, local only | No. Leave empty in the cloud |
+| `SMTP_*`, `NOTIFY_EMAIL_TO` | Worker (Phase 3) | Password **yes** |
+| `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Data generator only | Seed **yes** |
+
+## Running the project
 
 ```bash
 cd frontend && npm ci && npx ng serve      # http://localhost:4200
 ```
 
 ```bash
-cd backend && dotnet test && dotnet run --project Verity.Api   # http://localhost:5080/health, Swagger at /swagger
-```
-
-```bash
-cd worker && uv sync && uv run pytest
+cd backend && dotnet run --project Verity.Api   # http://localhost:5080/health, Swagger at /swagger
 ```
 
 ```bash
@@ -56,50 +209,82 @@ docker build -t verity-sandbox:phase0 worker/sandbox && scripts/sandbox_selftest
 ```
 
 ```bash
-docker buildx build --platform linux/amd64 --load -t verity-sandbox:phase0-amd64 worker/sandbox   # optional: AMD64 check
+uv run --project worker python scripts/check_setup.py   # live, read-only checks incl. every model in MODEL_CHAIN
+```
+
+## Testing
+
+```bash
+cd frontend && npx ng test --watch=false && npx ng build
 ```
 
 ```bash
-python3 -c 'import secrets; print("VERITY_DATA_SEED=" + secrets.token_hex(32))' >> .env   # once: your private data seed
-uv run --project worker python data_gen/generate.py   # creates data/*.csv (not in Git) + private answer key in ~/verity-eval
-uv run --project worker pytest data_gen               # 9 tests, public test seed only
+cd backend && dotnet test
 ```
 
 ```bash
-uv run --project worker python scripts/check_setup.py   # read-only integration checks; exit 0 = all passed
+cd worker && uv sync --locked && uv run pytest     # model module tests use fakes: no network, no keys
 ```
 
 ```bash
-scripts/secret_scan.sh        # run before every commit
+uv run --project worker pytest data_gen
 ```
 
-## What has been verified (Phase 0)
+```bash
+scripts/secret_scan.sh                            # gitleaks + .env and bundle checks; run before every commit
+```
 
-| Area | Result |
-|---|---|
-| Angular build + tests, .NET build + tests, worker tests | Pass |
-| API `/health`, OpenAPI, Swagger | Pass |
-| Docker sandbox on ARM64 and AMD64 (emulated) | Isolation holds: no network or DNS, read-only, non-root, no secrets |
-| Supabase Postgres 17.12 | SSL, read-only connection verified |
-| Supabase Storage (S3) | Login and bucket listing verified |
-| Gmail SMTP | STARTTLS + login only; no email sent |
-| Ollama `mimo-v2.6:9b` and the fallback chain | Pass |
-| Gemini `gemini-helium` | Valid structured answers, though calls intermittently get `503` |
+The model module has 36 tests. They cover success, fallback across all three models, 429, 503, 504 and timeouts, unknown models, malformed JSON, schema failures, the one corrective call, bad keys, a missing Ollama, metadata, a hard bound on calls, and logs that never contain keys or prompts.
 
-## Phase 1: synthetic data
+## Synthetic data
 
-- Three CSVs: customers (about 5,000), policies (about 8,000) and claims (about 4,700). Each contains planted errors on purpose: impossible ages, missing values, messy regions and dates, duplicates, ids that match nothing, negative amounts, and claims before their policy started (745 in total).
-- A private seed (`VERITY_DATA_SEED`, only in your `.env`) makes your data reproducible for you, but not for readers of this public repo.
-- The answer key lives in `~/verity-eval/` (permissions `700`/`600`). It's never in Git and never given to the agent or its sandbox.
-- Details: [docs/learn/phase-1.md](docs/learn/phase-1.md).
+```bash
+python3 -c 'import secrets; print("VERITY_DATA_SEED=" + secrets.token_hex(32))' >> .env   # once
+```
+
+```bash
+uv run --project worker python data_gen/generate.py   # data/*.csv (git-ignored) + answer key in ~/verity-eval
+```
+
+There are about 5,000 customers, 8,000 policies and 4,700 claims, with 745 planted errors: impossible ages, missing values, messy regions and dates, duplicates, orphan ids, negative amounts, and claims before their policy started. The private seed keeps your data reproducible for you but not for readers of this public repo. See [phase 1 notes](docs/learn/phase-1.md).
+
+## Security practices
+
+- Secrets live only in `.env` (mode `600`, git-ignored). `.env.example` holds placeholders, and the scanner checks that.
+- `scripts/secret_scan.sh` runs gitleaks on tracked files and the frontend bundle before every commit.
+- Model errors and logs never include prompts, model replies or keys; a test enforces this.
+- No real customer data is ever sent to a model; all data here is synthetic.
+- The sandbox gets no credentials, no network and no answer key; the self-test proves it.
+- Free tiers only. No billing is enabled anywhere.
 
 ## Known limitations
 
-- **`gemini-3.8-flash` is pending external verification.** It's listed for the key, but Google answered every call with `503`/`504` ("high demand"). Re-run `check_setup.py` later.
-- **Deferred:** the tenant-isolation transaction test needs the database schema and access policies, which a later phase creates.
-- The Ollama fallback runs only on a local machine; it's never used in the cloud.
-- Local Spark and the 8.8 GB Ollama model don't fit in 16 GB of memory together. `check_setup.py` unloads the model after each call.
+- **Gemini is often overloaded.** Both `gemini-helium` and `gemini-3.8-flash` are listed by Google's API for this key, but they frequently return `503`. `gemini-3.8-flash` has not yet returned a successful answer in any check, so it's still pending verification. The fallback to Ollama covers this locally.
+- **No cloud fallback.** In the cloud there's no Ollama, so if Gemini is down, the request ends with a clear `AllModelsUnavailable` error.
+- Local Spark and the 8.8 GB Ollama model don't fit in 16 GB of memory together. Ollama is called with `keep_alive: 0`, so the model unloads after each answer.
+- The tenant-isolation test needs the database schema, which a later phase creates.
 
-## Learning notes
+## Roadmap
 
-Each phase has a plain-English write-up in [`docs/learn/`](docs/learn/). Start with [phase 0](docs/learn/phase-0.md), then [phase 1](docs/learn/phase-1.md).
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Setup, sandbox, integration checks | Implemented |
+| 1 | Synthetic insurance data with planted errors | Implemented |
+| 2 | Central model module with fallback | Implemented |
+| 3 | File detection, storage events, email notices | Planned |
+| 4 | LangGraph agent: profile, rules, clean, repair | Planned |
+| 5 | Live activity, human review, approved load | Planned |
+| 6 | Ask: natural language → SQL → chart | Planned |
+| 7 | Polish, evaluation against the answer key | Planned |
+
+## Learning documentation
+
+Each phase has a plain-English write-up for beginners in [`docs/learn/`](docs/learn/):
+
+1. [Phase 0: setup and sandbox](docs/learn/phase-0.md)
+2. [Phase 1: synthetic data](docs/learn/phase-1.md)
+3. [Phase 2: the model module](docs/learn/phase-2.md)
+
+## Future work and contributions
+
+Verity is built one phase at a time as a learning project, and it isn't accepting outside contributions yet. Issues that point out bugs or security problems are welcome. Please never include real personal or insurance data, keys, or anything from your `.env` in an issue.
