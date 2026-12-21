@@ -215,7 +215,7 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 ## 10. GitHub repository
 
 - Public repository: https://github.com/Suyog0-0/Verity (default branch `main`).
-- The first commit is `0aff3a0` (`chore: initialize Verity project and Phase 0 foundation`), with 65 files.
+- The Phase 0 baseline is commit `33a9694` (`chore: establish clean Verity project baseline`), with 65 files. The earlier Phase 0 commits were combined into this one in Phase 1, so that only your account is credited (they carried a co-author line for Claude). The project files are byte-for-byte the same.
 - Commits use GitHub's private **noreply** address. It's set for this repository only (`git config --local user.email`), so your personal email never appears in public history.
 - Before the push, personal details were removed (the Gmail address in `Verity_prompt.md` and `.env.example`). `scripts/secret_scan.sh` and gitleaks found no leaks.
 - **Public repo, so GitHub Actions minutes on standard runners cost nothing.** No payment method is on file, so nothing can be billed. Workflows will use standard GitHub-hosted runners only.
