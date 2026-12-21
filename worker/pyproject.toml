@@ -1,0 +1,26 @@
+[project]
+name = "verity-worker"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "boto3==1.45.5",
+    "google-genai==3.12.0",
+    "great-expectations[spark]==1.25.0",
+    "httpx==0.29.0",
+    "langgraph==1.3.5",
+    "psycopg[binary]==3.3.10",
+    "pydantic==2.14.4",
+    "pyspark==4.1.4",
+    "python-dotenv==1.2.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+python-preference = "only-managed"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

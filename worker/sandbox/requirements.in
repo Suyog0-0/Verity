@@ -1,0 +1,2 @@
+pyspark==4.1.4
+great-expectations==1.25.0

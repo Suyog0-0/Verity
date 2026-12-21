@@ -1,0 +1,8 @@
+{
+  "name": "verity",
+  "private": true,
+  "description": "Repo-level tooling only (Supabase CLI). The Angular app has its own package.json in frontend/.",
+  "devDependencies": {
+    "supabase": "3.7.0"
+  }
+}

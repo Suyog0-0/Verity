@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Verity.Api.Tests/Verity.Api.Tests.csproj" />
+  <Project Path="Verity.Api/Verity.Api.csproj" />
+</Solution>

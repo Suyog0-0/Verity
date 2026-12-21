@@ -1,0 +1,59 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+supabase/.env
+
+# --- Evaluation answer key (lives outside the repo at ~/verity-eval) ---
+eval/
+verity-eval/
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# --- Node / Angular ---
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+
+# --- .NET ---
+bin/
+obj/
+TestResults/
+*.user
+
+# --- Supabase CLI ---
+supabase/.temp/
+supabase/.branches/
+
+# --- Data and local artifacts ---
+data/
+*.csv
+!worker/tests/fixtures/*.csv
+*.parquet
+*.db
+*.sqlite
+tmp/
+.cache/
+sandbox-io/
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
