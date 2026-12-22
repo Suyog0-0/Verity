@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+/* The palette of the README diagrams. Amber = waiting on a person, red = errors only. */
+@theme {
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --color-navy: #0f1b2d;
+  --color-ink: #1f2a37;
+  --color-muted: #5b6675;
+  --color-line: #d5dce5;
+  --color-canvas: #f6f8fb;
+  --color-teal: #0e7c74;
+  --color-teal-tint: #e3f3f1;
+  --color-blue: #2457c5;
+  --color-blue-tint: #e8eefb;
+  --color-amber: #b45309;
+  --color-amber-tint: #fdf1e1;
+  --color-red: #b42318;
+  --color-red-tint: #fdecea;
+  --color-green: #15803d;
+  --color-green-tint: #e6f4ea;
+  --color-slate: #475569;
+  --color-slate-tint: #eef2f6;
+}
+
+@layer base {
+  body { @apply bg-canvas text-ink antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-blue; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-semibold; }
+  .btn:disabled, .btn-busy { @apply cursor-not-allowed opacity-50; }
+  .btn-primary { @apply bg-teal text-white hover:bg-teal/90; }
+  .btn-secondary { @apply border border-line bg-white text-navy hover:bg-slate-tint; }
+  .card { @apply rounded-xl border border-line bg-white; }
+  .field { @apply mt-1 block min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm; }
+}

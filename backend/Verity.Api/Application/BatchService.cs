@@ -1,0 +1,319 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Npgsql;
+using NpgsqlTypes;
+using Verity.Api.Domain;
+using Verity.Api.Infrastructure;
+
+namespace Verity.Api.Application;
+
+/// <summary>
+/// Batches and uploads. Every method that changes something locks the batch row first (FOR UPDATE), so two
+/// requests for the same batch run one after the other and each sees the other's result.
+/// </summary>
+public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration config, TimeProvider clock, ILogger<BatchService> log)
+{
+    private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
+
+    private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt);
+    private sealed record PendingUpload(Guid Id, string Dataset, int Revision, string ObjectPath, string Sha256, long SizeBytes, string Status);
+
+    // ---------- Reading ----------
+
+    public Task<List<BatchSummary>> ListAsync(Guid user, CancellationToken ct) => db.RunAsync(user, c => c.QueryAsync(
+        "select id, status, revision, expected_datasets, created_at, sealed_at from app.batches order by created_at desc limit 50",
+        r => new BatchSummary(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5)), ct), ct);
+
+    public Task<BatchView> GetAsync(Guid user, Guid batchId, CancellationToken ct) =>
+        db.RunAsync(user, async c => await ViewAsync(c, await BatchAsync(c, batchId, false, ct), ct), ct);
+
+    public Task<List<NotificationView>> NotificationsAsync(Guid user, Guid batchId, CancellationToken ct) => db.RunAsync(user, async c =>
+    {
+        await BatchAsync(c, batchId, false, ct);
+        return await c.QueryAsync(
+            """
+            select id, event_type, status, attempts, last_error, created_at, next_attempt_at, sent_at, dead_at
+              from app.email_outbox where batch_id = $1 order by created_at
+            """,
+            r => new NotificationView(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetInt32(3), NullableText(r, 4),
+                r.GetDateTime(5), r.GetDateTime(6), NullableDate(r, 7), NullableDate(r, 8)), ct, batchId);
+    }, ct);
+
+    // ---------- Batch lifecycle ----------
+
+    /// <summary>Creates the batch, or changes what it expects while it's open. The caller picks the id, so a repeated request is harmless.</summary>
+    public Task<BatchView> SaveAsync(Guid user, Guid batchId, string[]? expected, CancellationToken ct)
+    {
+        if (expected is null || expected.Length == 0 || expected.Any(name => Datasets.Find(name) is null))
+            throw ApiException.Invalid("invalid_datasets", "Choose at least one of: customers, policies, claims.");
+        var names = Datasets.All.Select(d => d.Name).Intersect(expected).ToArray(); // unique, in dependency order
+
+        return db.RunAsync(user, async c =>
+        {
+            await c.ExecuteAsync("insert into app.batches (id, owner_id, expected_datasets) values ($1, $2, $3) on conflict (id) do nothing",
+                ct, batchId, user, names);
+            var batch = await BatchAsync(c, batchId, true, ct);
+            if (!batch.Expected.SequenceEqual(names))
+            {
+                RequireOpen(batch);
+                await c.ExecuteAsync("update app.batches set expected_datasets = $2, updated_at = now() where id = $1", ct, batchId, names);
+            }
+            return await ViewAsync(c, batch with { Expected = names }, ct);
+        }, ct);
+    }
+
+    /// <summary>"Finish batch". Records batch_ready, the event Phase 4 will consume, in the same transaction.</summary>
+    public Task<BatchView> SealAsync(Guid user, Guid batchId, int revision, CancellationToken ct) => db.RunAsync(user, async c =>
+    {
+        var batch = await BatchAsync(c, batchId, true, ct);
+        RequireRevision(batch, revision);
+        if (batch.Status != "collecting") return await ViewAsync(c, batch, ct); // already sealed: same answer, no second event
+
+        var view = await ViewAsync(c, batch, ct);
+        var missing = view.Datasets.Where(d => d.Expected && d.State != "valid").Select(d => d.Dataset).ToArray();
+        if (missing.Length > 0)
+            throw ApiException.Conflict("missing_files", $"Still needed before you can finish: a valid {string.Join(" and ", missing)} file.");
+        var unmet = view.Datasets.Where(d => d.Expected).SelectMany(d => d.WaitingFor).Distinct().ToArray();
+        if (unmet.Length > 0)
+            throw ApiException.Conflict("missing_dependencies", $"These files depend on {string.Join(" and ", unmet)}, which isn't in this batch and hasn't been loaded before.");
+
+        await c.ExecuteAsync("update app.batches set status = 'ready_for_processing', sealed_at = now(), updated_at = now() where id = $1", ct, batchId);
+        var files = view.Datasets.Where(d => d.Expected).Select(d => new { dataset = d.Dataset, uploadId = d.Current!.Id, sha256 = d.Current.Sha256 });
+        await EventAsync(c, user, batch, null, "batch_ready", $"batch_ready:{batchId}:{batch.Revision}", new { files }, ct);
+        return await ViewAsync(c, await BatchAsync(c, batchId, false, ct), ct);
+    }, ct);
+
+    /// <summary>Reopens a sealed batch as the next revision. Accepted files stay current until they're replaced.</summary>
+    public Task<BatchView> ReviseAsync(Guid user, Guid batchId, int revision, CancellationToken ct) => db.RunAsync(user, async c =>
+    {
+        var batch = await BatchAsync(c, batchId, true, ct);
+        RequireRevision(batch, revision);
+        if (batch.Status != "ready_for_processing")
+            throw ApiException.Conflict("not_sealed", batch.Status == "loaded" ? "This batch is already loaded." : "This batch is already open for uploads.");
+
+        batch = batch with { Status = "collecting", Revision = revision + 1, SealedAt = null };
+        await c.ExecuteAsync("update app.batches set status = 'collecting', revision = $2, sealed_at = null, updated_at = now() where id = $1", ct, batchId, batch.Revision);
+        await c.ExecuteAsync("update app.uploads set status = 'superseded' where batch_id = $1 and status = 'receiving'", ct, batchId);
+        await EventAsync(c, user, batch, null, "batch_revised", $"batch_revised:{batchId}:{batch.Revision}", new { }, ct);
+        return await ViewAsync(c, batch, ct);
+    }, ct);
+
+    // ---------- Uploads ----------
+
+    /// <summary>Records the upload, then signs a URL for it. The row always exists before the file does.</summary>
+    public async Task<UploadTicket> RequestUploadAsync(Guid user, Guid batchId, string? dataset, string? fileName, long sizeBytes, string? sha256, CancellationToken ct)
+    {
+        if (Datasets.Find(dataset) is not { } definition)
+            throw ApiException.Invalid("unknown_dataset", "The dataset must be customers, policies or claims.");
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 255 || fileName.Any(char.IsControl) || !fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            throw ApiException.Invalid("not_csv", "Choose a file whose name ends in .csv.");
+        if (sizeBytes is < 1 or > Datasets.MaxFileBytes)
+            throw ApiException.Invalid("file_size", "The file must be between 1 byte and 50 MB.");
+        if (sha256 is not { Length: 64 } || !sha256.All(char.IsAsciiHexDigitLower))
+            throw ApiException.Invalid("invalid_sha256", "The file's SHA-256 must be 64 lowercase hex characters.");
+
+        var (id, path) = await db.RunAsync(user, async c =>
+        {
+            var batch = await BatchAsync(c, batchId, true, ct);
+            RequireOpen(batch);
+            if (!batch.Expected.Contains(definition.Name))
+                throw ApiException.Conflict("dataset_not_expected", $"This batch doesn't expect a {definition.Name} file. Add it to the batch first.");
+
+            // The same file again: reuse the row, so a retry can't create a second version.
+            var same = await UploadsAsync(c, "batch_id = $1 and dataset = $2 and sha256 = $3 and size_bytes = $4 and status in ('valid', 'receiving') order by status desc",
+                ct, batchId, definition.Name, sha256, sizeBytes);
+            if (same.Count > 0)
+                return (same[0].Id, same[0].Status == "valid" ? null : same[0].ObjectPath);
+
+            await c.ExecuteAsync("update app.uploads set status = 'superseded' where batch_id = $1 and dataset = $2 and status = 'receiving'", ct, batchId, definition.Name);
+            // The path is built only from ids we made. The user's file name is a label and never reaches storage.
+            var uploadId = Guid.CreateVersion7();
+            var objectPath = $"incoming/{user}/{batchId}/r{batch.Revision}/{uploadId}.csv";
+            await c.ExecuteAsync(
+                "insert into app.uploads (id, owner_id, batch_id, revision, dataset, file_name, object_path, sha256, size_bytes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                ct, uploadId, user, batchId, batch.Revision, definition.Name, fileName, objectPath, sha256, sizeBytes);
+            return (uploadId, (string?)objectPath);
+        }, ct);
+
+        return path is null
+            ? new UploadTicket(id, null, SupabaseObjectStore.ContentType, null)
+            : new UploadTicket(id, store.SignUpload(path, sizeBytes, UploadLifetime), SupabaseObjectStore.ContentType, clock.GetUtcNow().Add(UploadLifetime));
+    }
+
+    /// <summary>
+    /// Checks the stored file, then records the outcome, the event and the email together. Safe to repeat: once an
+    /// upload has an outcome, that outcome is returned and nothing new is written.
+    /// </summary>
+    public async Task<BatchView> CompleteUploadAsync(Guid user, Guid batchId, Guid uploadId, CancellationToken ct)
+    {
+        var upload = await db.RunAsync(user, async c =>
+        {
+            var batch = await BatchAsync(c, batchId, false, ct);
+            var found = await UploadAsync(c, batchId, uploadId, ct);
+            if (found.Status == "receiving") RequireCurrent(batch, found);
+            return found;
+        }, ct);
+
+        // Reading 50 MB takes a while, so it happens outside any transaction. The state is checked again below.
+        var problem = upload.Status == "receiving" ? await InspectAsync(upload, ct) : null;
+
+        return await db.RunAsync(user, async c =>
+        {
+            var batch = await BatchAsync(c, batchId, true, ct);
+            var current = await UploadAsync(c, batchId, uploadId, ct);
+            if (current.Status == "superseded")
+                throw ApiException.Conflict("upload_superseded", "A newer upload or a batch revision replaced this one.");
+            if (current.Status != "receiving") return await ViewAsync(c, batch, ct);
+            RequireCurrent(batch, current);
+
+            if (problem is not null)
+            {
+                await c.ExecuteAsync(
+                    "update app.uploads set status = 'invalid', header_valid = $2, reject_code = $3, reject_reason = $4, validated_at = now() where id = $1",
+                    ct, uploadId, HeaderVerdict(problem.Code), problem.Code, problem.Reason);
+                log.LogInformation("Upload {UploadId} rejected: {Code}", uploadId, problem.Code);
+                return await ViewAsync(c, batch, ct);
+            }
+
+            await c.ExecuteAsync("update app.uploads set status = 'superseded', superseded_by = $3 where batch_id = $1 and dataset = $2 and status = 'valid'",
+                ct, batchId, current.Dataset, uploadId);
+            await c.ExecuteAsync("update app.uploads set status = 'valid', header_valid = true, validated_at = now() where id = $1", ct, uploadId);
+
+            var view = await ViewAsync(c, batch, ct);
+            var details = new
+            {
+                batchId, revision = batch.Revision, dataset = current.Dataset, sizeBytes = current.SizeBytes, uploadedAt = clock.GetUtcNow(),
+                missing = view.Datasets.Where(d => d.Expected && d.State != "valid").Select(d => d.Dataset),
+            };
+            await EventAsync(c, user, batch, uploadId, "upload_accepted", $"upload_accepted:{uploadId}", details, ct);
+            await c.ExecuteAsync(
+                """
+                insert into app.email_outbox (owner_id, batch_id, event_type, dedupe_key, recipient, payload)
+                values ($1, $2, 'upload_accepted', $3, $4, $5) on conflict (dedupe_key) do nothing
+                """,
+                ct, user, batchId, $"arrival:{uploadId}", config.Required("NOTIFY_EMAIL_TO"), Json(details));
+            log.LogInformation("Upload {UploadId} accepted into batch {BatchId} revision {Revision}", uploadId, batchId, batch.Revision);
+            return view;
+        }, ct);
+    }
+
+    private async Task<CsvCheck.Problem?> InspectAsync(PendingUpload upload, CancellationToken ct)
+    {
+        await using var stored = await store.OpenAsync(upload.ObjectPath, ct)
+            ?? throw ApiException.Conflict("file_not_arrived", "The file hasn't reached storage yet. Upload it again.");
+        // A temporary file that deletes itself keeps 50 MB out of memory.
+        await using var copy = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        for (int read; (read = await stored.ReadAsync(buffer, ct)) > 0;)
+        {
+            if (copy.Length + read > upload.SizeBytes)
+                return new("size_mismatch", "The stored file is bigger than the file you selected.");
+            hash.AppendData(buffer, 0, read);
+            await copy.WriteAsync(buffer.AsMemory(0, read), ct);
+        }
+        if (copy.Length != upload.SizeBytes)
+            return new("size_mismatch", "The stored file is smaller than the file you selected.");
+        if (Convert.ToHexStringLower(hash.GetHashAndReset()) != upload.Sha256)
+            return new("sha256_mismatch", "The stored file isn't identical to the file you selected. Upload it again.");
+        copy.Position = 0;
+        return CsvCheck.Run(copy, Datasets.Find(upload.Dataset)!);
+    }
+
+    // ---------- Notifications ----------
+
+    /// <summary>Gives a dead email five more attempts. The audit event keeps the old attempt count and error.</summary>
+    public Task<Guid> RequeueAsync(Guid user, Guid notificationId, CancellationToken ct) => db.RunAsync(user, async c =>
+    {
+        var row = (await c.QueryAsync("select batch_id, status, attempts, last_error from app.email_outbox where id = $1 for update",
+            r => new { Batch = r.GetGuid(0), Status = r.GetString(1), Attempts = r.GetInt32(2), Error = NullableText(r, 3) }, ct, notificationId))
+            .FirstOrDefault() ?? throw ApiException.NotFound();
+        if (row.Status != "dead")
+            throw ApiException.Conflict("not_dead", "Only an email that has used all its attempts can be sent again.");
+        var batch = await BatchAsync(c, row.Batch, false, ct);
+        await EventAsync(c, user, batch, null, "notification_requeued", $"requeue:{notificationId}:{Guid.NewGuid()}",
+            new { notificationId, previousAttempts = row.Attempts, previousError = row.Error }, ct);
+        await c.ExecuteAsync("update app.email_outbox set status = 'pending', attempts = 0, next_attempt_at = now(), updated_at = now() where id = $1", ct, notificationId);
+        return row.Batch;
+    }, ct);
+
+    // ---------- Rules ----------
+
+    private static void RequireOpen(BatchRow batch)
+    {
+        if (batch.Status != "collecting")
+            throw ApiException.Conflict("batch_sealed", "This batch is finished. Choose Revise batch before changing it.");
+    }
+
+    private static void RequireRevision(BatchRow batch, int revision)
+    {
+        if (batch.Revision != revision)
+            throw ApiException.Conflict("stale_revision", $"This batch is now at revision {batch.Revision}. Refresh and try again.");
+    }
+
+    private static void RequireCurrent(BatchRow batch, PendingUpload upload)
+    {
+        RequireRevision(batch, upload.Revision);
+        RequireOpen(batch);
+    }
+
+    /// <summary>True or false once the header was read; null when the check stopped before that.</summary>
+    private static bool? HeaderVerdict(string code) => code switch
+    {
+        "duplicate_column" or "missing_column" or "unexpected_column" or "wrong_dataset" => false,
+        _ => null,
+    };
+
+    // ---------- SQL helpers ----------
+
+    private static async Task<BatchRow> BatchAsync(NpgsqlConnection c, Guid id, bool forUpdate, CancellationToken ct) => (await c.QueryAsync(
+        "select id, status, revision, expected_datasets, created_at, sealed_at from app.batches where id = $1" + (forUpdate ? " for update" : ""),
+        r => new BatchRow(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5)), ct, id))
+        .FirstOrDefault() ?? throw ApiException.NotFound();
+
+    private static async Task<PendingUpload> UploadAsync(NpgsqlConnection c, Guid batchId, Guid id, CancellationToken ct) =>
+        (await UploadsAsync(c, "batch_id = $1 and id = $2", ct, batchId, id)).FirstOrDefault() ?? throw ApiException.NotFound();
+
+    private static Task<List<PendingUpload>> UploadsAsync(NpgsqlConnection c, string where, CancellationToken ct, params object?[] args) => c.QueryAsync(
+        "select id, dataset, revision, object_path, sha256, size_bytes, status from app.uploads where " + where,
+        r => new PendingUpload(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetInt64(5), r.GetString(6)), ct, args);
+
+    private static Task<int> EventAsync(NpgsqlConnection c, Guid user, BatchRow batch, Guid? uploadId, string type, string dedupeKey, object payload, CancellationToken ct) => c.ExecuteAsync(
+        """
+        insert into app.events (owner_id, batch_id, upload_id, revision, type, dedupe_key, payload)
+        values ($1, $2, $3, $4, $5, $6, $7) on conflict (dedupe_key) do nothing
+        """,
+        ct, user, batch.Id, new NpgsqlParameter { Value = (object?)uploadId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid }, batch.Revision, type, dedupeKey, Json(payload));
+
+    private static async Task<BatchView> ViewAsync(NpgsqlConnection c, BatchRow batch, CancellationToken ct)
+    {
+        var uploads = await c.QueryAsync(
+            """
+            select id, dataset, revision, file_name, size_bytes, sha256, status, reject_code, reject_reason, superseded_by, created_at, validated_at
+              from app.uploads where batch_id = $1 order by created_at desc
+            """,
+            r => new UploadView(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetString(3), r.GetInt64(4), r.GetString(5), r.GetString(6),
+                NullableText(r, 7), NullableText(r, 8), r.IsDBNull(9) ? null : r.GetGuid(9), r.GetDateTime(10), NullableDate(r, 11)), ct, batch.Id);
+        var loaded = await c.QueryAsync("select distinct unnest(expected_datasets) from app.batches where status = 'loaded'", r => r.GetString(0), ct);
+
+        var accepted = uploads.Where(u => u.Status == "valid" && batch.Expected.Contains(u.Dataset)).Select(u => u.Dataset).ToHashSet();
+        var datasets = Datasets.All.Select(d =>
+        {
+            var current = uploads.FirstOrDefault(u => u.Dataset == d.Name && u.Status == "valid");
+            var state = current is not null ? "valid" : uploads.Any(u => u.Dataset == d.Name && u.Status == "invalid") ? "invalid" : "missing";
+            string[] waitingFor = d.Parent is null || accepted.Contains(d.Parent) || loaded.Contains(d.Parent) ? [] : [d.Parent];
+            return new DatasetView(d.Name, batch.Expected.Contains(d.Name), state, waitingFor, current);
+        }).ToArray();
+
+        var expected = datasets.Where(d => d.Expected).ToArray();
+        var status = batch.Status != "collecting" ? batch.Status
+            : expected.Any(d => d.State == "valid" && d.WaitingFor.Length > 0) ? "waiting_for_dependencies"
+            : expected.All(d => d.State == "valid") ? "ready_to_seal"
+            : "collecting";
+        return new BatchView(batch.Id, status, batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads);
+    }
+
+    private static NpgsqlParameter Json(object value) => new() { Value = JsonSerializer.Serialize(value, JsonSerializerOptions.Web), NpgsqlDbType = NpgsqlDbType.Jsonb };
+    private static string? NullableText(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+    private static DateTime? NullableDate(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetDateTime(i);
+}

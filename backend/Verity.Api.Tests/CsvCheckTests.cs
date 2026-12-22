@@ -1,0 +1,45 @@
+using System.Text;
+using Verity.Api.Application;
+using Verity.Api.Domain;
+
+namespace Verity.Api.Tests;
+
+public class CsvCheckTests
+{
+    private const string Customers = "customer_id,age,gender,region,join_date\n";
+
+    private static string? Check(string dataset, byte[] bytes) => CsvCheck.Run(new MemoryStream(bytes), Datasets.Find(dataset)!)?.Code;
+
+    [Theory]
+    [InlineData("customers", Customers + "C1,34,F,North,2020-01-01\n")]
+    [InlineData("policies", "policy_id,customer_id,type,premium,start_date,end_date\nP1,C1,auto,100,2020-01-01,2021-01-01\n")]
+    [InlineData("claims", "claim_id,policy_id,claim_date,amount,status\r\nL1,P1,2020-02-02,50.00,paid\r\n")]
+    [InlineData("customers", "\uFEFF" + Customers + "C1,34,F,\"North, Upper\",2020-01-01")] // BOM, quoted comma, no final newline
+    [InlineData("customers", Customers + "C1,-5,,NORTH,not a date\n")] // messy values are Phase 4's job
+    public void Accepts_well_formed_files(string dataset, string csv) => Assert.Null(Check(dataset, Encoding.UTF8.GetBytes(csv)));
+
+    [Theory]
+    [InlineData("missing_column", "customer_id,age,gender,region\nC1,34,F,North\n")]
+    [InlineData("missing_column", "id,years,sex,area,joined\nC1,34,F,North,2020-01-01\n")]
+    [InlineData("duplicate_column", "customer_id,age,age,gender,region,join_date\nC1,34,34,F,North,2020-01-01\n")]
+    [InlineData("unexpected_column", "customer_id,age,gender,region,join_date,notes\nC1,34,F,North,2020-01-01,hi\n")]
+    [InlineData("wrong_dataset", "claim_id,policy_id,claim_date,amount,status\nL1,P1,2020-02-02,50.00,paid\n")]
+    [InlineData("invalid_csv", Customers + "C1,34,F\n")]
+    [InlineData("invalid_csv", Customers + "C1,34,\"F\"x,North,2020-01-01\n")]
+    [InlineData("invalid_csv", Customers + "C1,34,\0,North,2020-01-01\n")]
+    [InlineData("empty_file", "")]
+    [InlineData("empty_file", Customers)]
+    public void Rejects_malformed_files(string code, string csv) => Assert.Equal(code, Check("customers", Encoding.UTF8.GetBytes(csv)));
+
+    [Fact]
+    public void Rejects_text_that_is_not_utf8() =>
+        Assert.Equal("invalid_encoding", Check("customers", [.. Encoding.UTF8.GetBytes(Customers), 0xFF, 0xFE, 0x41]));
+
+    [Fact]
+    public void Messages_never_quote_the_file()
+    {
+        var headerless = "C1,34,F,SECRET-REGION,2020-01-01\n"u8.ToArray();
+        var problem = CsvCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!);
+        Assert.DoesNotContain("SECRET", problem!.Reason);
+    }
+}

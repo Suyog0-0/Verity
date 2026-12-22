@@ -1,0 +1,26 @@
+namespace Verity.Api.Application;
+
+public sealed record UploadView(
+    Guid Id, string Dataset, int Revision, string FileName, long SizeBytes, string Sha256, string Status,
+    string? RejectCode, string? RejectReason, Guid? SupersededBy, DateTime CreatedAt, DateTime? ValidatedAt);
+
+/// <param name="State">missing, invalid (the newest file was rejected and nothing valid exists) or valid.</param>
+/// <param name="WaitingFor">Parent datasets that are neither accepted in this batch nor already loaded.</param>
+public sealed record DatasetView(string Dataset, bool Expected, string State, string[] WaitingFor, UploadView? Current);
+
+/// <param name="Status">
+/// collecting, waiting_for_dependencies, ready_to_seal (all three worked out from the files while the batch is
+/// open), ready_for_processing or loaded.
+/// </param>
+public sealed record BatchView(
+    Guid Id, string Status, int Revision, DateTime CreatedAt, DateTime? SealedAt,
+    DatasetView[] Datasets, IReadOnlyList<UploadView> Uploads);
+
+public sealed record BatchSummary(Guid Id, string Status, int Revision, string[] ExpectedDatasets, DateTime CreatedAt, DateTime? SealedAt);
+
+/// <param name="UploadUrl">Null when this exact file is already the accepted version, so nothing needs sending.</param>
+public sealed record UploadTicket(Guid UploadId, string? UploadUrl, string ContentType, DateTimeOffset? ExpiresAt);
+
+public sealed record NotificationView(
+    Guid Id, string EventType, string Status, int Attempts, string? LastError,
+    DateTime CreatedAt, DateTime NextAttemptAt, DateTime? SentAt, DateTime? DeadAt);

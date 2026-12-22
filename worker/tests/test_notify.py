@@ -1,0 +1,186 @@
+"""Outbox and email tests. SMTP is always fake. The database is the throwaway one from scripts/test_db.sh."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import smtplib
+import threading
+import uuid
+
+import psycopg
+import pytest
+
+from verity_worker import notify
+
+DB = os.environ.get("VERITY_TEST_DB")
+needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
+PAYLOAD = {"batchId": "0199aaaa-0000-7000-8000-000000000000", "revision": 2, "dataset": "customers", "sizeBytes": 2048,
+           "uploadedAt": "2026-12-22T10:30:00+00:00", "missing": ["policies"]}
+ROW = {"id": uuid.UUID(int=7), "event_type": "upload_accepted", "recipient": "owner@example.com", "payload": PAYLOAD}
+
+
+def url(role: str) -> str:
+    return f"postgresql://{role}:test-only@{DB}/postgres"
+
+
+@pytest.fixture
+def admin():
+    with psycopg.connect(url("supabase_admin"), autocommit=True) as conn:
+        conn.execute("update app.email_outbox set status = 'sent' where status <> 'sent'")  # each test starts with an empty queue
+        yield conn
+
+
+@pytest.fixture
+def worker():
+    with notify.connect(url("verity_worker")) as conn:
+        yield conn
+
+
+def queue(admin) -> uuid.UUID:
+    owner, batch = uuid.uuid4(), uuid.uuid4()
+    admin.execute("insert into app.batches (id, owner_id, expected_datasets) values (%s, %s, array['customers'])", (batch, owner))
+    return admin.execute(
+        "insert into app.email_outbox (owner_id, batch_id, event_type, dedupe_key, recipient, payload) "
+        "values (%s, %s, 'upload_accepted', %s, 'owner@example.com', %s) returning id",
+        (owner, batch, f"arrival:{uuid.uuid4()}", json.dumps(PAYLOAD))).fetchone()[0]
+
+
+def state(admin, row_id) -> tuple:
+    return admin.execute("select status, attempts, last_error from app.email_outbox where id = %s", (row_id,)).fetchone()
+
+
+def fail(exc):
+    def deliver(_msg):
+        raise exc
+    return deliver
+
+
+@needs_db
+def test_successful_send_is_recorded_once(admin, worker):
+    row_id, sent = queue(admin), []
+    assert notify.drain(worker, "verity@example.com", sent.append) == 1
+    assert notify.drain(worker, "verity@example.com", sent.append) == 0
+    assert state(admin, row_id) == ("sent", 1, None)
+    assert [m["To"] for m in sent] == ["owner@example.com"]
+    assert admin.execute("select sent_at is not null from app.email_outbox where id = %s", (row_id,)).fetchone()[0]
+
+
+@needs_db
+def test_duplicate_event_cannot_queue_a_second_email(admin):
+    row_id = queue(admin)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        admin.execute("insert into app.email_outbox (owner_id, batch_id, event_type, dedupe_key, recipient, payload) "
+                      "select owner_id, batch_id, event_type, dedupe_key, recipient, payload from app.email_outbox where id = %s", (row_id,))
+
+
+@needs_db
+def test_five_failures_with_growing_waits_then_dead(admin, worker):
+    row_id, waits = queue(admin), []
+    for attempt in range(1, 6):
+        notify.drain(worker, "v@example.com", fail(TimeoutError()))
+        assert state(admin, row_id) == ("dead" if attempt == 5 else "pending", attempt, "smtp_timeout")
+        if attempt < 5:
+            waits.append(admin.execute("select round(extract(epoch from next_attempt_at - now()) / 60)::int from app.email_outbox where id = %s", (row_id,)).fetchone()[0])
+            assert notify.drain(worker, "v@example.com", fail(AssertionError("too early"))) == 0
+            admin.execute("update app.email_outbox set next_attempt_at = now() where id = %s", (row_id,))
+    assert waits == [1, 5, 30, 120]
+    assert worker.execute("select worker_api.next_outbox_at() as t").fetchone()["t"] is None  # nothing left to wait for
+
+
+@needs_db
+@pytest.mark.parametrize("attempts, expected", [(2, ("sending", 3)), (5, ("dead", 5))])
+def test_row_abandoned_while_sending_is_recovered(admin, worker, attempts, expected):
+    row_id = queue(admin)
+    admin.execute("update app.email_outbox set status = 'sending', attempts = %s, claim_token = gen_random_uuid(), "
+                  "lock_until = now() - interval '1 second' where id = %s", (attempts, row_id))
+    worker.execute("select * from worker_api.claim_outbox()")
+    status, tries, error = state(admin, row_id)
+    assert (status, tries) == expected and "lock expired" in error
+
+
+@needs_db
+def test_a_late_worker_cannot_overwrite_the_result(admin, worker):
+    row_id = queue(admin)
+    worker.execute("select * from worker_api.claim_outbox()")
+    late = worker.execute("select worker_api.finish_outbox(%s, %s, null) as s", (row_id, uuid.uuid4())).fetchone()["s"]
+    assert late == "lost_claim" and state(admin, row_id)[0] == "sending"
+
+
+@needs_db
+def test_two_workers_never_claim_the_same_email(admin, worker):
+    queue(admin)
+    with notify.connect(url("verity_worker")) as other, worker.transaction():
+        first = worker.execute("select * from worker_api.claim_outbox()").fetchall()
+        assert len(first) == 1 and other.execute("select * from worker_api.claim_outbox()").fetchall() == []
+
+
+@needs_db
+def test_postgres_wakes_the_listener(admin):
+    """No polling: the listener is asleep with nothing queued, and a committed row wakes it."""
+    delivered, conn = threading.Event(), notify.connect(url("verity_worker"))
+
+    def run():
+        try:
+            notify.listen(conn, "v@example.com", lambda _msg: delivered.set())
+        except psycopg.Error:
+            pass  # the test ends it by terminating its connection
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert not delivered.wait(0.5)
+    queue(admin)
+    assert delivered.wait(5)
+    admin.execute("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'verity_worker' and query ilike '%outbox%'")
+    thread.join(5)
+
+
+def test_email_has_both_formats_and_only_metadata():
+    msg = notify.build_email(ROW, "verity@example.com")
+    text, html = (msg.get_body((kind,)).get_content() for kind in ("plain", "html"))
+    assert msg["Message-ID"] == notify.build_email(ROW, "verity@example.com")["Message-ID"]
+    for body in (text, html):
+        assert "customers" in body and "2.0 KB" in body and "Still to upload: policies." in body
+    assert list(msg.iter_attachments()) == []
+    done = notify.build_email({**ROW, "payload": {**PAYLOAD, "missing": []}}, "v@example.com")
+    assert "Finish batch" in done.get_body(("plain",)).get_content()
+
+
+class FakeSmtp:
+    calls: list = []
+
+    def __init__(self, host, port, timeout):
+        self.calls[:] = [("connect", host, port, timeout)]
+
+    def __enter__(self): return self
+    def __exit__(self, *_): return False
+    def starttls(self, context): self.calls.append(("starttls", context.check_hostname))
+    def login(self, user, _password): self.calls.append(("login", user))
+    def send_message(self, _msg): self.calls.append(("send",))
+
+
+def test_smtp_uses_tls_before_login_and_a_time_limit(monkeypatch):
+    monkeypatch.setattr(notify.smtplib, "SMTP", FakeSmtp)
+    notify.send(notify.build_email(ROW, "v@example.com"),
+                {"SMTP_HOST": "smtp.test", "SMTP_PORT": "587", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"})
+    assert FakeSmtp.calls == [("connect", "smtp.test", 587, 30), ("starttls", True), ("login", "v@example.com"), ("send",)]
+
+
+@pytest.mark.parametrize("exc, label", [
+    (smtplib.SMTPAuthenticationError(535, b"5.7.8 bad password for me@gmail.com hunter2"), "smtp_auth_failed (535)"),
+    (TimeoutError("timed out"), "smtp_timeout"),
+    (ConnectionRefusedError(), "smtp_unreachable"),
+    (smtplib.SMTPServerDisconnected("bye"), "smtp_error"),
+    (KeyError("dataset"), "unexpected_KeyError"),
+])
+def test_errors_are_labelled_without_the_servers_text(exc, label):
+    assert notify.safe_error(exc) == label
+
+
+@needs_db
+def test_no_secret_or_address_reaches_logs_or_the_database(admin, worker, caplog):
+    caplog.set_level(logging.DEBUG)
+    row_id = queue(admin)
+    notify.drain(worker, "v@example.com", fail(smtplib.SMTPAuthenticationError(535, b"hunter2 rejected for owner@example.com")))
+    text = caplog.text + str(state(admin, row_id))
+    assert "smtp_auth_failed" in text and "hunter2" not in text and "owner@example.com" not in text

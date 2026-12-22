@@ -1,0 +1,75 @@
+using Npgsql;
+
+namespace Verity.Api.Tests;
+
+/// <summary>Checks the database's own defences, as each login role, without the API in front.</summary>
+public class DatabaseSecurityTests
+{
+    private static async Task<object?> RunAsync(string role, string sql, Guid? user = null)
+    {
+        await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString(role));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        if (user is not null)
+            await new NpgsqlCommand($"select set_config('app.user_id', '{user}', true)", connection).ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        return await new NpgsqlCommand(sql, connection).ExecuteScalarAsync(TestContext.Current.CancellationToken); // never commits
+    }
+
+    private static async Task DeniedAsync(string role, string sql, Guid? user = null) =>
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => RunAsync(role, sql, user))).SqlState);
+
+    [Fact]
+    public async Task Rows_are_invisible_without_the_right_user()
+    {
+        var owner = Guid.NewGuid();
+        await ApiFixture.ScalarAsync<Guid>("insert into app.batches (id, owner_id, expected_datasets) values (gen_random_uuid(), $1, array['customers']) returning id", owner);
+        Assert.Equal(1L, await RunAsync("verity_api", "select count(*) from app.batches", owner));
+        Assert.Equal(0L, await RunAsync("verity_api", "select count(*) from app.batches", Guid.NewGuid()));
+        Assert.Equal(0L, await RunAsync("verity_api", "select count(*) from app.batches")); // no user set: nothing, not everything
+        await DeniedAsync("verity_api", $"insert into app.batches (id, owner_id, expected_datasets) values (gen_random_uuid(), '{owner}', array['customers'])", Guid.NewGuid());
+        await DeniedAsync("verity_api", "update app.batches set status = 'loaded', sealed_at = now()", owner); // Phase 5's job
+    }
+
+    [Fact]
+    public async Task Revision_can_never_go_back()
+    {
+        var owner = Guid.NewGuid();
+        await ApiFixture.ScalarAsync<Guid>("insert into app.batches (id, owner_id, revision, expected_datasets) values (gen_random_uuid(), $1, 3, array['customers']) returning id", owner);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync("verity_api", "update app.batches set revision = 2", owner));
+        Assert.Contains("cannot go back", error.MessageText);
+    }
+
+    [Fact]
+    public async Task Roles_have_only_the_access_they_need()
+    {
+        var user = Guid.NewGuid();
+        foreach (var table in new[] { "batches", "uploads", "events", "email_outbox" })
+        {
+            await DeniedAsync("verity_api", $"delete from app.{table}", user);
+            await DeniedAsync("verity_worker", $"select * from app.{table}");
+        }
+        await DeniedAsync("verity_api", "update app.events set type = 'batch_ready'", user);
+        await DeniedAsync("verity_api", "update app.batches set owner_id = gen_random_uuid()", user);
+        await DeniedAsync("verity_api", "select worker_api.claim_outbox()", user);
+    }
+
+    [Fact]
+    public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
+    {
+        Assert.Equal(4L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity"));
+        Assert.Equal(4L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"));
+        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
+            """
+            select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace)
+               and (not coalesce(p.proconfig @> array['search_path=""'], false)
+                    or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+                    or (p.prosecdef and p.proowner <> 'verity_fn_owner'::regrole))
+            """));
+        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_roles where rolname like 'verity%' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)"));
+        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api']) s where has_schema_privilege(r, s, 'usage')"));
+    }
+
+    [Fact]
+    public async Task Bucket_is_private_csv_only_and_capped_at_50_mb() =>
+        Assert.True(await ApiFixture.ScalarAsync<bool>("select not public and file_size_limit = 52428800 and allowed_mime_types = array['text/csv'] from storage.buckets where id = 'verity-data'"));
+}

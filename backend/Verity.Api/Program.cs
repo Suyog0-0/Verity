@@ -1,11 +1,57 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
+using Npgsql;
+using Verity.Api.Application;
+using Verity.Api.Domain;
 using Verity.Api.Endpoints;
+using Verity.Api.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Environment.IsDevelopment())
+    builder.Configuration.AddLocalEnvFile(Path.Combine(builder.Environment.ContentRootPath, "../../.env"));
 
+// The API only ever receives small JSON bodies. Files go straight to Storage.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddRequestTimeouts(o => o.DefaultPolicy = new() { Timeout = TimeSpan.FromSeconds(30) });
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(builder.Configuration.Required("VERITY_API_DB")));
+builder.Services.AddSingleton<TenantDb>();
+builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
+builder.Services.AddSingleton<BatchService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>
+{
+    // Supabase publishes its public keys here; they're cached and refetched when a token uses a new one.
+    options.Authority = $"{config["SUPABASE_URL"]}/auth/v1";
+    options.MapInboundClaims = false; // keep "sub" as "sub"
+    options.TokenValidationParameters.ValidAudience = "authenticated";
+    options.TokenValidationParameters.ValidAlgorithms = ["ES256"];
+    options.TokenValidationParameters.ClockSkew = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddAuthorizationBuilder().SetDefaultPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+    .RequireAuthenticatedUser().RequireClaim("role", "authenticated")
+    .RequireAssertion(c => Guid.TryParse(c.User.FindFirst("sub")?.Value, out _)).Build());
 
 var app = builder.Build();
+
+app.UseExceptionHandler(handler => handler.Run(async context =>
+{
+    // Refusals keep their message. Anything unexpected is logged in full and answered with a plain 500 or 503.
+    var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var (status, code, message) = error switch
+    {
+        ApiException e => (e.Status, e.Code, e.Message),
+        BadHttpRequestException e => (e.StatusCode, "bad_request", "The request isn't valid."),
+        NpgsqlException or Amazon.Runtime.AmazonClientException or HttpRequestException =>
+            (503, "service_unavailable", "The database or file storage isn't responding. Try again in a minute."),
+        _ => (500, "internal_error", "Something went wrong on our side."),
+    };
+    await Results.Problem(message, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
+}));
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
@@ -13,7 +59,16 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Verity API v1"));
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRequestTimeouts();
+
 app.MapHealthEndpoints();
+app.MapBatchEndpoints();
+// What the browser needs to sign in. Both values are public by design.
+app.MapGet("/api/config", (IConfiguration config) =>
+        new { supabaseUrl = config.Required("SUPABASE_URL"), supabasePublishableKey = config.Required("SUPABASE_PUBLISHABLE_KEY") })
+    .WithTags("Config");
 
 app.Run();
 

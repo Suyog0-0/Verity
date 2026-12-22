@@ -1,0 +1,94 @@
+<a routerLink="/" class="text-sm font-medium text-teal hover:underline">← All batches</a>
+
+@if (batch(); as b) {
+  <header class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <h1 class="text-2xl font-bold text-navy">Batch <span class="font-mono">{{ b.id.slice(0, 8) }}</span></h1>
+    @if (b.sealedAt) { <app-status-chip value="sealed" /> }
+    <app-status-chip [value]="b.status" />
+  </header>
+  <p class="mt-1 text-sm text-muted">Revision {{ b.revision }} · created {{ b.createdAt | date: 'd MMM y, HH:mm' }}</p>
+
+  <ol class="mt-6 space-y-4">
+    @for (d of b.datasets; track d.dataset) {
+      <li class="card p-5" [class.opacity-70]="!d.expected">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-lg font-semibold capitalize text-navy">{{ d.dataset }}</h2>
+          <span aria-live="polite"><app-status-chip [value]="chipFor(d)" /></span>
+          @if (open()) {
+            <label class="ml-auto flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" class="size-4 accent-teal" [checked]="d.expected" [disabled]="busy() || uploading()"
+                     (change)="include(d.dataset, !d.expected)" />Include<span class="sr-only"> {{ d.dataset }} in this batch</span>
+            </label>
+          }
+        </div>
+
+        @if (d.current; as file) {
+          <p class="mt-2 text-sm break-words"><span class="font-medium">{{ file.fileName }}</span>
+            <span class="text-muted"> · {{ size(file.sizeBytes) }} · {{ file.createdAt | date: 'd MMM, HH:mm' }}</span></p>
+        } @else if (d.expected && !steps()[d.dataset]) {
+          <p class="mt-2 text-sm text-muted">No valid file yet.</p>
+        }
+
+        @if (percent(d.dataset) !== null) {
+          <progress class="mt-3 h-2 w-full accent-teal" max="100" [value]="percent(d.dataset)" [attr.aria-label]="'Uploading ' + d.dataset"></progress>
+        }
+        @if (d.expected && d.waitingFor.length) {
+          <p class="mt-3 rounded-lg bg-amber-tint px-3 py-2 text-sm text-amber">
+            {{ d.current ? 'File kept safely, waiting for' : 'Depends on' }} {{ d.waitingFor.join(' and ') }}.
+          </p>
+        }
+        @if (rejection(d); as reason) {
+          <p class="mt-3 rounded-lg bg-red-tint px-3 py-2 text-sm break-words text-red">{{ reason }}</p>
+        }
+        @if (fileErrors()[d.dataset]; as problem) {
+          <p class="mt-3 rounded-lg bg-red-tint px-3 py-2 text-sm text-red" role="alert">{{ problem }}</p>
+        }
+
+        @if (open() && d.expected) {
+          <label class="btn btn-secondary mt-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue" [class.btn-busy]="steps()[d.dataset] || busy()">
+            {{ d.current ? 'Replace file' : 'Choose CSV file' }}<span class="sr-only"> for {{ d.dataset }}</span>
+            <input type="file" accept=".csv,text/csv" class="sr-only" [disabled]="!!steps()[d.dataset] || busy()" (change)="choose(d.dataset, $event)" />
+          </label>
+        }
+      </li>
+    }
+  </ol>
+
+  <section class="card mt-6 p-5" aria-labelledby="finish">
+    @if (open()) {
+      <h2 id="finish" class="font-semibold text-navy">Finish batch</h2>
+      <p class="mt-1 text-sm text-muted">Finishing locks these files as one set. You can still revise the batch later.</p>
+      @if (blocker()) { <p class="mt-2 text-sm text-amber">{{ blocker() }}</p> }
+      <button class="btn btn-primary mt-4" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="seal()">Finish batch</button>
+    } @else {
+      <h2 id="finish" class="font-semibold text-navy">Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }}</h2>
+      <p class="mt-1 text-sm text-muted">The files are locked and ready. Automatic cleaning arrives in Phase 4, so nothing runs yet.
+        To change a file, revise the batch. That starts revision {{ b.revision + 1 }}.</p>
+      <button class="btn btn-secondary mt-4" [disabled]="busy()" (click)="revise()">Revise batch</button>
+    }
+    <p class="mt-3 text-sm text-red empty:hidden" role="alert">{{ error() }}</p>
+  </section>
+
+  @if (history().length) {
+    <details class="mt-6">
+      <summary class="cursor-pointer text-sm font-medium text-teal">Earlier and rejected files ({{ history().length }})</summary>
+      <ul class="card mt-3 divide-y divide-line">
+        @for (u of history(); track u.id) {
+          <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm">
+            <span class="capitalize">{{ u.dataset }}</span>
+            <span class="min-w-0 break-words font-medium">{{ u.fileName }}</span>
+            <span class="text-muted sm:ml-auto">revision {{ u.revision }} · {{ u.createdAt | date: 'd MMM, HH:mm' }}</span>
+            <app-status-chip [value]="u.status" />
+          </li>
+        }
+      </ul>
+    </details>
+  }
+} @else if (error()) {
+  <div class="card mt-4 p-5 text-sm" role="alert">
+    <p class="text-red">{{ error() }}</p>
+    <button class="btn btn-secondary mt-3" (click)="load()">Try again</button>
+  </div>
+} @else {
+  <p class="card mt-4 px-5 py-8 text-center text-sm text-muted" role="status">Loading batch…</p>
+}
