@@ -29,25 +29,42 @@ log = logging.getLogger("verity.notify")
 SMTP_TIMEOUT_S = 30
 
 
-def build_email(row: dict, sender: str) -> EmailMessage:
-    """Only names, sizes and times go in an email: never file contents or storage paths."""
-    if row["event_type"] != "upload_accepted":
-        raise ValueError(f"no template for {row['event_type']}")
-    p = row["payload"]
-    batch = f"{p['batchId'][:8]} (revision {p['revision']})"
+def arrival(p: dict) -> tuple[str, str, dict, str]:
     facts = {
         "Dataset": p["dataset"],
-        "Batch": batch,
+        "Batch": f"{p['batchId'][:8]} (revision {p['revision']})",
         "Received": datetime.fromisoformat(p["uploadedAt"]).strftime("%d %b %Y, %H:%M UTC"),
         "Size": f"{p['sizeBytes'] / 1024:,.1f} KB",
         "Checks": "Passed: size, SHA-256, header and CSV structure",
     }
     next_step = (f"Still to upload: {', '.join(p['missing'])}." if p["missing"]
                  else "Every expected file is here. Open Verity and choose Finish batch.")
-    heading = f"Your {p['dataset']} file arrived"
+    return f"{p['dataset']} file accepted, batch {p['batchId'][:8]}", f"Your {p['dataset']} file arrived", facts, next_step
+
+
+def preparation(p: dict) -> tuple[str, str, dict, str]:
+    short, t = p["batchId"][:8], p.get("totals")
+    facts = {"Batch": f"{short} (revision {p['revision']})", "Finished": datetime.fromisoformat(p["finishedAt"]).strftime("%d %b %Y, %H:%M UTC")}
+    if p["status"] == "ready_for_review":
+        facts |= {"Rows received": f"{t['received']:,}", "Clean": f"{t['clean']:,}", "Set aside for you": f"{t['set_aside']:,}",
+                  "Exact copies removed": f"{t['duplicates']:,}"}
+        return f"batch {short} is ready for review", "Your batch is ready for review", facts, "Open the batch in Verity to see what changed. Nothing has been approved or loaded."
+    facts["What happened"] = p["message"]
+    return (f"batch {short} could not be prepared", "Your batch could not be prepared", facts,
+            "Your uploaded files are unchanged. To try again, open the batch, choose Revise batch, then Finish batch.")
+
+
+TEMPLATES = {"upload_accepted": arrival, "preparation_finished": preparation}
+
+
+def build_email(row: dict, sender: str) -> EmailMessage:
+    """Only names, sizes, counts and times go in an email: never file contents or storage paths."""
+    if row["event_type"] not in TEMPLATES:
+        raise ValueError(f"no template for {row['event_type']}")
+    subject, heading, facts, next_step = TEMPLATES[row["event_type"]](row["payload"])
 
     msg = EmailMessage()
-    msg["Subject"] = f"Verity: {p['dataset']} file accepted, batch {p['batchId'][:8]}"
+    msg["Subject"] = f"Verity: {subject}"
     msg["From"], msg["To"] = sender, row["recipient"]
     msg["Message-ID"] = f"<{row['id']}@verity>"  # the same on every retry, so a duplicate is easy to recognise
     msg.set_content("\n".join([heading, "", *(f"{k}: {v}" for k, v in facts.items()), "", f"Next: {next_step}"]))

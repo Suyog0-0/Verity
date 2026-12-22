@@ -52,6 +52,27 @@ export interface BatchSummary {
   sealedAt: string | null;
   datasets: DatasetSummary[];
 }
+/** How a finished batch is being prepared. "queued" until a worker picks it up. */
+export interface Preparation {
+  status: string;
+  attempt: number;
+  outcomeMessage: string | null;
+  finishedAt: string | null;
+  steps: { status: string; attempt: number; finishedAt: string | null; facts: Record<string, number> & { model?: string } | null }[];
+  report: {
+    totals: Ledger;
+    datasets: Partial<Record<Dataset, Ledger & { reasons: Record<string, number> }>>;
+    changes: { changed: number }[];
+    suspicious: { dataset: Dataset; column: string; what: string; count: number }[];
+    repairs: number;
+  } | null;
+}
+export interface Ledger {
+  received: number;
+  clean: number;
+  set_aside: number;
+  duplicates: number;
+}
 /** One word for a dataset's place in its batch. "waiting" is a valid file whose parent file isn't here yet. */
 export type FileState = 'valid' | 'waiting' | 'invalid' | 'uploading' | 'missing' | 'not_included';
 export const fileState = (d: DatasetSummary): FileState =>
@@ -95,6 +116,7 @@ export class BatchApi {
 
   list = () => firstValueFrom(this.http.get<BatchSummary[]>('/api/batches'));
   get = (id: string) => firstValueFrom(this.http.get<Batch>(`/api/batches/${id}`));
+  preparation = (id: string) => firstValueFrom(this.http.get<Preparation>(`/api/batches/${id}/preparation`));
   save = (id: string, expectedDatasets: Dataset[]) => firstValueFrom(this.http.put<Batch>(`/api/batches/${id}`, { expectedDatasets }));
   seal = (b: Batch) => firstValueFrom(this.http.post<Batch>(`/api/batches/${b.id}/seal`, { revision: b.revision }));
   revise = (b: Batch) => firstValueFrom(this.http.post<Batch>(`/api/batches/${b.id}/revise`, { revision: b.revision }));

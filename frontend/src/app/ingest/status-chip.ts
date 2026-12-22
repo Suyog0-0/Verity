@@ -12,6 +12,12 @@ const STATUSES: Record<string, Status> = {
   rejected: ['File rejected', RED, 'alert'],
   ready_for_processing: ['Finished', INK, 'lock'],
   loaded: ['Loaded', TEAL, 'valid'],
+  // Preparation
+  queued: ['Waiting to start', AMBER, 'clock'],
+  running: ['In progress', INK, 'busy'],
+  ready_for_review: ['Ready for review', TEAL, 'valid'],
+  failed: ['Failed', RED, 'alert'],
+  blocked: ['Stopped', RED, 'alert'],
   // Files
   missing: ['Not uploaded', QUIET, 'empty'],
   receiving: ['Not completed', QUIET, 'none'],

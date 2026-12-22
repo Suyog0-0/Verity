@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Verity.Api.Application;
 
 public sealed record UploadView(
@@ -32,3 +34,13 @@ public sealed record UploadTicket(Guid UploadId, string? UploadUrl, string Conte
 public sealed record NotificationView(
     Guid Id, string EventType, string Status, int Attempts, string? LastError,
     DateTime CreatedAt, DateTime NextAttemptAt, DateTime? SentAt, DateTime? DeadAt);
+
+/// <summary>How the batch's current revision is being prepared (Phase 4). Read only: nothing here approves or loads data.</summary>
+/// <param name="Status">queued until a worker picks the batch up, then the run's stage or its result.</param>
+/// <param name="Report">Row counts, changes and reasons. Only once the run is ready for review.</param>
+public sealed record PreparationView(
+    string Status, int Attempt, int? PlanVersion, string? OutcomeCode, string? OutcomeMessage,
+    DateTime? StartedAt, DateTime? FinishedAt, IReadOnlyList<PreparationStep> Steps, JsonElement? Report);
+
+/// <param name="Facts">A few counts about what the stage found. Null while it's still working.</param>
+public sealed record PreparationStep(string Status, int Attempt, DateTime StartedAt, DateTime? FinishedAt, JsonElement? Facts);

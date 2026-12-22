@@ -203,3 +203,42 @@ def test_production_requires_a_strong_private_seed(tmp_path, monkeypatch):
     strong = secrets.token_hex(32)
     env_file.write_text(f"VERITY_DATA_SEED={strong}\n")
     assert production_seed(env_file) == strong
+
+
+def test_score_counts_by_kind_and_reveals_no_row(run, tmp_path, capsys, monkeypatch):
+    """A made-up result over the test data: everything broken is set aside, except one region that slipped through."""
+    import score
+
+    out, key, manifest, *_ = run
+    slipped = next(k for k in read(key / "planted_errors.csv") if k["error_type"] == "inconsistent_region")
+    broken = {(k["file"], k["row_id"]) for k in read(key / "planted_errors.csv") if k["error_type"] != "duplicate_row"} - {(slipped["file"], slipped["row_id"])}
+    for name, id_column in score.ID_COLUMN.items():
+        rows, seen = read(out / f"{name}.csv"), set()
+        with (tmp_path / f"{name}.clean.csv").open("w", newline="") as c, (tmp_path / f"{name}.set_aside.csv").open("w", newline="") as a:
+            clean, aside = csv.DictWriter(c, list(rows[0])), csv.DictWriter(a, [*rows[0], "reason"])
+            clean.writeheader(), aside.writeheader()
+            for r in rows:
+                if tuple(r.values()) in seen:
+                    aside.writerow({**r, "reason": "exact_duplicate"})
+                elif (f"{name}.csv", r[id_column]) in broken:
+                    aside.writerow({**r, "reason": "missing"})
+                else:
+                    clean.writerow(r)
+                seen.add(tuple(r.values()))
+    inputs = {n[:-4]: f["sha256"] for n, f in manifest["files"].items()}
+    (tmp_path / "report.json").write_text(json.dumps({"report": {"provenance": {"inputs": inputs}}}))
+
+    totals = score.score(tmp_path, key)
+    assert totals["inconsistent_region"] == {"missed": 1, "set aside, could be corrected": 149}
+    assert totals["age_out_of_range"] == {"set aside": 25}
+    assert totals["duplicate_row"] == {"removed": 70, "missed": 0}
+
+    monkeypatch.setattr("sys.argv", ["score.py", str(tmp_path), "--answer-key-dir", str(key)])
+    score.main()
+    printed = capsys.readouterr().out
+    for k in read(key / "planted_errors.csv"):
+        assert k["row_id"] not in printed and (len(k["true_value"]) < 4 or k["true_value"] not in printed)
+
+    (tmp_path / "report.json").write_text(json.dumps({"report": {"provenance": {"inputs": {**inputs, "claims": "0" * 64}}}}))
+    with pytest.raises(SystemExit, match="wasn't made from"):
+        score.score(tmp_path, key)

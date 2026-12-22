@@ -1,0 +1,48 @@
+<section class="panel mt-4" aria-labelledby="preparation">
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
+    <h2 id="preparation" class="text-base">Preparation</h2>
+    <span role="status">@if (run()) { <app-status-chip [value]="chip()" /> } @else if (!error()) { <span class="sr-only">Loading preparation status…</span> }</span>
+  </div>
+
+  @if (run(); as r) {
+    @if (r.status === 'queued') {
+      <p class="px-4 pt-1 text-muted sm:px-5">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
+    } @else if (r.outcomeMessage) {
+      <div class="notice mx-4 mt-3 bg-red-tint text-red sm:mx-5"><app-icon name="alert" />
+        <p>{{ r.outcomeMessage }} <span class="text-ink">Your uploaded files are unchanged. To try again, choose Revise batch, then finish it again.</span></p></div>
+    }
+
+    <ol class="grid gap-x-8 gap-y-3 px-4 py-4 sm:px-5 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(3,auto)]" aria-label="Preparation stages">
+      @for (s of stages(); track s.label) {
+        <li class="flex gap-3"><app-icon [name]="marks[s.mark][0]" class="mt-0.5 {{ marks[s.mark][1] }}" />
+          <div class="min-w-0"><span [class.font-medium]="s.mark !== 'later'" [class.text-muted]="s.mark === 'later'">{{ s.label }}</span><span class="sr-only">: {{ marks[s.mark][2] }}</span>
+            @if (s.note) { <span class="block text-muted">{{ s.note }}</span> }</div></li>
+      }
+    </ol>
+    @if (repairs()) { <p class="px-4 pb-4 text-muted sm:px-5">Repaired {{ repairs() === 1 ? 'once' : 'twice' }}: rows that still failed a check were set aside, and everything was checked again.</p> }
+
+    @if (r.report; as report) {
+      <div class="border-t border-line px-4 py-4 sm:px-5">
+        <p class="font-medium">{{ num(report.totals.received) }} rows received = {{ num(report.totals.clean) }} clean + {{ num(report.totals.set_aside) }} set aside + {{ num(report.totals.duplicates) }} exact {{ report.totals.duplicates === 1 ? 'copy' : 'copies' }} removed</p>
+        <p class="mt-0.5 text-muted">{{ num(changed()) }} {{ changed() === 1 ? 'value was' : 'values were' }} rewritten in a standard form. Rows set aside keep their original values.</p>
+        <ul class="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-3">
+          @for (d of ledger(); track d.name) {
+            <li><h3 class="capitalize">{{ d.name }}</h3>
+              <p>{{ num(d.clean) }} of {{ num(d.received) }} rows clean</p>
+              @if (d.why.length) { <ul class="mt-1 space-y-0.5 text-muted" aria-label="Why rows were set aside">
+                @for (w of d.why; track w.text) { <li>{{ num(w.count) }}: {{ w.text }}</li> }</ul> }</li>
+          }
+        </ul>
+        @if (report.suspicious.length) {
+          <h3 class="mt-4">Unusual, but left as they are</h3>
+          <ul class="mt-1 space-y-0.5 text-muted">@for (s of report.suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul>
+        }
+        <p class="mt-4 text-muted">Nothing has been approved or loaded. Reviewing the result here isn’t available yet.</p>
+      </div>
+    }
+  } @else if (error()) {
+    <p class="px-4 py-3 sm:px-5" role="alert">{{ error() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
+  } @else {
+    <div class="space-y-3 px-4 py-4 sm:px-5"><span class="skeleton block h-5 max-w-72"></span><span class="skeleton block h-5 max-w-60"></span></div>
+  }
+</section>

@@ -4,12 +4,13 @@ import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
 import { Batch, BatchApi, Dataset, DatasetState, fileSize, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
+import { PreparationPanel } from './preparation-panel';
 import { StatusChip } from './status-chip';
 
 const FIRST_UPLOADS = 5;
 
 @Component({
-  imports: [DatasetRow, DatePipe, Dialog, Icon, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Icon, PreparationPanel, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
   host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },

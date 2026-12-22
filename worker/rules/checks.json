@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "datasets": {
+    "customers": {
+      "id": "customer_id",
+      "columns": {
+        "customer_id": {"kind": "id", "pattern": "^C[0-9]{5,}$"},
+        "age": {"kind": "integer", "min": 0, "max": 120},
+        "gender": {"kind": "category", "values": ["female", "male", "other"]},
+        "region": {"kind": "category", "values": ["North", "South", "East", "West", "Central"]},
+        "join_date": {"kind": "date"}
+      }
+    },
+    "policies": {
+      "id": "policy_id",
+      "parent": {"dataset": "customers", "column": "customer_id"},
+      "order": ["start_date", "end_date"],
+      "columns": {
+        "policy_id": {"kind": "id", "pattern": "^P[0-9]{6,}$"},
+        "customer_id": {"kind": "id", "pattern": "^C[0-9]{5,}$"},
+        "type": {"kind": "category", "values": ["health", "motor", "home", "life"]},
+        "premium": {"kind": "number", "min": 0},
+        "start_date": {"kind": "date"},
+        "end_date": {"kind": "date"}
+      }
+    },
+    "claims": {
+      "id": "claim_id",
+      "parent": {"dataset": "policies", "column": "policy_id"},
+      "not_before_parent": ["claim_date", "start_date"],
+      "columns": {
+        "claim_id": {"kind": "id", "pattern": "^CL[0-9]{6,}$"},
+        "policy_id": {"kind": "id", "pattern": "^P[0-9]{6,}$"},
+        "claim_date": {"kind": "date"},
+        "amount": {"kind": "number", "min": 0},
+        "status": {"kind": "category", "values": ["paid", "approved", "pending", "rejected"]}
+      }
+    }
+  }
+}

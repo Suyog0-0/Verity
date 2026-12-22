@@ -32,6 +32,8 @@ public static class BatchEndpoints
             .WithSummary("Reopen a finished batch as the next revision");
         batches.MapGet("/{id:guid}/notifications", (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) => service.NotificationsAsync(user.Id(), id, ct))
             .WithSummary("Email delivery status for a batch");
+        batches.MapGet("/{id:guid}/preparation", (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) => service.PreparationAsync(user.Id(), id, ct))
+            .WithSummary("How a finished batch is being prepared: stages, counts and the result");
 
         app.MapPost("/api/notifications/{id:guid}/requeue", async (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) =>
             {

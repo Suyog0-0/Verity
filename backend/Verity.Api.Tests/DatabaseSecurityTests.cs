@@ -45,7 +45,7 @@ public class DatabaseSecurityTests
     public async Task Roles_have_only_the_access_they_need()
     {
         var user = Guid.NewGuid();
-        foreach (var table in new[] { "batches", "uploads", "events", "email_outbox" })
+        foreach (var table in new[] { "batches", "uploads", "events", "email_outbox", "runs", "run_steps" })
         {
             await DeniedAsync("verity_api", $"delete from app.{table}", user);
             await DeniedAsync("verity_worker", $"select * from app.{table}");
@@ -53,13 +53,18 @@ public class DatabaseSecurityTests
         await DeniedAsync("verity_api", "update app.events set type = 'batch_ready'", user);
         await DeniedAsync("verity_api", "update app.batches set owner_id = gen_random_uuid()", user);
         await DeniedAsync("verity_api", "select worker_api.claim_outbox()", user);
+        await DeniedAsync("verity_api", "select worker_api.claim_run()", user);
+        await DeniedAsync("verity_api", "update app.runs set status = 'ready_for_review'", user);
+        await DeniedAsync("verity_api", "insert into app.run_steps (owner_id, run_id, attempt, status) values (gen_random_uuid(), gen_random_uuid(), 1, 'storing')", user);
+        await DeniedAsync("verity_api", "select artifacts, claim_token from app.runs", user);
+        await DeniedAsync("verity_worker", "select app.close_run(gen_random_uuid(), 'failed', '', '')");
     }
 
     [Fact]
     public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
     {
-        Assert.Equal(4L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity"));
-        Assert.Equal(4L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"));
+        Assert.Equal(6L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity"));
+        Assert.Equal(6L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
             """
             select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace)

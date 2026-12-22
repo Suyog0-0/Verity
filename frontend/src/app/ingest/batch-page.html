@@ -24,7 +24,7 @@
           </p>
         } @else {
           <h2 id="finish" class="flex items-center gap-2 text-base"><app-icon name="lock" />Files are locked</h2>
-          <p class="mt-0.5 text-muted">Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }} and ready for processing. Automatic cleaning isn’t available yet, so nothing is running.</p>
+          <p class="mt-0.5 text-muted">Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }}. Verity prepares copies of them, so your uploaded files never change.</p>
           <p class="mt-0.5 text-muted">Need to change a file? Reopen the batch as revision {{ b.revision + 1 }}.</p>
         }
       </div>
@@ -36,6 +36,8 @@
     </div>
     <div role="alert">@if (error()) { <p class="notice mt-4 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
   </section>
+
+  @if (b.status === 'ready_for_processing') { <app-preparation [batch]="b.id" /> }
 
   <ol class="panel mt-4 divide-y divide-line" aria-label="Files in this batch">
     @for (d of b.datasets; track d.dataset) {
@@ -58,7 +60,7 @@
       <li>Every file is valid, and nothing it depends on is missing.</li>
       @if (leftOut().length) { <li>Not included: {{ list(leftOut()) }}.</li> }
       <li>You won’t be able to upload or replace files unless you revise the batch.</li>
-      <li>The set is marked ready for processing. Nothing is cleaned or loaded yet.</li>
+      <li>Verity then prepares a cleaned copy for you to review. Nothing is approved or loaded.</li>
     </ul>
     <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <button class="btn btn-secondary" (click)="finishing.close()">Keep editing</button>
@@ -71,7 +73,7 @@
     <ul class="mt-4 list-disc space-y-1 pl-5 marker:text-muted">
       <li>Your current files stay in use until you replace them.</li>
       <li>A file you replace stays in the upload history.</li>
-      <li>The batch stops being ready for processing until you finish it again.</li>
+      <li>Preparation of this revision stops, and starts again when you finish the batch.</li>
     </ul>
     <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <button class="btn btn-secondary" (click)="revising.close()">Keep it finished</button>
