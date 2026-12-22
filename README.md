@@ -68,7 +68,7 @@ All data in this project is invented.
 | **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
 | **Email notices** | Queued in the database, so none are lost while the email worker is off. |
 
-Asking questions about the data in plain English is built and tested in this repository, but it isn't on the live site yet. See [how it works](docs/learn/phase-6.md).
+Asking questions about the data in plain English is built and tested, and the live API can already do it, but the live site doesn't show it yet. See [how it works](docs/learn/phase-6.md).
 
 ## Architecture
 
@@ -302,7 +302,7 @@ The [deployment guide](docs/deployment.md) covers the hosting setup, how to publ
 | [3. Uploads and batches](docs/learn/phase-3.md) | Done |
 | [4. Data preparation](docs/learn/phase-4.md) | Done |
 | [5. Human review and loading](docs/learn/phase-5.md) | Done |
-| [6. Ask questions in plain English](docs/learn/phase-6.md) | Built, not live yet |
+| [6. Ask questions in plain English](docs/learn/phase-6.md) | Built, not on the live site yet |
 | 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
 
 Each finished phase links to notes written for beginners.

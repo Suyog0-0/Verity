@@ -2,7 +2,7 @@
 
 A person types a question. An AI model writes one SQL query, Verity checks it, and only then does it run on that person's own approved data. The model never sees a result, and it never works out a number.
 
-**Status:** built and tested on a throwaway database. The hosted database, API and website don't have it yet. See [Putting it live](#7-putting-it-live).
+**Status:** live in the hosted database and API since 2026-12-22. The website doesn't show it yet: the models must first pass the check on a second day. See [Putting it live](#7-putting-it-live).
 
 | Part | Where |
 |---|---|
@@ -84,12 +84,33 @@ One setting differs from the worker: 8,192 reply tokens instead of 2,048. Thinki
 
 Each step needs its own approval, in this order:
 
-1. Apply the migration to the hosted project. It only adds things.
-2. Run `uv run --project worker python scripts/provision_db_roles.py`. It gives `verity_reader` a password and writes `VERITY_READER_DB` to `.env`.
-3. In Render, add `VERITY_READER_DB` (with the certificate path `/app/prod-ca-2021.crt`), `GEMINI_API_KEY` and `MODEL_CHAIN` (`gemini-helium,gemini-3.8-flash`), then press **Manual Deploy**.
-4. Deploy the website.
+1. **Done.** Back up the hosted database, then apply the migration. It only adds things. Check that every existing row is unchanged.
+2. **Done.** Run `uv run --project worker python scripts/provision_db_roles.py`. It gives `verity_reader` a password and writes `VERITY_READER_DB` to `.env`. Check on the hosted database that the login sees one person's rows and can't write.
+3. **Done.** Add the [three settings](../deployment.md#settings-for-ask) in Render and deploy the API.
+4. **One day of two done.** Ask the ten questions below through the live API, on two separate days. At least nine must be answered correctly each day.
+5. Deploy the website, only after step 4.
 
-The local model isn't available when hosted. If both Gemini models are busy, which happened during testing, the screen says that no model is available.
+The ten questions, compared with a separate calculation from the tables:
+
+1. What is the average claim amount by age group?
+2. How many claims were made each month in 2025?
+3. Which policy type has the highest total premium?
+4. What share of claims is rejected in each region?
+5. How many customers have no policy?
+6. Claims by region and status
+7. What is the median claim amount for motor policies?
+8. Top 5 customers by total claim amount
+9. What is the average premium by region?
+10. How many policies are there of each policy type?
+
+| Day | Correct | Answered by | Time per question |
+|---|---|---|---|
+| 2026-12-22 | 10 of 10 | `gemini-3.5-flash-lite` 5, `gemini-3.1-flash-lite` 5 | 1.3 to 11.3 seconds, 4.4 on average |
+| Second day | Not run yet | | |
+
+On the first day the first model was often overloaded (error 503), so the second one answered half the questions. The third, `gemini-helium`, wasn't needed, so its turn is covered only by the automated tests. In earlier tests its free limit was 20 requests a day. Six more questions, which the data can't answer or which tried to get around the rules, were all declined without running a query.
+
+The local model isn't available when hosted. If every Gemini model fails, the screen says that no model is available.
 
 ## Try it
 

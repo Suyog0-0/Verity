@@ -38,14 +38,28 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 |---|---|
 | `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | `render.yaml` |
 | `SUPABASE_PUBLISHABLE_KEY`, `VERITY_API_DB`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`, `NOTIFY_EMAIL_TO` | The Render dashboard |
+| `VERITY_READER_DB`, `GEMINI_API_KEY`, `MODEL_CHAIN` (all for Ask) | The Render dashboard |
 
 - In `VERITY_API_DB`, the certificate path must be `/app/prod-ca-2021.crt`. If `/health` works but every batch request gives a 500, and the log says "Format of the initialization string", the value was pasted wrongly: clear the box and paste it again.
 - The storage key pair is Render's own, so it can be withdrawn without affecting development. The database login is the same limited `verity_api` login that development uses.
 - Only the exact address in `FRONTEND_ORIGIN` may call the API from another site. If the website moves, change it there. If the API moves, change `API_ORIGIN` and deploy the website again.
 
-## Ask isn't live yet
+### Settings for Ask
 
-The code on `main` includes Ask (Phase 6), but the hosted database, API and website don't. Don't deploy the website from `main` before the steps in [phase-6.md](learn/phase-6.md#7-putting-it-live) are done: it would show an **Ask** page that can't answer.
+| Variable | What it's for | What it must hold |
+|---|---|---|
+| `VERITY_READER_DB` | The login that runs the checked queries. It can only read three views | The value `scripts/provision_db_roles.py` wrote to `.env`, with the certificate path changed to `/app/prod-ca-2021.crt` |
+| `GEMINI_API_KEY` | Calls to Google's Gemini models | A key from a project without billing, so it can't cost anything |
+| `MODEL_CHAIN` | The models to try, in order | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-helium` |
+
+- Treat the first two as passwords: type them into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
+- To replace the reader login, run the script again and paste the new value into Render. To replace the Gemini key, make a new one in Google AI Studio, paste it in, then delete the old one.
+- This chain is only for the live API. The worker and `.env` keep their own. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
+- Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
+
+## The Ask page isn't live yet
+
+The hosted database and API have Ask (Phase 6), and the website doesn't. Don't deploy the website from `main` until the model check in [phase-6.md](learn/phase-6.md#7-putting-it-live) has passed on a second day.
 
 ## Workers
 
