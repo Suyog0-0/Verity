@@ -43,6 +43,10 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 - The storage key pair is Render's own, so it can be withdrawn without affecting development. The database login is the same limited `verity_api` login that development uses.
 - Only the exact address in `FRONTEND_ORIGIN` may call the API from another site. If the website moves, change it there. If the API moves, change `API_ORIGIN` and deploy the website again.
 
+## Ask isn't live yet
+
+The code on `main` includes Ask (Phase 6), but the hosted database, API and website don't. Don't deploy the website from `main` before the steps in [phase-6.md](learn/phase-6.md#7-putting-it-live) are done: it would show an **Ask** page that can't answer.
+
 ## Workers
 
 Preparing files, loading approved results and sending emails need the Python workers, and none of them is hosted or scheduled. On the live site you can upload, finish a batch and approve a result, but the work then waits until someone runs the matching worker.

@@ -68,7 +68,7 @@ All data in this project is invented.
 | **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
 | **Email notices** | Queued in the database, so none are lost while the email worker is off. |
 
-Asking questions about the data in plain English is planned, not built. See the [roadmap](#roadmap).
+Asking questions about the data in plain English is built and tested in this repository, but it isn't on the live site yet. See [how it works](docs/learn/phase-6.md).
 
 ## Architecture
 
@@ -195,7 +195,7 @@ Open `.env` and fill in your own values. The guide explains [where to find each 
 | `SUPABASE_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_JWKS_URL` | Finding your project and checking sign-ins | No |
 | `SUPABASE_PUBLISHABLE_KEY` | Signing in from the web app | No |
 | `DATABASE_URL` | Setup scripts only | **Yes** |
-| `VERITY_API_DB`, `VERITY_WORKER_DB` | Limited database logins, filled in by step 3 | **Yes** |
+| `VERITY_API_DB`, `VERITY_WORKER_DB`, `VERITY_READER_DB` | Limited database logins, filled in by step 3 | **Yes** |
 | `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
 | `GEMINI_API_KEY` | Gemini | **Yes** |
 | `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Which models to try, and where Ollama runs | No |
@@ -302,7 +302,7 @@ The [deployment guide](docs/deployment.md) covers the hosting setup, how to publ
 | [3. Uploads and batches](docs/learn/phase-3.md) | Done |
 | [4. Data preparation](docs/learn/phase-4.md) | Done |
 | [5. Human review and loading](docs/learn/phase-5.md) | Done |
-| 6. Ask questions in plain English | Planned |
+| [6. Ask questions in plain English](docs/learn/phase-6.md) | Built, not live yet |
 | 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
 
 Each finished phase links to notes written for beginners.
