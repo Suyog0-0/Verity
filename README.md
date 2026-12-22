@@ -282,7 +282,7 @@ These need no credentials and never touch your Supabase project. The worker test
 
 ## Deployment
 
-The [deployment guide](docs/deployment.md) covers the hosting setup, how to publish a new version, the settings each host needs and the known limits.
+The [design notes](docs/design.md) explain how the app looks and why. The [deployment guide](docs/deployment.md) covers the hosting setup, how to publish a new version, the settings each host needs and the known limits.
 
 ## Current limits
 

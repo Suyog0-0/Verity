@@ -1,46 +1,57 @@
-<section class="review panel mt-4" aria-labelledby="review">
-  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
-    <h2 #heading id="review" tabindex="-1" class="text-base outline-none">Review</h2>
-    <span role="status">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
+<section class="review section" aria-labelledby="review">
+  <div class="section-head">
+    <h2 #heading id="review" tabindex="-1" class="outline-none">Review</h2>
+    <!-- The page title already shows these two. -->
+    <span role="status" [class.sr-only]="['ready_for_review', 'loaded'].includes(state())">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
   </div>
 
-  <div class="px-4 pt-3 pb-4 sm:px-5">
-    <p class="font-medium">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</p>
-    <p class="mt-0.5 text-muted">{{ changed() }} All {{ num(report().checks.passed) }} quality checks passed. Rows set aside keep their original values and are never loaded.</p>
-    <ul class="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-3">
-      @for (d of ledger(); track d.name) {
-        <li><h3 class="capitalize">{{ d.name }}</h3>
-          <p>{{ num(d.clean) }} of {{ num(d.received) }} rows clean</p>
-          @if (d.why.length) { <ul class="mt-1 space-y-0.5 text-muted" aria-label="Why rows were set aside">
-            @for (w of d.why; track w.text) { <li>{{ num(w.count) }}: {{ w.text }}</li> }</ul> }</li>
+  <!-- The whole idea of Verity as an account: what came in equals what happened to it. The caption says the same sum in words. -->
+  <div class="relative overflow-x-auto"><table class="ledger"><caption class="sr-only">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</caption>
+    <thead><tr><td></td>@for (d of ledger(); track d.name) { <th scope="col" class="capitalize">{{ d.name }}</th> }@if (ledger().length > 1) { <th scope="col">All</th> }</tr></thead>
+    <tbody>
+      @for (line of lines; track line.key) {
+        <tr><th scope="row">{{ line.label }}</th>@for (d of ledger(); track d.name) { <td>{{ line.less && d[line.key] ? '−' : '' }}{{ num(d[line.key]) }}</td> }@if (ledger().length > 1) { <td><span [class.sr-only]="line.key === 'clean'">{{ line.less && report().totals[line.key] ? '−' : '' }}{{ num(report().totals[line.key]) }}</span></td> }</tr>
       }
-    </ul>
+    </tbody>
+  </table></div>
+  <p class="total" aria-hidden="true"><span>{{ ledger().length > 1 ? 'All clean rows' : 'Clean rows' }}</span><b class="display">{{ num(report().totals.clean) }}</b></p>
+  <!-- Always here, so screen readers hear each change while a load runs. -->
+  <div aria-live="polite">@if (review() && !toDecide()) { <div class="mt-6"><ng-container [ngTemplateOutlet]="verdict" /></div> }</div>
+  <p class="mt-6 max-w-[75ch] text-muted">{{ changed() }} All {{ num(report().checks.passed) }} quality checks passed. Rows set aside keep their original values and are never loaded.</p>
+
+  <div class="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+    @for (d of ledger(); track d.name) {
+      @if (d.why.length) {
+        <div class="border-t border-line pt-3"><h3><span class="capitalize">{{ d.name }}</span> set aside</h3>
+          <ul class="mt-1 text-muted">@for (w of d.why; track w.text) { <li>{{ num(w.count) }}: {{ w.text }}</li> }</ul></div>
+      }
+    }
     @if (report().suspicious.length) {
-      <h3 class="mt-4">Unusual, but left as they are</h3>
-      <ul class="mt-1 space-y-0.5 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul>
+      <div class="border-t border-line pt-3"><h3>Unusual, but left as they are</h3>
+        <ul class="mt-1 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul></div>
     }
   </div>
 
   @if (review(); as v) {
-    <div class="border-t border-line px-4 py-4 sm:px-5">
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h3>Every row, before and after</h3>
-        <div role="group" aria-label="Show rows from" class="flex flex-wrap gap-1.5">
+    <div class="mt-14">
+      <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b-2 border-ink">
+        <h3 class="pb-2 text-xl tracking-tight">Every row, before and after</h3>
+        <div role="group" aria-label="Show rows from" class="tabs">
           @for (d of included(); track d) {
-            <button class="btn btn-secondary capitalize" [class.chosen]="shown() === d" [attr.aria-pressed]="shown() === d" (click)="open(d)">{{ d }}</button>
+            <button class="tab capitalize" [attr.aria-pressed]="shown() === d" (click)="open(d)">{{ d }}</button>
           }
         </div>
       </div>
       @if (filters().length) {
-        <div role="group" aria-label="Show only" class="mt-4 flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Show only" class="mt-4 flex flex-wrap gap-x-1 gap-y-1.5">
           @for (f of filters(); track f.label) {
-            <button class="btn btn-secondary" [class.chosen]="kind() === f.kind" [attr.aria-pressed]="kind() === f.kind" (click)="open(shown()!, f.kind)">{{ f.label }} <span class="font-normal">{{ num(f.count) }}</span></button>
+            <button class="kind" [attr.aria-pressed]="kind() === f.kind" (click)="open(shown()!, f.kind)">{{ f.label }} <span class="font-normal tabular-nums">{{ num(f.count) }}</span></button>
           }
         </div>
       }
       @if (rows(); as r) {
         <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <p class="text-muted"><span role="status">{{ range() }}</span>. Row 1 is the first one after the header.</p>
+          <p class="text-muted"><span role="status">{{ range() }}</span>. Row 1 is the first one after the header.<span class="xl:hidden"> Scroll sideways to see every column and the reasons.</span></p>
           @if (pages() > 1) {
             <div role="group" aria-label="Pages" class="flex gap-1.5">
               <button class="btn btn-secondary" [class.btn-off]="r.page === 1" [attr.aria-disabled]="r.page === 1" (click)="open(shown()!, kind(), r.page - 1)">Previous</button>
@@ -60,18 +71,18 @@
         }
       } @else if (rowsError()) { <p class="mt-3" role="alert">{{ rowsError() }} <button class="link cursor-pointer" (click)="open(shown()!, kind())">Try again</button></p>
       } @else if (shown()) { <div class="mt-4 space-y-2" role="status"><span class="sr-only">Loading rows…</span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
-      } @else { <p class="mt-1 text-muted">Choose a file to see all of its rows, with original values beside the prepared ones and the reason for each change.</p> }
+      } @else { <p class="mt-4 text-muted">Choose a file to see all of its rows, with original values beside the prepared ones and the reason for each change.</p> }
     </div>
 
-    <details class="border-t border-line px-4 sm:px-5"><summary>Cleaning rules ({{ rules().length }}, plan version {{ report().provenance.planVersion }})</summary>
+    <details class="mt-10 border-t border-line"><summary>Cleaning rules ({{ rules().length }}, plan version {{ report().provenance.planVersion }})</summary>
       <ul class="space-y-2 pb-4">@for (r of rules(); track r.id) {
         <li><span class="font-medium"><span class="capitalize">{{ r.dataset }}</span>, {{ title(r) + ' ' }}</span><span class="tag ml-1 {{ r.severity }}">{{ r.severity }} severity</span>
           <span class="block text-muted first-letter:uppercase">{{ explain(r) }}</span></li>
       }</ul></details>
-    <details class="border-t border-line px-4 sm:px-5"><summary>File fingerprints</summary>
+    <details class="border-t border-line"><summary>File fingerprints</summary>
       <p class="text-muted">A load is refused if a prepared file no longer matches its fingerprint (SHA-256).</p>
       <dl class="space-y-2 pt-2 pb-4">@for (p of prints(); track p.name) { <div><dt>{{ p.name }}</dt><dd class="font-mono text-xs break-all text-muted">{{ p.hash }}</dd></div> }</dl></details>
-    <details class="border-t border-line px-4 sm:px-5"><summary>History</summary>
+    <details class="border-t border-line"><summary>History</summary>
       <ul class="space-y-3 pb-4">@for (r of v.runs; track r.id) {
         <li><span class="font-medium">Revision {{ r.revision }}</span><span class="text-muted">, prepared {{ r.finishedAt | date: 'd MMM y, HH:mm' }}</span>
           <ul class="text-muted">
@@ -80,34 +91,9 @@
           </ul></li> }</ul></details>
 
     <!-- Stays at the bottom of the window while any part of the review is on screen, so the decision is always in reach. -->
-    <div class="decision rounded-b-panel border-t border-line bg-white px-4 py-3 sm:px-5">
-      <div role="alert">@if (error()) { <p class="notice mb-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div class="min-w-0 grow basis-80" aria-live="polite">
-          @switch (state()) {
-            @case ('ready_for_review') {
-              @if (v.canDecide) { <p>Approve to load the clean rows, or reject and say what’s wrong.</p> }
-              @else { <p class="text-muted">Your account isn’t on the list of people who can approve or reject results.</p> }
-            }
-            @case ('result_rejected') { <p><span class="font-medium">You rejected this result</span> on {{ run()!.decidedAt | date: 'd MMM y, HH:mm' }}: “{{ run()!.comment }}”</p>
-              <p class="text-muted">It can’t be loaded. To correct the files, choose Revise batch.</p> }
-            @case ('approved') { <p class="font-medium">Approved. {{ load()?.attempt ? 'The last try was interrupted and will run again shortly.' : 'Waiting for the loading worker to pick it up.' }}</p>
-              <p class="text-muted">Nothing is loaded yet.</p> }
-            @case ('loading') { <p class="font-medium">Loading {{ toLoad() }}.</p><p class="text-muted">Either every row is saved or none is.</p> }
-            @case ('loaded') { <p class="font-medium">Loaded {{ load()!.finishedAt | date: 'd MMM y, HH:mm' }}.</p><p class="text-muted">Added {{ added().join(', ') }}.</p> }
-            @case ('load_failed') { <p class="font-medium text-red">{{ load()!.message }}</p><p class="text-muted">Your approval still stands. Try again, or choose Revise batch to correct the files.</p> }
-          }
-        </div>
-        @if (v.canDecide && state() === 'ready_for_review') {
-          <div class="choice flex gap-3 max-sm:w-full">
-            <button class="btn btn-secondary" [disabled]="busy()" (click)="comment.set(''); rejecting.open()">Reject</button>
-            <button class="btn btn-primary" [disabled]="busy()" (click)="comment.set(''); approving.open()">Approve</button></div>
-        }
-        @if (v.canDecide && state() === 'load_failed') { <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="retry()">Try the load again</button> }
-      </div>
-    </div>
+    @if (toDecide()) { <div class="decision band my-10 rounded-panel px-5 py-3 sm:px-6 sm:py-4"><ng-container [ngTemplateOutlet]="verdict" /></div> }
   } @else if (loadError()) {
-    <p class="border-t border-line px-4 py-3 sm:px-5" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
+    <p class="mt-8" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
   }
 </section>
 
@@ -135,3 +121,34 @@
     <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide('rejected')">Reject result</button>
   </div>
 </app-dialog>
+
+<!-- Green while there is something to decide. After that it is part of the record, signed off under the total. -->
+<ng-template #verdict>
+  <div role="alert">@if (error()) { <p class="notice mb-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div class="min-w-0 grow basis-80 wrap-anywhere" [class.max-sm:sr-only]="toDecide() && state() === 'ready_for_review'">
+      @switch (state()) {
+        @case ('ready_for_review') {
+          @if (toDecide()) { <p>Approve to load the clean rows, or reject and say what’s wrong.</p> }
+          @else { <p>Your account isn’t on the list of people who can approve or reject results.</p> }
+        }
+        @case ('result_rejected') { <p class="text-lg"><span class="font-semibold">You rejected this result</span> on {{ run()!.decidedAt | date: 'd MMM y, HH:mm' }}: “{{ run()!.comment }}”</p>
+          <p class="text-muted">It can’t be loaded. To correct the files, choose Revise batch.</p> }
+        @case ('approved') { <p class="text-lg font-semibold">Approved. {{ load()?.attempt ? 'The last try was interrupted and will run again shortly.' : 'Waiting for the loading worker to pick it up.' }}</p>
+          <p class="text-muted">Nothing is loaded yet.</p> }
+        @case ('loading') { <p class="text-lg font-semibold">Loading {{ toLoad() }}.</p><p class="text-muted">Either every row is saved or none is.</p> }
+        @case ('loaded') { <p class="flex items-center gap-2 text-lg font-semibold"><app-icon name="valid" class="size-6! text-teal" />Loaded {{ load()!.finishedAt | date: 'd MMM y, HH:mm' }}.</p><p class="text-muted">Added {{ added().join(', ') }}.</p> }
+        @case ('load_failed') { <p class="text-lg font-semibold" role="alert">{{ load()!.message }}</p><p [class]="toDecide() ? 'text-on-deep' : 'text-muted'">Your approval still stands. Try again, or choose Revise batch to correct the files.</p> }
+      }
+    </div>
+    @if (toDecide()) {
+      <div class="choice flex gap-3 max-sm:w-full">
+        @if (state() === 'load_failed') { <button class="btn btn-primary" [disabled]="busy()" (click)="retry()">Try the load again</button> }
+        @else {
+          <button class="btn btn-secondary" [disabled]="busy()" (click)="comment.set(''); rejecting.open()">Reject</button>
+          <button class="btn btn-primary" [disabled]="busy()" (click)="comment.set(''); approving.open()">Approve</button>
+        }
+      </div>
+    }
+  </div>
+</ng-template>

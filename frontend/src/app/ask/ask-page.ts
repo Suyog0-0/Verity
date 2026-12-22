@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { messageFrom } from '../ingest/batch-api';
 import { Icon } from '../ui/icon';
@@ -5,7 +6,7 @@ import { AnswerChart } from './answer-chart';
 import { AskAnswer, AskApi, columnName, shownNumber } from './ask-api';
 
 @Component({
-  imports: [AnswerChart, Icon],
+  imports: [AnswerChart, Icon, NgTemplateOutlet],
   templateUrl: './ask-page.html',
 })
 export class AskPage {

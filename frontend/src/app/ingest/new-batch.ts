@@ -14,7 +14,7 @@ import { BatchApi, Dataset, DATASET_INFO, DATASETS, listOf, messageFrom } from '
         <legend class="font-semibold">Which files will it contain?</legend>
         <div class="mt-2 divide-y divide-line rounded-control border border-line">
           @for (name of names; track name) {
-            <label class="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-canvas has-checked:bg-teal-tint/50">
+            <label class="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-canvas has-checked:bg-teal-tint/60">
               <input type="checkbox" class="mt-0.5 size-[1.125rem] shrink-0" [checked]="chosen().includes(name)" (change)="toggle(name)" />
               <span><span class="block font-medium capitalize">{{ name }}</span>
                 <span class="text-muted">{{ info[name].about }}{{ info[name].needs ? '. Needs the ' + info[name].needs + ' file.' : '.' }}</span></span>
@@ -23,9 +23,9 @@ import { BatchApi, Dataset, DATASET_INFO, DATASETS, listOf, messageFrom } from '
         </div>
       </fieldset>
       <div role="status">
-        @if (!chosen().length) { <p class="notice mt-3 bg-amber-tint text-amber"><app-icon name="clock" />Choose at least one file.</p> }
+        @if (!chosen().length) { <p class="notice mt-3 bg-marker-tint text-ink"><app-icon name="clock" />Choose at least one file.</p> }
         @else if (absent().length) {
-          <p class="notice mt-3 bg-amber-tint text-amber"><app-icon name="clock" />
+          <p class="notice mt-3 bg-marker-tint text-ink"><app-icon name="clock" />
             <span>You can only finish this batch without {{ list(absent()) }} if {{ absent().length > 1 ? 'they were' : 'that file was' }} loaded earlier.</span></p>
         }
       </div>

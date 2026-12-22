@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
@@ -20,7 +20,7 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Dialog, Icon, StatusChip],
+  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
@@ -46,6 +46,8 @@ export class ReviewPanel implements OnInit {
   protected readonly kind = signal<Kind | null>(null);
   protected readonly counts = signal<Partial<Record<Dataset, ReviewRows['counts']>>>({});
   protected readonly countFailed = signal(false);
+  /** The report as an account: what arrived, less what was held back, is what can be loaded. */
+  protected readonly lines = [{ key: 'received', label: 'Received', less: false }, { key: 'set_aside', label: 'Set aside', less: true }, { key: 'duplicates', label: 'Exact copies removed', less: true }, { key: 'clean', label: 'Clean', less: false }] as const;
   protected readonly labels = Object.fromEntries(KINDS) as Record<Kind, string>;
   private readonly first: Partial<Record<Dataset, Promise<ReviewRows>>> = {};
   private turn = 0;
@@ -96,6 +98,9 @@ export class ReviewPanel implements OnInit {
       { name: `Checks, version ${p.checksVersion}`, hash: p.checksSha256 }];
   });
 
+  /** Something here waits for this person, so the decision stays in reach. */
+  protected readonly toDecide = computed(() => !!this.review()?.canDecide && ['ready_for_review', 'load_failed'].includes(this.state()));
+
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
@@ -124,6 +129,7 @@ export class ReviewPanel implements OnInit {
     this.review.set(review);
     if (before && before !== 'loaded' && this.load()?.status === 'loaded') this.loaded.emit();
     if (this.run()) for (const d of this.included()) if (!this.counts()[d] && !this.countFailed()) this.firstPage(d).catch(() => this.countFailed.set(true));
+    if (this.run() && !this.shown() && this.included().length) void this.open(this.included()[0]);
   }
 
   protected decide = (decision: 'approved' | 'rejected') => this.send(() => this.api.decide(this.batch(), this.run()!, decision, this.comment()));

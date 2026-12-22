@@ -33,7 +33,7 @@ export class DatasetRow {
   /** False for the only dataset left, because a batch needs at least one. */
   readonly removable = input(true);
   /** How the next dataset down depends on this one. */
-  readonly link = input<'met' | 'waiting' | null>(null);
+  readonly link = input<'met' | 'waiting' | 'later' | null>(null);
   readonly chosen = output<File[]>();
   readonly include = output<boolean>();
 

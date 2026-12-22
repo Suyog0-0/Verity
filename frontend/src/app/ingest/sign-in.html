@@ -1,52 +1,43 @@
-<div class="relative isolate grid min-h-dvh overflow-hidden bg-deep pt-28 sm:place-items-center sm:p-8">
-  <!-- From tablets up, the point of the V sits behind the middle of the card, so its arms rise from it. -->
-  <app-mark class="absolute -top-24 -left-20 -z-10 size-[34rem] sm:top-[calc(50%-46rem)] sm:left-[calc(50%-27rem)] sm:size-[64rem] [&_path]:stroke-deep-line" />
+<div class="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.4fr_1fr] lg:grid-rows-1">
+  <section class="band band-page relative isolate flex flex-col overflow-hidden px-5 pt-6 pb-8 sm:px-12 sm:pt-10 lg:px-16 lg:pb-14" aria-label="Verity">
+    <app-mark class="mark-draw absolute -top-6 -right-4 -z-10 size-36 [&_path:first-child]:fill-deep-line sm:-top-24 sm:-right-24 sm:size-[32rem] xl:-top-[14rem] xl:-right-40 xl:size-[46rem]" />
+    <p class="display flex items-center gap-2 text-xl"><app-mark class="size-7" />Verity</p>
+    <p class="display mt-8 leading-none! text-[clamp(1.75rem,8.5vw,3.75rem)] sm:mt-40 lg:mt-auto lg:text-[clamp(3rem,5vw,6rem)]">Every row <span class="block whitespace-nowrap">accounted for.</span></p>
+    <ul class="mt-12 hidden border-b-[7px] border-double border-deep-line sm:block lg:max-w-xl">
+      @for (name of names; track name) {
+        <li class="flex justify-between gap-6 border-t border-deep-line py-3"><span class="font-semibold capitalize">{{ name }}</span><span class="text-on-deep">{{ info[name].about }}</span></li>
+      }
+    </ul>
+    <p class="mt-6 hidden max-w-[60ch] text-on-deep sm:block">Verity checks each file as it arrives, and that every file it depends on is there too.</p>
+  </section>
 
-  <div class="grid w-full max-w-[54rem] overflow-hidden rounded-t-2xl bg-white shadow-sheet sm:grid-cols-[1.15fr_1fr] sm:rounded-2xl">
-    <form class="flex flex-col px-6 pt-8 pb-10 sm:px-8 sm:pb-5 lg:px-12 lg:pt-12 lg:pb-9" novalidate (ngSubmit)="submit()">
-      <p class="flex items-center gap-2 text-lg font-semibold tracking-tight" style="font-stretch: 112%"><app-mark class="size-6" />Verity</p>
-      <h1 class="mt-8 sm:mt-10">Sign in</h1>
-      <p class="mt-1 text-muted">Use the account your administrator created for you.</p>
+  <form class="mx-auto flex w-full max-w-md flex-col px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10" novalidate (ngSubmit)="submit()">
+    <h1 class="text-3xl! sm:text-4xl!">Sign in</h1>
+    <p class="mt-2 text-muted">Use the account your administrator created for you.</p>
 
-      <label class="mt-6 block font-medium" for="email">Email</label>
-      <input #emailBox id="email" class="field mt-1.5" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false"
-             [(ngModel)]="email" (ngModelChange)="emailError.set('')" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
-      <p id="email-error" class="mt-1.5 text-xs text-red empty:hidden">{{ emailError() }}</p>
+    <label class="mt-8 block font-semibold" for="email">Email</label>
+    <input #emailBox id="email" class="field mt-1.5" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false"
+           [(ngModel)]="email" (ngModelChange)="emailError.set('')" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
+    <p id="email-error" class="mt-1.5 text-xs text-red empty:hidden">{{ emailError() }}</p>
 
-      <label class="mt-4 block font-medium" for="password">Password</label>
-      <div class="relative mt-1.5">
-        <input #passwordBox id="password" class="field pr-12" [type]="visible() ? 'text' : 'password'" name="password" autocomplete="current-password"
-               [(ngModel)]="password" (ngModelChange)="passwordError.set('')" [attr.aria-invalid]="!!passwordError()" aria-describedby="password-error" />
-        <button type="button" class="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-control text-muted hover:text-ink"
-                [attr.aria-label]="visible() ? 'Hide password' : 'Show password'" (click)="visible.set(!visible())">
-          <app-icon [name]="visible() ? 'eyeOff' : 'eye'" />
-        </button>
-      </div>
-      <p id="password-error" class="mt-1.5 text-xs text-red empty:hidden">{{ passwordError() }}</p>
-
-      <!-- Stays focusable while signing in, so keyboard focus isn't lost if the sign-in fails. -->
-      <button class="btn btn-primary mt-6 w-full" [attr.aria-disabled]="busy()">
-        @if (busy()) { <app-icon name="busy" />Signing in… } @else { Sign in }
+    <label class="mt-5 block font-semibold" for="password">Password</label>
+    <div class="relative mt-1.5">
+      <input #passwordBox id="password" class="field pr-12" [type]="visible() ? 'text' : 'password'" name="password" autocomplete="current-password"
+             [(ngModel)]="password" (ngModelChange)="passwordError.set('')" [attr.aria-invalid]="!!passwordError()" aria-describedby="password-error" />
+      <button type="button" class="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-control text-muted hover:text-ink"
+              [attr.aria-label]="visible() ? 'Hide password' : 'Show password'" (click)="visible.set(!visible())">
+        <app-icon [name]="visible() ? 'eyeOff' : 'eye'" />
       </button>
-      <!-- Under the button and always this tall, so a message never moves the form. -->
-      <div role="alert" class="mt-3 min-h-11">
-        @if (error()) { <p class="flex gap-2" [class]="ended() ? 'text-muted' : 'text-red'"><app-icon [name]="ended() ? 'clock' : 'alert'" class="mt-0.5" /><span>{{ error() }}</span></p> }
-      </div>
-    </form>
+    </div>
+    <p id="password-error" class="mt-1.5 text-xs text-red empty:hidden">{{ passwordError() }}</p>
 
-    <section class="hidden flex-col justify-center border-l border-line bg-canvas px-8 py-10 sm:flex lg:px-10" aria-labelledby="about">
-      <h2 id="about" class="text-base">Three files, checked as one set</h2>
-      <ol class="mt-6">
-        @for (name of names; track name) {
-          <li class="relative flex gap-3 pb-6 last:pb-0">
-            <app-icon name="valid" class="size-6 text-teal" />
-            @if (!$last) { <span class="absolute top-7 bottom-1 left-[0.7rem] border-l-2 border-teal/40" aria-hidden="true"></span> }
-            <div><p class="font-semibold capitalize">{{ name }}</p>
-              <p class="text-muted">{{ info[name].about }}</p></div>
-          </li>
-        }
-      </ol>
-      <p class="mt-6 border-t border-line pt-5 text-muted">Verity checks each file as it arrives, and that every file it depends on is there too.</p>
-    </section>
-  </div>
+    <!-- Stays focusable while signing in, so keyboard focus isn't lost if the sign-in fails. -->
+    <button class="btn btn-primary mt-8 min-h-12! w-full" [attr.aria-disabled]="busy()">
+      @if (busy()) { <app-icon name="busy" />Signing in… } @else { Sign in }
+    </button>
+    <!-- Under the button and always this tall, so a message never moves the form. -->
+    <div role="alert" class="mt-4 min-h-12">
+      @if (error()) { <p class="flex gap-2" [class]="ended() ? 'text-muted' : 'text-red'"><app-icon [name]="ended() ? 'clock' : 'alert'" class="mt-0.5" /><span>{{ error() }}</span></p> }
+    </div>
+  </form>
 </div>

@@ -54,7 +54,7 @@ describe('ReviewPanel', () => {
     await answer(body);
     await answer(rows, rowsUrl);
   };
-  const table = () => [...page().querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()));
+  const table = () => [...page().querySelectorAll('.rows tbody tr')].map((r) => [...r.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()));
 
   beforeEach(() => {
     vi.useFakeTimers();

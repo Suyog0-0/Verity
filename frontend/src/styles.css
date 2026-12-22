@@ -3,7 +3,8 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
-/* Teal = actions and "valid". Amber = waiting on something. Red = a real failure. Deep = the brand field on sign-in.
+/* The audited page. See docs/design.md.
+   Deep = where you act. White = the record. Marker = look here. Teal = checked. Red = refused.
    Every text colour here is at least 4.5:1 on every surface it is used on. */
 @theme {
   --font-sans: "Mona Sans Variable", system-ui, sans-serif;
@@ -11,109 +12,175 @@
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.375rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5rem;
+  --text-title: 2.5rem;
+  --text-title--line-height: 1;
+  --text-display: 3.75rem;
+  --text-display--line-height: 0.98;
 
-  --color-deep: #0b3a42;
-  --color-deep-line: #12484f;
-  --color-ink: #10272d;
-  --color-muted: #4d6268;
-  --color-canvas: #f3f7f7;
-  --color-sunken: #e9f0f0;
-  --color-line: #d9e3e4;
+  --color-deep: #08343a;
+  --color-deep-raised: #10454c;
+  --color-deep-line: #2f6067;
+  --color-on-deep: #b4cfcf; /* quieter text on deep */
+  --color-ink: #0c2327;
+  --color-muted: #4a5f63;
+  --color-canvas: #f3f7f6;
+  --color-sunken: #e9f0ef;
+  --color-line: #d3dedd;
   --color-edge: #748a8f; /* field borders: 3:1 on white */
+  --color-marker: #ffd54a;
+  --color-marker-tint: #ffefb5;
   --color-teal: #0d7470;
   --color-teal-deep: #095a58;
   --color-teal-tint: #e2f3f0;
-  --color-amber: #7d4a08;
-  --color-amber-mark: #b7791f; /* icons and lines, not text */
-  --color-amber-tint: #fdf2dc;
   --color-red: #a3283a;
   --color-red-tint: #fdecee;
 
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
-  --shadow-raised: 0 1px 2px rgb(11 58 66 / 0.08);
+  --radius-control: 0.25rem;
+  --radius-panel: 0.375rem;
   --shadow-sheet: 0 1.5rem 4rem -1rem rgb(5 28 33 / 0.45);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* Read only by the chart's script, so Tailwind has to be told to keep it. */
+@theme static { --color-teal-soft: #5e9a97; } /* bars beside the one that matters */
+
 @layer base {
   html { color-scheme: light; accent-color: var(--color-teal); scrollbar-gutter: stable; }
-  body { @apply bg-canvas text-ink font-sans text-sm antialiased; }
+  body { @apply bg-white text-ink font-sans text-sm antialiased; }
   h1, h2, h3 { @apply font-semibold; font-stretch: 112%; text-wrap: balance; }
-  h1 { @apply text-2xl tracking-tight; }
-  ::selection { background: var(--color-teal); color: white; }
+  h1, .display { font-stretch: 125%; font-weight: 700; letter-spacing: -0.035em; }
+  h1 { @apply text-title sm:text-display; }
+  ::selection { background: var(--color-marker); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
   app-icon { @apply inline-block size-[1.125rem] shrink-0; }
 }
 
 @layer components {
+  .wrap { @apply mx-auto w-full max-w-[80rem] px-4 sm:px-8 lg:px-10; }
+
+  /* The deep field. Everything a person does next sits on one. */
+  .band { @apply bg-deep text-white; }
+  .band-body { @apply pt-8 pb-8 sm:pt-12 sm:pb-10; }
+  .band :focus-visible { outline-color: var(--color-marker); }
+  .band-page { view-transition-name: band; }
+
+  /* A part of the record: a heavy rule, a title, then the entries. */
+  .section { @apply mt-14 sm:mt-20; }
+  .section-head { @apply flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t-2 border-ink pt-4; }
+  .section-head h2 { @apply text-2xl tracking-tight; }
+
+  /* Parts of the record that open on request. */
+  summary { @apply flex cursor-pointer items-center justify-between gap-4 py-3.5 font-semibold select-none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+" / ""; @apply text-xl leading-none font-normal text-teal; }
+  [open] > summary::after { content: "−" / ""; }
+  summary h2 { @apply mr-auto; }
+  .fold { @apply border-t border-line; }
+  .fold:last-child { @apply border-b; }
+  .fold .section-head { @apply flex-nowrap items-center justify-between border-0 py-3.5; }
+  .fold .section-head h2 { @apply text-sm tracking-normal; }
+
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold whitespace-nowrap select-none sm:pointer-fine:min-h-9 sm:pointer-fine:px-3.5;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold whitespace-nowrap select-none sm:pointer-fine:min-h-10;
     transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
   }
   .btn:active:not(:disabled) { transform: scale(0.98); }
   .btn:disabled, .btn-off { @apply cursor-not-allowed; }
-  .btn-primary { @apply bg-teal text-white shadow-raised; }
-  .btn-primary:disabled { @apply bg-line text-muted shadow-none; }
-  .btn-secondary { @apply border border-line bg-white text-ink shadow-raised; }
-  .btn-secondary:disabled, .btn-off { @apply text-muted shadow-none; }
+  .btn-primary { @apply bg-deep text-white; }
+  .btn-primary:disabled { @apply bg-sunken text-muted; }
+  .btn-secondary { @apply border border-edge bg-white text-ink; }
+  .btn-secondary:disabled, .btn-off { @apply border-line text-muted; }
   .btn-quiet { @apply text-muted; }
+  .band .btn-primary { @apply bg-marker px-6 text-ink; }
+  .band .btn-primary:disabled { @apply border border-deep-line bg-transparent text-on-deep; }
+  .band .btn-secondary { @apply border-on-deep bg-transparent text-white; }
+  .band .btn-secondary:disabled { @apply border-deep-line text-on-deep; }
+  .band .btn-quiet { @apply text-on-deep; }
   @media (hover: hover) {
     .btn-primary:hover:not(:disabled) { @apply bg-teal-deep; }
-    .btn-secondary:hover:not(:disabled, .btn-off) { @apply border-edge; }
+    .btn-secondary:hover:not(:disabled, .btn-off) { @apply border-ink bg-canvas; }
     .btn-quiet:hover:not(:disabled) { @apply bg-sunken text-ink; }
+    .band .btn-primary:hover:not(:disabled) { @apply bg-marker-tint; }
+    .band :is(.btn-secondary, .btn-quiet):hover:not(:disabled) { @apply border-white bg-deep-raised text-white; }
   }
   .btn:focus-within:has(input:focus-visible) { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
   .link { @apply font-semibold text-teal-deep underline decoration-teal/40 underline-offset-4 hover:decoration-teal-deep; }
-  .nav-link { @apply flex min-h-11 items-center border-b-2 border-transparent font-medium text-muted hover:text-ink; }
-  .nav-link[aria-current] { @apply text-ink; }
-  .nav-link[aria-current="page"] { @apply border-teal; }
-  .panel { @apply rounded-panel border border-line bg-white; }
+  .nav-link { @apply flex min-h-16 items-center border-y-3 border-transparent font-medium text-on-deep hover:text-white; }
+  .nav-link[aria-current] { @apply text-white; }
+  .nav-link[aria-current="page"] { @apply border-b-white; }
   .notice { @apply flex gap-2 rounded-control px-3 py-2; }
   .notice app-icon { @apply mt-0.5; }
 
+  /* Tabs that stand on a heavy rule, like dividers in a register. */
+  .tabs { @apply flex max-w-full flex-wrap; }
+  .tab { @apply flex min-h-11 cursor-pointer items-center gap-1.5 rounded-t-control px-3.5 font-semibold whitespace-nowrap text-muted -outline-offset-2!; }
+  .tab:hover { @apply bg-canvas text-ink; }
+  .tab[aria-pressed="true"] { @apply bg-deep text-white; }
+  .tab[aria-pressed="true"]:focus-visible { outline-color: var(--color-marker); }
+
+  /* What a status looks like, on white and on the deep field. */
+  .tone { @apply inline-flex items-center gap-1.5 font-semibold whitespace-nowrap; }
+  .tone-ok { @apply text-teal-deep; }
+  /* In the list a valid file is the normal case, so only its tick is coloured. */
+  .strip .tone-ok { @apply font-medium text-ink; }
+  .strip .tone-ok app-icon { @apply text-teal; }
+  .tone-wait { @apply rounded-control bg-marker-tint px-1.5 text-ink; }
+  :is(.ref, .strip, .next) .tone-wait { @apply bg-transparent px-0; }
+  .todo > span { @apply bg-marker-tint box-decoration-clone px-1; }
+  .tone-bad { @apply text-red; }
+  .tone-quiet { @apply text-muted; }
+  .band .tone-ok { color: #86dccd; }
+  .band .tone-wait { @apply bg-marker; }
+  .band .tone-bad { color: #ffb9bf; }
+  .band .tone-quiet { @apply text-on-deep; }
+
   /* 16px on phones, so iOS doesn't zoom the page when a field gets focus. */
-  .field { @apply block min-h-11 w-full rounded-control border border-edge bg-white px-3 text-base text-ink sm:text-sm sm:pointer-fine:min-h-9; transition: border-color 120ms ease; }
+  .field { @apply block min-h-11 w-full rounded-control border border-edge bg-white px-3 text-base text-ink sm:text-sm sm:pointer-fine:min-h-10; transition: border-color 120ms ease; }
   select.field {
     @apply appearance-none bg-no-repeat pr-9;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234d6268' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
-    background-position: right 0.6rem center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234a5f63' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
     background-size: 1.125rem;
   }
   .field:hover { @apply border-ink; }
   .field[aria-invalid="true"] { @apply border-red; }
 
-  /* The three files of a batch, side by side. The same shape shows what arrived and what each file needs. */
-  .files { @apply grid gap-1.5 sm:grid-cols-3; }
-  .file { @apply flex min-w-0 items-start gap-x-3 rounded-control border border-transparent px-3 py-2 max-sm:py-1.5 sm:block; }
-
-  /* A batch in the list: one line on laptops, files under the heading on anything narrower. */
-  .row-grid {
-    @apply gap-x-4 gap-y-3 px-4 py-4 sm:px-5;
-    grid-template: "ref" "strip" "next" / minmax(0, 1fr);
+  /* The question is the page, so it is written at the size of a heading. */
+  .question {
+    @apply block w-full resize-none border-0 border-b-2 border-on-deep bg-transparent pt-1 pb-3 text-2xl leading-tight font-semibold tracking-tight text-white outline-none placeholder:text-on-deep sm:text-4xl lg:text-5xl;
+    caret-color: var(--color-marker);
+    field-sizing: content;
+    transition: border-color 120ms ease;
   }
-  .ref { grid-area: ref; } .strip { grid-area: strip; align-self: start; } .next { grid-area: next; }
-  @media (width >= 40rem) { .row-grid { grid-template: "ref next" "strip strip" / minmax(0, 1fr) auto; } }
-  @media (width >= 64rem) { .row-grid { @apply gap-x-6; grid-template: "ref strip next" / 10.5rem minmax(0, 1fr) 13rem; } }
+  .question:hover { @apply border-white; }
+  .question:focus { @apply border-marker; box-shadow: 0 3px 0 var(--color-marker); }
+  @supports not (field-sizing: content) { .question { min-height: 3lh; } }
 
-  /* A file on the batch page: name, then the file, then the choice to leave it out. */
+  /* One line per batch on laptops, under one set of column titles. On anything narrower each file says its own name. */
+  .row-grid { @apply gap-x-6 gap-y-3 py-5; grid-template: "ref" "strip" "next" / minmax(0, 1fr); }
+  .ref { grid-area: ref; } .strip { grid-area: strip; } .next { grid-area: next; }
+  .files { @apply grid gap-x-6 gap-y-1.5 sm:grid-cols-3; }
+  @media (width >= 40rem) { .row-grid { grid-template: "ref next" "strip strip" / minmax(0, 1fr) auto; } }
+  @media (width >= 64rem) { .row-grid { @apply gap-x-8 py-4; grid-template: "ref strip next" / 9rem minmax(0, 1fr) 16rem; } }
+  li.row-grid::before { @apply absolute inset-y-0 -inset-x-3 -z-10 bg-canvas opacity-0 sm:-inset-x-4; content: ""; transition: opacity 120ms ease; }
+  @media (hover: hover) { li.row-grid:hover::before { opacity: 1; } }
+
+  /* The three files of a batch, in the order they depend on each other: down on phones, across on laptops. */
+  .chain { @apply grid max-lg:divide-y max-lg:divide-line lg:grid-cols-3 lg:gap-x-10; }
   .file-row {
-    @apply relative gap-x-3 gap-y-3 px-4 py-5 sm:gap-x-4 sm:px-5;
+    @apply relative h-full content-start gap-x-3 gap-y-3 py-5 sm:gap-x-4 lg:py-0;
     grid-template: "rail name choice" "rail body body" / 1.5rem minmax(0, 1fr) auto;
   }
-  @media (width >= 64rem) { .file-row { @apply gap-x-5; grid-template: "rail name body choice" / 1.5rem 14rem minmax(0, 1fr) 6.5rem; } }
+  @media (width >= 64rem) { .file-row { grid-template: "rail rail" "name choice" "body body" / minmax(0, 1fr) auto; } }
 
-  .upload-row {
-    @apply items-start gap-x-6 gap-y-0.5;
-    grid-template: "set state" "file file" "when rev" / minmax(0, 1fr) auto;
-  }
+  .upload-row { @apply items-start gap-x-6 gap-y-0.5; grid-template: "set state" "file file" "when rev" / minmax(0, 1fr) auto; }
   @media (width >= 40rem) { .upload-row { grid-template: "set file state" "set when rev" / 5.5rem minmax(0, 1fr) auto; } }
-  @media (width >= 64rem) { .upload-row { grid-template: "set file rev when state" / 6rem minmax(0, 1fr) 6rem 10rem 8.5rem; } }
+  @media (width >= 64rem) { .upload-row { grid-template: "set file rev when state" / 9rem minmax(0, 1fr) 6rem 11rem 9rem; } }
 
-  progress.upload { @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-line; }
+  progress.upload { @apply block h-1.5 w-full appearance-none overflow-hidden border-0 bg-line; }
   progress.upload::-webkit-progress-bar { background: var(--color-line); }
   progress.upload::-webkit-progress-value { background: var(--color-teal); }
   progress.upload::-moz-progress-bar { background: var(--color-teal); }
@@ -122,12 +189,12 @@
   .spin { animation: spin 0.7s linear infinite; }
 
   dialog.sheet {
-    @apply m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-sheet;
+    @apply m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-sheet sm:p-8;
     opacity: 0;
     transform: translateY(0.5rem);
     transition: opacity 160ms ease, transform 200ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
   }
-  dialog.sheet::backdrop { background: rgb(5 28 33 / 0.5); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
+  dialog.sheet::backdrop { background: rgb(5 28 33 / 0.6); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
   dialog.sheet[open], dialog.sheet[open]::backdrop { opacity: 1; transform: none; }
   @starting-style {
     dialog.sheet[open] { opacity: 0; transform: translateY(0.5rem); }
@@ -137,12 +204,24 @@
   @media (width < 40rem) {
     dialog.sheet { @apply mb-0 w-full max-w-none rounded-b-none px-5 pt-6; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
   }
+
+  /* The tick of the V: teal on white, marker on the deep field. */
+  .mark-tick { fill: var(--color-teal); }
+  .band .mark-tick { fill: var(--color-marker); }
+  .mark-draw path { animation: down 320ms var(--ease-out) backwards; }
+  .mark-draw path + path { animation-name: up; animation-duration: 480ms; animation-delay: 240ms; }
 }
 
+/* Between pages the deep field changes height instead of blinking. */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; animation-timing-function: var(--ease-out); }
+::view-transition-old(band), ::view-transition-new(band) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
+
 @keyframes breathe { to { opacity: 0.45; } }
+@keyframes down { from { clip-path: inset(0 0 100% 0); } }
+@keyframes up { from { clip-path: inset(100% 0 0 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton { animation: none; }
+  .skeleton, .mark-draw path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }

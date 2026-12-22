@@ -1,21 +1,21 @@
 <div class="relative [grid-area:rail]">
-  <app-icon [name]="status()[2]" class="size-6 {{ status()[1] }} bg-transparent!" />
+  <span class="{{ status()[1] }} bg-transparent! p-0!"><app-icon [name]="status()[2]" class="block! size-6" /></span>
   @if (link(); as l) {
-    <!-- The line to the next file is solid once that file has what it depends on. -->
-    <span class="absolute top-8 -bottom-9 left-[0.7rem] border-l-2 {{ l === 'met' ? 'border-teal' : 'border-dashed border-amber-mark' }}" aria-hidden="true"></span>
+    <!-- The line to the next file is solid once that file is here and has what it depends on. -->
+    <span class="absolute max-lg:top-8 max-lg:-bottom-9 max-lg:left-[0.7rem] max-lg:border-l-2 lg:top-[0.7rem] lg:-right-8 lg:left-8 lg:border-t-2 {{ l === 'met' ? 'border-teal' : 'border-dashed border-edge' }}" aria-hidden="true"></span>
   }
 </div>
 
-<div class="min-w-0 [grid-area:name]">
+<div class="min-w-0 [grid-area:name] lg:min-h-20">
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <h2 #title tabindex="-1" class="text-base capitalize outline-none">{{ data().dataset }}</h2>
+    <h2 #title tabindex="-1" class="text-xl tracking-tight capitalize outline-none">{{ data().dataset }}</h2>
     <span aria-live="polite"><app-status-chip [value]="state()" [icon]="false" /></span>
   </div>
   <p class="mt-0.5 text-muted">{{ info().about }}.{{ info().needs ? ' Needs ' + info().needs + '.' : '' }}</p>
 </div>
 
 @if (open() && !sending() && (!data().expected || removable())) {
-  <button class="btn btn-quiet -mt-1.5 -mr-3 self-start [grid-area:choice] lg:justify-self-end" [attr.aria-disabled]="busy()" (click)="busy() || include.emit(!data().expected)">
+  <button class="link -mt-2.5 min-h-11 cursor-pointer self-start [grid-area:choice] aria-disabled:cursor-not-allowed" [attr.aria-disabled]="busy()" (click)="busy() || include.emit(!data().expected)">
     {{ data().expected ? 'Leave out' : 'Add' }}<span class="sr-only"> ({{ data().dataset }})</span>
   </button>
 }
@@ -24,8 +24,8 @@
   @if (data().expected) {
     @if (data().current; as file) {
       <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div class="min-w-0 grow basis-48">
-          <p class="font-medium break-all">{{ file.fileName }}</p>
+        <div class="min-w-0 grow basis-40">
+          <p class="font-semibold break-all">{{ file.fileName }}</p>
           <p class="mt-0.5 text-xs text-muted">{{ size(file.sizeBytes) }}, uploaded {{ file.createdAt | date: 'd MMM y, HH:mm' }}</p>
         </div>
         @if (open() && !sending()) {
@@ -34,7 +34,7 @@
         }
       </div>
       @if (state() === 'waiting') {
-        <p class="notice bg-amber-tint text-amber"><app-icon name="clock" />
+        <p class="notice bg-marker-tint text-ink"><app-icon name="clock" />
           <span>This file is valid and stored. It’s waiting for {{ data().waitingFor.join(' and ') }}.</span></p>
       }
     }
@@ -67,13 +67,11 @@
         </p>
       </div>
     } @else if (open() && !data().current) {
-      <label class="flex cursor-pointer items-center gap-3.5 rounded-control border border-dashed px-4 py-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-deep hover:border-teal hover:bg-teal-tint/50"
+      <label class="block cursor-pointer rounded-control border border-dashed p-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-deep hover:border-teal hover:bg-teal-tint/50 lg:p-5"
              [class]="over() ? 'border-teal' : 'border-edge'">
-        <app-icon name="upload" class="size-5 text-teal" />
-        <span class="min-w-0">
-          <span class="block"><span class="link">Choose a CSV file</span><span class="pointer-coarse:hidden"> or drop it here</span>, up to 50 MB</span>
-          <span class="mt-0.5 block text-xs text-muted">Columns: <span class="font-mono break-words">{{ info().columns }}</span></span>
-        </span>
+        <span class="btn btn-primary max-sm:w-full" [class.btn-off]="busy()"><app-icon name="upload" />Choose a CSV file</span>
+        <span class="mt-2 block text-muted"><span class="pointer-coarse:hidden">Or drop it here. </span>Up to 50 MB.</span>
+        <span class="mt-3 flex flex-wrap gap-x-3 text-xs text-muted lg:block">Columns it needs: @for (c of info().columns.split(', '); track c) { <span class="font-mono lg:block lg:border-t lg:border-line lg:py-1 lg:first-of-type:mt-2">{{ c }}</span> }</span>
         <input type="file" accept=".csv,text/csv" class="sr-only" [disabled]="busy()" [attr.aria-label]="'Choose a CSV file for ' + data().dataset" (change)="picked($event)" />
       </label>
     }

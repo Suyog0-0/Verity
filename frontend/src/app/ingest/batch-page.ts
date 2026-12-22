@@ -113,8 +113,8 @@ export class BatchPage implements OnInit {
   }
 
   /** How the dataset below depends on this one: null when it isn't in the batch. */
-  protected link(index: number): 'met' | 'waiting' | null {
+  protected link(index: number): 'met' | 'waiting' | 'later' | null {
     const next = this.batch()!.datasets[index + 1];
-    return !next?.expected ? null : next.waitingFor.length ? 'waiting' : 'met';
+    return !next?.expected ? null : next.waitingFor.length ? 'waiting' : next.current ? 'met' : 'later';
   }
 }

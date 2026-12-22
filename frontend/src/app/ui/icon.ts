@@ -3,7 +3,7 @@ import { Component, computed, input } from '@angular/core';
 const RING = 'M10 2.75a7.25 7.25 0 1 0 0 14.5 7.25 7.25 0 0 0 0-14.5';
 const EYE = 'M2.5 10S5 4.75 10 4.75 17.5 10 17.5 10 15 15.25 10 15.25 2.5 10 2.5 10M10 7.75a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5';
 const PATHS = {
-  valid: `${RING}M6.75 10.25l2.25 2.25 4.25-4.75`,
+  valid: 'M4 8l4.25 7.75L16 4.25', // the tick of the mark
   alert: `${RING}M10 6.25v4.5M10 13.5v.1`,
   clock: `${RING}M10 6.25V10l2.5 1.75`,
   empty: RING,
@@ -19,7 +19,6 @@ const PATHS = {
   plus: 'M10 4.5v11M4.5 10h11',
   search: 'M9 3.75a5.25 5.25 0 1 0 0 10.5 5.25 5.25 0 0 0 0-10.5M12.9 12.9l3.6 3.6',
   next: 'M7.5 4.5L13 10l-5.5 5.5',
-  back: 'M12.5 4.5L7 10l5.5 5.5',
 };
 export type IconName = keyof typeof PATHS;
 
