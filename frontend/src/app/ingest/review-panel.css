@@ -1,11 +1,16 @@
-/* Rows of data: wide ones scroll sideways inside their own box, never the page. */
-.rows { margin-top: 0.375rem; max-height: 24rem; overflow: auto; border: 1px solid var(--color-line); border-radius: var(--radius-control); }
+/* Rows of data: wide ones scroll sideways inside their own box, never the page. Positioned, so hidden labels stay inside too. */
+.rows { position: relative; margin-top: 0.375rem; max-height: 24rem; overflow: auto; border: 1px solid var(--color-line); border-radius: var(--radius-control); }
 table { width: 100%; text-align: left; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 th { position: sticky; top: 0; background: var(--color-sunken); font-weight: 600; }
 th, td { padding: 0.375rem 0.75rem; vertical-align: top; white-space: nowrap; }
 tbody tr { border-top: 1px solid var(--color-line); }
 td:last-child { min-width: 14rem; white-space: normal; }
-td.as-is { white-space: pre; } /* the spaces that were removed stay visible */
+del { white-space: pre; background: var(--color-sunken); color: var(--color-muted); } /* the spaces that were removed stay visible */
+ins { margin-left: 0.25rem; padding-inline: 0.25rem; background: var(--color-teal-tint); color: var(--color-teal-deep); font-weight: 500; text-decoration: none; }
+.tag { display: inline-block; padding-inline: 0.375rem; border-radius: 0.25rem; background: var(--color-sunken); font-size: var(--text-xs); white-space: nowrap; }
+.tag.changed { background: var(--color-teal-tint); color: var(--color-teal-deep); }
+.tag.set_aside { background: var(--color-red-tint); color: var(--color-red); }
+.tag.medium { background: var(--color-amber-tint); color: var(--color-amber); font-weight: 500; }
 summary { cursor: pointer; padding-block: 0.75rem; font-weight: 500; user-select: none; }
 
 /* The decision bar needs room above it, and whatever has keyboard focus must not end up behind it. */

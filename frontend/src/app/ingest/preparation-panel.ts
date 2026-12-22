@@ -76,7 +76,8 @@ export class PreparationPanel implements OnInit {
   private note(f: Record<string, number> & { model?: string }): string {
     const n = (value: number, word: string) => `${num(value)} ${word}${value === 1 ? '' : 's'}`;
     if ('problems' in f) return `${n(f['rows'], 'row')}, ${n(f['problems'], 'problem')} found`;
-    if ('rules' in f) return `${n(f['rules'], 'rule')} frozen${f.model ? `, with ideas from ${f.model}` : ''}${f['refused'] ? `. ${n(f['refused'], 'idea')} not used` : ''}`;
+    // A repair adds rules, so the count comes from the plan in use and not from the stage that wrote the first one.
+    if ('rules' in f) return `${n(this.run()!.rules?.length ?? f['rules'], 'rule')} frozen${this.run()!.planVersion ? ` in plan version ${this.run()!.planVersion}` : ''}${f.model ? `, with ideas from ${f.model}` : ''}${f['refused'] ? `. ${n(f['refused'], 'idea')} not used` : ''}`;
     if ('checks' in f) return f['failed'] ? `${f['failed']} of ${n(f['checks'], 'check')} failed` : `All ${n(f['checks'], 'check')} passed`;
     return '';
   }

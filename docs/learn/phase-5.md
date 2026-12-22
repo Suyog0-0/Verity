@@ -26,11 +26,15 @@ Awaiting review ──approve──▶ Approved ──▶ Loading ──▶ Load
 ## 2. What the reviewer sees
 
 - **The row count.** Rows received = clean + set aside + exact copies removed. Nothing disappears without being counted.
-- **Changed values.** The original value beside the new one, with the reason.
-- **Rows set aside.** The original row, the column that failed, and why.
-- **Cleaning rules, fingerprints and history.** Closed at first, one click away.
+- **Every row, before and after.** Each row is marked as unchanged, changed, set aside or copy removed. You can show one kind only. A changed value shows the original beside the new one, with the reason.
+- **Cleaning rules.** Every rule of the final frozen plan, with the severity it was given. "Medium" means the model guessed a meaning, such as `Mid → Central`, so look at those first.
+- **Fingerprints and history.** Closed at first, one click away.
 
-The lists show the first 50 rows of each kind. The API reads them from private Storage and never sends a storage address to the browser.
+The number of changed values isn't taken from the rules. The API compares your uploaded file with the prepared one, row by row, so a value that only lost a space counts too. If a row can't be accounted for, it shows an error instead of a guess.
+
+A date that could be read two ways, such as `03/04/2020`, or that doesn't exist, is never guessed. Its row is set aside with its original values.
+
+Rows come 50 at a time. The API reads them from private Storage and never sends a storage address to the browser.
 
 ## 3. Who may decide
 
@@ -105,7 +109,7 @@ The database must have the Phase 5 migration first. Without it, the batch list a
 
 - A policies file still needs its customers file in the same batch, and claims need policies, because preparation checks them against each other. Send the parent file along again: identical rows are simply kept.
 - After a conflict, the screen says how many rows differ in each file, but not which ones.
-- The reviewer sees up to 50 changed rows and 50 set-aside rows per file, not a full download.
+- Each page of rows reads the whole file again. A file with 400,000 rows took about 4 seconds on a laptop.
 - There is no undo for a loaded batch.
 
 ## Check yourself

@@ -3,7 +3,7 @@ import { Component, computed, DestroyRef, ElementRef, inject, input, OnInit, out
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, Report, Rule } from './batch-api';
-import { Review, ReviewApi, ReviewRows } from './review-api';
+import { Kind, Review, ReviewApi, ReviewRows } from './review-api';
 import { StatusChip } from './status-chip';
 
 const REFRESH_MS = 4000;
@@ -12,6 +12,7 @@ const REASONS: Record<string, string> = {
   unknown_category: 'a value has no known meaning', duplicate_id: 'one reference has different details', wrong_order: 'dates are in the wrong order',
   orphan: 'the row it belongs to doesn’t exist', parent_set_aside: 'the row it belongs to was set aside', before_parent: 'the claim is older than its policy',
 };
+const KINDS: [kind: Kind | null, label: string][] = [[null, 'All'], ['unchanged', 'Unchanged'], ['changed', 'Changed'], ['set_aside', 'Set aside'], ['duplicate', 'Copy removed']];
 
 /** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
@@ -24,6 +25,8 @@ export class ReviewPanel implements OnInit {
   private readonly api = inject(ReviewApi);
   readonly batch = input.required<string>();
   readonly report = input.required<Report>();
+  /** Every rule of the final frozen plan. */
+  readonly rules = input.required<Rule[]>();
   /** Once every row is in, so the page around this can show that the batch is complete. */
   readonly loaded = output();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -37,6 +40,12 @@ export class ReviewPanel implements OnInit {
   protected readonly shown = signal<Dataset | null>(null);
   protected readonly rows = signal<ReviewRows | null>(null);
   protected readonly rowsError = signal('');
+  protected readonly kind = signal<Kind | null>(null);
+  protected readonly counts = signal<Partial<Record<Dataset, ReviewRows['counts']>>>({});
+  protected readonly countFailed = signal(false);
+  protected readonly labels = Object.fromEntries(KINDS) as Record<Kind, string>;
+  private readonly first: Partial<Record<Dataset, Promise<ReviewRows>>> = {};
+  private turn = 0;
   protected readonly num = num;
   private readonly why = (reason: string) => REASONS[reason] ?? reason;
 
@@ -48,7 +57,7 @@ export class ReviewPanel implements OnInit {
     return !this.run()?.decision ? 'ready_for_review' : this.run()!.decision === 'rejected' ? 'result_rejected'
       : load === 'loaded' || load === 'loading' ? load : load === 'failed' ? 'load_failed' : 'approved';
   });
-  protected readonly counts = computed(() => DATASETS.flatMap((name) => {
+  protected readonly added = computed(() => DATASETS.flatMap((name) => {
     const n = this.load()?.counts?.[name];
     return n ? [`${num(n.added)} ${name}${n.alreadyThere ? ` (${num(n.alreadyThere)} more were already there)` : ''}`] : [];
   }));
@@ -58,19 +67,25 @@ export class ReviewPanel implements OnInit {
   }));
   protected readonly included = computed(() => this.ledger().map((d) => d.name));
   protected readonly toLoad = computed(() => listOf(this.ledger().map((d) => `${num(d.clean)} ${d.name}`)));
-  protected readonly changed = computed(() => this.report().changes.reduce((sum, c) => sum + c.changed, 0));
-  /** One line per rewritten value, with the rule that did it. */
-  protected readonly cells = computed(() => {
-    const rows = this.rows();
-    return rows?.changed.flatMap((r) => rows.columns.flatMap((column, i) => r.before[i] === r.after[i] ? []
-      : [{ row: r.row, id: r.after[0], column, before: r.before[i], after: r.after[i], why: this.reason(column, r.before[i], r.after[i]) }])) ?? [];
+  /** Counted by comparing the files, because the rules' own counts leave out removed spaces. */
+  protected readonly changed = computed(() => {
+    const all = this.included().map((d) => this.counts()[d]);
+    if (all.some((c) => !c)) return this.countFailed() ? 'The changed values couldn’t be counted.' : 'Counting the changed values…';
+    const [values, rows] = [all.reduce((sum, c) => sum + c!.changedValues, 0), all.reduce((sum, c) => sum + c!.changed, 0)];
+    return values ? `${num(values)} ${values === 1 ? 'value' : 'values'} in ${num(rows)} ${rows === 1 ? 'row was' : 'rows were'} rewritten, counting removed spaces.` : 'No value was rewritten.';
   });
-  protected readonly setAside = computed(() => {
-    const t = this.report().datasets[this.shown()!];
-    return t ? t.set_aside + t.duplicates : 0;
+  protected readonly filters = computed(() => {
+    const c = this.counts()[this.shown()!];
+    return c ? KINDS.map(([kind, label]) => ({ kind, label, count: kind === null ? c.unchanged + c.changed + c.setAside + c.duplicate : kind === 'set_aside' ? c.setAside : c[kind] })) : [];
   });
-  protected readonly whySetAside = (a: ReviewRows['setAside'][number]) => a.reason === 'exact_duplicate' ? `an exact copy, ${a.proposed}`
-    : `${a.column}: ${this.why(a.reason)}${a.proposed ? `. The model suggested “${a.proposed}” but wasn’t sure, so it wasn’t used` : ''}`;
+  protected readonly pages = computed(() => Math.ceil((this.rows()?.total ?? 0) / (this.rows()?.pageSize ?? 1)));
+  protected readonly range = computed(() => {
+    const r = this.rows()!;
+    return r.total ? `Rows ${num((r.page - 1) * r.pageSize + 1)} to ${num(Math.min(r.page * r.pageSize, r.total))} of ${num(r.total)}` : 'No rows of this kind';
+  });
+  protected readonly whyRow = (r: ReviewRows['rows'][number]) => r.kind === 'changed' ? this.rows()!.columns.flatMap((c, i) => r.before[i] === r.after![i] ? [] : [`${c}: ${this.reason(c, r.before[i], r.after![i])}`]).join('. ')
+    : r.kind === 'duplicate' ? `an exact copy, ${r.proposed}` : r.kind === 'unchanged' ? ''
+    : `${r.column}: ${r.reason === 'bad_format' && r.column?.endsWith('_date') ? 'this date can’t be read with certainty, so it wasn’t guessed' : this.why(r.reason!)}${r.proposed ? `. The model suggested “${r.proposed}” but wasn’t sure, so it wasn’t used` : ''}`;
   protected readonly prints = computed(() => {
     const p = this.report().provenance;
     return [...Object.entries(p.inputs).map(([name, hash]) => ({ name: `Uploaded ${name}`, hash })),
@@ -105,6 +120,7 @@ export class ReviewPanel implements OnInit {
     const before = this.load()?.status;
     this.review.set(review);
     if (before && before !== 'loaded' && this.load()?.status === 'loaded') this.loaded.emit();
+    if (this.run()) for (const d of this.included()) if (!this.counts()[d] && !this.countFailed()) this.firstPage(d).catch(() => this.countFailed.set(true));
   }
 
   protected decide = (decision: 'approved' | 'rejected') => this.send(() => this.api.decide(this.batch(), this.run()!, decision, this.comment()));
@@ -125,23 +141,46 @@ export class ReviewPanel implements OnInit {
     }
   }
 
-  protected async open(dataset: Dataset) {
+  /** Asked for once per file: it gives the counts, and it's the page that opens first. */
+  private firstPage(dataset: Dataset): Promise<ReviewRows> {
+    return this.first[dataset] ??= this.fetch(dataset, null, 1).catch((e) => { delete this.first[dataset]; throw e; });
+  }
+
+  private async fetch(dataset: Dataset, show: Kind | null, page: number): Promise<ReviewRows> {
+    const rows = await this.api.rows(this.batch(), this.run()!.id, dataset, show, page);
+    this.counts.update((c) => ({ ...c, [dataset]: rows.counts }));
+    return rows;
+  }
+
+  /** The old rows stay until the new ones are here, so the button that was pressed keeps the keyboard focus. */
+  protected async open(dataset: Dataset, show: Kind | null = null, page = 1) {
+    if (page < 1 || (page > 1 && page > this.pages())) return;
+    const turn = ++this.turn; // a later choice may overtake this one
+    if (dataset !== this.shown()) this.rows.set(null);
     this.shown.set(dataset);
-    this.rows.set(null);
+    this.kind.set(show);
     this.rowsError.set('');
     try {
-      const rows = await this.api.rows(this.batch(), this.run()!.id, dataset);
-      if (this.shown() === dataset) this.rows.set(rows); // a later choice may have overtaken this one
+      const rows = await (show || page > 1 ? this.fetch(dataset, show, page) : this.firstPage(dataset));
+      if (turn === this.turn) this.rows.set(rows);
     } catch (e) {
-      if (this.shown() === dataset) this.rowsError.set(messageFrom(e));
+      if (turn !== this.turn) return;
+      this.rows.set(null);
+      this.rowsError.set(messageFrom(e));
     }
   }
 
-  protected describe = (r: Rule) => r.becomes ? `${r.values?.join(', ')} → ${r.becomes}` : `${r.formats?.join(', ')} → YYYY-MM-DD`;
+  protected title = (r: Rule) => r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;
+  /** The model's own words explain a spelling. For dates it's what the engine does: the model only recognised the formats. */
+  protected explain = (r: Rule) => {
+    const changed = this.report().changes.find((c) => c.id === r.id)?.changed ?? 0;
+    return !r.becomes && !r.formats ? `${r.does}.`
+      : `${r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence.`;
+  };
 
   private reason(column: string, before: string, after: string): string {
     if (before.trim() === after) return 'spaces around the value were removed';
     const rule = this.report().changes.find((r) => r.dataset === this.shown() && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : !!r.formats));
-    return rule?.reason ?? 'written in the standard form';
+    return !rule ? 'written in the standard form' : rule.formats ? 'the same date, written as YYYY-MM-DD' : `${rule.reason.replace(/\.$/, '')} (the model’s suggestion, ${rule.severity} severity)`;
   }
 }

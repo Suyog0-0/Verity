@@ -246,20 +246,24 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         await ApiFixture.ScalarAsync<int>(
             """
-            with r as (insert into app.runs (owner_id, batch_id, revision, status, attempt, files, artifacts, claim_token)
-                       select owner_id, id, revision, 'generating_rules', 1, '[]', '[{"path": "preparation/secret-path"}]', gen_random_uuid() from app.batches where id = $1 returning *),
+            with r as (insert into app.runs (owner_id, batch_id, revision, status, attempt, files, artifacts, claim_token, plan_version, plan_hash)
+                       select owner_id, id, revision, 'executing', 1, '[]', '[{"path": "preparation/secret-path"}]', gen_random_uuid(), 2, repeat('b', 64) from app.batches where id = $1 returning *),
             s as (insert into app.run_steps (owner_id, run_id, attempt, status, detail, finished_at)
                   select owner_id, id, 1, x.status, x.detail::jsonb, x.done from r, (values
                     ('verifying_inputs', '{"files": []}', now()),
                     ('profiling', '{"datasets": {"customers": {"rows": 9, "duplicate_rows": 1, "relationships": {}, "columns": {"age": {"problems": {"missing": 2}}, "region": {"problems": {}}}}}}', now()),
-                    ('generating_rules', null, null)) x(status, detail, done) returning 1)
+                    ('generating_rules', '{"hash": "' || repeat('a', 64) || '", "version": 1, "refused": [], "model": {"model": "m"}, "plan": {"rules": [{"id": "S01", "severity": "low"}]}}', now()),
+                    ('repairing', '{"hash": "' || repeat('b', 64) || '", "version": 2, "plan": {"rules": [{"id": "S01", "severity": "low"}, {"id": "M02", "severity": "medium"}]}}', now()),
+                    ('executing', null, null)) x(status, detail, done) returning 1)
             select count(*)::int from s
             """, s.Batch);
         var json = await s.Http.GetStringAsync(url, Ct);
         var view = JsonSerializer.Deserialize<PreparationView>(json, JsonSerializerOptions.Web)!;
-        Assert.Equal(["verifying_inputs", "profiling", "generating_rules"], view.Steps.Select(x => x.Status));
+        Assert.Equal(["verifying_inputs", "profiling", "generating_rules", "repairing", "executing"], view.Steps.Select(x => x.Status));
         Assert.Equal((9, 3), (view.Steps[1].Facts!.Value.GetProperty("rows").GetInt32(), view.Steps[1].Facts!.Value.GetProperty("problems").GetInt32()));
-        Assert.Null(view.Steps[2].FinishedAt);
+        Assert.Null(view.Steps[4].FinishedAt);
+        // The plan the run is using, not the first one, with each rule's severity as it was recorded.
+        Assert.Equal((2, "low medium"), (view.PlanVersion, string.Join(' ', view.Rules!.Value.EnumerateArray().Select(r => r.GetProperty("severity").GetString()))));
         Assert.DoesNotContain("secret-path", json);
         Assert.DoesNotContain("claim", json, StringComparison.OrdinalIgnoreCase);
 

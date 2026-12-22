@@ -62,26 +62,31 @@ export interface Preparation {
   finishedAt: string | null;
   steps: { status: string; attempt: number; finishedAt: string | null; facts: Record<string, number> & { model?: string } | null }[];
   report: Report | null;
+  /** The plan the run is using now. A repair replaces the first one. */
+  rules: Rule[] | null;
+  planVersion: number | null;
 }
 export interface Report {
   totals: Ledger;
   datasets: Partial<Record<Dataset, Ledger & { reasons: Record<string, number> }>>;
-  changes: Rule[];
+  changes: (Rule & { changed: number })[];
   suspicious: { dataset: Dataset; column: string; what: string; count: number }[];
   checks: { passed: number };
   provenance: { inputs: Record<string, string>; outputs: Record<string, string>; planVersion: number; planSha256: string; checksVersion: number; checksSha256: string };
 }
-/** A rule that rewrote values: either some spellings became one, or dates in these formats became YYYY-MM-DD. */
+/** A rule as it was frozen. One that rewrites values has either `becomes`, for spellings, or `formats`, for dates. */
 export interface Rule {
   id: string;
   dataset: Dataset;
-  column: string;
+  column?: string;
   values?: string[];
   becomes?: string;
   formats?: string[];
+  detects: string;
+  does: string;
   reason: string;
+  severity: 'low' | 'medium' | 'high';
   confidence: number;
-  changed: number;
 }
 export interface Ledger {
   received: number;

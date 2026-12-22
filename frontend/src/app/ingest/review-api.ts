@@ -26,11 +26,16 @@ export interface Review {
   canDecide: boolean;
   runs: ReviewRun[];
 }
+export type Kind = 'unchanged' | 'changed' | 'set_aside' | 'duplicate';
+/** One page of a file's rows, in file order, each with what became of it. */
 export interface ReviewRows {
   columns: string[];
-  limit: number;
-  changed: { row: number; before: string[]; after: string[] }[];
-  setAside: { row: number; values: string[]; reason: string; column: string | null; proposed: string | null }[];
+  page: number;
+  pageSize: number;
+  total: number;
+  counts: { unchanged: number; changed: number; setAside: number; duplicate: number; changedValues: number };
+  /** `after` is null for a row that isn't in the clean result. */
+  rows: { row: number; kind: Kind; before: string[]; after: string[] | null; reason: string | null; column: string | null; proposed: string | null }[];
 }
 
 /** Apart from BatchApi, so the batch list doesn't download it. */
@@ -39,7 +44,8 @@ export class ReviewApi {
   private readonly http = inject(HttpClient);
 
   get = (id: string) => firstValueFrom(this.http.get<Review>(`/api/batches/${id}/review`));
-  rows = (id: string, runId: string, dataset: Dataset) => firstValueFrom(this.http.get<ReviewRows>(`/api/batches/${id}/review/${runId}/${dataset}`));
+  rows = (id: string, runId: string, dataset: Dataset, show: Kind | null, page: number) =>
+    firstValueFrom(this.http.get<ReviewRows>(`/api/batches/${id}/review/${runId}/${dataset}`, { params: { ...(show && { show }), ...(page > 1 && { page }) } }));
   decide = (id: string, run: ReviewRun, decision: 'approved' | 'rejected', comment: string) =>
     firstValueFrom(this.http.post<Review>(`/api/batches/${id}/review`, { revision: run.revision, runId: run.id, decision, comment }));
   retryLoad = (id: string, revision: number) => firstValueFrom(this.http.post<Review>(`/api/batches/${id}/load/retry`, { revision }));

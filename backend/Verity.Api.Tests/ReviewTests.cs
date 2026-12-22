@@ -25,7 +25,7 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var (user, batch) = (Guid.NewGuid(), Guid.NewGuid());
         void Put(string name, string csv) => api.Store.Files[$"secret/{batch}/{name}"] = Encoding.UTF8.GetBytes(csv);
-        Put("in.csv", "region,customer_id,age,gender,join_date\nN.,C00001,34,F,2020/01/15\n\"South\",C00002,41,male,2020-02-16\nEast,C00003,250,male,2020-01-01\n West ,C00004,50,other,2020-01-01\n");
+        Put("in.csv", "region,customer_id,age,gender,join_date\nN.,C00001,34,F,2020/01/15\n\"South\",C00002,41,male,2020-02-16\nEast,C00003,250,male,2020-01-01\n West ,C00004,50,other,2020-01-01\nN.,C00001,34,F,2020/01/15\n");
         Put("clean.csv", "customer_id,age,gender,region,join_date,source_row\nC00001,34,female,North,2020-01-15,1\nC00002,41,male,South,2020-02-16,2\nC00004,50,other,West,2020-01-01,4\n");
         Put("aside.csv", "customer_id,age,gender,region,join_date,source_row,source_file,reason,failed_check,rule_id,proposed,run_id,set_aside_at\nC00003,250,male,East,2020-01-01,3,in.csv,out_of_range,customers.age.out_of_range,S03,,x,y\nC00001,34,F,N.,2020/01/15,5,in.csv,exact_duplicate,customers.duplicate_row,S01,same as row 1,x,y\n");
         var run = await ApiFixture.ScalarAsync<Guid>(
@@ -134,8 +134,10 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(["queued", "failed"], (await p.Get()).Runs[0].Loads.Select(l => l.Status));
     }
 
+    private static async Task<RowsView> Rows(Prepared p, string query = "") => (await p.Http.GetFromJsonAsync<RowsView>($"{p.Url}/{p.Run}/customers{query}", Ct))!;
+
     [Fact]
-    public async Task The_reviewer_sees_what_changed_and_what_was_set_aside_but_no_storage_path()
+    public async Task Every_received_row_is_shown_once_with_what_became_of_it_but_no_storage_path()
     {
         var p = await Prepare();
         var response = await p.Http.GetAsync($"{p.Url}/{p.Run}/customers", Ct);
@@ -143,18 +145,60 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         var json = await response.Content.ReadAsStringAsync(Ct);
         var view = JsonSerializer.Deserialize<RowsView>(json, JsonSerializerOptions.Web)!;
         Assert.Equal(["customer_id", "age", "gender", "region", "join_date"], view.Columns);
-        Assert.Equal([1, 4], view.Changed.Select(c => c.Row)); // row 2 is the same, row 3 was set aside
-        Assert.Equal(["C00001", "34", "F", "N.", "2020/01/15"], view.Changed[0].Before);
-        Assert.Equal(["C00001", "34", "female", "North", "2020-01-15"], view.Changed[0].After);
-        Assert.Equal((" West ", "West"), (view.Changed[1].Before[3], view.Changed[1].After[3]));
-        Assert.Equal((5, null, "same as row 1"), (view.SetAside[1].Row, view.SetAside[1].Column, view.SetAside[1].Proposed));
-        var aside = view.SetAside[0];
-        Assert.Equal((3, "250", "out_of_range", "age", null), (aside.Row, aside.Values[1], aside.Reason, aside.Column, aside.Proposed));
+        Assert.Equal([(1, "changed"), (2, "unchanged"), (3, "set_aside"), (4, "changed"), (5, "duplicate")], view.Rows.Select(r => (r.Row, r.Kind)));
+        Assert.Equal(new RowCounts(1, 2, 1, 1, ChangedValues: 4), view.Counts); // three values in row 1, and only spaces in row 4
+        Assert.Equal(["C00001", "34", "F", "N.", "2020/01/15"], view.Rows[0].Before);
+        Assert.Equal(["C00001", "34", "female", "North", "2020-01-15"], view.Rows[0].After!);
+        Assert.Equal((" West ", "West"), (view.Rows[3].Before[3], view.Rows[3].After![3]));
+        Assert.Equal(view.Rows[1].Before, view.Rows[1].After);
+        var aside = view.Rows[2];
+        Assert.Equal(("250", null, "out_of_range", "age", null), (aside.Before[1], aside.After, aside.Reason, aside.Column, aside.Proposed));
+        Assert.Equal((null, null, "same as row 1"), (view.Rows[4].After, view.Rows[4].Column, view.Rows[4].Proposed));
         Assert.DoesNotContain("secret", json + await p.Http.GetStringAsync(p.Url, Ct));
 
         await Refused(HttpStatusCode.NotFound, "not_found", await p.Http.GetAsync($"{p.Url}/{p.Run}/policies", Ct));
         await Refused(HttpStatusCode.NotFound, "not_found", await p.Http.GetAsync($"{p.Url}/{p.Run}/passwords", Ct));
         api.Store.Files.Remove($"secret/{p.Batch}/clean.csv", out _);
         await Refused(HttpStatusCode.Conflict, "result_missing", await p.Http.GetAsync($"{p.Url}/{p.Run}/customers", Ct));
+    }
+
+    [Fact]
+    public async Task Rows_come_in_pages_and_can_be_narrowed_to_one_kind()
+    {
+        var p = await Prepare();
+        void Put(string name, string header, IEnumerable<string> rows) => api.Store.Files[$"secret/{p.Batch}/{name}"] = Encoding.UTF8.GetBytes($"{header}\n{string.Join('\n', rows)}\n");
+        const string columns = "customer_id,age,gender,region,join_date";
+        // Every tenth of 120 rows is set aside, and the row after it only loses a space.
+        Put("in.csv", columns, Enumerable.Range(1, 120).Select(n => $"C{n:00000},{(n % 10 == 0 ? "" : "30")},male,{(n % 10 == 1 ? "East " : "East")},2020-01-01"));
+        Put("clean.csv", columns + ",source_row", Enumerable.Range(1, 120).Where(n => n % 10 != 0).Select(n => $"C{n:00000},30,male,East,2020-01-01,{n}"));
+        Put("aside.csv", columns + ",source_row,reason,failed_check,proposed", Enumerable.Range(1, 12).Select(n => $"C{n * 10:00000},,male,East,2020-01-01,{n * 10},missing,customers.age.missing,"));
+
+        var pages = new[] { await Rows(p), await Rows(p, "?page=2"), await Rows(p, "?page=3"), await Rows(p, "?page=4") };
+        Assert.Equal([50, 50, 20, 0], pages.Select(v => v.Rows.Count));
+        Assert.Equal(Enumerable.Range(1, 120), pages.SelectMany(v => v.Rows).Select(r => r.Row));
+        Assert.All(pages, v => Assert.Equal((120, new RowCounts(96, 12, 12, 0, 12)), (v.Total, v.Counts)));
+
+        var unchanged = new[] { await Rows(p, "?show=unchanged"), await Rows(p, "?show=unchanged&page=2") };
+        Assert.Equal((96, 50, 46), (unchanged[0].Total, unchanged[0].Rows.Count, unchanged[1].Rows.Count));
+        Assert.All(unchanged.SelectMany(v => v.Rows), r => Assert.Equal(r.Before, r.After));
+        Assert.Equal(Enumerable.Range(1, 12).Select(n => n * 10), (await Rows(p, "?show=set_aside")).Rows.Select(r => r.Row));
+
+        foreach (var wrong in new[] { "?page=0", "?page=-1", "?show=everything" })
+            await Refused(HttpStatusCode.BadRequest, "invalid_page", await p.Http.GetAsync($"{p.Url}/{p.Run}/customers{wrong}", Ct));
+        Assert.Empty((await Rows(p, $"?page={int.MaxValue}")).Rows);
+    }
+
+    [Fact]
+    public async Task A_result_that_loses_a_row_is_refused_and_other_users_get_nothing()
+    {
+        var p = await Prepare();
+        foreach (var query in new[] { "", "?show=unchanged&page=1" })
+            await Refused(HttpStatusCode.NotFound, "not_found", await api.ClientFor(Guid.NewGuid()).GetAsync($"{p.Url}/{p.Run}/customers{query}", Ct));
+        var other = await Prepare();
+        await Refused(HttpStatusCode.NotFound, "not_found", await other.Http.GetAsync($"{other.Url}/{p.Run}/customers", Ct)); // their own batch, somebody else's run
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync($"{p.Url}/{p.Run}/customers", Ct)).StatusCode);
+
+        api.Store.Files[$"secret/{p.Batch}/aside.csv"] = Encoding.UTF8.GetBytes("customer_id,age,gender,region,join_date,source_row,reason,failed_check,proposed\n");
+        await Refused(HttpStatusCode.Conflict, "result_inconsistent", await p.Http.GetAsync($"{p.Url}/{p.Run}/customers", Ct));
     }
 }

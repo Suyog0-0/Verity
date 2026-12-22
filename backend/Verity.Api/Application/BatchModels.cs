@@ -39,9 +39,10 @@ public sealed record NotificationView(
 /// <summary>How the batch's current revision is being prepared (Phase 4). Read only: nothing here approves or loads data.</summary>
 /// <param name="Status">queued until a worker picks the batch up, then the run's stage or its result.</param>
 /// <param name="Report">Row counts, changes and reasons. Only once the run is ready for review.</param>
+/// <param name="Rules">Every rule of the plan the run is using now, as it was frozen. A repair replaces the first plan.</param>
 public sealed record PreparationView(
     string Status, int Attempt, int? PlanVersion, string? OutcomeCode, string? OutcomeMessage,
-    DateTime? StartedAt, DateTime? FinishedAt, IReadOnlyList<PreparationStep> Steps, JsonElement? Report);
+    DateTime? StartedAt, DateTime? FinishedAt, IReadOnlyList<PreparationStep> Steps, JsonElement? Report, JsonElement? Rules);
 
 /// <param name="Facts">A few counts about what the stage found. Null while it's still working.</param>
 public sealed record PreparationStep(string Status, int Attempt, DateTime StartedAt, DateTime? FinishedAt, JsonElement? Facts);
@@ -62,11 +63,16 @@ public sealed record LoadView(
 
 public sealed record LoadCount(int Added, int AlreadyThere);
 
-/// <param name="Limit">At most this many rows are in each list.</param>
-public sealed record RowsView(string[] Columns, int Limit, IReadOnlyList<ChangedRow> Changed, SetAsideRow[] SetAside);
+/// <summary>One page of a dataset's received rows, in file order, each with what became of it.</summary>
+/// <param name="Total">How many rows match what was asked for, on all pages.</param>
+/// <param name="Counts">For the whole dataset, whatever was asked for.</param>
+public sealed record RowsView(string[] Columns, int Page, int PageSize, int Total, RowCounts Counts, IReadOnlyList<PreparedRow> Rows);
 
-public sealed record ChangedRow(int Row, string[] Before, string[] After);
+/// <param name="ChangedValues">Every value that differs from the uploaded file, spaces included. One row can have several.</param>
+public sealed record RowCounts(int Unchanged, int Changed, int SetAside, int Duplicate, int ChangedValues);
 
+/// <param name="Kind">unchanged, changed, set_aside or duplicate.</param>
+/// <param name="After">Null for a row that isn't in the clean result.</param>
 /// <param name="Column">The column that failed its check. Null for an exact copy, which is about the whole row.</param>
 /// <param name="Proposed">A value the model suggested but wasn't sure enough about, which was not used. For an exact copy: the row it repeats.</param>
-public sealed record SetAsideRow(int Row, string[] Values, string Reason, string? Column, string? Proposed);
+public sealed record PreparedRow(int Row, string Kind, string[] Before, string[]? After = null, string? Reason = null, string? Column = null, string? Proposed = null);

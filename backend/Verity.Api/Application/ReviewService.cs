@@ -13,7 +13,8 @@ namespace Verity.Api.Application;
 public sealed class ReviewService(TenantDb db, IObjectStore store)
 {
     public const int CommentLimit = 1000;
-    private const int PreviewRows = 50;
+    public const int PageSize = 50;
+    private static readonly string[] Kinds = ["unchanged", "changed", "set_aside", "duplicate"];
 
     public Task<ReviewView> GetAsync(Guid user, Guid batchId, CancellationToken ct) => db.RunAsync(user, async c =>
     {
@@ -48,9 +49,11 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         return await GetAsync(user, batchId, ct);
     }
 
-    /// <summary>The first rows that were rewritten, before and after, and the first that were set aside. Read from private Storage; no path leaves the API.</summary>
-    public async Task<RowsView> RowsAsync(Guid user, Guid batchId, Guid runId, string dataset, CancellationToken ct)
+    /// <summary>One page of what became of every received row. Read from private Storage; no path leaves the API.</summary>
+    /// <param name="show">One kind of row, or null for all of them.</param>
+    public async Task<RowsView> RowsAsync(Guid user, Guid batchId, Guid runId, string dataset, string? show, int page, CancellationToken ct)
     {
+        if (page < 1 || show is not null && !Kinds.Contains(show)) throw ApiException.Invalid("invalid_page", "Choose a page from 1 and a known kind of row.");
         var columns = Datasets.All.FirstOrDefault(d => d.Name == dataset)?.Columns ?? throw ApiException.NotFound();
         var json = await db.RunAsync(user, async c => (await c.QueryAsync("select app.review_files(id)::text from app.runs where id = $1 and batch_id = $2",
             r => r.IsDBNull(0) ? null : r.GetString(0), ct, runId, batchId)).FirstOrDefault(), ct) ?? throw ApiException.NotFound();
@@ -64,23 +67,42 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         await using var clean = await Open(Path("outputs", "name", $"{dataset}.clean.csv"));
         await using var aside = await Open(Path("outputs", "name", $"{dataset}.set_aside.csv"));
 
-        // Both files are in source order, so one pass over each is enough, and it stops at the last row shown.
-        var changed = new List<ChangedRow>();
-        using (var before = Rows(original, columns).GetEnumerator())
+        // All three files are in source order, so one pass over them is enough and only one page is kept in memory.
+        // shortcut: every page reads the whole dataset again, so keep an index per run if files grow far beyond the upload limit.
+        using var kept = Rows(clean, [.. columns, "source_row"]).GetEnumerator();
+        using var removed = Rows(aside, [.. columns, "source_row", "reason", "failed_check", "proposed"]).GetEnumerator();
+        var (moreKept, moreRemoved) = (kept.MoveNext(), removed.MoveNext());
+        var (counts, values, number, rows) = (new int[Kinds.Length], 0, 0, new List<PreparedRow>());
+        foreach (var before in Rows(original, columns))
         {
-            var at = 0;
-            foreach (var row in Rows(clean, [.. columns, "source_row"]))
+            ct.ThrowIfCancellationRequested();
+            number++;
+            PreparedRow row;
+            if (moreKept && int.Parse(kept.Current[^1]) == number)
             {
-                ct.ThrowIfCancellationRequested();
-                var number = int.Parse(row[^1]);
-                while (at < number && before.MoveNext()) at++;
-                if (at == number && !before.Current.SequenceEqual(row[..^1])) changed.Add(new(number, before.Current, row[..^1]));
-                if (changed.Count == PreviewRows) break;
+                var after = kept.Current[..^1];
+                var different = before.Zip(after).Count(v => v.First != v.Second);
+                values += different;
+                row = new(number, different > 0 ? "changed" : "unchanged", before, after);
+                moreKept = kept.MoveNext();
             }
+            else if (moreRemoved && int.Parse(removed.Current[^4]) == number)
+            {
+                var r = removed.Current;
+                row = new(number, r[^3] == "exact_duplicate" ? "duplicate" : "set_aside", before, null, r[^3], r[^2].Split('.').FirstOrDefault(columns.Contains), r[^1] is "" ? null : r[^1]);
+                moreRemoved = removed.MoveNext();
+            }
+            else throw Unaccounted();
+            var kind = Array.IndexOf(Kinds, row.Kind);
+            counts[kind]++;
+            var position = show is null ? number : show == row.Kind ? counts[kind] : 0;
+            if (position > (page - 1L) * PageSize && position <= (long)page * PageSize) rows.Add(row);
         }
-        var setAside = Rows(aside, [.. columns, "source_row", "reason", "failed_check", "proposed"]).Take(PreviewRows)
-            .Select(r => new SetAsideRow(int.Parse(r[^4]), r[..^4], r[^3], r[^2].Split('.').FirstOrDefault(columns.Contains), r[^1] is "" ? null : r[^1])).ToArray();
-        return new RowsView(columns, PreviewRows, changed, setAside);
+        if (moreKept || moreRemoved) throw Unaccounted();
+        return new RowsView(columns, page, PageSize, show is null ? number : counts[Array.IndexOf(Kinds, show)], new(counts[0], counts[1], counts[2], counts[3], values), rows);
+
+        // Better no answer than a row with the wrong label.
+        static ApiException Unaccounted() => ApiException.Conflict("result_inconsistent", "The stored result doesn't account for every uploaded row, so its rows can't be shown.");
     }
 
     /// <summary>Data rows with their values in the order asked for, whatever order the file has.</summary>

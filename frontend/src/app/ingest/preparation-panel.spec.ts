@@ -3,11 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Preparation } from './batch-api';
 import { PreparationPanel } from './preparation-panel';
-import { REPORT } from './review-panel.fixture';
+import { REPORT, RULES } from './review-panel.fixture';
 
 const URL = '/api/batches/b1/preparation';
 const step = (status: string, facts: Record<string, unknown> | null = null, attempt = 1) => ({ status, attempt, finishedAt: null, facts }) as Preparation['steps'][number];
-const run = (change: Partial<Preparation>): Preparation => ({ status: 'queued', attempt: 1, outcomeMessage: null, finishedAt: null, steps: [], report: null, ...change });
+const run = (change: Partial<Preparation>): Preparation => ({ status: 'queued', attempt: 1, outcomeMessage: null, finishedAt: null, steps: [], report: null, rules: null, planVersion: null, ...change });
 const DONE = [step('verifying_inputs'), step('profiling', { rows: 17952, problems: 745 }), step('generating_rules', { rules: 25, refused: 1, model: 'test-model' }), step('plan_frozen'),
   step('executing'), step('validating_outputs', { checks: 60, failed: 1 }), step('repairing'), step('plan_frozen'), step('executing'), step('validating_outputs', { checks: 60, failed: 0 }), step('storing')];
 
@@ -62,9 +62,10 @@ describe('PreparationPanel', () => {
   });
 
   it('hands a checked result over to the review', async () => {
-    await answer(run({ status: 'ready_for_review', steps: DONE, report: REPORT }));
+    await answer(run({ status: 'ready_for_review', steps: DONE, report: REPORT, rules: RULES, planVersion: 2 }));
     expect(stages().every((s) => s.includes('Done'))).toBe(true);
-    expect(stages()[2]).toContain('25 rules frozen, with ideas from test-model. 1 idea not used');
+    // The first plan had 25. Only the one that was used counts.
+    expect(stages()[2]).toContain('3 rules frozen in plan version 2, with ideas from test-model. 1 idea not used');
     expect(stages()[4]).toContain('All 60 checks passed');
     expect(text()).toContain('Repaired once');
     http.expectOne('/api/batches/b1/review').flush({ canDecide: true, runs: [] });
