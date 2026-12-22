@@ -338,6 +338,14 @@ def test_version_3_leaves_the_model_nothing_to_ask_or_change(registered_v3):
     assert rules == [] and len(refused) == 3
 
 
+def test_version_3_as_shipped_applies_to_its_own_batch_only():
+    scope = plans.APPROVED_V3["scope"]
+    files = [{"dataset": d, "uploadId": u["upload"], "sha256": u["sha256"]} for d, u in scope["uploads"].items()]
+    assert plans.approved("e8c5830d-6481-4590-9175-0fd63112b9a1", 1, files, with_end_date())[1]["version"] == 3
+    for other in (SCOPE["batch"], plans.APPROVED_V2["scope"]["batch"], "fc49a9e6-bca0-4c25-9937-2fc7e6aca534"):
+        assert plans.approved(other, 1, files, with_end_date()) == ([], None)
+
+
 def whole_run(go, monkeypatch, **extra):
     file = {"upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()}
     monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "b", "revision": 1, "uploads": {"customers": file}})
