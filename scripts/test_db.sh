@@ -27,7 +27,7 @@ grant usage on schema storage to postgres;
 grant all on storage.buckets to postgres;
 SQL
 for f in supabase/migrations/*.sql; do psql_as postgres < "$f"; done  # as "postgres", like the hosted project
-echo "alter role verity_api password 'test-only'; alter role verity_worker password 'test-only';" | psql_as postgres
+echo "alter role verity_api password 'test-only'; alter role verity_worker password 'test-only'; alter role verity_reader password 'test-only';" | psql_as postgres
 
 VERITY_TEST_DB="127.0.0.1:$(docker port "$NAME" 5432/tcp | head -1 | cut -d: -f2)"
 export VERITY_TEST_DB

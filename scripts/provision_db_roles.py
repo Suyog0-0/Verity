@@ -1,4 +1,4 @@
-"""One-time setup: give verity_api and verity_worker a password and save their connection strings in .env.
+"""One-time setup: give verity_api, verity_worker and verity_reader a password and save their connection strings in .env.
 
     uv run --project worker python scripts/provision_db_roles.py
 
@@ -24,7 +24,7 @@ def main() -> None:
     env = dotenv_values(ENV)
     with psycopg.connect(env["DATABASE_URL"], sslmode="verify-full", sslrootcert=CA, connect_timeout=15) as conn:
         info = conn.info
-        for role, name in (("verity_api", "VERITY_API_DB"), ("verity_worker", "VERITY_WORKER_DB")):
+        for role, name in (("verity_api", "VERITY_API_DB"), ("verity_worker", "VERITY_WORKER_DB"), ("verity_reader", "VERITY_READER_DB")):
             if env.get(name):
                 print(f"{name}: already set, left alone")
                 continue
@@ -35,7 +35,7 @@ def main() -> None:
             # The session pooler wants "<role>.<project ref>" as the user name.
             user = role + ("." + info.user.split(".", 1)[1] if "." in info.user else "")
             value = (f"Host={info.host};Port={info.port};Database={info.dbname};Username={user};Password={password};SSL Mode=VerifyFull;Root Certificate={CA};Maximum Pool Size=5"
-                     if role == "verity_api" else f"postgresql://{user}:{password}@{info.host}:{info.port}/{info.dbname}?sslmode=verify-full&sslrootcert={quote(str(CA))}")
+                     if role != "verity_worker" else f"postgresql://{user}:{password}@{info.host}:{info.port}/{info.dbname}?sslmode=verify-full&sslrootcert={quote(str(CA))}")
             with open(os.open(ENV, os.O_WRONLY | os.O_APPEND), "a") as f:
                 f.write(f"\n{name}='{value}'\n")
             print(f"{name}: created and saved to .env")

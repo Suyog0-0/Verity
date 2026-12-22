@@ -92,7 +92,7 @@ def check_postgres() -> None:
                order by 1 limit 50"""
         ).fetchall()
     record("supabase.postgres_ssl", "PASS" if ssl_on and read_only == "on" else "FAIL", f"client link ssl={ssl_on} (verify-full); transaction read-only={read_only}")
-    for name in ("VERITY_API_DB", "VERITY_WORKER_DB"):
+    for name in ("VERITY_API_DB", "VERITY_WORKER_DB", "VERITY_READER_DB"):
         if value := env(name):
             strict = "sslmode=verify-full" in value or "SSL Mode=VerifyFull" in value
             record(f"supabase.{name.lower()}_ssl", "PASS" if strict else "FAIL", "checks the server's certificate" if strict else "must use verify-full; see provision_db_roles.py")

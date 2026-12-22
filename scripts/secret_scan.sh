@@ -31,14 +31,14 @@ echo "== .env is ignored"
 git check-ignore -q .env && echo "ok: .env is git-ignored"
 
 echo "== .env.example holds placeholders only"
-if grep -E '^(DATABASE_URL|VERITY_API_DB|VERITY_WORKER_DB|SUPABASE_S3_ACCESS_KEY_ID|SUPABASE_S3_SECRET_ACCESS_KEY|GEMINI_API_KEY|SMTP_APP_PASSWORD|VERITY_DATA_SEED)=' .env.example \
+if grep -E '^(DATABASE_URL|VERITY_API_DB|VERITY_WORKER_DB|VERITY_READER_DB|SUPABASE_S3_ACCESS_KEY_ID|SUPABASE_S3_SECRET_ACCESS_KEY|GEMINI_API_KEY|SMTP_APP_PASSWORD|VERITY_DATA_SEED)=' .env.example \
    | grep -vE '=(your-|replace-with-|postgresql://postgres\.[a-z]+:YOUR-DB-PASSWORD@)' ; then
   echo "FAIL: a secret-looking value is in .env.example"; exit 1
 fi
 echo "ok: placeholders only"
 
 echo "== built frontend contains no server secrets"
-if [ -d frontend/dist ] && grep -rEl 'postgresql://|sb_secret_|SMTP_APP_PASSWORD|SUPABASE_S3_|VERITY_(API|WORKER)_DB|AIza[0-9A-Za-z_-]{20,}' frontend/dist; then
+if [ -d frontend/dist ] && grep -rEl 'postgresql://|sb_secret_|SMTP_APP_PASSWORD|SUPABASE_S3_|VERITY_(API|WORKER|READER)_DB|AIza[0-9A-Za-z_-]{20,}' frontend/dist; then
   echo "FAIL: secret-looking string in frontend/dist"; exit 1
 fi
 echo "ok: frontend/dist clean"
