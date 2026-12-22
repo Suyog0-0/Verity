@@ -77,7 +77,7 @@ It answers with groups such as `N., NORTH → North`, plus a confidence and a sh
 
 The exact facts that were sent are saved with the run, so you can check this yourself. If no model answers, the run stops as `blocked`. It doesn't carry on with guesses.
 
-### Spellings a person approved in advance
+### Spellings and dates a person approved in advance
 
 The made-up files in `data/` come from our own generator, and the generator has a list of the odd spellings it writes (`REGION_VARIANTS` in `data_gen/generate.py`). For one upload of those files, the project owner approved that list. So the model doesn't have to guess there:
 
@@ -89,18 +89,37 @@ The made-up files in `data/` come from our own generator, and the generator has 
 | `west`, `WEST`, `Western`, `W.` | West |
 | `central`, `CENTRAL`, `Centre`, `Mid` | Central |
 
-**This isn't a general rule.** `Mid` means Central in this file because our generator says so. In someone else's file it could mean anything. The list is used only if the batch, its revision, the upload's id and the file's SHA-256 all match the ones in `worker/rules/approved_mappings.json`. Any other file, even a new upload of the same `customers.csv`, gets nothing from it.
+**This isn't a general rule.** `Mid` means Central in this file because our generator says so. In someone else's file it could mean anything. A list is used only if the batch, its revision, the upload's id and the file's SHA-256 all match the ones written in it. Any other file, even a new upload of the same `customers.csv`, gets nothing from it.
 
-| | Approved spellings | The model's suggestions |
+| | Approved rules | The model's suggestions |
 |---|---|---|
 | Decided by | A person, before the run | The model, during the run |
-| Rule ids | `A01`, `A02`, … | `M01`, `M02`, … |
+| Rule ids | `A01`, `A02`, … for spellings, `D01`, … for dates | `M01`, `M02`, … |
 | Can change between runs | No | Yes |
 | Order | First | After them |
 
-Matching is exact, so `mid` or `N` isn't on the list. (Spaces around a value are removed first, as for every column.) The model is never asked about an approved spelling, and an answer about one is refused. A spelling that isn't on the list is treated as before.
+Matching is exact, so `mid` or `N` isn't on the list. (Spaces around a value are removed first, as for every column.) The model is never asked about an approved spelling or date format, and an answer about one is refused. A spelling that isn't on the list is treated as before.
 
 The list has a version. Its id, version and SHA-256 are written into the frozen plan, so they're covered by the plan's own fingerprint and stay there after a repair. If the list ever changes, its version must go up. The report shows them too, under provenance.
+
+**The date format the model missed.** In the first run on these files, the local model overlooked dates such as `Jan 05, 2021`. That set aside 69 good rows, and 81 more that depended on them. The engine could already read the format; it just wasn't asked to. Reading a date our own generator writes isn't a question for an AI, so it's now a fixed rule.
+
+| Value | Result |
+|---|---|
+| `Jan 05, 2021`, `Feb 29, 2020` | `2021-01-05`, `2020-02-29` |
+| `Feb 30, 2021`, `Jan 32, 2021`, `Foo 05, 2021`, `Jan 05 2021` | Not a real date in this format, so the row is set aside with its original value |
+| `03/04/2020` | Could be March or April, so it's set aside as before |
+
+The generator's three other formats are still recognised by the model.
+
+There are two lists, in `worker/rules/`:
+
+| File | Holds | Applies to |
+|---|---|---|
+| `approved_mappings.json` (version 1) | Regions | Revision 1 of the first batch. It never changes, because that run's plan contains its fingerprint |
+| `approved_mappings_v2.json` (version 2) | The same regions and the date format, for all three files | Nothing yet: its ids are empty |
+
+**To use version 2 for a new batch:** upload the three files and finish the batch. Then write its batch id, revision and three upload ids into the `scope`, check that the three SHA-256 values equal the ones stored with the uploads, and commit that before preparing. All three files must match, or none of the list is used.
 
 ## 7. Why Pydantic?
 

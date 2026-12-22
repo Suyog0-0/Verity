@@ -1,7 +1,7 @@
 """Cleaning rules: what the model may see, what it may propose, and how a plan is checked, frozen and turned into code.
 
-The model only ever suggests that a spelling means an allowed value, or how a date column is written. Spellings a
-person approved for one exact file run first and the model isn't asked about them. Everything else is a fixed system rule. A value that nothing can safely correct is set aside for a person, never guessed.
+The model only ever suggests that a spelling means an allowed value, or how a date column is written. Spellings and
+date formats a person approved for exact files run first, and the model isn't asked about them. Everything else is a fixed system rule. A value that nothing can safely correct is set aside for a person, never guessed.
 """
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 RULES = Path(__file__).parents[2] / "rules"
 CHECKS = json.loads((RULES / "checks.json").read_text())
-APPROVED = json.loads((RULES / "approved_mappings.json").read_text())  # for one exact upload, never a general rule
+# Each list is for the exact uploads in its scope, never a general rule. A scope with empty ids matches nothing.
+APPROVED, APPROVED_V2 = (json.loads((RULES / name).read_text()) for name in ("approved_mappings.json", "approved_mappings_v2.json"))
 MIN_CONFIDENCE = 0.8
 MAX_PLAN_VERSION = 3  # the first plan plus two repairs; the database enforces the same limit
 Dataset = Literal["customers", "policies", "claims"]
@@ -86,20 +87,35 @@ class Refused(BaseModel):
 
 
 # ---------- What a person approved ----------
-def approved(batch: str, revision: int, files: list[dict], profile: dict) -> list[Rule]:
-    """The approved spellings, if this is the exact upload they were approved for. Any difference means none."""
-    scope = APPROVED["scope"]
-    if (batch, revision) != (scope["batch"], scope["revision"]) or not any(
-            (f["dataset"], f["uploadId"], f["sha256"]) == (scope["dataset"], scope["upload"], scope["sha256"]) for f in files):
-        return []
-    d, column = scope["dataset"], APPROVED["column"]
-    found = {v["value"]: v["count"] for v in profile["datasets"][d]["columns"][column]["values"]}
-    return [Rule(id=f"A{i:02d}", origin="approved", dataset=d, column=column, op="map_values", category="inconsistent_category",
-                 detects=f"{column} is one of: {', '.join(values)}", does=f"change it to {becomes}",
-                 reason=f"approved spelling list {APPROVED['id']} v{APPROVED['version']}", confidence=1, severity="low",
-                 expected=sum(found.get(v, 0) for v in values), quarantines=False,
-                 validated_by=f"{d}.{column}.unknown_category", values=values, becomes=becomes)
-            for i, (becomes, values) in enumerate(APPROVED["becomes"].items(), 1)]
+def approved(batch: str, revision: int, files: list[dict], profile: dict) -> tuple[list[Rule], dict | None]:
+    """The approved rules for these exact uploads, and which list they came from. Any difference means none."""
+    given = {(f["dataset"], f["uploadId"], f["sha256"]) for f in files}
+    for source in (APPROVED, APPROVED_V2):
+        scope = source["scope"]
+        if source is APPROVED:  # version 1 covers one column of one file
+            uploads, spellings, dates = {scope["dataset"]: scope}, {scope["dataset"]: {source["column"]: source["becomes"]}}, {}
+        else:
+            uploads, spellings, dates = scope["uploads"], source["spellings"], source["dates"]
+        if (batch, revision) == (scope["batch"], scope["revision"]) and {(d, u["upload"], u["sha256"]) for d, u in uploads.items()} <= given:
+            return listed(source, spellings, dates, profile), {"id": source["id"], "version": source["version"], "sha256": digest(source)}
+    return [], None
+
+
+def listed(source: dict, spellings: dict, dates: dict, profile: dict) -> list[Rule]:
+    rules, name = [], f"approved list {source['id']} v{source['version']}"
+    for d, column, becomes, values in ((d, c, b, v) for d, columns in spellings.items() for c, groups in columns.items() for b, v in groups.items()):
+        found = {v["value"]: v["count"] for v in profile["datasets"][d]["columns"][column]["values"]}
+        rules.append(Rule(id=f"A{len(rules) + 1:02d}", origin="approved", dataset=d, column=column, op="map_values", category="inconsistent_category",
+                          detects=f"{column} is one of: {', '.join(values)}", does=f"change it to {becomes}", reason=f"spelling from {name}", confidence=1,
+                          severity="low", expected=sum(found.get(v, 0) for v in values), quarantines=False,
+                          validated_by=f"{d}.{column}.unknown_category", values=values, becomes=becomes))
+    for n, (d, column, formats) in enumerate(((d, c, f) for d, columns in dates.items() for c, f in columns.items()), 1):
+        readable = profile["datasets"][d]["columns"][column]["readable"]
+        rules.append(Rule(id=f"D{n:02d}", origin="approved", dataset=d, column=column, op="parse_dates", category="mixed_date_format",
+                          detects=f"{column} is written as {' or '.join(formats)}", does="rewrite it as YYYY-MM-DD; leave it if it isn't a real date",
+                          reason=f"date format from {name}", confidence=1, severity="low", expected=covered({f: 0 for f in formats} | readable, formats),
+                          quarantines=False, validated_by=f"{d}.{column}.bad_format", formats=formats))
+    return rules
 
 
 # ---------- What the model may see ----------
@@ -110,21 +126,24 @@ def evidence(profile: dict, settled: list[Rule] = []) -> dict:
     """The only facts that ever leave this machine: allowed values, unknown spellings and date shapes, with counts.
 
     No row, id, age, amount or actual date is included. A spelling is sent only if it occurs at least twice and
-    looks like a short word, so a stray name, number or sentence in the wrong column stays here. Spellings that an
-    approved rule already settles aren't sent, so the model can't propose another meaning for them.
+    looks like a short word, so a stray name, number or sentence in the wrong column stays here. What an approved
+    rule already settles isn't sent, so the model can't propose another meaning for it.
     """
     out: dict = {"unknown_spellings": [], "unusual_dates": []}
     for d, data in profile["datasets"].items():
         for column, p in data["columns"].items():
             allowed = CHECKS["datasets"][d]["columns"][column].get("values", [])
-            known = {*allowed, *(v for r in settled if (r.dataset, r.column) == (d, column) for v in r.values)}
+            fixed = [r for r in settled if (r.dataset, r.column) == (d, column)]
+            known = {*allowed, *(v for r in fixed for v in r.values or [])}
+            read = {re.sub("[YMD]", "9", f.replace("Mon", "Aaa")) for r in fixed for f in r.formats or []}  # as profile_job.py writes shapes
             unknown = {v["value"]: v["count"] for v in p.get("values", [])
                        if v["value"] not in known and v["count"] >= 2 and SAFE_VALUE.fullmatch(v["value"])}
             if unknown:
                 out["unknown_spellings"].append({"dataset": d, "column": column, "allowed": allowed, "found": unknown})
             if p.get("readable"):
-                shapes = [s for s in p["other_shapes"] if re.fullmatch(r"[9Aa ,/-]+", s["shape"])]
-                out["unusual_dates"].append({"dataset": d, "column": column, "shapes": shapes})
+                shapes = [s for s in p["other_shapes"] if re.fullmatch(r"[9Aa ,/-]+", s["shape"]) and s["shape"] not in read]
+                if shapes or not read:
+                    out["unusual_dates"].append({"dataset": d, "column": column, "shapes": shapes})
     return {k: v for k, v in out.items() if v}
 
 
@@ -151,7 +170,7 @@ def similar(value: str, target: str) -> bool:
     return bool(a) and (a.startswith(b) or b.startswith(a))
 
 
-def review(proposal: Proposal, profile: dict, facts: dict) -> tuple[list[Rule], list[Refused]]:
+def review(proposal: Proposal, profile: dict, facts: dict, settled: list[Rule] = []) -> tuple[list[Rule], list[Refused]]:
     """Keep only what is allowed, was really found, is confident and doesn't contradict itself."""
     rules, refused = [], []
     asked = {(s["dataset"], s["column"]): s for s in facts.get("unknown_spellings", [])}
@@ -203,8 +222,11 @@ def review(proposal: Proposal, profile: dict, facts: dict) -> tuple[list[Rule], 
             refuse(d, text, "that column already has a date rule")
         else:
             readable = profile["datasets"][d.dataset]["columns"][d.column]["readable"]
-            formats = sorted(set(d.formats) & set(readable))
-            if missing := sorted(set(d.formats) - set(readable)):
+            fixed = {f for r in settled if (r.dataset, r.column) == (d.dataset, d.column) for f in r.formats or []}
+            if already := sorted(set(d.formats) & fixed):
+                refuse(d, ", ".join(already), "an approved rule already reads that format")
+            formats = sorted(set(d.formats) & set(readable) - fixed)
+            if missing := sorted(set(d.formats) - set(readable) - fixed):
                 refuse(d, ", ".join(missing), "no date in the file has that shape")
             if formats:
                 rules.append(Rule(
@@ -235,7 +257,7 @@ def set_aside(number: int, dataset: str, column: str, check: str, expected: int,
                 quarantines=True, validated_by=f"{dataset}.{column}.{check}", check=check, suggestions=suggestions or None)
 
 
-def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settled: list[Rule] = []) -> dict:
+def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settled: list[Rule] = [], mappings: dict | None = None) -> dict:
     """The approved rules, the model's accepted rules and the fixed system rules, in the order they will run."""
     rules: list[Rule] = []
     n = 0
@@ -271,7 +293,7 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
             system(d, "set_aside_unmatched", key, "broken_relationship", f"{key} matches no clean row in {spec['parent']['dataset']}"
                    + (f", or {spec['not_before_parent'][0]} is before its {spec['not_before_parent'][1]}" if "not_before_parent" in spec else ""),
                    "a row needs a valid parent", sum(v for k, v in data["relationships"].items() if not k.endswith("wrong_order")), f"{key}.orphan")
-    return freeze(1, rules, refused, {"id": APPROVED["id"], "version": APPROVED["version"], "sha256": digest(APPROVED)} if settled else None)
+    return freeze(1, rules, refused, mappings)
 
 
 def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None) -> dict:

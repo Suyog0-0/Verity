@@ -134,7 +134,7 @@ class Preparation:
         return {"profile": profile}
 
     def propose(self, state: State) -> State:
-        settled = plans.approved(self.run.batch_id, self.run.revision, self.run.files, state["profile"])
+        settled, mappings = plans.approved(self.run.batch_id, self.run.revision, self.run.files, state["profile"])
         facts, model, rules, refused = plans.evidence(state["profile"], settled), None, [], []
         if facts:
             question = plans.prompt(facts)
@@ -143,10 +143,10 @@ class Preparation:
             except AllModelsUnavailable as exc:
                 raise Stop("blocked", "models_unavailable", "No AI model could answer. Nothing was changed; try again later.",
                            {"attempts": [vars(a) for a in exc.attempts]}) from None
-            rules, refused = plans.review(answer.data, state["profile"], facts)
+            rules, refused = plans.review(answer.data, state["profile"], facts, settled)
             model = {"provider": answer.provider, "model": answer.model, "fallbackUsed": answer.fallback_used, "inputTokens": answer.input_tokens,
                      "outputTokens": answer.output_tokens, "promptSha256": hashlib.sha256(question.encode()).hexdigest(), "attempts": [vars(a) for a in answer.attempts]}
-        frozen = plans.build(state["profile"], rules, refused, settled)
+        frozen = plans.build(state["profile"], rules, refused, settled, mappings)
         self.records.advance({**frozen, "model": model, "sentToModel": facts}, "plan_frozen")
         return {"plan": frozen["plan"], "plan_hash": frozen["hash"], "refused": frozen["refused"], "model": model}
 

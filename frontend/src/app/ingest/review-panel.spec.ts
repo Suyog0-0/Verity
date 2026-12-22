@@ -50,9 +50,9 @@ describe('ReviewPanel', () => {
   };
   const rowsUrl = `${URL}/r1/customers`;
   /** The first answer about the review makes the panel count each file's rows, once. */
-  const start = async (body: object) => {
+  const start = async (body: object, rows = ROWS) => {
     await answer(body);
-    await answer(ROWS, rowsUrl);
+    await answer(rows, rowsUrl);
   };
   const table = () => [...page().querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()));
 
@@ -223,14 +223,30 @@ describe('ReviewPanel', () => {
 
   it('never credits the model with a spelling a person approved in advance', async () => {
     const [first, ...others] = REPORT.changes;
-    const mine = { ...first, origin: 'approved' as const, reason: 'approved spelling list x v1', severity: 'low' as const, confidence: 1 };
+    const mine = { ...first, origin: 'approved' as const, reason: 'spelling from approved list x v1', severity: 'low' as const, confidence: 1 };
     await start(review());
     fixture.componentRef.setInput('report', { ...REPORT, changes: [mine, ...others] });
     fixture.componentRef.setInput('rules', [mine]);
     await settle();
     await click('customers');
-    expect(table()[0][5]).toContain('region: approved spelling list x v1 (approved in advance, low severity).');
-    expect(text()).toContain('approved in advance for this file only, not suggested by the model.');
+    expect(table()[0][5]).toContain('region: spelling from approved list x v1 (approved in advance, low severity).');
+    expect(text()).toContain('rule M01, approved in advance for this file only, not suggested by the model.');
+  });
+
+  it('tells an approved date rule apart from the model’s date rule on the same column', async () => {
+    const [region, model] = REPORT.changes;
+    const mine = { ...model, id: 'D01', origin: 'approved' as const, formats: ['Mon DD, YYYY'], reason: 'date format from approved list x v2', confidence: 1, changed: 69 };
+    const [first] = ROWS.rows;
+    await start(review(), { ...ROWS, rows: [{ ...first, before: ['C1', 'North', 'Jan 05, 2021'], after: ['C1', 'North', '2021-01-05'] }, first] });
+    fixture.componentRef.setInput('report', { ...REPORT, changes: [region, mine, model] });
+    fixture.componentRef.setInput('rules', [mine]);
+    await settle();
+    await click('customers');
+    expect(table()[0][4]).toBe('Original: Jan 05, 2021 Prepared: 2021-01-05');
+    expect(table()[0][5]).toBe('join_date: the same date, written as YYYY-MM-DD (rule D01, date format from approved list x v2, low severity)');
+    expect(table()[1][5]).toContain('join_date: the same date, written as YYYY-MM-DD');
+    expect(table()[1][5]).not.toContain('D01');
+    expect(text()).toContain('69 values, rule D01, date format from approved list x v2, approved in advance for this file only, not suggested by the model.');
   });
 
   it('offers another try when the review or its rows can’t be read', async () => {

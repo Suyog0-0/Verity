@@ -15,6 +15,9 @@ const REASONS: Record<string, string> = {
 const KINDS: [kind: Kind | null, label: string][] = [[null, 'All'], ['unchanged', 'Unchanged'], ['changed', 'Changed'], ['set_aside', 'Set aside'], ['duplicate', 'Copy removed']];
 
 /** The checked result, the decision on it, and the load that follows an approval. */
+/** What a value written in this date format looks like, so two date rules on one column aren't mixed up. */
+const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}').replace(/DD|MM/g, '\\d{1,2}').replace('Mon', '[A-Za-z]{3}')}$`);
+
 @Component({
   selector: 'app-review',
   imports: [DatePipe, Dialog, Icon, StatusChip],
@@ -175,12 +178,12 @@ export class ReviewPanel implements OnInit {
   protected explain = (r: Rule) => {
     const changed = this.report().changes.find((c) => c.id === r.id)?.changed ?? 0;
     return !r.becomes && !r.formats ? `${r.does}.`
-      : `${r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, ${r.origin === 'approved' ? 'approved in advance for this file only, not suggested by the model' : `suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence`}.`;
+      : `${r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, ${r.origin === 'approved' ? `rule ${r.id}, ${r.formats ? r.reason + ', ' : ''}approved in advance for this file only, not suggested by the model` : `suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence`}.`;
   };
 
   private reason(column: string, before: string, after: string): string {
     if (before.trim() === after) return 'spaces around the value were removed';
-    const rule = this.report().changes.find((r) => r.dataset === this.shown() && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : !!r.formats));
-    return !rule ? 'written in the standard form' : rule.formats ? 'the same date, written as YYYY-MM-DD' : `${rule.reason.replace(/\.$/, '')} (${rule.origin === 'approved' ? 'approved in advance' : 'the model’s suggestion'}, ${rule.severity} severity)`;
+    const rule = this.report().changes.find((r) => r.dataset === this.shown() && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : r.formats?.some((f) => shaped(f).test(before.trim()))));
+    return !rule ? 'written in the standard form' : rule.formats ? `the same date, written as YYYY-MM-DD${rule.origin === 'approved' ? ` (rule ${rule.id}, ${rule.reason}, ${rule.severity} severity)` : ''}` : `${rule.reason.replace(/\.$/, '')} (${rule.origin === 'approved' ? 'approved in advance' : 'the model’s suggestion'}, ${rule.severity} severity)`;
   }
 }

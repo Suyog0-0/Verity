@@ -141,7 +141,8 @@ def test_the_approved_table_is_exactly_the_generators():
 
 
 def test_the_exact_upload_gets_every_approved_spelling():
-    rules = plans.approved(SCOPE["batch"], SCOPE["revision"], [THE_FILE], profile())
+    rules, source = plans.approved(SCOPE["batch"], SCOPE["revision"], [THE_FILE], profile())
+    assert source == {"id": "generated-customers-regions", "version": 1, "sha256": "2ffb42978cd166f1b74552a32965524473a0e4bd5819a2b37a579c8c5e92897e"}  # as the first hosted plan froze it
     assert {r.becomes: r.values for r in rules} == plans.APPROVED["becomes"]
     assert {(r.origin, r.op, r.confidence) for r in rules} == {("approved", "map_values", 1)} and [r.id for r in rules] == ["A01", "A02", "A03", "A04", "A05"]
     assert {r.becomes: r.expected for r in rules if r.expected} == {"North": 6, "Central": 4}
@@ -157,13 +158,13 @@ def test_the_exact_upload_gets_every_approved_spelling():
     ("local", 1, {"uploadId": "customers.csv"}),  # the same bytes under the same name, uploaded some other way
 ])
 def test_any_other_file_gets_no_approved_spellings(batch, revision, change):
-    assert plans.approved(batch, revision, [{**THE_FILE, **change}], profile()) == []
+    assert plans.approved(batch, revision, [{**THE_FILE, **change}], profile()) == ([], None)
 
 
 def test_the_model_can_neither_see_nor_override_an_approved_spelling():
     p = profile()
     p["datasets"]["customers"]["columns"]["region"]["values"].append({"value": "Nrth", "count": 2})
-    settled = plans.approved(SCOPE["batch"], 1, [THE_FILE], p)
+    settled, _ = plans.approved(SCOPE["batch"], 1, [THE_FILE], p)
     facts = plans.evidence(p, settled)
     assert facts["unknown_spellings"][0]["found"] == {"Nrth": 2}  # not in the table, so still an open question
     rules, refused = plans.review(plans.Proposal.model_validate_json(reply(values=["N.", "Mid"], becomes="South")), p, facts)
@@ -173,7 +174,7 @@ def test_the_model_can_neither_see_nor_override_an_approved_spelling():
 
 
 def test_what_the_table_does_not_list_is_still_set_aside():
-    rules = plans.build(profile(), [], [], plans.approved(SCOPE["batch"], 1, [THE_FILE], profile()))["plan"]["rules"]
+    rules = plans.build(profile(), [], [], *plans.approved(SCOPE["batch"], 1, [THE_FILE], profile()))["plan"]["rules"]
     assert [r["expected"] for r in rules if r.get("check") == "unknown_category"] == [5]  # 15 unknown, 10 approved
 
 
@@ -190,6 +191,86 @@ def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, mo
 def test_a_plan_without_approved_spellings_says_nothing_about_them(go):
     _, records, _, _ = go()
     assert "approved_mappings" not in records.results["plan_frozen"]["plan"] and records.end["report"]["provenance"]["approvedMappings"] is None
+
+
+# ---------- Version 2 of the list: regions and one date format, for all three files ----------
+DATES = {"customers": "join_date", "policies": "start_date", "claims": "claim_date"}
+BATCH = str(uuid.uuid4())
+
+
+def three_files() -> list[dict]:
+    return [{"dataset": d, "uploadId": f"upload-{d}", "sha256": u["sha256"]} for d, u in plans.APPROVED_V2["scope"]["uploads"].items()]
+
+
+def three_profiles() -> dict:
+    p = profile()
+    shapes = [{"shape": "Aaa 99, 9999", "count": 5}, {"shape": "9999/99/99", "count": 3}]
+    p["datasets"]["customers"]["columns"]["join_date"] = column("date", {"bad_format": 8}, readable={"Mon DD, YYYY": 5, "YYYY/MM/DD": 3}, other_shapes=shapes)
+    for d in ("policies", "claims"):
+        key = "policy_id" if d == "policies" else "claim_id"
+        p["datasets"][d] = {"rows": 50, "duplicate_rows": 0, "conflicting_ids": 0, "relationships": {}, "columns": {
+            key: column("id"), DATES[d]: column("date", {"bad_format": 5}, readable={"Mon DD, YYYY": 5}, other_shapes=shapes[:1])}}
+    return p
+
+
+@pytest.fixture
+def registered(monkeypatch):
+    """The shipped list, with the ids of an invented batch filled in."""
+    uploads = {f["dataset"]: {"upload": f["uploadId"], "sha256": f["sha256"]} for f in three_files()}
+    monkeypatch.setitem(plans.APPROVED_V2, "scope", {"batch": BATCH, "revision": 1, "uploads": uploads})
+
+
+def test_version_2_has_the_same_regions_and_a_date_format_the_generator_writes():
+    source = (Path(__file__).parents[2] / "data_gen" / "generate.py").read_text()
+    formats = next(ast.literal_eval(n.value) for n in ast.parse(source).body if isinstance(n, ast.Assign) and n.targets[0].id == "OTHER_DATE_FORMATS")
+    assert "%b %d, %Y" in formats and plans.APPROVED_V2["dates"] == {d: {c: ["Mon DD, YYYY"]} for d, c in DATES.items()}
+    assert plans.APPROVED_V2["spellings"] == {"customers": {"region": plans.APPROVED["becomes"]}}
+
+
+def test_version_2_matches_nothing_until_a_batch_is_registered(monkeypatch):
+    scope = plans.APPROVED_V2["scope"]
+    ids = [scope["batch"], scope["revision"], *(u["upload"] for u in scope["uploads"].values())]
+    assert all(ids) or not any(ids)  # the shipped list is never half filled in
+    empty = {"batch": None, "revision": None, "uploads": {d: {**u, "upload": None} for d, u in scope["uploads"].items()}}
+    monkeypatch.setitem(plans.APPROVED_V2, "scope", empty)
+    assert plans.approved(BATCH, 1, three_files(), three_profiles()) == ([], None)
+
+
+def test_the_first_batch_still_gets_version_1_only(registered):
+    rules, source = plans.approved(SCOPE["batch"], 1, [THE_FILE, *three_files()[1:]], three_profiles())
+    assert source["version"] == 1 and {r.op for r in rules} == {"map_values"}
+
+
+def test_the_registered_batch_gets_regions_and_dates(registered):
+    rules, source = plans.approved(BATCH, 1, three_files(), three_profiles())
+    assert [r.id for r in rules] == ["A01", "A02", "A03", "A04", "A05", "D01", "D02", "D03"] and source["version"] == 2
+    assert [(r.dataset, r.column, r.formats, r.expected, r.origin) for r in rules[5:]] == [(d, c, ["Mon DD, YYYY"], 5, "approved") for d, c in DATES.items()]
+
+
+@pytest.mark.parametrize("batch, revision, change", [
+    (str(uuid.uuid4()), 1, {}),  # also any other user's batch: a batch has one owner
+    (BATCH, 2, {}),
+    *((BATCH, 1, {d: {"uploadId": "someone-elses"}}) for d in DATES),
+    *((BATCH, 1, {d: {"sha256": "0" * 64}}) for d in DATES),
+    ("None", 1, {d: {"uploadId": "None"} for d in DATES}),
+])
+def test_any_difference_switches_the_whole_list_off(registered, batch, revision, change):
+    files = [{**f, **change.get(f["dataset"], {})} for f in three_files()]
+    assert plans.approved(batch, revision, files, three_profiles()) == ([], None)
+
+
+def test_the_model_can_neither_see_nor_override_an_approved_date_format(registered):
+    p = three_profiles()
+    settled, source = plans.approved(BATCH, 1, three_files(), p)
+    facts = plans.evidence(p, settled)
+    assert facts["unusual_dates"] == [{"dataset": "customers", "column": "join_date", "shapes": [{"shape": "9999/99/99", "count": 3}]}]
+    answer = {"values": [], "dates": [{"dataset": d, "column": c, "formats": ["Mon DD, YYYY", "YYYY/MM/DD"], "confidence": 1, "reason": "mine"} for d, c in DATES.items()]}
+    rules, refused = plans.review(plans.Proposal.model_validate(answer), p, facts, settled)
+    assert [(r.dataset, r.formats) for r in rules] == [("customers", ["YYYY/MM/DD"])]
+    assert [r.why for r in refused] == ["an approved rule already reads that format"] + ["that column has no unusual dates"] * 2
+    plan = plans.build(p, rules, refused, settled, source)["plan"]
+    assert [r["id"] for r in plan["rules"] if r["op"] == "parse_dates"] == ["D01", "M01", "D02", "D03"]  # approved first
+    assert plan["approved_mappings"] == {"id": "generated-files", "version": 2, "sha256": plans.digest(plans.APPROVED_V2)}
 
 
 # ---------- The generated script ----------

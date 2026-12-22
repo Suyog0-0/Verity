@@ -172,6 +172,51 @@ def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_pa
     assert {r["id"]: (r["origin"], r["changed"]) for r in changes} == {f"A{i:02d}": ("approved", 4) for i in range(1, 6)}
 
 
+def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypatch):
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    good = {f"{m} 05, 2021": f"2021-{i:02d}-05" for i, m in enumerate(months, 1)} | {
+        "Oct 09, 2022": "2022-10-09", "Dec 31, 2020": "2020-12-31", "Feb 29, 2020": "2020-02-29", "2020-01-01": "2020-01-01", "2021/03/04": "2021-03-04"}
+    bad = ["Feb 30, 2021", "Feb 29, 2021", "Foo 05, 2021", "Jan 32, 2021", "Jan 00, 2021", "January 05, 2021", "Jan 05 2021", "Jan 05, 21", "03/04/2020", ""]
+    given = {"customers": [["customer_id", "age", "gender", "region", "join_date"], *([f"C{i:05d}", 30, "male", "Mid", v] for i, v in enumerate([*good, *bad], 1))],
+             "policies": [["policy_id", "customer_id", "type", "premium", "start_date", "end_date"],
+                          *([f"P{i:06d}", c, "home", "300.00", start, "2030-01-01"] for i, (c, start) in enumerate(
+                              [("C00001", "Mar 25, 2021"), ("C00002", "Mar 25, 2021"), ("C00003", "2021-01-01"), ("C00018", "Mar 25, 2021"), ("C00001", "Feb 30, 2021")], 1))],
+             "claims": [["claim_id", "policy_id", "claim_date", "amount", "status"],
+                        *([f"CL{i:06d}", p, day, "10.00", "paid"] for i, (p, day) in enumerate(
+                            [("P000001", "Oct 09, 2022"), ("P000002", "Mar 25, 2021"), ("P000003", "2022-01-01"), ("P000001", "Mar 24, 2021"), ("P000004", "Oct 09, 2022")], 1))]}
+    (tmp_path / "in").mkdir()
+    uploads = {}
+    for name, rows in given.items():
+        with (tmp_path / "in" / f"{name}.csv").open("w", newline="") as f:
+            csv.writer(f).writerows(rows)
+        uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
+    monkeypatch.setitem(plans.APPROVED_V2, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
+    prompts = []
+
+    class Rogue:
+        async def generate(self, model, prompt, schema):
+            prompts.append(prompt)
+            dates = [{"dataset": d, "column": c, "formats": ["Mon DD, YYYY", "YYYY/MM/DD", "MM/DD/YYYY"], "confidence": 1, "reason": "mine"}
+                     for d, c in (("customers", "join_date"), ("policies", "start_date"), ("claims", "claim_date"))]
+            return RawReply(json.dumps({"values": [], "dates": dates}), model)
+
+    assert cli.local(tmp_path / "in", tmp_path / "out", ModelService([("m", "m")], {"m": Rogue()}), Sandbox(IMAGE)) == "ready_for_review"
+    assert "Aaa 99, 9999" not in prompts[0].split("FACTS")[-1]
+    clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
+    assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == dict(enumerate(good.values(), 1))
+    assert {r["region"] for r in clean["customers"]} == {"Central"}
+    assert [(int(r["source_row"]), r["join_date"], r["reason"]) for r in aside["customers"]] == [
+        (i, v, "bad_format" if v else "missing") for i, v in enumerate(bad, len(good) + 1)]
+    assert [(r["policy_id"], r["start_date"]) for r in clean["policies"]] == [("P000001", "2021-03-25"), ("P000002", "2021-03-25"), ("P000003", "2021-01-01")]
+    assert [(r["policy_id"], r["start_date"], r["reason"]) for r in aside["policies"]] == [("P000004", "Mar 25, 2021", "parent_set_aside"), ("P000005", "Feb 30, 2021", "bad_format")]
+    assert [(r["claim_id"], r["claim_date"]) for r in clean["claims"]] == [("CL000001", "2022-10-09"), ("CL000002", "2021-03-25"), ("CL000003", "2022-01-01")]
+    assert [(r["claim_id"], r["reason"]) for r in aside["claims"]] == [("CL000004", "before_parent"), ("CL000005", "parent_set_aside")]
+    report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
+    changed = {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"]}
+    assert changed == {"A05": ("approved", 17), "D01": ("approved", 15), "M01": ("model", 1), "D02": ("approved", 2), "D03": ("approved", 2)}
+    assert report["provenance"]["approvedMappings"]["version"] == 2
+
+
 # ---------- The validator doesn't trust the cleaning code ----------
 def judge(tmp_path: Path, kept: dict[str, str], removed: dict[str, str]) -> dict:
     write_inputs(tmp_path / "in")
