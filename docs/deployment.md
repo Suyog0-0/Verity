@@ -1,0 +1,58 @@
+# Deployment
+
+| Part | Where | Address |
+|---|---|---|
+| Website (Angular, static files) | Vercel Hobby, project `verity-suyog` | https://verity-suyog.vercel.app |
+| API (.NET 10, in a container) | Render Free, Frankfurt, service `verity-api-suyog` | https://verity-api-suyog.onrender.com |
+| Database, sign-in, file storage | The existing Supabase project | Not copied or replaced |
+| Python workers | **Not hosted** | Run by hand on your own computer |
+
+```
+Browser ──> Vercel                     the website's files
+   ├──────> Render ──> Supabase        everything under /api, with the user's token
+   └──────> Supabase                   sign-in, and uploads through short-lived signed links
+```
+
+## Website
+
+- **Build:** `npm run build` in `frontend/`, which writes `dist/frontend/browser`.
+- **API address:** `API_ORIGIN` in the production section of `frontend/angular.json`. It's part of the build, not a Vercel variable. In development it's empty, and the dev server passes `/api` on.
+- **Vercel variables:** none. The API gives the browser Supabase's address and its public key.
+- **Settings:** `frontend/vercel.json` sends every page address to `index.html`, so refreshing any page works, and stops other sites from showing Verity in a frame.
+
+Deploy a new version from `frontend/`:
+
+```bash
+vercel build --prod && vercel deploy --prebuilt --prod
+```
+
+Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connects it by itself; undo that with `vercel git disconnect`.
+
+## API
+
+- **Build and start:** `backend/Dockerfile`, which runs `dotnet publish` and then `dotnet Verity.Api.dll` on port 10000.
+- **Settings:** `render.yaml`. Automatic deploys are off: press **Manual Deploy** on the service in Render.
+- **Health check:** `/health`. It only says that the API is running. It doesn't check the database. To check that too, sign in and open a batch: the batch list needs the database, and a file's rows need the private storage.
+
+| Variable | Set in |
+|---|---|
+| `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | `render.yaml` |
+| `SUPABASE_PUBLISHABLE_KEY`, `VERITY_API_DB`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`, `NOTIFY_EMAIL_TO` | The Render dashboard |
+
+- In `VERITY_API_DB`, the certificate path must be `/app/prod-ca-2021.crt`. If `/health` works but every batch request gives a 500, and the log says "Format of the initialization string", the value was pasted wrongly: clear the box and paste it again.
+- The storage key pair is Render's own, so it can be withdrawn without affecting development. The database login is the same limited `verity_api` login that development uses.
+- Only the exact address in `FRONTEND_ORIGIN` may call the API from another site. If the website moves, change it there. If the API moves, change `API_ORIGIN` and deploy the website again.
+
+## Workers
+
+Preparing files, loading approved results and sending emails need the Python workers, and none of them is hosted or scheduled. On the live site you can upload, finish a batch and approve a result, but the work then waits until someone runs the matching worker.
+
+The plan is to run them on GitHub Actions later. That needs its own approval, its own secrets, and a decision about the local model, which GitHub's machines won't have.
+
+## Known limits
+
+- Render's free plan sleeps after 15 minutes without visitors. The next request waits about a minute.
+- All free services in one Render workspace share 750 running hours a month.
+- The free machine is small: opening a file's rows took about 5 seconds.
+- At its first database connection the log says `libgssapi_krb5.so.2` is missing. That's harmless: it's for Kerberos sign-in, which Verity doesn't use.
+- There is one Supabase project, so development and the live site work on the same data.
