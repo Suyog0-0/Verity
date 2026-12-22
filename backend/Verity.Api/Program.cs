@@ -15,6 +15,9 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddRequestTimeouts(o => o.DefaultPolicy = new() { Timeout = TimeSpan.FromSeconds(30) });
+// Only the hosted site may call the API from another address. Not set (as in development): no other site may. The token is a header, so no cookies.
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration["FRONTEND_ORIGIN"] is { Length: > 0 } site ? [site] : [])
+    .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(1))));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(builder.Configuration.Required("VERITY_API_DB")));
 builder.Services.AddSingleton<TenantDb>();
@@ -60,6 +63,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Verity API v1"));
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRequestTimeouts();

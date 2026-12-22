@@ -6,6 +6,9 @@ import { firstValueFrom, from, switchMap, tap } from 'rxjs';
 
 const SESSION = 'verity-auth';
 
+/** Where the API is, set per build in angular.json. Empty in development, where the dev server passes /api on. */
+declare const API_ORIGIN: string;
+
 /** Supabase sign-in. The API tells the browser the project URL and its public key, so no build contains them. */
 @Injectable({ providedIn: 'root' })
 export class Auth {
@@ -63,6 +66,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     tap({ error: (e) => e.status === 401 && void auth.signOut().finally(() => router.navigateByUrl('/sign-in?ended')) }),
   );
 };
+
+/** Last in the chain, so everything before it can recognise Verity API calls by their /api/ path. */
+export const apiOrigin: HttpInterceptorFn = (request, next) =>
+  next(request.url.startsWith('/api/') ? request.clone({ url: API_ORIGIN + request.url }) : request);
 
 export const signedIn: CanActivateFn = async () => {
   const router = inject(Router);

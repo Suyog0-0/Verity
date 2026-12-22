@@ -506,6 +506,26 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(s.User, await ApiFixture.ScalarAsync<Guid>("select owner_id from app.batches where id = $1", s.Batch));
     }
 
+    [Theory]
+    [InlineData("https://site.test", true)]
+    [InlineData("https://evil.test", false)]
+    [InlineData("https://site.test.evil.test", false)]
+    public async Task Only_the_hosted_site_may_call_from_another_address(string origin, bool allowed)
+    {
+        using var ask = new HttpRequestMessage(HttpMethod.Options, "/api/batches");
+        ask.Headers.Add("Origin", origin);
+        ask.Headers.Add("Access-Control-Request-Method", "GET");
+        ask.Headers.Add("Access-Control-Request-Headers", "authorization");
+        using var refused = new HttpRequestMessage(HttpMethod.Get, "/api/batches");  // no token: the site must still be able to read the 401
+        refused.Headers.Add("Origin", origin);
+        var client = api.CreateClient();
+        foreach (var reply in new[] { await client.SendAsync(ask, Ct), await client.SendAsync(refused, Ct) })
+        {
+            Assert.Equal(allowed ? [origin] : [], reply.Headers.TryGetValues("Access-Control-Allow-Origin", out var to) ? to : []);
+            Assert.False(reply.Headers.Contains("Access-Control-Allow-Credentials"));
+        }
+    }
+
     [Fact]
     public async Task Requests_without_a_valid_token_are_refused()
     {

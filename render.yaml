@@ -1,0 +1,31 @@
+# The API only. The Python workers aren't hosted: nothing here can prepare, load or send anything.
+services:
+  - type: web
+    name: verity-api-suyog
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: FRONTEND_ORIGIN
+        value: https://verity-suyog.vercel.app
+      - key: SUPABASE_URL
+        value: https://jhcjobfdlledimlbcoie.supabase.co
+      - key: SUPABASE_S3_ENDPOINT
+        value: https://jhcjobfdlledimlbcoie.storage.supabase.co/storage/v1/s3
+      - key: SUPABASE_S3_REGION
+        value: eu-west-1
+      # Typed into Render once, never stored here.
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: VERITY_API_DB
+        sync: false
+      - key: SUPABASE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: NOTIFY_EMAIL_TO
+        sync: false

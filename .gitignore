@@ -28,6 +28,7 @@ derby.log
 # --- Node / Angular ---
 node_modules/
 frontend/dist/
+.vercel/
 frontend/.angular/
 frontend/coverage/
 

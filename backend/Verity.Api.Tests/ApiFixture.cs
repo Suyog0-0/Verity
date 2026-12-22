@@ -40,6 +40,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
         .UseSetting("SUPABASE_URL", "https://test.supabase.co")
         .UseSetting("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
         .UseSetting("NOTIFY_EMAIL_TO", "owner@example.com")
+        .UseSetting("FRONTEND_ORIGIN", "https://site.test")
         .ConfigureLogging(logging => logging.AddProvider(Logs))
         .ConfigureTestServices(services =>
         {

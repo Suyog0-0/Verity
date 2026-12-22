@@ -26,10 +26,16 @@
             ],
             "styles": [
               "src/styles.css"
-            ]
+            ],
+            "define": {
+              "API_ORIGIN": "''"
+            }
           },
           "configurations": {
             "production": {
+              "define": {
+                "API_ORIGIN": "'https://verity-api-suyog.onrender.com'"
+              },
               "budgets": [
                 {
                   "type": "initial",

@@ -5,13 +5,13 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Component } from '@angular/core';
 import { vi } from 'vitest';
-import { Auth, authInterceptor, signedIn, signedOut } from './auth';
+import { apiOrigin, Auth, authInterceptor, signedIn, signedOut } from './auth';
 
 describe('authInterceptor', () => {
   it('sends the token to the Verity API and never to storage', async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, apiOrigin])),
         provideHttpClientTesting(),
         { provide: Auth, useValue: { token: () => Promise.resolve('user-token') } },
       ],
