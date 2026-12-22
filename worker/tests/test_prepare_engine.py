@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import uuid
 from pathlib import Path
 
 import pytest
@@ -309,6 +310,18 @@ def test_an_unexpected_error_is_retried_and_its_text_is_not_kept(go, caplog):
             raise RuntimeError("row C00001 was here")
     status, records, *_ = go(Broken())
     assert status == "queued" and "C00001" not in json.dumps(records.end) + caplog.text
+
+
+# ---------- Commands ----------
+@pytest.mark.parametrize("args", [["--batch"], ["--batch", "7e57"], ["--batch", ""], ["--batch", str(uuid.uuid4()), "--once"], ["--once", "--batch", str(uuid.uuid4())],
+                                  ["--batch", str(uuid.uuid4()), "--local"], ["--local", "--batch", str(uuid.uuid4())], ["--batch", str(uuid.uuid4()), str(uuid.uuid4())]])
+def test_a_wrong_batch_command_stops_before_anything_starts(monkeypatch, args):
+    for name in ("settings", "connect", "local", "Sandbox"):
+        monkeypatch.setattr(cli, name, lambda *_, name=name: pytest.fail(f"reached {name}"))
+    monkeypatch.setattr(cli.sys, "argv", ["prepare", *args])
+    with pytest.raises(SystemExit) as stop:
+        cli.main()
+    assert stop.value.code not in (0, None)
 
 
 # ---------- Settings ----------

@@ -2,6 +2,7 @@
 
     python -m verity_worker.prepare                     stay running; Postgres wakes it when a batch is finished
     python -m verity_worker.prepare --once              prepare what's waiting now, then stop
+    python -m verity_worker.prepare --batch BATCH_ID    prepare that one batch or nothing at all, then stop
     python -m verity_worker.prepare --local IN OUT      prepare a folder of CSVs without any database or Storage
 
 Nothing here polls: between runs it sleeps until Postgres wakes it, or until a retry is due.
@@ -92,18 +93,30 @@ class S3Files:
         return key
 
 
+def prepare_claimed(conn: psycopg.Connection, row: dict, files_for, models: ModelService, sandbox: Sandbox) -> str:
+    run = Run(str(row["run_id"]), str(row["owner_id"]), str(row["batch_id"]), row["revision"], row["attempt"], row["sealed_on"].isoformat(),
+              row["expected_datasets"], row["files"] or [], row["plan"], row["plan_hash"])
+    # The owner first, so every user's results sit under their own prefix. The attempt keeps a stopped worker's files apart.
+    prefix = f"preparation/{run.owner_id}/{run.batch_id}/r{run.revision}/{run.run_id}/{run.attempt}"
+    log.info("run %s: batch %s revision %s, attempt %s", run.run_id, run.batch_id, run.revision, run.attempt)
+    status = prepare(run, DbRecords(conn, row["run_id"], row["claim_token"]), files_for(prefix), models, sandbox)
+    log.info("run %s: %s", run.run_id, status)
+    return status
+
+
 def drain(conn: psycopg.Connection, files_for, models: ModelService, sandbox: Sandbox) -> int:
     """Prepare every batch that is due, one at a time."""
     done = 0
     while row := conn.execute("select * from worker_api.claim_run()").fetchone():
-        run = Run(str(row["run_id"]), str(row["owner_id"]), str(row["batch_id"]), row["revision"], row["attempt"], row["sealed_on"].isoformat(),
-                  row["expected_datasets"], row["files"] or [], row["plan"], row["plan_hash"])
-        # The owner first, so every user's results sit under their own prefix. The attempt keeps a stopped worker's files apart.
-        prefix = f"preparation/{run.owner_id}/{run.batch_id}/r{run.revision}/{run.run_id}/{run.attempt}"
-        log.info("run %s: batch %s revision %s, attempt %s", run.run_id, run.batch_id, run.revision, run.attempt)
-        log.info("run %s: %s", run.run_id, prepare(run, DbRecords(conn, row["run_id"], row["claim_token"]), files_for(prefix), models, sandbox))
+        prepare_claimed(conn, row, files_for, models, sandbox)
         done += 1
     return done
+
+
+def prepare_batch(conn: psycopg.Connection, batch: uuid.UUID, files_for, models: ModelService, sandbox: Sandbox) -> str | None:
+    """One attempt at this batch only. None = the database had nothing to hand over for it, and no other batch is tried."""
+    row = conn.execute("select * from worker_api.claim_batch_run(%s)", (batch,)).fetchone()
+    return prepare_claimed(conn, row, files_for, models, sandbox) if row else None
 
 
 def serve(env: dict, models: ModelService, sandbox: Sandbox) -> None:
@@ -163,21 +176,35 @@ def local(source: Path, out: Path, models: ModelService, sandbox: Sandbox) -> st
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     args = sys.argv[1:]
-    if args[:1] == ["--local"] and len(args) == 3:
+    batch = None
+    if "--batch" in args:
+        if args[0] != "--batch" or len(args) != 2:
+            sys.exit(__doc__)
+        try:
+            batch = uuid.UUID(args[1])
+        except ValueError:
+            sys.exit("--batch needs a full batch ID, such as 123e4567-e89b-12d3-a456-426614174000. Nothing was claimed.")
+    elif args[:1] == ["--local"] and len(args) == 3:
         status = local(Path(args[1]), Path(args[2]), ModelService.from_env(settings(MODEL_SETTINGS)), Sandbox())
         return 0 if status == "ready_for_review" else 1
-    if args not in ([], ["--once"]):
+    elif args not in ([], ["--once"]):
         sys.exit(__doc__)
     env = settings(SERVER_SETTINGS + MODEL_SETTINGS)
     models, sandbox = ModelService.from_env(env), Sandbox()
     try:
+        if batch:
+            with connect(env["VERITY_WORKER_DB"]) as conn:
+                status = prepare_batch(conn, batch, lambda prefix: S3Files(env, prefix), models, sandbox)
+            print(f"Batch {batch}: {status}" if status else f"Batch {batch} has nothing to prepare now: it doesn't exist, isn't finished, "
+                  "is already being prepared, is waiting to retry, or already has a result. No other batch was touched.")
+            return 0 if status == "ready_for_review" else 1
         if args:
             with connect(env["VERITY_WORKER_DB"]) as conn:
                 print(f"{drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox)} run(s) finished")
         else:
             serve(env, models, sandbox)
     except KeyboardInterrupt:
-        pass
+        return 1 if batch else 0
     return 0
 
 

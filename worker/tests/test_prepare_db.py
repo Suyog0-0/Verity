@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import uuid
 
 import psycopg
@@ -101,7 +102,7 @@ def test_batches_that_are_not_ready_are_never_claimed(admin, worker):
 
 def test_the_retained_phase_3_batch_is_never_claimed_even_if_finished(admin, worker):
     seal(admin, batch=RETAINED)
-    assert claim(worker) is None
+    assert claim(worker) is None and claim_batch(worker, RETAINED) is None
     assert admin.execute("select count(*) from app.runs where batch_id = %s", (RETAINED,)).fetchone()[0] == 0
 
 
@@ -118,6 +119,102 @@ def test_two_workers_never_get_the_same_run(admin, worker):
     with notify.connect(url("verity_worker")) as second:
         a, b = claim(worker), claim(second)
         assert a["run_id"] != b["run_id"] and claim(worker) is None and claim(second) is None
+
+
+# ---------- Asking for one batch ----------
+def claim_batch(conn, batch):
+    return conn.execute("select * from worker_api.claim_batch_run(%s)", (batch,)).fetchone()
+
+
+def everything_about(admin, batch):
+    """Every stored row of a batch, as text, so "untouched" means no column changed."""
+    return [admin.execute(f"select t::text from app.{t} t where t::text like %s order by 1", (f"%{batch}%",)).fetchall()
+            for t in ("batches", "uploads", "events", "email_outbox", "runs")]
+
+
+def expire(admin, run, attempt=None):
+    admin.execute("update app.runs set lease_until = now() - interval '1 second', attempt = coalesce(%s, attempt) where id = %s", (attempt, run["run_id"]))
+
+
+def test_asking_for_one_batch_leaves_every_other_batch_untouched(admin, worker):
+    _, stopped = seal(admin)
+    abandoned = claim(worker)
+    _, due = seal(admin)
+    expire(admin, claim_batch(worker, due))  # an unscoped claim would take this one next
+    _, new = seal(admin)                     # and queue a run for this one
+    expire(admin, abandoned, attempt=3)      # and close this one, with an email
+    _, wanted = seal(admin)
+    before = [everything_about(admin, b) for b in (stopped, due, new)]
+    run = claim_batch(worker, wanted)
+    assert run["batch_id"] == wanted and run["files"][0]["accepted"] and run["attempt"] == 1
+    assert claim_batch(worker, wanted) is None  # others are still waiting, and are not offered instead
+    assert [everything_about(admin, b) for b in (stopped, due, new)] == before
+    assert [claim(worker)["batch_id"] for _ in range(2)] == [due, new]  # normal claiming still finds them, oldest run first
+
+
+@pytest.mark.parametrize("case", ["missing", "null", "unfinished", "claimed", "waiting to retry", "prepared", "stopped three times", "revised"])
+def test_a_batch_that_cannot_be_claimed_is_never_replaced_by_another(admin, worker, case):
+    if case in ("missing", "null"):
+        wanted = uuid.uuid4() if case == "missing" else None
+    else:
+        _, wanted = seal(admin, finished=case != "unfinished")
+    if case in ("claimed", "waiting to retry", "prepared", "stopped three times", "revised"):
+        run = claim_batch(worker, wanted)
+        if case == "waiting to retry":
+            assert end(worker, run, "queued", code="worker_error", message="x") == "queued"
+        elif case == "prepared":
+            end(worker, run, "failed", code="x", message="x")
+        elif case == "stopped three times":
+            expire(admin, run, attempt=3)
+        elif case == "revised":
+            admin.execute("update app.batches set status = 'collecting', sealed_at = null, revision = 2 where id = %s", (wanted,))
+    _, other = seal(admin)
+    expire(admin, claim_batch(worker, other))  # due now, so any fallback would take it
+    before = everything_about(admin, other)
+    assert claim_batch(worker, wanted) is None
+    assert everything_about(admin, other) == before
+    assert claim(worker)["batch_id"] == other
+
+
+def test_a_stopped_workers_batch_can_be_asked_for_again(admin, worker):
+    _, batch = seal(admin)
+    first = claim_batch(worker, batch)
+    expire(admin, first)
+    second = claim_batch(worker, batch)
+    assert (second["run_id"], second["attempt"]) == (first["run_id"], 2) and move(worker, first, "profiling") == "lost_claim"
+
+
+def test_racing_workers_never_share_a_batch_or_leave_their_own(admin):
+    for _ in range(25):
+        (_, a), (_, b) = seal(admin), seal(admin)
+        asked = [a, a, b, None]  # None = a normal worker; the role may hold only a few connections
+        got, start = [None] * len(asked), threading.Barrier(len(asked))
+
+        def race(i):
+            with notify.connect(url("verity_worker")) as conn:
+                start.wait(10)
+                got[i] = claim_batch(conn, asked[i]) if asked[i] else claim(conn)
+
+        threads = [threading.Thread(target=race, args=(i,)) for i in range(len(asked))]
+        [t.start() for t in threads], [t.join(30) for t in threads]
+        taken = [r["batch_id"] for r in got if r]
+        assert sorted(taken) == sorted({a, b})  # each handed out exactly once
+        assert all(r is None or want in (None, r["batch_id"]) for want, r in zip(asked, got))
+
+
+def test_only_the_worker_may_ask_and_only_through_its_own_functions(admin, worker):
+    for name in ("claim_run()", "claim_batch_run(uuid)"):
+        assert admin.execute(
+            "select proowner::regrole::text, prosecdef, proconfig, (select array_agg(distinct a.grantee::regrole::text order by a.grantee::regrole::text) from aclexplode(proacl) a) "
+            "from pg_proc where oid = %s::regprocedure", (f"worker_api.{name}",)).fetchone() == ("verity_fn_owner", True, ['search_path=""'], ["verity_fn_owner", "verity_worker"])
+    for role in ("anon", "authenticated", "service_role", "verity_api", "verity_worker"):
+        assert not admin.execute("select has_function_privilege(%s, 'app.claim_run(uuid)', 'execute')", (role,)).fetchone()[0]
+    for role, schema in (("verity_fn_owner", "worker_api"), ("verity_worker", "app"), ("verity_worker", "worker_api")):
+        assert not admin.execute("select has_schema_privilege(%s, %s, 'create')", (role, schema)).fetchone()[0]
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        worker.execute("select * from app.claim_run(null)")
+    with psycopg.connect(url("verity_api")) as api, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        api.execute("select * from worker_api.claim_batch_run(gen_random_uuid())")
 
 
 # ---------- Who may write ----------
@@ -277,3 +374,27 @@ def test_finishing_a_batch_wakes_the_worker(admin):
         conn.execute("listen verity_prepare")
         seal(admin)
         assert [n.channel for n in conn.notifies(timeout=5, stop_after=1)] == ["verity_prepare"]
+
+
+@pytest.mark.parametrize("breaks", [False, True])
+def test_the_batch_command_prepares_that_batch_and_exits(admin, worker, tmp_path, monkeypatch, capsys, breaks):
+    source = tmp_path / "customers.csv"
+    source.write_bytes(b"customer_id\nC00001\n")
+    sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    _, other = seal(admin)
+    expire(admin, claim(worker))
+    _, wanted = seal(admin, sha, path=str(source), size=source.stat().st_size)
+    before = everything_about(admin, other)
+    sandbox = FakeSandbox(verdict())
+    if breaks:
+        monkeypatch.setattr(sandbox, "run", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(cli, "settings", lambda names: {"VERITY_WORKER_DB": url("verity_worker")})
+    monkeypatch.setattr(cli.ModelService, "from_env", lambda env: ModelService([("fake", "one")], {"fake": Provider(reply())}))
+    monkeypatch.setattr(cli, "Sandbox", lambda: sandbox)
+    monkeypatch.setattr(cli, "S3Files", lambda env, prefix: Folder(tmp_path))
+    monkeypatch.setattr(cli.sys, "argv", ["prepare", "--batch", str(wanted)])
+    result = "queued" if breaks else "ready_for_review"
+    assert cli.main() == (1 if breaks else 0) and f"{wanted}: {result}" in capsys.readouterr().out
+    assert cli.main() == 1 and "No other batch was touched" in capsys.readouterr().out  # asking again changes nothing
+    assert admin.execute("select status, attempt from app.runs where batch_id = %s", (wanted,)).fetchall() == [(result, 1)]
+    assert everything_about(admin, other) == before

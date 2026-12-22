@@ -202,11 +202,35 @@ You need Docker and the `verity-sandbox:phase0` image. This runs the whole engin
 cd worker && uv run python -m verity_worker.prepare --local IN_FOLDER OUT_FOLDER
 ```
 
-This handles finished batches, once the Phase 4 migration is on your database:
+This handles finished batches, once the Phase 4 migrations are on your database. There are three ways to run it:
+
+| Command | Which batches | When it stops |
+|---|---|---|
+| `python -m verity_worker.prepare` | Every finished batch, now and later | When you stop it |
+| `python -m verity_worker.prepare --once` | **Every** batch that's waiting right now, oldest first | When none are left |
+| `python -m verity_worker.prepare --batch BATCH_ID` | Only the batch you name | After one attempt at it |
 
 ```bash
-cd worker && uv run python -m verity_worker.prepare
+cd worker && uv run python -m verity_worker.prepare --batch BATCH_ID
 ```
+
+`--once` means "one round", not "one batch". Use `--batch` when no other batch may be touched.
+
+### How `--batch` keeps to one batch
+
+The limit is in the database, not in Python. The worker calls `worker_api.claim_batch_run(id)`, which checks and claims in one step and can return only that batch. It doesn't queue, tidy up or claim anything for other batches. The function has its own name, so it can't be mixed up with `claim_run()`, which means "any batch".
+
+If the batch can't be claimed, the worker says so, does nothing else and exits with code 1. That happens when the batch doesn't exist, isn't finished, is already being prepared, is waiting to retry, or already has a result. It never picks another batch instead. An ID that isn't a valid UUID is refused before the worker connects to anything.
+
+A temporary problem, such as Docker not running, puts the batch back in the queue and exits with code 1. `--batch` doesn't wait for the retry. Run the same command again after a few minutes; a worker in one of the other two modes would also pick the batch up.
+
+`--batch` needs the migration `20261222190000_batch_scoped_claim.sql`. Without it, the command stops with a database error and claims nothing.
+
+### The first hosted test
+
+On 22 December 2026, one made-up batch went through the whole engine on the hosted database. It reached `ready_for_review` after one repair, and all 60 final checks passed. That showed the engine works there.
+
+It did **not** show that a run can be limited to one batch. `--batch` didn't exist yet, so the test used `--once`. A check beforehand found no other batch waiting, and the log shows only that batch was prepared, but nothing in the database would have stopped the worker from taking another one. `--batch` has been tested on throwaway databases only.
 
 ## Three mistakes the checks caught
 

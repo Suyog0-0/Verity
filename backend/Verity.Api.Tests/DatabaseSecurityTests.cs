@@ -54,6 +54,7 @@ public class DatabaseSecurityTests
         await DeniedAsync("verity_api", "update app.batches set owner_id = gen_random_uuid()", user);
         await DeniedAsync("verity_api", "select worker_api.claim_outbox()", user);
         await DeniedAsync("verity_api", "select worker_api.claim_run()", user);
+        await DeniedAsync("verity_api", "select worker_api.claim_batch_run(gen_random_uuid())", user);
         await DeniedAsync("verity_api", "update app.runs set status = 'ready_for_review'", user);
         await DeniedAsync("verity_api", "insert into app.run_steps (owner_id, run_id, attempt, status) values (gen_random_uuid(), gen_random_uuid(), 1, 'storing')", user);
         await DeniedAsync("verity_api", "select artifacts, claim_token from app.runs", user);
