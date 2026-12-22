@@ -18,6 +18,7 @@ export class App {
   protected readonly email = signal<string | undefined>(undefined);
   /** The short reference of the batch on screen, for the breadcrumb. */
   protected readonly batch = signal('');
+  protected readonly asking = signal(false);
 
   constructor() {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(async (e) => {
@@ -26,6 +27,7 @@ export class App {
       if (inside && this.signedIn()) this.main()?.nativeElement.focus();
       this.signedIn.set(inside);
       this.batch.set(e.urlAfterRedirects.match(/^\/batches\/([^/?#]{1,8})/)?.[1] ?? '');
+      this.asking.set(/^\/ask(?![^/?#])/.test(e.urlAfterRedirects));
       this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);
     });
   }

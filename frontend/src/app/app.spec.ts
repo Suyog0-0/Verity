@@ -13,6 +13,12 @@ describe('App', () => {
       return fixture.nativeElement.querySelector('header')?.textContent;
     };
     expect(await go('/')).toContain('ana@example.com');
+    const current = () => fixture.nativeElement.querySelector('nav [aria-current=page]')?.textContent;
+    expect(current()).toBe('Batches');
+    expect(await go('/batches/3fa85f64-5717')).toContain('3fa85f64');
+    expect(current()).toBe('3fa85f64');
+    await go('/ask');
+    expect(current()).toBe('Ask');
     expect(await go('/sign-in')).toBeUndefined();
   });
 });

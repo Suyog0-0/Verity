@@ -5,12 +5,12 @@
     <div class="mx-auto flex min-h-13 max-w-[70rem] items-center gap-3 px-4 sm:px-6">
       <a routerLink="/" class="flex min-h-11 min-w-11 items-center gap-2 text-base max-sm:-mx-3 max-sm:justify-center font-semibold tracking-tight" style="font-stretch: 112%">
         <app-mark class="size-5" /><span class="max-sm:sr-only">Verity</span></a>
-      <nav aria-label="Breadcrumb" class="min-w-0">
-        <ol class="flex items-center gap-2 before:h-5 before:border-l before:border-line before:pr-1">
-          <li>@if (batch()) { <a routerLink="/" class="flex min-h-11 items-center font-medium text-muted underline-offset-4 hover:text-ink hover:underline">Batches</a> }
-            @else { <span class="flex min-h-11 items-center font-medium" aria-current="page">Batches</span> }</li>
-          @if (batch()) { <li class="flex items-center gap-2 before:text-muted before:content-['/']"><span class="font-mono" aria-current="page">{{ batch() }}</span></li> }
-        </ol>
+      <nav aria-label="Main" class="min-w-0">
+        <ul class="flex items-center gap-3 before:h-5 before:border-l before:border-line sm:gap-4">
+          <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>
+            @if (batch()) { <span class="text-muted" aria-hidden="true">/</span><span class="font-mono" aria-current="page">{{ batch() }}</span> }</li>
+          <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="asking() ? 'page' : null">Ask</a></li>
+        </ul>
       </nav>
       <span class="ml-auto hidden max-w-64 truncate text-muted sm:block">{{ email() }}</span>
       <button class="btn btn-quiet -mr-3 max-sm:ml-auto" (click)="signOut()">Sign out</button>
