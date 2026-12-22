@@ -26,7 +26,9 @@ alter table storage.buckets add column if not exists allowed_mime_types text[];
 grant usage on schema storage to postgres;
 grant all on storage.buckets to postgres;
 SQL
-for f in supabase/migrations/*.sql; do psql_as postgres < "$f"; done  # as "postgres", like the hosted project
+# Like the Supabase CLI on the hosted project: a login without rights of its own, which then becomes "postgres".
+echo "create role cli_login_postgres login noinherit password 'test-only'; grant postgres to cli_login_postgres with inherit false, set true;" | psql_as supabase_admin
+for f in supabase/migrations/*.sql; do { echo "set session role postgres;"; cat "$f"; } | psql_as cli_login_postgres; done
 echo "alter role verity_api password 'test-only'; alter role verity_worker password 'test-only'; alter role verity_reader password 'test-only';" | psql_as postgres
 
 VERITY_TEST_DB="127.0.0.1:$(docker port "$NAME" 5432/tcp | head -1 | cut -d: -f2)"

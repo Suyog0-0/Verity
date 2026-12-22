@@ -67,7 +67,7 @@ alter view ask.claims    owner to verity_ask_owner;
 -- Rights on a view belong to its owner, so its owner hands them out.
 set role verity_ask_owner;
 grant select on ask.customers, ask.policies, ask.claims to verity_reader;
-reset role;
+set role postgres;  -- not "reset role": the Supabase CLI may have logged in as another role
 
 revoke all on function ask.set_tenant(uuid), analytics.current_tenant() from public;
 grant execute on function ask.set_tenant(uuid) to verity_reader;
