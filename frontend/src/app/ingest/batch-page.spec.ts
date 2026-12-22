@@ -2,6 +2,7 @@ import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 import { Batch, Dataset, DatasetState, Upload } from './batch-api';
 import { BatchPage } from './batch-page';
 
@@ -25,6 +26,9 @@ describe('BatchPage', () => {
     await new Promise((done) => setTimeout(done, 5));
     await fixture.whenStable();
   };
+
+  /** The request goes out once the file is fingerprinted, which takes longer on a busy machine. */
+  const uploadRequest = () => vi.waitFor(() => http.expectOne(`/api/batches/${ID}/uploads`));
 
   async function show(first: Batch) {
     await TestBed.configureTestingModule({ imports: [BatchPage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }).compileComponents();
@@ -67,8 +71,7 @@ describe('BatchPage', () => {
   it('shows real progress, uploads straight to storage, and reports a rejection', async () => {
     await show(batch());
     choose(0, new File(['customer_id\nC1\n'], 'customers.csv', { type: 'text/csv' }));
-    await settle();
-    const request = http.expectOne(`/api/batches/${ID}/uploads`);
+    const request = await uploadRequest();
     expect(request.request.body).toMatchObject({ dataset: 'customers', fileName: 'customers.csv', sizeBytes: 15 });
     expect(request.request.body.sha256).toMatch(/^[0-9a-f]{64}$/);
     request.flush({ uploadId: 'u1', uploadUrl: 'https://storage.test/signed', contentType: 'text/csv' });
@@ -90,8 +93,7 @@ describe('BatchPage', () => {
   it('carries on to the check when storage already has the file', async () => {
     await show(batch());
     choose(0, new File(['x'], 'customers.csv'));
-    await settle();
-    http.expectOne(`/api/batches/${ID}/uploads`).flush({ uploadId: 'u1', uploadUrl: 'https://storage.test/signed', contentType: 'text/csv' });
+    (await uploadRequest()).flush({ uploadId: 'u1', uploadUrl: 'https://storage.test/signed', contentType: 'text/csv' });
     await settle();
     const put = http.expectOne('https://storage.test/signed');
     expect(put.request.headers.get('If-None-Match')).toBe('*');
