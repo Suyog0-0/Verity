@@ -38,11 +38,8 @@ public static class BatchEndpoints
 
         batches.MapGet("/{id:guid}/review", (Guid id, ClaimsPrincipal user, ReviewService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
             .WithSummary("Every prepared revision with its decision and loads");
-        batches.MapGet("/{id:guid}/review/{runId:guid}/{dataset}", (Guid id, Guid runId, string dataset, string? show, int? page, ClaimsPrincipal user, ReviewService service, HttpResponse response, CancellationToken ct) =>
-            {
-                response.Headers.CacheControl = "no-store"; // these are people's records
-                return service.RowsAsync(user.Id(), id, runId, dataset, show, page ?? 1, ct);
-            })
+        batches.MapGet("/{id:guid}/review/{runId:guid}/{dataset}", (Guid id, Guid runId, string dataset, string? show, int? page, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
+                service.RowsAsync(user.Id(), id, runId, dataset, show, page ?? 1, ct))
             .WithSummary("Every received row of one dataset, 50 at a time, with what became of it").WithRequestTimeout(TimeSpan.FromMinutes(2));
         batches.MapPost("/{id:guid}/review", (Guid id, Decide body, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
                 service.DecideAsync(user.Id(), id, body.Revision, body.RunId, body.Decision, body.Comment, ct))

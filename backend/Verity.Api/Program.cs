@@ -19,7 +19,8 @@ builder.Services.AddRequestTimeouts(o => o.DefaultPolicy = new() { Timeout = Tim
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration["FRONTEND_ORIGIN"] is { Length: > 0 } site ? [site] : [])
     .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(1))));
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(builder.Configuration.Required("VERITY_API_DB")));
+// The database allows verity_api 15 connections. Beyond 10 a request waits for a free one instead of failing; 5 stay free for a deployment's overlap.
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(builder.Configuration.Required("VERITY_API_DB")) { MaxPoolSize = 10 }));
 builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
@@ -45,7 +46,18 @@ builder.Services.AddAuthorizationBuilder().SetDefaultPolicy(new Microsoft.AspNet
 
 var app = builder.Build();
 
-app.UseExceptionHandler(handler => handler.Run(async context =>
+// The API returns only JSON about one person's data: never guess another type, never keep a copy.
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.CacheControl = "no-store";
+        return Task.CompletedTask;
+    });
+    return next();
+});
+app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = e => e.Exception is ApiException, ExceptionHandler = async context => // a refusal isn't an error to log
 {
     // Refusals keep their message. Anything unexpected is logged in full and answered with a plain 500 or 503.
     var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -58,7 +70,7 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
         _ => (500, "internal_error", "Something went wrong on our side."),
     };
     await Results.Problem(message, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
-}));
+}});
 app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())

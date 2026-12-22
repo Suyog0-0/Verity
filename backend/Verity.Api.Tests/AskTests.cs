@@ -104,6 +104,9 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("select set_config('transaction_read_only', 'off', true), ask.set_tenant('00000000-0000-0000-0000-000000000001')")]
     [InlineData("select relname from pg_catalog.pg_class")]
     [InlineData("select * from generate_series(1, 10)")]
+    [InlineData("select 5000 as total_claims")] // a number the model made up
+    [InlineData("select 5000 as total_claims, 'paid' as status from ask.claims limit 1")]
+    [InlineData("select repeat('x', 2000000) as x, claim_id from ask.claims")] // more text than the API should hold
     [InlineData("select 1 from ask.claims a cross join ask.claims b cross join ask.claims c cross join ask.claims d cross join ask.claims e order by a.amount + b.amount")]
     public async Task Hostile_sql_that_skips_the_checker_is_still_refused(string sql)
     {
@@ -111,7 +114,7 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var db = Reader();
         await Assert.ThrowsAsync<QueryRejected>(() => db.RunAsync(user, sql, Ct));
         Assert.Equal(120L, await ApiFixture.ScalarAsync<long>("select count(*) from analytics.claims where owner_id = $1", user));
-        Assert.Equal(1.0, (await db.RunAsync(user, "select 1 as n", Ct)).Rows[0][0]); // the pooled connection is clean again
+        Assert.Equal(1.0, (await db.RunAsync(user, "select count(*) / 120 as n from ask.claims", Ct)).Rows[0][0]); // the pooled connection is clean again
     }
 
     private static AskDb Reader() => new(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["VERITY_READER_DB"] = ApiFixture.ConnectionString("verity_reader") }).Build());
@@ -126,6 +129,19 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.True(many.Truncated);
         Assert.Equal(AskDb.MaxRows, many.Rows.Count);
         Assert.Contains("5 seconds", (await slow).Message);
+    }
+
+    /// <summary>"c.name" on a whole row calls the function of that name, so the checker must know every function that takes a row.</summary>
+    [Fact]
+    public async Task No_function_can_be_called_on_a_row_by_giving_its_name_to_a_column()
+    {
+        var names = (await ApiFixture.ScalarAsync<string[]>(
+            """
+            select array_agg(distinct proname::text) from pg_proc where pronamespace = 'pg_catalog'::regnamespace and pronargs - pronargdefaults <= 1 and pronargs >= 1
+               and proargtypes[0]::regtype::text in ('record', 'anyelement', '"any"', 'anycompatible', 'anynonarray', 'anycompatiblenonarray') and has_function_privilege('verity_reader', oid, 'execute')
+            """)).Except(["count", "lag", "lead", "rank", "dense_rank", "percent_rank", "cume_dist", "first_value", "last_value", "mode", "concat"]).ToArray(); // counting and ranking: harmless, and good column names
+        Assert.Contains("to_json", names);
+        Assert.All(names, name => Assert.Throws<QueryRejected>(() => SqlCheck.Validate($"select c.{name} as a, 1 as {name} from ask.customers c")));
     }
 
     [Fact]

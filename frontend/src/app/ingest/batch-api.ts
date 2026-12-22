@@ -183,6 +183,7 @@ export function messageFrom(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) return 'Something went wrong. Try again.';
   if (error.status === 401) return 'Your session has ended. Sign in again.';
   if (typeof error.error?.detail === 'string') return error.error.detail;
+  if (error.status === 404 && error.url?.includes('/api/')) return 'That address doesn’t lead to anything. Go back to your batches.'; // an id that isn't one: refused before the API's own message
   if (error.url && !error.url.includes('/api/')) return 'The file didn’t reach storage. Check your connection and choose it again.';
   return 'Verity isn’t responding. Check your connection and try again.';
 }

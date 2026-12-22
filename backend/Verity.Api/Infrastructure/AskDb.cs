@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Npgsql;
 using Verity.Api.Application;
 
@@ -13,9 +14,10 @@ public sealed record AskRows(IReadOnlyList<AskColumn> Columns, IReadOnlyList<obj
 /// Runs one checked question as verity_reader, a login that can read three views and nothing else. Every question is
 /// one transaction that is always rolled back.
 /// </summary>
-public sealed class AskDb(IConfiguration config) : IAsyncDisposable
+public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
 {
     public const int MaxRows = 1000;
+    public const int MaxCharacters = 1_000_000; // of one answer: far above 1,000 ordinary rows, far below what the server can hold
     // shortcut: a fixed planner cost, far above any sensible question on ~20,000 rows. Raise it when the data grows about tenfold.
     private const double MaxCost = 100_000;
     private static readonly HashSet<string> Tables = ["customers", "policies", "claims"];
@@ -64,8 +66,13 @@ public sealed class AskDb(IConfiguration config) : IAsyncDisposable
             _ => "text",
         })).ToList();
         var rows = new List<object?[]>();
+        var characters = 0;
         while (await reader.ReadAsync(ct))
+        {
+            for (var i = 0; i < columns.Count; i++) characters += reader.IsDBNull(i) ? 0 : reader.GetString(i).Length;
+            if (characters > MaxCharacters) throw new QueryRejected("The result has too much text. Return fewer or shorter texts.");
             rows.Add([.. columns.Select((column, i) => reader.IsDBNull(i) ? null : column.Type == "number" ? Number(reader.GetString(i)) : (object)reader.GetString(i))]);
+        }
         var truncated = rows.Count > MaxRows;
         return new(columns, truncated ? rows[..MaxRows] : rows, truncated);
     }
@@ -78,6 +85,8 @@ public sealed class AskDb(IConfiguration config) : IAsyncDisposable
         using var document = JsonDocument.Parse(json);
         var plan = document.RootElement[0].GetProperty("Plan");
         if (plan.GetProperty("Total Cost").GetDouble() > MaxCost) throw new QueryRejected("The query would read too much. Join on the id columns and group the result.");
+        // Not proof that a number is right, but an answer made only of values written in the query can't come from the data.
+        if (plan.GetProperty("Output").EnumerateArray().All(o => Constant.IsMatch(o.GetString()!))) throw new QueryRejected("The result must come from the views, not from values written in the query.");
         Visit(plan);
 
         static void Visit(JsonElement node)
@@ -91,6 +100,9 @@ public sealed class AskDb(IConfiguration config) : IAsyncDisposable
                 foreach (var child in children.EnumerateArray()) Visit(child);
         }
     }
+
+    [GeneratedRegex(@"^\(*(?:-?[0-9.]+|'(?:[^']|'')*'|NULL|true|false)\)*(?:::[a-z ]+)?\)*$")]
+    private static partial Regex Constant { get; }
 
     // What the model may hear about a failure. Only class 42 (unknown column, wrong types, bad grammar) is quoted: those
     // messages are about the query. Others can repeat a value from the data. Null: not the query's fault.

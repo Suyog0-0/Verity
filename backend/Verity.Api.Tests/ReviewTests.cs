@@ -73,6 +73,7 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         var p = await Prepare();
         await Refused(HttpStatusCode.BadRequest, "comment_required", await p.Decide("rejected", "  "));
         await Refused(HttpStatusCode.BadRequest, "comment_too_long", await p.Decide("rejected", new string('x', 1001)));
+        await Refused(HttpStatusCode.BadRequest, "invalid_comment", await p.Decide("rejected", "a\0b"));
         await Refused(HttpStatusCode.BadRequest, "invalid_decision", await p.Decide("loaded"));
         await Refused(HttpStatusCode.BadRequest, "invalid_decision", await p.Decide(null));
         Assert.Null((await p.Get()).Runs[0].Decision);

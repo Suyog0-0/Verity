@@ -38,6 +38,7 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         comment = comment?.Trim();
         if (decision is not ("approved" or "rejected")) throw ApiException.Invalid("invalid_decision", "Choose approved or rejected.");
         if (decision == "rejected" && string.IsNullOrEmpty(comment)) throw ApiException.Invalid("comment_required", "Say why you're rejecting this result.");
+        if (comment?.Contains('\0') == true) throw ApiException.Invalid("invalid_comment", "The comment contains a character that can't be stored.");
         if (comment?.Length > CommentLimit) throw ApiException.Invalid("comment_too_long", $"Keep the comment under {CommentLimit} characters.");
         await RunAsync(user, "select app.decide_review($1, $2, $3, $4, $5)", ct, batchId, revision, runId, decision, comment ?? "");
         return await GetAsync(user, batchId, ct);

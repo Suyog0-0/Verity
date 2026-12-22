@@ -611,4 +611,12 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("pending", 0, "timeout"), (row.Status, row.Attempts, row.LastError));
         Assert.Equal(1, await s.Count("events", "type = 'notification_requeued' and payload->>'previousAttempts' = '5' and payload->>'previousError' = 'timeout'"));
     }
+
+    [Fact]
+    public async Task Forty_requests_at_once_wait_for_a_connection_instead_of_failing()
+    {
+        var client = api.ClientFor(Guid.NewGuid());
+        var responses = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => client.GetAsync("/api/batches", TestContext.Current.CancellationToken)));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+    }
 }

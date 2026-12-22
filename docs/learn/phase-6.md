@@ -50,17 +50,22 @@ The row-level security rule on each table calls `analytics.current_tenant()`, wh
 2. **Protocol.** The query is sent in a way that lets Postgres refuse more than one statement.
 3. **Plan.** `EXPLAIN` must show only the three tables, and a cost below a limit.
 4. **Rights.** The login can't read any table, only the views.
-5. **Limits.** 5 seconds, 1,000 rows, 4 MB of working memory, 3 connections, 20 questions a minute per person.
+5. **Limits.** 5 seconds, 1,000 rows, 1 million characters of result, 4 MB of working memory, 3 connections, 20 questions a minute per person.
 
 The tests also send hostile SQL straight to layers 2 to 5, skipping the checker, to prove that they hold without it.
 
 The checker also refuses one query that is safe but wrong. `count(status = 'rejected')` counts *every* row, because `count` counts anything that isn't null, and `false` isn't null. The local model wrote exactly that during testing, and every region came out as 100% rejected.
+
+A security review on 2026-12-22 got past the checker once. Postgres treats `('x').md5` as another way to write `md5('x')`, and the checker took `md5` for a column because the same query used it as a name (`1 as md5`). The other layers held: the login could still read only the views. Now nothing but a view or its alias may stand before a dot, and names of functions that accept a whole row are refused.
+
+The same review found that a query could join a text to itself until the answer filled the API's memory. A query may now join at most 8 pieces of text.
 
 ## 4. Where the numbers come from
 
 - The headline, key numbers and chart are worked out in C# from the rows Postgres returned.
 - The model's explanation was written before the query ran. If it states a number that is in neither the question nor the query, the explanation is dropped.
 - A result cut off at 1,000 rows gets no "highest" or "lowest" and no chart, because they could be wrong.
+- A result made only of values written in the query, such as `select 5000 as total_claims`, is refused: the model made it up.
 
 **What this can't promise:** the query is safe, but it may still not mean what you meant. That's why the screen shows it under **The query that was run**.
 

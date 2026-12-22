@@ -8,7 +8,7 @@
       <nav aria-label="Main" class="min-w-0">
         <ul class="flex items-center gap-5 sm:gap-7">
           <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>
-            @if (batch()) { <span class="text-on-deep" aria-hidden="true">/</span><span class="font-mono text-xs" aria-current="page">{{ batch() }}</span> }</li>
+            @if (batch()) { <span class="text-on-deep max-[24.5rem]:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-[24.5rem]:hidden" aria-current="page">{{ batch() }}</span> }</li>
           <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="asking() ? 'page' : null">Ask</a></li>
         </ul>
       </nav>

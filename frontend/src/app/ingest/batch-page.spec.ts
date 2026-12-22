@@ -1,9 +1,9 @@
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { Batch, Dataset, DatasetState, Upload } from './batch-api';
+import { messageFrom, Batch, Dataset, DatasetState, Upload } from './batch-api';
 import { BatchPage } from './batch-page';
 
 const ID = '0199aaaa-0000-7000-8000-000000000000';
@@ -188,5 +188,10 @@ describe('BatchPage', () => {
     http.expectOne(`/api/batches/${ID}/seal`).flush({ detail: 'This batch is now at revision 2. Refresh and try again.' }, { status: 409, statusText: 'Conflict' });
     await settle();
     expect(page().textContent).toContain('This batch is now at revision 2.');
+  });
+
+  it('says that a mistyped address leads nowhere, not that Verity is down', () => {
+    expect(messageFrom(new HttpErrorResponse({ status: 404, url: '/api/batches/not-an-id', error: { title: 'Not Found' } }))).toContain('doesn’t lead to anything');
+    expect(messageFrom(new HttpErrorResponse({ status: 0, url: '/api/batches/not-an-id' }))).toContain('isn’t responding');
   });
 });

@@ -13,6 +13,7 @@ public sealed class QueryRejected(string reason) : Exception(reason);
 public static partial class SqlCheck
 {
     public const int MaxLength = 4000;
+    private const int MaxTextJoins = 8; // each one can double a text, so a chain of them could build gigabytes
 
     private static HashSet<string> Words(string list) => [.. list.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
 
@@ -33,11 +34,15 @@ public static partial class SqlCheck
         case when then else end over partition rows range preceding following unbounded current row filter within true false current_date
         """.ReplaceLineEndings(" "));
     // Unknown words are refused anyway. These could otherwise pass as a name the query gives to something.
+    // From system_user on: functions that take a whole row, which Postgres would also call when written "c.to_json".
     private static readonly HashSet<string> Banned = Words(
         """
         recursive into for update set reset discard copy call do lock listen notify prepare execute insert delete merge create alter drop
         truncate grant revoke table values lateral tablesample only window fetch returning collate operator array materialized natural
         user current_user session_user current_role current_catalog current_schema current_time current_timestamp localtime localtimestamp ask
+        system_user any_value array_agg json_agg json_agg_strict jsonb_agg jsonb_agg_strict json_build_array json_build_object jsonb_build_array
+        jsonb_build_object to_json to_jsonb row_to_json hash_record record_out record_send any_out anyelement_out anynonarray_out anycompatible_out
+        anycompatiblenonarray_out num_nulls num_nonnulls quote_literal quote_nullable
         """.ReplaceLineEndings(" "));
     // Keywords that Postgres would treat as a function (or row) if a bracket followed.
     private static readonly HashSet<string> NotBeforeBracket = Words("left right row rows range first last current end null true false current_date");
@@ -62,6 +67,7 @@ public static partial class SqlCheck
         string At(int i) => i >= 0 && i < tokens.Count ? tokens[i].Value : "";
         var brackets = new Stack<(string Opener, bool InFrom)>();
         var opener = "";     // the word before the bracket we're in: "extract", "cast", ...
+        var joins = 0;       // of texts
         var inFrom = false;  // between FROM and the next clause, at this bracket level
 
         for (var i = 0; i < tokens.Count; i++)
@@ -75,6 +81,7 @@ public static partial class SqlCheck
                     if (!brackets.TryPop(out var outer)) throw new QueryRejected("The brackets don't match.");
                     (opener, inFrom) = outer;
                 }
+                else if ((value == "||" || (value == "," && opener == "concat")) && ++joins > MaxTextJoins) throw new QueryRejected($"Join at most {MaxTextJoins} pieces of text.");
                 else if (value == "," && inFrom) throw new QueryRejected("Join tables with JOIN ... ON, not with a comma.");
                 else if (value == "::" && !Types.Contains(At(i + 1))) throw new QueryRejected($"Casts may only use: {string.Join(", ", Types)}.");
                 continue;
@@ -117,6 +124,8 @@ public static partial class SqlCheck
         void CheckMember(int i)
         {
             if (At(i - 2) == "ask") return; // the view name, checked with "ask"
+            // Postgres reads "(x).name" and "a.b.name" as a call of the function name, whatever the query itself calls that.
+            if (i < 2 || tokens[i - 2].Kind != Kind.Word || At(i - 3) == "." && At(i - 4) != "ask") throw new QueryRejected("Before a dot, write only the name of a view or its alias.");
             if (At(i + 1) == "(") throw new QueryRejected($"\"{At(i - 2)}.{At(i)}\" isn't an allowed function.");
             if (!Columns.Contains(At(i)) && !names.Contains(At(i))) throw new QueryRejected($"\"{At(i)}\" isn't a column of the views.");
         }

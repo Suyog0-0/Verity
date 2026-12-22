@@ -16,6 +16,8 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory)
         var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.True(response.Headers.CacheControl!.NoStore);
         var body = await response.Content.ReadFromJsonAsync<HealthEndpoints.HealthResponse>(TestContext.Current.CancellationToken);
         Assert.Equal("ok", body?.Status);
         Assert.Equal("verity-api", body?.Service);

@@ -42,4 +42,19 @@ public class CsvCheckTests
         var problem = CsvCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!);
         Assert.DoesNotContain("SECRET", problem!.Reason);
     }
+
+    [Theory]
+    [InlineData(60_000, "a\n")] // took seconds, and four times as long for every doubling
+    [InlineData(1, "a")]
+    public void An_endless_row_is_refused_at_once(int lines, string text)
+    {
+        var csv = Encoding.UTF8.GetBytes("customer_id,age,gender,region,join_date\n\"" + (lines > 1 ? string.Concat(Enumerable.Repeat(text, lines)) : new string('a', 200_000)));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("invalid_csv", CsvCheck.Run(new MemoryStream(csv), Datasets.Find("customers")!)?.Code);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"{clock.Elapsed}");
+    }
+
+    [Fact]
+    public void A_line_break_inside_quotes_is_still_fine() =>
+        Assert.Null(CsvCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!));
 }
