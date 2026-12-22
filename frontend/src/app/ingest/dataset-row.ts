@@ -12,7 +12,7 @@ export type Sending = UploadStep & { file: File };
   imports: [DatePipe, Icon, StatusChip],
   templateUrl: './dataset-row.html',
   host: {
-    class: 'relative grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 px-4 py-5 sm:gap-x-4 sm:px-6',
+    class: 'file-row grid',
     '[class.bg-teal-tint]': 'over()',
     '(dragover)': 'over.set(accepts())',
     '(dragleave)': 'left($event)',

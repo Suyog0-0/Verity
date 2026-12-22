@@ -343,12 +343,17 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(1, await s.Count("uploads", "status = 'superseded'"));
         await s.Upload("policies", "wrong,header\n1,2\n");
         Assert.Equal("collecting: valid invalid -", await SameInBoth(s));
+        var files = (await s.Listed()).Datasets.Select(d => d.File).ToArray();
+        Assert.Equal(Encoding.UTF8.GetByteCount(Csv("customers", "2")), files[0]!.SizeBytes);
+        Assert.Contains("missing", files[1]!.RejectReason); // says why, without opening the batch
+        Assert.Null(files[2]);
 
         await s.Create("customers");
         await Ok(await s.Seal());
         await Ok(await s.Revise());
         await s.Create("customers", "policies");
         Assert.Equal("collecting: valid missing -", await SameInBoth(s)); // the accepted file carried over, the old rejection didn't
+        Assert.Null((await s.Listed()).Datasets[1].File);
         Assert.Equal(2, (await s.Listed()).Revision);
 
         await s.Ticket("policies", Csv("policies", "1"));
@@ -380,7 +385,9 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         await s.Upload("customers");
         var body = JsonDocument.Parse(await s.Http.GetStringAsync("/api/batches", Ct)).RootElement[0];
         Assert.Equal(["id", "status", "revision", "expectedDatasets", "createdAt", "sealedAt", "datasets"], body.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["dataset", "expected", "state", "waitingFor"], body.GetProperty("datasets")[0].EnumerateObject().Select(p => p.Name));
+        var dataset = body.GetProperty("datasets")[0];
+        Assert.Equal(["dataset", "expected", "state", "waitingFor", "file"], dataset.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["fileName", "sizeBytes", "createdAt", "rejectReason"], dataset.GetProperty("file").EnumerateObject().Select(p => p.Name));
     }
 
     [Fact]

@@ -6,8 +6,9 @@ import { BatchesPage } from './batches-page';
 
 type State = DatasetSummary['state'] | null; // null: not in the batch
 const summary = (id: string, status: BatchStatus = 'collecting', states: State[] = ['missing', 'missing', null]): BatchSummary => ({
-  id, status, revision: 1, createdAt: '2026-12-22T10:00:00Z',
-  datasets: DATASETS.map((dataset, i) => ({ dataset, expected: states[i] !== null, state: states[i] ?? 'missing', waitingFor: i && states[i - 1] !== 'valid' ? [DATASETS[i - 1]] : [] })),
+  id, status, revision: 1, createdAt: '2026-12-22T10:00:00Z', sealedAt: null,
+  datasets: DATASETS.map((dataset, i) => ({ dataset, expected: states[i] !== null, state: states[i] ?? 'missing', waitingFor: i && states[i - 1] !== 'valid' ? [DATASETS[i - 1]] : [],
+    file: states[i] === 'valid' || states[i] === 'invalid' ? { fileName: `${id}-${dataset}.csv`, sizeBytes: 2048, rejectReason: states[i] === 'invalid' ? 'The header is missing: age.' : null } : null })),
 });
 
 describe('BatchesPage', () => {
@@ -37,9 +38,9 @@ describe('BatchesPage', () => {
       summary('dddd4444'),
       summary('eeee5555', 'collecting', ['uploading', null, null]),
     ]);
-    expect(rows()[0]).toMatch(/customers: Invalid.*policies: Waiting for dependencies.*claims: not included.*Replace the rejected customers file/);
-    expect(rows()[1]).toMatch(/customers: Valid.*Ready to finish.*Review and finish/);
-    expect(rows()[2]).toMatch(/customers: Valid.*Finished.*Nothing to do/);
+    expect(rows()[0]).toMatch(/aaaa1111.*File rejected.*customers: Rejected.*The header is missing: age\..*policies: Waiting for a file.*Valid, waiting for customers.*claims: Not included.*Replace the rejected customers file/);
+    expect(rows()[1]).toMatch(/bbbb2222.*Ready to finish.*customers: Valid.*2\.0 KB.*bbbb2222-customers\.csv.*Review and finish/);
+    expect(rows()[2]).toMatch(/customers: Valid.*Finished.*View files/);
     expect(rows()[3]).toMatch(/customers: Not uploaded.*Collecting files.*Upload customers and policies/);
     expect(rows()[4]).toMatch(/customers: Uploading.*Wait for the upload to end/);
     expect(get).not.toHaveBeenCalled();
@@ -47,10 +48,13 @@ describe('BatchesPage', () => {
     await press('Ready to finish');
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toContain('bbbb2222');
+    await press('Needs attention');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('aaaa1111');
   });
 
-  it('finds a batch by reference and offers a way back', async () => {
-    const { page, rows, press, settle } = await show([summary('aaaa1111', 'ready_for_processing'), summary('bbbb2222', 'ready_for_processing')]);
+  it('finds a batch by reference or file name and offers a way back', async () => {
+    const { page, rows, press, settle } = await show([summary('aaaa1111', 'ready_for_processing'), summary('bbbb2222', 'ready_for_processing', ['valid', null, null])]);
     const search = page.querySelector<HTMLInputElement>('input[type=search]')!;
     const type = async (text: string) => {
       search.value = text;
@@ -58,6 +62,8 @@ describe('BatchesPage', () => {
       await settle();
     };
     await type('BBBB');
+    expect(rows()).toHaveLength(1);
+    await type('2222-Customers');
     expect(rows()).toHaveLength(1);
     await type('zzz');
     expect(page.textContent).toContain('No batches match');

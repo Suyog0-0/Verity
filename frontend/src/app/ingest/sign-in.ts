@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Icon } from '../ui/icon';
 import { Mark } from '../ui/mark';
+import { DATASET_INFO, DATASETS } from './batch-api';
 
 @Component({
   imports: [FormsModule, Icon, Mark],
@@ -14,17 +15,22 @@ export class SignIn {
   private readonly router = inject(Router);
   private readonly emailBox = viewChild.required<ElementRef<HTMLInputElement>>('emailBox');
   private readonly passwordBox = viewChild.required<ElementRef<HTMLInputElement>>('passwordBox');
+  protected readonly names = DATASETS;
+  protected readonly info = DATASET_INFO;
   protected email = '';
   protected password = '';
   protected readonly visible = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('ended') ? 'Your session has ended. Sign in again.' : '');
+  /** The message is about a session that ended, which isn't the user's mistake. */
+  protected readonly ended = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('ended'));
+  protected readonly error = signal(this.ended() ? 'Your session has ended. Sign in again.' : '');
   protected readonly emailError = signal('');
   protected readonly passwordError = signal('');
 
   protected async submit() {
     if (this.busy()) return;
     this.error.set('');
+    this.ended.set(false);
     this.emailError.set(!this.email.trim() ? 'Enter your email address.' : !/^\S+@\S+$/.test(this.email.trim()) ? 'Enter a full email address, like name@company.com.' : '');
     this.passwordError.set(this.password ? '' : 'Enter your password.');
     if (this.emailError()) return this.emailBox().nativeElement.focus();

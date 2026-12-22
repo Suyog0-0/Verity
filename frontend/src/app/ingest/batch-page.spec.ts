@@ -61,6 +61,14 @@ describe('BatchPage', () => {
     expect(button('Finish batch')!.disabled).toBe(true);
   });
 
+  it('says when a file that was left out is needed after all', async () => {
+    await show(batch({ status: 'waiting_for_dependencies', datasets: [dataset('customers', { expected: false }), valid('policies', ['customers']), dataset('claims', { expected: false })] }));
+    const rows = [...page().querySelectorAll('app-dataset-row')].map((r) => r.textContent);
+    expect(rows[0]).toContain('Another file in this batch needs this one.');
+    expect(rows[2]).toContain('This batch can be finished without a claims file.');
+    expect(page().textContent).toContain('Next: Add customers to this batch.');
+  });
+
   it('asks before sealing, locks the files, then asks before revising', async () => {
     const files = [valid('customers'), valid('policies'), valid('claims')];
     await show(batch({ status: 'ready_to_seal', datasets: files }));

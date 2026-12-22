@@ -16,6 +16,8 @@ export class App {
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   protected readonly signedIn = signal(false);
   protected readonly email = signal<string | undefined>(undefined);
+  /** The short reference of the batch on screen, for the breadcrumb. */
+  protected readonly batch = signal('');
 
   constructor() {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(async (e) => {
@@ -23,6 +25,7 @@ export class App {
       // After moving between pages, start keyboard and screen-reader users at the new page, not the old link.
       if (inside && this.signedIn()) this.main()?.nativeElement.focus();
       this.signedIn.set(inside);
+      this.batch.set(e.urlAfterRedirects.match(/^\/batches\/([^/?#]{1,8})/)?.[1] ?? '');
       this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);
     });
   }

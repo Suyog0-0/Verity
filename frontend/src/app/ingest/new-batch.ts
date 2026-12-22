@@ -14,10 +14,10 @@ import { BatchApi, Dataset, DATASET_INFO, DATASETS, listOf, messageFrom } from '
         <legend class="font-semibold">Which files will it contain?</legend>
         <div class="mt-2 divide-y divide-line rounded-control border border-line">
           @for (name of names; track name) {
-            <label class="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-canvas">
+            <label class="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-canvas has-checked:bg-teal-tint/50">
               <input type="checkbox" class="mt-0.5 size-[1.125rem] shrink-0" [checked]="chosen().includes(name)" (change)="toggle(name)" />
               <span><span class="block font-medium capitalize">{{ name }}</span>
-                <span class="text-muted">{{ info[name].about }}{{ info[name].needs ? '. Depends on ' + info[name].needs + '.' : '.' }}</span></span>
+                <span class="text-muted">{{ info[name].about }}{{ info[name].needs ? '. Needs the ' + info[name].needs + ' file.' : '.' }}</span></span>
             </label>
           }
         </div>

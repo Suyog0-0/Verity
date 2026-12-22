@@ -1,7 +1,7 @@
-<header class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+<header class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
   <div>
-    <h1 class="text-2xl">Batches</h1>
-    <p class="mt-1 text-muted">Each batch is a set of customer, policy and claim files that belong together.</p>
+    <h1>Batches</h1>
+    <p class="mt-0.5 text-muted">Sets of customer, policy and claim files that belong together.</p>
   </div>
   @if (rows()?.length) { <button class="btn btn-primary max-sm:w-full" (click)="creator.open()"><app-icon name="plus" />New batch</button> }
 </header>
@@ -9,89 +9,100 @@
 
 @if (rows(); as all) {
   @if (all.length) {
-    <div class="mt-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <div role="group" aria-label="Show batches" class="-mx-4 flex max-w-[100vw] gap-1 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0">
-        @for (f of filters(); track f.id) {
-          <button class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 font-medium whitespace-nowrap sm:min-h-9"
-                  [class]="show() === f.id ? 'bg-ink text-white' : 'text-muted hover:bg-line/60 hover:text-ink'"
-                  [attr.aria-pressed]="show() === f.id" (click)="show.set(f.id)">{{ f.label }}
-            <span class="font-normal">{{ f.count }}</span>
-          </button>
-        }
+    <div class="panel mt-5 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-b border-line px-4 py-2.5 sm:px-5">
+        <div role="group" aria-label="Show batches" class="-mx-4 flex max-w-[100vw] overflow-x-auto px-4 py-0.5 sm:-mx-2.5 sm:px-0">
+          @for (f of filters(); track f.id) {
+            <button class="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-2.5 font-medium whitespace-nowrap sm:pointer-fine:min-h-8"
+                    [class]="show() === f.id ? 'bg-teal-tint text-teal-deep' : 'text-muted hover:bg-canvas hover:text-ink'"
+                    [attr.aria-pressed]="show() === f.id" (click)="show.set(f.id)">{{ f.label }}
+              <span class="font-normal">{{ f.count }}</span>
+            </button>
+          }
+        </div>
+        <div class="flex w-full gap-2.5 max-[22rem]:flex-col lg:w-auto">
+          <label class="relative min-w-0 grow lg:w-60"><span class="sr-only">Find a batch by reference or file name</span>
+            <app-icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input type="search" class="field pl-9 placeholder:text-muted" placeholder="Search" autocomplete="off" spellcheck="false"
+                   [value]="query()" (input)="query.set($any($event.target).value)" /></label>
+          <label class="shrink-0"><span class="sr-only">Sort</span>
+            <select class="field cursor-pointer" (change)="oldestFirst.set($any($event.target).value === 'oldest')">
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            </select></label>
+        </div>
       </div>
-      <div class="flex w-full gap-3 max-[22rem]:flex-col sm:w-auto">
-        <label class="relative min-w-0 grow sm:w-56"><span class="sr-only">Find a batch by reference</span>
-          <app-icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input type="search" class="field pl-9 placeholder:text-muted sm:min-h-9" placeholder="Find reference" autocomplete="off" spellcheck="false"
-                 [value]="query()" (input)="query.set($any($event.target).value)" /></label>
-        <label class="shrink-0"><span class="sr-only">Sort</span>
-          <select class="field cursor-pointer sm:min-h-9" (change)="oldestFirst.set($any($event.target).value === 'oldest')">
-            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-          </select></label>
-      </div>
-    </div>
 
-    <div class="panel mt-4 overflow-hidden">
-      <div class="row-grid hidden gap-y-0 border-b border-line bg-canvas py-2.5 text-xs font-medium text-muted md:grid" aria-hidden="true">
-        <span class="ref">Batch</span><span class="files">Files</span><span class="status">Status</span><span class="next hidden lg:inline">Next step</span>
-      </div>
       <ul class="divide-y divide-line">
         @for (b of shown(); track b.id) {
-          <li class="row-grid group relative grid py-4 hover:bg-canvas">
+          <li class="row-grid group relative grid hover:bg-canvas">
             <div class="ref">
-              <a class="font-mono font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-teal-deep"
-                 [routerLink]="['/batches', b.id]"><span class="sr-only">Batch </span>{{ b.id.slice(0, 8) }}</a>
-              <p class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">{{ b.createdAt | date: 'd MMM y, HH:mm' }}@if (b.revision > 1) { <span>Revision {{ b.revision }}</span> }</p>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <a class="font-mono text-[0.9375rem] font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-teal-deep"
+                   [routerLink]="['/batches', b.id]"><span class="sr-only">Batch </span>{{ b.id.slice(0, 8) }}</a>
+                <app-status-chip class="lg:hidden" [value]="shownStatus(b)" />
+              </div>
+              <p class="mt-1 flex flex-wrap gap-x-2 text-xs text-muted">{{ b.createdAt | date: 'd MMM y, HH:mm' }}@if (b.revision > 1) { <span>Revision {{ b.revision }}</span> }</p>
             </div>
-            <ul class="files grid grid-cols-[1.15fr_1fr_1fr] gap-2" aria-label="Files">
+            <ul class="strip files" aria-label="Files">
               @for (f of b.files; track f.dataset) {
-                <li class="whitespace-nowrap {{ statusOf(f.state)[1] }}">
-                  @if (f.state === 'not_included') { <span class="sr-only">{{ f.dataset }}: not included</span> }
-                  @else {
-                    <!-- The list is one reading, not live, so an upload gets a still icon instead of a spinner. -->
-                    <app-icon class="mr-1.5 align-[-0.25em]" [name]="f.state === 'uploading' ? 'upload' : statusOf(f.state)[2]" /><span class="capitalize">{{ f.dataset }}</span><span class="sr-only">: {{ statusOf(f.state)[0] }}</span>
-                  }
+                <li class="file {{ b.group === 'finished' && f.state === 'valid' ? 'border-line! text-ink' : statusOf(f.state)[1] }}" [class.border-dashed]="f.state === 'missing'" [class.border-edge]="f.state === 'missing'">
+                  <!-- The list is one reading, not live, so an upload gets a still icon instead of a spinner. -->
+                  <p class="flex shrink-0 items-center gap-1.5 font-semibold max-sm:w-26"><app-icon class="size-4" [name]="f.state === 'uploading' ? 'upload' : statusOf(f.state)[2]" /><span class="capitalize">{{ f.dataset }}</span><span class="sr-only">: {{ statusOf(f.state)[0] }}</span>
+                    @if (f.size) { <span class="ml-auto text-xs font-normal max-sm:hidden">{{ f.size }}</span> }</p>
+                  <p class="mt-px min-w-0 text-xs break-words sm:mt-0.5 {{ f.size ? 'truncate' : 'line-clamp-2' }}" [title]="f.detail">{{ f.detail }}</p>
                 </li>
               }
             </ul>
-            <div class="status"><app-status-chip [value]="b.status" [icon]="false" /></div>
-            <p class="next" [class.text-muted]="b.group === 'finished'">{{ b.next }}</p>
-            <app-icon name="next" class="go hidden text-muted group-hover:text-ink md:block" />
+            <div class="next sm:max-lg:self-center">
+              <app-status-chip class="hidden lg:block" [value]="shownStatus(b)" />
+              <p class="font-medium lg:mt-1.5 {{ b.group === 'finished' ? 'text-muted' : 'text-teal-deep' }}">
+                <span class="group-hover:underline group-hover:underline-offset-4">{{ b.next }}</span>&nbsp;<app-icon name="next" class="size-4 align-[-0.2em]" /></p>
+            </div>
           </li>
         } @empty {
-          <li class="px-6 py-14 text-center">
+          <li class="px-6 py-12 text-center">
             <p class="font-semibold">No batches match</p>
-            <p class="mt-1 text-muted">Try another filter, or the first characters of the reference.</p>
+            <p class="mt-1 text-muted">Try another filter, the first characters of the reference, or part of a file name.</p>
             <button class="btn btn-secondary mt-4" (click)="clear()">Show all batches</button>
           </li>
         }
       </ul>
     </div>
     @if (all.length === 50) { <p class="mt-3 text-muted">Showing your 50 newest batches.</p> }
+    <!-- Once the list is long, whoever is reading it knows this. -->
+    @if (all.length < 5) { <section class="mt-8" aria-labelledby="needs"><h2 id="needs" class="text-base">What each file needs</h2><ng-container [ngTemplateOutlet]="guide" /></section> }
   } @else {
-    <section class="panel mt-8 grid gap-x-12 gap-y-8 p-6 sm:p-10 md:grid-cols-[1fr_1fr]">
-      <div>
-        <h2 class="text-xl">Create your first batch</h2>
-        <p class="mt-2 max-w-prose text-muted">Choose which files to include, upload them in any order, and finish the batch once every file is valid.</p>
-        <button class="btn btn-primary mt-6 max-sm:w-full" (click)="creator.open()"><app-icon name="plus" />New batch</button>
-      </div>
-      <dl class="space-y-4">
-        @for (name of names; track name) {
-          <div class="flex gap-3"><app-icon name="file" class="mt-0.5 text-teal" />
-            <div><dt class="font-medium capitalize">{{ name }}</dt>
-              <dd class="text-muted">{{ info[name].about }}{{ info[name].needs ? '. Depends on ' + info[name].needs + '.' : '.' }}</dd></div></div>
-        }
-      </dl>
+    <section class="panel mt-5 p-5 sm:p-8">
+      <h2 class="text-xl">Create your first batch</h2>
+      <p class="mt-1.5 max-w-prose text-muted">Choose which files to include, upload them in any order, and finish the batch once every file is valid.</p>
+      <button class="btn btn-primary mt-5 max-sm:w-full" (click)="creator.open()"><app-icon name="plus" />New batch</button>
+      <div class="mt-8 border-t border-line pt-6"><h3>What each file needs</h3><ng-container [ngTemplateOutlet]="guide" /></div>
     </section>
   }
 } @else if (loadError()) {
-  <section class="panel mt-8 p-6" role="alert">
+  <section class="panel mt-5 p-6" role="alert">
     <h2 class="text-base">Your batches didn’t load</h2>
     <p class="mt-1 text-muted">{{ loadError() }}</p>
     <button class="btn btn-secondary mt-4" (click)="load()">Try again</button>
   </section>
 } @else {
-  <div class="panel mt-8 divide-y divide-line" role="status"><span class="sr-only">Loading batches…</span>
-    @for (i of [1, 2, 3, 4]; track i) { <div class="flex items-center gap-10 px-6 py-6"><span class="skeleton h-4 w-24"></span><span class="skeleton h-4 grow"></span><span class="skeleton h-4 w-28 max-sm:hidden"></span></div> }
+  <div class="panel mt-5 divide-y divide-line" role="status"><span class="sr-only">Loading batches…</span>
+    @for (i of [1, 2, 3]; track i) {
+      <div class="row-grid grid"><div class="ref space-y-2"><span class="skeleton block h-5 w-24"></span><span class="skeleton block h-4 w-32"></span></div>
+        <div class="strip files">@for (j of names; track j) { <span class="skeleton h-9 sm:h-14"></span> }</div>
+        <div class="next max-sm:hidden"><span class="skeleton block h-5 w-28"></span></div></div>
+    }
   </div>
 }
+
+<ng-template #guide>
+  <dl class="files mt-3 gap-x-6 gap-y-5">
+    @for (name of names; track name) {
+      <div class="border-t-2 border-teal/30 pt-3">
+        <dt class="font-semibold capitalize">{{ name }}</dt>
+        <dd class="text-muted">{{ info[name].about }}.{{ info[name].needs ? ' Needs the ' + info[name].needs + ' file.' : ' Needs no other file.' }}</dd>
+        <dd class="mt-2 font-mono text-xs leading-5 text-muted"><span class="sr-only">Columns: </span>{{ info[name].columns }}</dd>
+      </div>
+    }
+  </dl>
+</ng-template>

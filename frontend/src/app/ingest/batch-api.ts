@@ -29,6 +29,8 @@ export interface DatasetSummary {
   /** Only the batch list says "uploading": it's a file that was on its way when the list was read. */
   state: 'missing' | 'uploading' | 'invalid' | 'valid';
   waitingFor: Dataset[];
+  /** The file that state is about. */
+  file?: Pick<Upload, 'fileName' | 'sizeBytes' | 'rejectReason'> | null;
 }
 export interface DatasetState extends DatasetSummary {
   current: Upload | null;
@@ -47,6 +49,7 @@ export interface BatchSummary {
   status: BatchStatus;
   revision: number;
   createdAt: string;
+  sealedAt: string | null;
   datasets: DatasetSummary[];
 }
 /** One word for a dataset's place in its batch. "waiting" is a valid file whose parent file isn't here yet. */
@@ -55,6 +58,10 @@ export const fileState = (d: DatasetSummary): FileState =>
   !d.expected ? 'not_included' : d.state === 'valid' && d.waitingFor.length ? 'waiting' : d.state;
 
 export const isFinished = (status: BatchStatus) => status === 'ready_for_processing' || status === 'loaded';
+
+/** The status to show: a rejected file matters more than what else is missing. */
+export const shownStatus = (b: { status: BatchStatus; datasets: DatasetSummary[] }) =>
+  !isFinished(b.status) && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected' : b.status;
 
 /** "customers, policies and claims" */
 export const listOf = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');

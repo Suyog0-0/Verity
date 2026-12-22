@@ -1,13 +1,20 @@
 @if (signedIn()) {
-  <a class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold"
+  <a class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-3 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold"
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
-  <header class="bg-bar text-bar-text [&_:focus-visible]:outline-white">
-    <div class="mx-auto flex min-h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
-      <a routerLink="/" class="flex min-h-11 items-center gap-2 font-display text-lg font-semibold tracking-tight text-white">
-        <app-mark class="size-5" />Verity</a>
-      <span class="ml-auto hidden max-w-72 truncate text-bar-muted sm:block">{{ email() }}</span>
-      <button class="ml-auto min-h-11 cursor-pointer font-medium underline-offset-4 hover:underline sm:ml-0" (click)="signOut()">Sign out</button>
+  <header class="border-b border-line bg-white">
+    <div class="mx-auto flex min-h-13 max-w-[70rem] items-center gap-3 px-4 sm:px-6">
+      <a routerLink="/" class="flex min-h-11 min-w-11 items-center gap-2 text-base max-sm:-mx-3 max-sm:justify-center font-semibold tracking-tight" style="font-stretch: 112%">
+        <app-mark class="size-5" /><span class="max-sm:sr-only">Verity</span></a>
+      <nav aria-label="Breadcrumb" class="min-w-0">
+        <ol class="flex items-center gap-2 before:h-5 before:border-l before:border-line before:pr-1">
+          <li>@if (batch()) { <a routerLink="/" class="flex min-h-11 items-center font-medium text-muted underline-offset-4 hover:text-ink hover:underline">Batches</a> }
+            @else { <span class="flex min-h-11 items-center font-medium" aria-current="page">Batches</span> }</li>
+          @if (batch()) { <li class="flex items-center gap-2 before:text-muted before:content-['/']"><span class="font-mono" aria-current="page">{{ batch() }}</span></li> }
+        </ol>
+      </nav>
+      <span class="ml-auto hidden max-w-64 truncate text-muted sm:block">{{ email() }}</span>
+      <button class="btn btn-quiet -mr-3 max-sm:ml-auto" (click)="signOut()">Sign out</button>
     </div>
   </header>
 }
-<main #main id="main" tabindex="-1" class="outline-none" [class]="signedIn() ? 'mx-auto max-w-6xl px-4 pt-7 pb-20 sm:px-6 sm:pt-9' : ''"><router-outlet /></main>
+<main #main id="main" tabindex="-1" class="outline-none" [class]="signedIn() ? 'mx-auto max-w-[70rem] px-4 pt-6 pb-16 sm:px-6 sm:pt-8' : ''"><router-outlet /></main>

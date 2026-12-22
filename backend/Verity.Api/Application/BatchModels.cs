@@ -17,7 +17,10 @@ public sealed record BatchView(
     DatasetView[] Datasets, IReadOnlyList<UploadView> Uploads);
 
 /// <param name="State">As in <see cref="DatasetView"/>, or uploading when a file was started recently and hasn't been checked yet.</param>
-public sealed record DatasetSummary(string Dataset, bool Expected, string State, string[] WaitingFor);
+/// <param name="File">The file that state is about. Null when it's missing.</param>
+public sealed record DatasetSummary(string Dataset, bool Expected, string State, string[] WaitingFor, FileSummary? File = null);
+
+public sealed record FileSummary(string FileName, long SizeBytes, DateTime CreatedAt, string? RejectReason);
 
 /// <param name="Status">As in <see cref="BatchView"/>.</param>
 public sealed record BatchSummary(

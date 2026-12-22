@@ -16,7 +16,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
 
     private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt);
-    private sealed record FileRow(Guid BatchId, string Dataset, string Status, int Revision, bool Recent);
+    private sealed record FileRow(Guid BatchId, string Dataset, string Status, int Revision, bool Recent, FileSummary File);
     private sealed record PendingUpload(Guid Id, string Dataset, int Revision, string ObjectPath, string Sha256, long SizeBytes, string Status);
 
     // ---------- Reading ----------
@@ -36,21 +36,25 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
                 loaded = r.GetFieldValue<string[]>(6);
                 return ReadBatch(r);
             }, ct);
-        // At most one row per batch, dataset and status, however many files were ever uploaded.
+        // The newest file per batch, dataset and status: never more rows than that, however many were uploaded.
         var files = (await c.QueryAsync(
             """
-            select batch_id, dataset, status, max(revision), max(created_at) > now() - $2
-              from app.uploads where batch_id = any($1) and status <> 'superseded' group by batch_id, dataset, status
+            select distinct on (batch_id, dataset, status) batch_id, dataset, status, revision, created_at > now() - $2,
+                   file_name, size_bytes, created_at, reject_reason
+              from app.uploads where batch_id = any($1) and status <> 'superseded' order by batch_id, dataset, status, created_at desc
             """,
-            r => new FileRow(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetBoolean(4)), ct,
+            r => new FileRow(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetBoolean(4),
+                new FileSummary(r.GetString(5), r.GetInt64(6), r.GetDateTime(7), NullableText(r, 8))), ct,
             batches.Select(b => b.Id).ToArray(), UploadLifetime)).ToLookup(f => f.BatchId);
 
         return batches.Select(b =>
         {
             var datasets = StatesOf(b, files[b.Id].Select(f => (f.Dataset, f.Status, f.Revision)).ToArray(), loaded);
-            var arriving = files[b.Id].Where(f => f.Status == "receiving" && f.Recent).Select(f => f.Dataset).ToArray();
+            FileSummary? File(string dataset, string status) => files[b.Id].FirstOrDefault(f => f.Dataset == dataset && f.Status == status)?.File;
             return new BatchSummary(b.Id, StatusOf(b, datasets), b.Revision, b.Expected, b.CreatedAt, b.SealedAt,
-                [.. datasets.Select(d => d.State != "valid" && arriving.Contains(d.Dataset) ? d with { State = "uploading" } : d)]);
+                [.. datasets.Select(d => d.State != "valid" && files[b.Id].Any(f => f.Dataset == d.Dataset && f.Status == "receiving" && f.Recent)
+                    ? d with { State = "uploading", File = File(d.Dataset, "receiving") }
+                    : d with { File = File(d.Dataset, d.State) })]);
         }).ToArray();
     }, ct);
 

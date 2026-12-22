@@ -1,16 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
-import { Batch, BatchApi, Dataset, DatasetState, fileSize, listOf, MAX_BYTES, messageFrom, whatIsNeeded } from './batch-api';
+import { Batch, BatchApi, Dataset, DatasetState, fileSize, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
 import { StatusChip } from './status-chip';
 
 const FIRST_UPLOADS = 5;
 
 @Component({
-  imports: [DatasetRow, DatePipe, Dialog, Icon, RouterLink, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Icon, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
   host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },
@@ -29,12 +28,14 @@ export class BatchPage implements OnInit {
   protected readonly notes = signal<Partial<Record<Dataset, string>>>({});
   protected readonly size = fileSize;
   protected readonly list = listOf;
+  protected readonly shownStatus = shownStatus;
 
   protected readonly open = computed(() => !this.batch()?.sealedAt);
   protected readonly uploading = computed(() => Object.values(this.steps()).some(Boolean));
   protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);
   protected readonly leftOut = computed(() => this.batch()?.datasets.filter((d) => !d.expected).map((d) => d.dataset) ?? []);
   protected readonly needed = computed(() => (this.batch() ? whatIsNeeded(this.batch()!) : ''));
+  protected readonly validCount = computed(() => this.expected().filter((d) => d.state === 'valid').length);
   protected readonly waiting = computed(() => [...new Set(this.expected().flatMap((d) => d.waitingFor))]);
   protected readonly uploads = computed(() => this.batch()?.uploads.slice(0, this.allUploads() ? undefined : FIRST_UPLOADS) ?? []);
 
