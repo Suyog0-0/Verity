@@ -1,190 +1,173 @@
-<h1 align="center">
-  <img src="docs/assets/verity-hero.svg" width="100%" alt="Verity: turn messy insurance data into information you can trust. A messy file with an impossible date, a negative amount and an empty value becomes an approved, checked file.">
-</h1>
+<div align="center">
 
-<p align="center">
-  <b>Verity helps insurance teams turn messy files into checked, approved data, and then ask questions about it in plain English.</b>
-</p>
+<img src="docs/assets/verity-hero.svg" width="100%" alt="Verity turns messy insurance data into information you can trust. AI proposes, Verity enforces, humans approve.">
 
-<p align="center">
-  <a href="#project-status">Phases 0–3 complete, 4–7 planned</a> · Angular · ASP.NET Core · Python · Supabase
-</p>
+<br>
+
+[![Live site](https://img.shields.io/badge/live-verity--suyog.vercel.app-0d7470?style=for-the-badge)](https://verity-suyog.vercel.app)
+
+![Angular 22](https://img.shields.io/badge/Angular-22-0b3a42?style=flat-square&logo=angular&logoColor=white) ![.NET 10](https://img.shields.io/badge/.NET-10-0b3a42?style=flat-square&logo=dotnet&logoColor=white) ![Python 3.12](https://img.shields.io/badge/Python-3.12-0b3a42?style=flat-square&logo=python&logoColor=white) ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-0b3a42?style=flat-square&logo=postgresql&logoColor=white) ![PySpark 4.1](https://img.shields.io/badge/PySpark-4.1-0b3a42?style=flat-square&logo=apachespark&logoColor=white)
+
+[Features](#features) · [Architecture](#architecture) · [Run it locally](#run-it-locally) · [Deployment](#deployment) · [Roadmap](#roadmap)
+
+</div>
+
+## Verity is live
+
+| Part | Address | Hosted on |
+|---|---|---|
+| Web app | **[verity-suyog.vercel.app](https://verity-suyog.vercel.app)** | Vercel, Hobby plan |
+| API | [verity-api-suyog.onrender.com](https://verity-api-suyog.onrender.com/health) | Render, Free plan, Frankfurt |
+| Database, sign-in and private file storage | Not public | Supabase |
 
 > [!NOTE]
-> **What works today:** signing in, uploading files, checking them and finishing a batch. AI cleaning, approval and questions are still to come. This page always says which is which.
+> **The first request can be slow.** The free API goes to sleep when nobody uses it and needs a moment to wake up.
+>
+> **You need an account to go past the sign-in page.** Public registration is closed.
 
-**Jump to:** [The problem](#the-problem) · [What Verity does](#what-verity-does) · [How it works](#how-it-works) · [Status](#project-status) · [Technology](#technology) · [Security](#security-and-trust) · [Set it up](#set-it-up) · [Learn more](#learn-more)
+> [!IMPORTANT]
+> **The Python workers aren't hosted.** You can upload and review on the live site, but cleaning files, loading approved rows and sending emails happen only when someone starts a worker by hand.
 
-## The problem
+## Overview
 
-Insurance data usually comes from several systems, exported as CSV files (plain tables that open in any spreadsheet program). Each system has its own habits, so the files arrive with mistakes:
+Insurance files arrive with impossible dates, five spellings of the same region, and claims for policies that don't exist. Verity takes three related CSV files (customers, policies and claims), cleans a copy, and shows a person exactly what changed. Nothing reaches the analytics tables until that person approves it.
 
-| What you find in a file | Why it causes trouble |
+| Principle | In practice |
 |---|---|
-| A claim dated `31/02/24` | That day doesn't exist, so the claim drops out of monthly reports |
-| A claim amount of `-450.00` | Totals and averages come out too low |
-| `North East`, `N. EAST` and `northeast` | One region is counted as three |
-| The same customer listed twice | Customer numbers look higher than they are |
-| A claim for a policy nobody can find | It can't be linked to a customer |
-| An empty age | Any comparison by age is incomplete |
+| **AI proposes** | A model may suggest what an unknown spelling means. It never sees whole rows and never writes the cleaning code. |
+| **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
+| **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
-Each mistake is small. Together they mean nobody can fully trust the report. Fixing them by hand is slow, and letting an AI change the data unchecked is risky, because nobody can say what it changed or why.
+All data in this project is invented.
 
-**The goal:** AI does the slow work, fixed rules check it, and a person approves the result before anyone uses it. That is the finished product. Today, Verity covers the first step: getting the right files in safely.
+## Screenshots
 
-## What Verity does
+**Review.** Original values sit beside the prepared ones, with the reason for each change.
 
-Verity has two parts.
+<img src="docs/assets/verity-app-review.png" width="100%" alt="The review page: totals for each file, then a table of changed customer rows with the old value crossed out, the new value beside it and the reason.">
 
-| Prepare: first step works today | Ask: planned |
+**Batches.** Each batch shows its three files, its state and the next step.
+
+<img src="docs/assets/verity-app-batches.png" width="100%" alt="The batch list with three batches: one collecting files, one awaiting review and one loaded.">
+
+**Preparation.** The steps behind each result are recorded.
+
+<img src="docs/assets/verity-app-preparation.png" width="100%" alt="The preparation panel: six completed steps, 31 frozen rules and 60 passed checks.">
+
+<sub>Captured from Verity running locally, with invented data and a demo account.</sub>
+
+## Features
+
+| Area | What works today |
 |---|---|
-| **Turns messy files into approved data.** | **Answers questions about approved data.** |
-| Receives and checks customer, policy and claim files *(works today)* | Takes a question, such as "What is the average claim by age group?" |
-| Finds problems and suggests cleaning rules | Writes a database query and checks that it's safe |
-| Cleans a copy of the data in a sealed-off space, then checks the result | Reads the data without being able to change it |
-| Waits for a person to approve | Replies with a short answer and a chart |
+| **Uploads** | Batches of up to three CSV files, 50 MB each. Files go straight to private storage and are checked for size, fingerprint and columns. |
+| **Batches** | Files are locked when a batch is finished. Changing one means opening a new revision. |
+| **Preparation** | Finds problems, freezes a versioned set of rules, cleans a copy in a sandbox and checks every row. |
+| **Set-aside rows** | Rows that can't be fixed safely keep their original values and a reason. They are never loaded or silently deleted. |
+| **Review** | Every row before and after, filters by result, the rules, file fingerprints and history. |
+| **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
+| **Email notices** | Queued in the database, so none are lost while the email worker is off. |
 
-## How it works
+Asking questions about the data in plain English is planned, not built. See the [roadmap](#roadmap).
 
-### The whole system
+## Architecture
 
-<img src="docs/assets/verity-system-overview.svg" width="100%" alt="You use the web app. The web app talks to the backend. The backend keeps files and records in private storage, which wakes the worker. In Phase 4 the worker will use AI models and a sealed sandbox.">
+```mermaid
+flowchart LR
+    U([You]) --> W
 
-You work in the web app, and the backend checks everything you ask for. The worker is a separate program for jobs that take time. Today it sends emails. The AI connection and the sandbox (a sealed-off space for running code) are built and tested, but no part of the product uses them yet.
+    subgraph live["Live"]
+        W["Web app<br/>Angular on Vercel"]
+        A["API<br/>ASP.NET Core on Render"]
+        subgraph supa["Supabase"]
+            I["Sign-in"]
+            D[("PostgreSQL")]
+            S[("Private files")]
+        end
+    end
 
-### Uploading files: working today
+    subgraph manual["Started by hand on a computer"]
+        P["Prepare worker"]
+        X["Docker sandbox<br/>no network"]
+        L["Load worker"]
+        N["Email worker"]
+    end
 
-<img src="docs/assets/verity-ingestion-flow.svg" width="100%" alt="Create a batch, upload CSV files, check each file, track what is missing, and finish the batch. All five work today. Cleaning starts in Phase 4.">
+    W -->|sign in| I
+    W -->|requests with a token| A
+    W -->|upload with a short-lived link| S
+    A --> D
+    A --> S
+    P --> X
+    manual <--> supa
+```
 
-A **batch** is a set of files that belong together. You can upload them in any order, and Verity tells you what's missing. Finishing a batch locks its files. **Nothing is cleaned yet:** a finished batch waits for Phase 4.
+The web app never talks to the database directly. The API and the workers each have their own limited database login, and row-level security keeps every user's data separate.
 
-These are screenshots of the real app, with invented data:
+## How a batch moves through Verity
 
-<img src="docs/assets/verity-screen-batch.png" width="100%" alt="A batch page. The customers file was rejected because a column is missing, policies are not uploaded, and the claims file is valid but waiting for policies. A side panel lists what is needed before the batch can be finished.">
+```mermaid
+flowchart TB
+    A["Upload customers, policies and claims"] --> B["Finish the batch<br/>files are locked"]
+    B --> C["Measure the data and find problems"]
+    C --> D["Freeze the cleaning rules"]
+    D --> E["Clean a copy in the sandbox"]
+    E --> F{"Do all checks pass?"}
+    F -->|"no, up to two repairs"| D
+    F -->|"still no"| X["Stop and report"]
+    F -->|yes| G{"Human review"}
+    G -->|reject| R["Stop, with a comment"]
+    G -->|approve| H["Load the clean rows"]
 
-| Sign in | See every batch and its next step |
-|---|---|
-| <img src="docs/assets/verity-screen-sign-in.png" alt="The sign-in page, with email and password fields."> | <img src="docs/assets/verity-screen-batches.png" alt="The batch list, showing each batch's files, status and next step."> |
+    classDef person fill:#e2f3f0,stroke:#0d7470,color:#10272d
+    class A,B,G person
+```
 
-### Prepare: from messy files to approved data
-
-<img src="docs/assets/verity-prepare-workflow.svg" width="100%" alt="Eight steps. Uploading works today. Planned: inspect the data, find problems, suggest rules, clean in a sandbox, check the result, a person approves, and the data is ready for questions.">
-
-Only step 1 exists today. The cleaning rules will be fixed before any code runs, so the AI can't relax a rule to make its own work pass. If you say no, nothing is loaded.
-
-### Ask: from a question to an answer
-
-<img src="docs/assets/verity-ask-workflow.svg" width="100%" alt="Six planned steps: ask a question, understand it, write a query, check the query, read approved data, and show the answer with a chart.">
-
-This part is planned. SQL is the language databases understand. The AI will only write a draft in it, and Verity will check that draft before it can read anything.
-
-### Who does what
-
-<img src="docs/assets/verity-agent-human-roles.svg" width="100%" alt="AI proposes: it studies data, suggests rules, writes code and explains results. Verity enforces: it limits access, checks files, seals off AI code and blocks bad results. Humans approve: they review changes and have the last word.">
-
-This is the idea behind the whole project. The AI can suggest anything, but it can't approve its own work.
-
-## Project status
-
-| Phase | What it adds | Status |
-|---|---|---|
-| 0 | Technical foundation and the sealed sandbox | Complete |
-| 1 | Invented insurance data with planted mistakes | Complete |
-| 2 | Connection to AI models, with a backup when one is busy | Complete |
-| 3 | File uploads, checks and email notices | Complete |
-| 4 | AI inspects and cleans the data | Planned |
-| 5 | Review and approval | Planned |
-| 6 | Ask: questions, answers and charts | Planned |
-| 7 | Final polish and deployment | Planned |
-
-Verity runs on your own computer. It isn't deployed anywhere yet.
+The shaded steps are done by a person in the web app. The prepare and load workers do the rest.
 
 <details>
-<summary><b>Known limits</b></summary>
+<summary><b>What the AI model can and can't see</b></summary>
 
-- **Busy AI models.** Gemini's free tier often replies that it's overloaded. A local model covers this on your computer, but there's no backup in the cloud. `gemini-3.8-flash` hasn't yet given a successful answer in our checks.
-- **Memory.** The local AI model (8.8 GB) and Spark don't fit in 16 GB of memory together, so the model unloads after each answer.
-- **Emails** go out only while the worker is running, and need a network that allows SMTP, the standard way to send mail. In rare cases one can arrive twice.
-- **Old files stay.** Rejected and replaced files aren't deleted from storage yet.
-- **Moving the project folder** breaks the database connections until you update the certificate path in `.env`. They stop working rather than connect unchecked.
+<br>
+
+A model is asked only about spellings and date formats that Verity doesn't already know.
+
+| Sent | Never sent |
+|---|---|
+| Dataset and column names, and the allowed values | Rows |
+| Unknown short spellings that occur at least twice, with counts | Customer, policy or claim ids |
+| Date shapes, with counts | Real dates, ages, premiums or amounts |
+
+If no model answers, the run stops. It doesn't continue with guesses. A date that could mean two different days is set aside, whatever the model suggests.
+
+</details>
+
+<details>
+<summary><b>What seals the sandbox</b></summary>
+
+<br>
+
+Each cleaning job runs in a new container that is thrown away afterwards. It has no network, no passwords, a read-only system, an ordinary user without special rights, and limits on memory, processors, output and time. Only a short list of known cleaning operations is accepted.
 
 </details>
 
 ## Technology
 
-| Tools | Why Verity uses them |
+| Layer | Built with |
 |---|---|
-| **Web app**<br>Angular 22, TypeScript 6, Tailwind CSS 4 | The screens you use |
-| **Backend**<br>ASP.NET Core on .NET 10 | Checks who you are, and every request and file |
-| **AI models**<br>Gemini, Ollama | Gemini runs in the cloud. Ollama runs a model on your computer as a backup |
-| **AI control**<br>Pydantic 2.14, LangGraph 1.3 | Pydantic rejects AI replies in the wrong shape. LangGraph will run the cleaning steps in order *(from Phase 4)* |
-| **Data work**<br>Python 3.12, PySpark 4.1, Great Expectations 1.25 | PySpark will clean large tables, and Great Expectations will check the result *(from Phase 4)* |
-| **Storage**<br>Supabase: PostgreSQL 17 and file storage | Keeps records, files and sign-ins |
-| **Isolation**<br>Docker | Runs AI-written code in a sealed space |
+| Web app | Angular 22, TypeScript, Tailwind CSS 4 |
+| API | ASP.NET Core on .NET 10, Npgsql |
+| Data | Supabase: PostgreSQL 17, Auth and S3-compatible storage |
+| Workers | Python 3.12, LangGraph, Pydantic |
+| Cleaning and checks | PySpark 4.1, Great Expectations 1.25, Docker |
+| AI models | Gemini, or a local model through Ollama |
+| Tests | xUnit, pytest, Vitest |
 
-Everything uses free tiers.
+## Run it locally
 
-## Security and trust
+You need macOS or Linux, [Docker Desktop](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) 24.15 or later, [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.405, [uv](https://docs.astral.sh/uv/), and a free [Supabase](https://supabase.com) project of your own. Preparing files also needs a free [Gemini API key](https://aistudio.google.com/apikey) or a local [Ollama](https://ollama.com) model.
 
-**Uploaded data, private evaluation answers and application credentials are kept in separate security boundaries.**
-
-**Working today**
-
-- **Private files.** Nobody can open an uploaded file with a public link.
-- **Sign-in.** The backend checks who you are on every request for your data.
-- **Separate users.** The database itself refuses to show one user another's rows. This is called row-level security.
-- **Limited upload links.** Each link, called a signed URL, works for one file, for 10 minutes, and can't replace a stored file.
-- **File fingerprints.** A SHA-256 code is calculated from a file's exact contents. Comparing it before and after shows that the file arrived unchanged.
-- **Private answer key.** The list of planted mistakes stays outside this repository. The AI and the sandbox never receive it.
-- **Secrets.** Passwords and keys live only in a local `.env` file that Git ignores, and a scan checks for leaks.
-
-**Coming next**
-
-- **Sealed sandbox** (built and tested, used from Phase 4). AI-written code gets no internet, no passwords and limited memory.
-- **Human approval** (Phase 5). Nothing is loaded without a person's yes.
-
-All data in this project is invented. Never upload real customer data.
-
-<details>
-<summary><b>For developers: what happens during an upload</b></summary>
-
-When a file is accepted, Verity saves the upload record and its email notice together, so one can't exist without the other. PostgreSQL then signals the worker that an email is waiting. Nothing has to keep checking for new files.
-
-```mermaid
-sequenceDiagram
-  actor U as You (web app)
-  participant A as Backend
-  participant S as Private storage
-  participant D as PostgreSQL
-  participant W as Worker
-  U->>A: New file: name, size, fingerprint
-  A-->>U: Upload link for this file only
-  U->>S: Send the file
-  U->>A: Done
-  A->>S: Read it back and check it
-  A->>D: Save the result and the email together
-  D-->>W: An email is waiting
-  W->>U: Email: what arrived, what's missing
-```
-
-[Phase 3 notes](docs/learn/phase-3.md) explain each step.
-
-</details>
-
-## Set it up
-
-### 1. What you need
-
-- macOS or Linux, with Docker Desktop running
-- Node.js 24.15 or newer
-- .NET SDK 10.0.405
-- [uv](https://docs.astral.sh/uv/) (installs Python for you) and Java 21
-- A free [Supabase](https://supabase.com) project and a free Gemini API key
-- Optional: [Ollama](https://ollama.com) with `mimo-v2.6:9b`, as the backup AI model
-
-### 2. Get the code
-
-Run every command on this page from the main `Verity` folder, unless it starts with `cd`.
+### 1. Get the code
 
 ```bash
 git clone https://github.com/Suyog0-0/Verity.git && cd Verity
@@ -194,37 +177,38 @@ git clone https://github.com/Suyog0-0/Verity.git && cd Verity
 npm ci && npm ci --prefix frontend
 ```
 
-This installs the Supabase command-line tool and the web app's packages. The backend and worker install theirs the first time they run. No credentials needed.
-
-### 3. Add your settings
+### 2. Add your settings
 
 ```bash
 cp .env.example .env && chmod 600 .env
 ```
 
-This creates your private settings file, readable only by you. Open it and fill in your own values. [Where to find each value](docs/learn/phase-0.md#setting-up-env).
+Open `.env` and fill in your own values. The guide explains [where to find each one](docs/learn/phase-0.md#setting-up-env).
 
 <details>
 <summary><b>What each setting is for</b></summary>
 
-| Setting | Used by | Secret? |
+<br>
+
+| Setting | Used for | Secret? |
 |---|---|---|
-| `SUPABASE_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_JWKS_URL` | Backend and setup checks | No |
-| `SUPABASE_PUBLISHABLE_KEY` | Web app, for signing in | No, it's meant to be public |
+| `SUPABASE_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_JWKS_URL` | Finding your project and checking sign-ins | No |
+| `SUPABASE_PUBLISHABLE_KEY` | Signing in from the web app | No |
 | `DATABASE_URL` | Setup scripts only | **Yes** |
-| `VERITY_API_DB`, `VERITY_WORKER_DB` | Backend and worker. Step 4 fills these in | **Yes** |
-| `SUPABASE_S3_*` | Backend, for file storage | The two access keys, **yes** |
-| `GEMINI_API_KEY` | Worker | **Yes** |
-| `MODEL_CHAIN` | Worker: which AI models to try, in order | No |
-| `OLLAMA_BASE_URL` | Worker, on your computer only | No |
-| `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | The password, **yes** |
-| `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | The seed, **yes** |
+| `VERITY_API_DB`, `VERITY_WORKER_DB` | Limited database logins, filled in by step 3 | **Yes** |
+| `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
+| `GEMINI_API_KEY` | Gemini | **Yes** |
+| `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Which models to try, and where Ollama runs | No |
+| `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | **Yes**, the password |
+| `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | **Yes**, the seed |
+
+Never commit `.env`. Git already ignores it.
 
 </details>
 
-### 4. Prepare the database (once)
+### 3. Prepare your database
 
-Sign in to Supabase and choose your project. Your browser opens, and you may be asked for the database password:
+Sign in, choose your project, then create the tables and security rules:
 
 ```bash
 npx supabase login
@@ -234,100 +218,97 @@ npx supabase login
 npx supabase link
 ```
 
-Create the tables, security rules and private file storage in that project:
-
 ```bash
 npx supabase db push
 ```
 
-Give the backend and the worker their own limited database logins, saved straight into `.env`. This needs `DATABASE_URL`:
+Create the limited database logins. They are saved straight into `.env`:
 
 ```bash
 uv run --project worker python scripts/provision_db_roles.py
 ```
 
-Then, in the Supabase dashboard:
+In the Supabase dashboard, add yourself under **Authentication → Users** and turn off **Allow new users to sign up**. Then allow your account to approve results:
 
-1. Create your login under **Authentication → Users → Add user**.
-2. Turn off **Allow new users to sign up**, so strangers can't register.
+```bash
+uv run --project worker python scripts/approvers.py add you@example.com
+```
 
-### 5. Start Verity
+### 4. Start the app
 
-Use a separate terminal for each, starting from the main folder.
+Run each command in its own terminal, from the main folder:
 
-| Part | Command | Credentials |
-|---|---|---|
-| Backend | `cd backend && dotnet run --project Verity.Api` | Needs `.env` |
-| Web app | `cd frontend && npx ng serve` | None of its own |
-| Worker (optional) | `cd worker && uv run python -m verity_worker.notify` | Needs `.env` |
+```bash
+cd backend && dotnet run --project Verity.Api
+```
 
-Open <http://localhost:4200> and sign in. Developers can explore the backend at <http://localhost:5080/swagger>.
+```bash
+cd frontend && npx ng serve
+```
+
+Open <http://localhost:4200> and sign in.
+
+### 5. Run the workers when you need them
+
+Build the sandbox once:
+
+```bash
+docker build -t verity-sandbox:phase0 worker/sandbox
+```
+
+Then run these from the `worker` folder. Replace `BATCH_ID` with the full reference shown on the batch page.
+
+| Job | Command |
+|---|---|
+| Prepare one finished batch | `uv run python -m verity_worker.prepare --batch BATCH_ID` |
+| Load one approved batch | `uv run python -m verity_worker.load --batch BATCH_ID` |
+| Send waiting emails | `uv run python -m verity_worker.notify` |
 
 > [!WARNING]
-> The worker sends **real emails** to `NOTIFY_EMAIL_TO`. While it's off, emails wait safely in the database.
+> The email worker sends **real emails** to `NOTIFY_EMAIL_TO`, including any that are already waiting.
 
-### 6. Make some test data
+To make invented files to upload, follow the [data guide](docs/learn/phase-1.md).
 
-Create a private seed, once. The seed is a random starting value that gives you the same invented data every time:
+## Testing
 
-```bash
-python3 -c 'import secrets; print("VERITY_DATA_SEED=" + secrets.token_hex(32))' >> .env
-```
+These need no credentials and never touch your Supabase project. The worker tests also need Java 21.
 
-Create the files:
-
-```bash
-uv run --project worker python data_gen/generate.py
-```
-
-This makes about 5,000 customers, 8,000 policies and 4,700 claims in `data/`, with planted mistakes for Verity to find later. Keep the seed and the answer key it creates outside the project to yourself.
-
-### 7. Run the tests
-
-None of these need credentials, touch your Supabase project or send an email.
-
-| Command | What it checks |
+| Command | Checks |
 |---|---|
-| `scripts/test_db.sh` | Backend and worker, against a temporary database in Docker |
-| `cd frontend && npx ng test --watch=false` | The web app |
-| `uv run --project worker pytest data_gen` | The invented data |
+| `scripts/test_db.sh` | API and workers, against a temporary database in Docker |
+| `cd frontend && npx ng test --watch=false` | Web app |
+| `uv run --project worker pytest data_gen` | Invented data |
 | `scripts/secret_scan.sh` | That no passwords or keys would be published |
 
-There are 129 tests: 52 for the backend, 56 for the worker, 12 for the web app and 9 for the invented data.
+## Deployment
 
-`docker build -t verity-sandbox:phase0 worker/sandbox && scripts/sandbox_selftest.sh` proves that the sandbox is sealed. It doesn't work from a fresh copy yet, because a small sample file it needs is missing from the repository.
+The [deployment guide](docs/deployment.md) covers the hosting setup, how to publish a new version, the settings each host needs and the known limits.
 
-To check your own setup, run this. It needs a complete `.env`. It only reads from your Supabase project, makes a few tiny calls to the AI models, and signs in to your email account without sending anything:
+## Current limits
 
-```bash
-uv run --project worker python scripts/check_setup.py
-```
+- **Workers are manual.** A finished or approved batch waits until someone runs the matching worker.
+- **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
+- **Loading can't be undone from the app.** Approval is the last checkpoint.
+- **Three file types only.** Customers, policies and claims, with fixed columns.
+- **Built for invented data.** Don't upload real personal or insurance data.
 
-## Find your way around
+## Roadmap
 
-```text
-frontend/     The web app
-backend/      The backend and its tests
-worker/       Emails, the AI model connection and the sandbox
-data_gen/     Makes the invented data
-supabase/     Database tables and security rules
-scripts/      Setup, checks and tests
-docs/         Pictures and learning notes
-```
-
-## Learn more
-
-Each phase has notes in plain English, written for beginners:
-
-| Notes | What you'll learn |
+| Phase | Status |
 |---|---|
-| [Phase 0: foundation](docs/learn/phase-0.md) | How the parts start, how the sandbox is sealed, and how to fill in `.env` |
-| [Phase 1: invented data](docs/learn/phase-1.md) | What the three files contain, and why the seed and answer key stay private |
-| [Phase 2: AI models](docs/learn/phase-2.md) | How Verity picks a model, checks its reply and copes when one is busy |
-| [Phase 3: file uploads](docs/learn/phase-3.md) | How batches, upload links, fingerprints and email notices work |
+| [0. Foundation](docs/learn/phase-0.md) | Done |
+| [1. Invented data](docs/learn/phase-1.md) | Done |
+| [2. AI model connection](docs/learn/phase-2.md) | Done |
+| [3. Uploads and batches](docs/learn/phase-3.md) | Done |
+| [4. Data preparation](docs/learn/phase-4.md) | Done |
+| [5. Human review and loading](docs/learn/phase-5.md) | Done |
+| 6. Ask questions in plain English | Planned |
+| 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
+
+Each finished phase links to notes written for beginners.
 
 ## About this project
 
 Verity is a learning project, built one phase at a time. It isn't an official Verisk product and has no connection with Verisk.
 
-Reports of bugs and security problems are welcome as [issues](https://github.com/Suyog0-0/Verity/issues). Please never include real personal data, insurance data or passwords. Code contributions aren't open yet, and the project doesn't have a licence yet.
+Bug reports are welcome as [issues](https://github.com/Suyog0-0/Verity/issues). Please never include real personal data or passwords. Code contributions aren't open yet, and the project doesn't have a licence yet.
