@@ -20,6 +20,7 @@ builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(builder.Configuration
 builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
+builder.Services.AddSingleton<ReviewService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>

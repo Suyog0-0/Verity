@@ -30,6 +30,13 @@ describe('BatchesPage', () => {
     return { page, rows, press, get, settle };
   }
 
+  it('says where a finished batch is: review, decision and load', async () => {
+    const stages = ['ready_for_review', 'approved', 'rejected', 'loading', 'load_failed', 'profiling'];
+    const { rows } = await show([...stages.map((stage, i) => ({ ...summary(`${i}0000000`, 'ready_for_processing', ['valid', null, null]), stage })), summary('60000000', 'loaded', ['valid', null, null])]);
+    const words = [/Awaiting review.*Review the result/, /Approved/, /Rejected.*View files/, /Loading.*View files/, /Loading failed/, /Finished/, /Loaded/];
+    words.forEach((word, i) => expect(rows()[i]).toMatch(word));
+  });
+
   it('says what each batch needs next from the list alone', async () => {
     const { rows, press, get } = await show([
       summary('aaaa1111', 'waiting_for_dependencies', ['invalid', 'valid', null]),

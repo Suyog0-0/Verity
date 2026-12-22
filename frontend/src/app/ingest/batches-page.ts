@@ -84,7 +84,7 @@ export class BatchesPage {
       group: done ? 'finished' : b.status === 'ready_to_seal' ? 'ready'
         : b.datasets.some((d) => ['invalid', 'waiting'].includes(fileState(d))) ? 'attention' : 'open',
       files: b.datasets.map((d) => ({ dataset: d.dataset, state: fileState(d), detail: detail(d), size: d.state === 'valid' && !d.waitingFor.length && d.file ? fileSize(d.file.sizeBytes) : '' })),
-      next: done ? 'View files' : whatIsNeeded(b) || 'Review and finish',
+      next: b.stage === 'ready_for_review' ? 'Review the result' : done ? 'View files' : whatIsNeeded(b) || 'Review and finish',
     };
   }
 }

@@ -119,17 +119,18 @@ def prepare_batch(conn: psycopg.Connection, batch: uuid.UUID, files_for, models:
     return prepare_claimed(conn, row, files_for, models, sandbox) if row else None
 
 
-def serve(env: dict, models: ModelService, sandbox: Sandbox) -> None:
+def serve(url: str, channel: str, next_at: str, work) -> None:
+    """Run work(conn) now, whenever Postgres notifies the channel, and whenever a retry is due."""
     delay = 1
     while True:
         started = time.monotonic()
         try:
-            with connect(env["VERITY_WORKER_DB"]) as conn:
-                conn.execute("listen verity_prepare")  # before the first look, so nothing slips in between
-                log.info("waiting for finished batches")
+            with connect(url) as conn:
+                conn.execute(f"listen {channel}")  # before the first look, so nothing slips in between
+                log.info("waiting for work")
                 while True:
-                    drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox)
-                    wait = conn.execute("select extract(epoch from worker_api.next_run_at() - now())::float8 as s").fetchone()["s"]
+                    work(conn)
+                    wait = conn.execute(f"select extract(epoch from worker_api.{next_at}() - now())::float8 as s").fetchone()["s"]
                     for _ in conn.notifies(timeout=None if wait is None else max(wait, 1), stop_after=1):
                         pass
         except psycopg.OperationalError as exc:
@@ -202,7 +203,7 @@ def main() -> int:
             with connect(env["VERITY_WORKER_DB"]) as conn:
                 print(f"{drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox)} run(s) finished")
         else:
-            serve(env, models, sandbox)
+            serve(env["VERITY_WORKER_DB"], "verity_prepare", "next_run_at", lambda conn: drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox))
     except KeyboardInterrupt:
         return 1 if batch else 0
     return 0

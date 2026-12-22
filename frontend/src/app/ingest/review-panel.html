@@ -1,0 +1,130 @@
+<section class="review panel mt-4" aria-labelledby="review">
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-5">
+    <h2 #heading id="review" tabindex="-1" class="text-base outline-none">Review</h2>
+    <span role="status">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
+  </div>
+
+  <div class="px-4 pt-3 pb-4 sm:px-5">
+    <p class="font-medium">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</p>
+    <p class="mt-0.5 text-muted">{{ num(changed()) }} {{ changed() === 1 ? 'value was' : 'values were' }} rewritten in a standard form. All {{ num(report().checks.passed) }} quality checks passed. Rows set aside keep their original values and are never loaded.</p>
+    <ul class="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-3">
+      @for (d of ledger(); track d.name) {
+        <li><h3 class="capitalize">{{ d.name }}</h3>
+          <p>{{ num(d.clean) }} of {{ num(d.received) }} rows clean</p>
+          @if (d.why.length) { <ul class="mt-1 space-y-0.5 text-muted" aria-label="Why rows were set aside">
+            @for (w of d.why; track w.text) { <li>{{ num(w.count) }}: {{ w.text }}</li> }</ul> }</li>
+      }
+    </ul>
+    @if (report().suspicious.length) {
+      <h3 class="mt-4">Unusual, but left as they are</h3>
+      <ul class="mt-1 space-y-0.5 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul>
+    }
+  </div>
+
+  @if (review(); as v) {
+    <div class="border-t border-line px-4 py-4 sm:px-5">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h3>Rows that were changed or set aside</h3>
+        <div role="group" aria-label="Show rows from" class="flex flex-wrap gap-1.5">
+          @for (d of included(); track d) {
+            <button class="btn btn-secondary capitalize" [class.chosen]="shown() === d" [attr.aria-pressed]="shown() === d" (click)="open(d)">{{ d }}</button>
+          }
+        </div>
+      </div>
+      @if (rows(); as r) {
+        <h4 class="mt-4 font-medium">Changed values</h4>
+        @if (cells().length) {
+          @if (r.changed.length === r.limit) { <p class="text-muted">From the first {{ r.limit }} changed rows.</p> }
+          <div class="rows" role="region" tabindex="0" aria-label="Changed values">
+            <table><thead><tr><th scope="col">Row</th><th scope="col">Reference</th><th scope="col">Column</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Why</th></tr></thead>
+              <tbody>@for (c of cells(); track $index) {
+                <tr><td>{{ c.row }}</td><td class="font-mono">{{ c.id }}</td><td>{{ c.column }}</td><td class="as-is">{{ c.before }}</td><td class="bg-teal-tint font-medium text-teal-deep">{{ c.after }}</td><td class="text-muted">{{ c.why }}</td></tr> }</tbody></table>
+          </div>
+        } @else { <p class="text-muted">No value was changed in this file.</p> }
+        <h4 class="mt-4 font-medium">Rows set aside or removed</h4>
+        @if (r.setAside.length) {
+          @if (r.setAside.length < setAside()) { <p class="text-muted">The first {{ r.limit }} of {{ num(setAside()) }}.</p> }
+          <div class="rows" role="region" tabindex="0" aria-label="Rows set aside or removed">
+            <table><thead><tr><th scope="col">Row</th>@for (c of r.columns; track c) { <th scope="col">{{ c }}</th> }<th scope="col">Why</th></tr></thead>
+              <tbody>@for (a of r.setAside; track $index) {
+                <tr><td>{{ a.row }}</td>@for (c of r.columns; track c) { <td [class]="c === a.column ? 'bg-red-tint font-medium text-red' : ''">{{ a.values[$index] || '(blank)' }}</td> }
+                  <td class="text-muted">{{ whySetAside(a) }}</td></tr> }</tbody></table>
+          </div>
+        } @else { <p class="text-muted">No row was set aside from this file.</p> }
+      } @else if (rowsError()) { <p class="mt-3" role="alert">{{ rowsError() }} <button class="link cursor-pointer" (click)="open(shown()!)">Try again</button></p>
+      } @else if (shown()) { <div class="mt-4 space-y-2" role="status"><span class="sr-only">Loading rows…</span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
+      } @else { <p class="mt-1 text-muted">Choose a file to see its original values beside the new ones, with the reason for each.</p> }
+    </div>
+
+    <details class="border-t border-line px-4 sm:px-5"><summary>Cleaning rules ({{ report().changes.length }})</summary>
+      <ul class="space-y-2 pb-4">@for (c of report().changes; track c.id) {
+        <li><span class="font-medium"><span class="capitalize">{{ c.dataset }}</span>, {{ c.column }}: {{ describe(c) }}</span>
+          <span class="block text-muted">{{ c.reason }}. {{ num(c.changed) }} {{ c.changed === 1 ? 'value' : 'values' }}, suggested by the model with {{ (c.confidence * 100).toFixed(0) }}% confidence.</span></li>
+      } @empty { <li class="text-muted">No value needed rewriting.</li> }</ul></details>
+    <details class="border-t border-line px-4 sm:px-5"><summary>File fingerprints</summary>
+      <p class="text-muted">A load is refused if a prepared file no longer matches its fingerprint (SHA-256).</p>
+      <dl class="space-y-2 pt-2 pb-4">@for (p of prints(); track p.name) { <div><dt>{{ p.name }}</dt><dd class="font-mono text-xs break-all text-muted">{{ p.hash }}</dd></div> }</dl></details>
+    <details class="border-t border-line px-4 sm:px-5"><summary>History</summary>
+      <ul class="space-y-3 pb-4">@for (r of v.runs; track r.id) {
+        <li><span class="font-medium">Revision {{ r.revision }}</span><span class="text-muted">, prepared {{ r.finishedAt | date: 'd MMM y, HH:mm' }}</span>
+          <ul class="text-muted">
+            <li>@if (r.decision) { {{ r.decision === 'approved' ? 'Approved' : 'Rejected' }} by you, {{ r.decidedAt | date: 'd MMM y, HH:mm' }}{{ r.comment ? ': “' + r.comment + '”' : '' }} } @else { No decision }</li>
+            @for (l of r.loads; track l.createdAt) { <li>Load requested {{ l.createdAt | date: 'd MMM y, HH:mm' }}: {{ l.status }}{{ l.message ? '. ' + l.message : '' }}</li> }
+          </ul></li> }</ul></details>
+
+    <!-- Stays at the bottom of the window while any part of the review is on screen, so the decision is always in reach. -->
+    <div class="decision rounded-b-panel border-t border-line bg-white px-4 py-3 sm:px-5">
+      <div role="alert">@if (error()) { <p class="notice mb-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div class="min-w-0 grow basis-80" aria-live="polite">
+          @switch (state()) {
+            @case ('ready_for_review') {
+              @if (v.canDecide) { <p>Approve to load the clean rows, or reject and say what’s wrong.</p> }
+              @else { <p class="text-muted">Your account isn’t on the list of people who can approve or reject results.</p> }
+            }
+            @case ('result_rejected') { <p><span class="font-medium">You rejected this result</span> on {{ run()!.decidedAt | date: 'd MMM y, HH:mm' }}: “{{ run()!.comment }}”</p>
+              <p class="text-muted">It can’t be loaded. To correct the files, choose Revise batch.</p> }
+            @case ('approved') { <p class="font-medium">Approved. {{ load()?.attempt ? 'The last try was interrupted and will run again shortly.' : 'Waiting for the loading worker to pick it up.' }}</p>
+              <p class="text-muted">Nothing is loaded yet.</p> }
+            @case ('loading') { <p class="font-medium">Loading {{ toLoad() }}.</p><p class="text-muted">Either every row is saved or none is.</p> }
+            @case ('loaded') { <p class="font-medium">Loaded {{ load()!.finishedAt | date: 'd MMM y, HH:mm' }}.</p><p class="text-muted">Added {{ counts().join(', ') }}.</p> }
+            @case ('load_failed') { <p class="font-medium text-red">{{ load()!.message }}</p><p class="text-muted">Your approval still stands. Try again, or choose Revise batch to correct the files.</p> }
+          }
+        </div>
+        @if (v.canDecide && state() === 'ready_for_review') {
+          <div class="choice flex gap-3 max-sm:w-full">
+            <button class="btn btn-secondary" [disabled]="busy()" (click)="comment.set(''); rejecting.open()">Reject</button>
+            <button class="btn btn-primary" [disabled]="busy()" (click)="comment.set(''); approving.open()">Approve</button></div>
+        }
+        @if (v.canDecide && state() === 'load_failed') { <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="retry()">Try the load again</button> }
+      </div>
+    </div>
+  } @else if (loadError()) {
+    <p class="border-t border-line px-4 py-3 sm:px-5" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
+  }
+</section>
+
+<app-dialog #approving heading="Approve and load this result?">
+  <ul class="mt-3 list-disc space-y-1 pl-5 marker:text-muted">
+    <li>{{ toLoad() }} will be loaded. The {{ num(report().totals.set_aside) }} rows set aside won’t.</li>
+    <li>A row that’s already loaded is never overwritten. If one has different details, nothing is loaded.</li>
+    <li>Your decision is recorded and can’t be changed. A loaded batch can’t be revised.</li>
+  </ul>
+  <label class="mt-4 block font-medium" for="approve-note">Note <span class="font-normal text-muted">(optional)</span></label>
+  <textarea id="approve-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
+  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    <button class="btn btn-secondary" (click)="approving.close()">Keep reviewing</button>
+    <button class="btn btn-primary" (click)="approving.close(); decide('approved')">Approve and load</button>
+  </div>
+</app-dialog>
+
+<app-dialog #rejecting heading="Reject this result?">
+  <p class="mt-1.5 text-muted">It can never be loaded, and the decision can’t be changed. You can still revise the batch and finish it again.</p>
+  <label class="mt-4 block font-medium" for="reject-note">What’s wrong with it?</label>
+  <textarea id="reject-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="reject-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
+  <p id="reject-why" class="mt-1 text-muted">Required. It’s saved with your decision.</p>
+  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    <button class="btn btn-secondary" (click)="rejecting.close()">Keep reviewing</button>
+    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide('rejected')">Reject result</button>
+  </div>
+</app-dialog>

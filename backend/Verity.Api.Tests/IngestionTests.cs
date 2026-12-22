@@ -420,7 +420,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         await s.Create("customers");
         await s.Upload("customers");
         var body = JsonDocument.Parse(await s.Http.GetStringAsync("/api/batches", Ct)).RootElement[0];
-        Assert.Equal(["id", "status", "revision", "expectedDatasets", "createdAt", "sealedAt", "datasets"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["id", "status", "revision", "expectedDatasets", "createdAt", "sealedAt", "datasets", "stage"], body.EnumerateObject().Select(p => p.Name));
         var dataset = body.GetProperty("datasets")[0];
         Assert.Equal(["dataset", "expected", "state", "waitingFor", "file"], dataset.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["fileName", "sizeBytes", "createdAt", "rejectReason"], dataset.GetProperty("file").EnumerateObject().Select(p => p.Name));

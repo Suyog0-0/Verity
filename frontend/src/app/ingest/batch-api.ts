@@ -51,6 +51,8 @@ export interface BatchSummary {
   createdAt: string;
   sealedAt: string | null;
   datasets: DatasetSummary[];
+  /** Where a finished batch is: preparation, then the decision, then the load. */
+  stage?: string | null;
 }
 /** How a finished batch is being prepared. "queued" until a worker picks it up. */
 export interface Preparation {
@@ -59,13 +61,27 @@ export interface Preparation {
   outcomeMessage: string | null;
   finishedAt: string | null;
   steps: { status: string; attempt: number; finishedAt: string | null; facts: Record<string, number> & { model?: string } | null }[];
-  report: {
-    totals: Ledger;
-    datasets: Partial<Record<Dataset, Ledger & { reasons: Record<string, number> }>>;
-    changes: { changed: number }[];
-    suspicious: { dataset: Dataset; column: string; what: string; count: number }[];
-    repairs: number;
-  } | null;
+  report: Report | null;
+}
+export interface Report {
+  totals: Ledger;
+  datasets: Partial<Record<Dataset, Ledger & { reasons: Record<string, number> }>>;
+  changes: Rule[];
+  suspicious: { dataset: Dataset; column: string; what: string; count: number }[];
+  checks: { passed: number };
+  provenance: { inputs: Record<string, string>; outputs: Record<string, string>; planVersion: number; planSha256: string; checksVersion: number; checksSha256: string };
+}
+/** A rule that rewrote values: either some spellings became one, or dates in these formats became YYYY-MM-DD. */
+export interface Rule {
+  id: string;
+  dataset: Dataset;
+  column: string;
+  values?: string[];
+  becomes?: string;
+  formats?: string[];
+  reason: string;
+  confidence: number;
+  changed: number;
 }
 export interface Ledger {
   received: number;
@@ -81,8 +97,14 @@ export const fileState = (d: DatasetSummary): FileState =>
 export const isFinished = (status: BatchStatus) => status === 'ready_for_processing' || status === 'loaded';
 
 /** The status to show: a rejected file matters more than what else is missing. */
-export const shownStatus = (b: { status: BatchStatus; datasets: DatasetSummary[] }) =>
-  !isFinished(b.status) && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected' : b.status;
+export const shownStatus = (b: { status: BatchStatus; datasets: DatasetSummary[]; stage?: string | null }) =>
+  !isFinished(b.status) && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected'
+    : b.stage === 'rejected' ? 'result_rejected' // "rejected" alone is about a file
+    : b.stage && SHOWN_STAGES.includes(b.stage) ? b.stage : b.status;
+const SHOWN_STAGES = ['ready_for_review', 'approved', 'loading', 'load_failed', 'failed', 'blocked'];
+
+// Not Angular's number pipe: that would add 6 kB to the app's first load.
+export const num = (value: number) => value.toLocaleString('en');
 
 /** "customers, policies and claims" */
 export const listOf = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');

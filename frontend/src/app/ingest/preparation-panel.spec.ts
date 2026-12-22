@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Preparation } from './batch-api';
 import { PreparationPanel } from './preparation-panel';
+import { REPORT } from './review-panel.fixture';
 
 const URL = '/api/batches/b1/preparation';
 const step = (status: string, facts: Record<string, unknown> | null = null, attempt = 1) => ({ status, attempt, finishedAt: null, facts }) as Preparation['steps'][number];
@@ -60,19 +61,13 @@ describe('PreparationPanel', () => {
     expect(stages()[3]).toContain('Not started');
   });
 
-  it('adds up the rows, gives reasons, and says nothing was approved', async () => {
-    await answer(run({ status: 'ready_for_review', steps: DONE, report: {
-      totals: { received: 5030, clean: 4935, set_aside: 65, duplicates: 30 },
-      datasets: { customers: { received: 5030, clean: 4935, set_aside: 65, duplicates: 30, reasons: { out_of_range: 25, missing: 40 } } },
-      changes: [{ changed: 150 }, { changed: 120 }], suspicious: [], repairs: 1 } }));
+  it('hands a checked result over to the review', async () => {
+    await answer(run({ status: 'ready_for_review', steps: DONE, report: REPORT }));
     expect(stages().every((s) => s.includes('Done'))).toBe(true);
     expect(stages()[2]).toContain('25 rules frozen, with ideas from test-model. 1 idea not used');
     expect(stages()[4]).toContain('All 60 checks passed');
     expect(text()).toContain('Repaired once');
-    expect(text()).toContain('5,030 rows received = 4,935 clean + 65 set aside + 30 exact copies removed');
-    expect(text()).toContain('270 values were rewritten');
-    expect(text().indexOf('40: a required value is missing')).toBeLessThan(text().indexOf('25: a value is impossible'));
-    expect(text()).toContain('Nothing has been approved or loaded.');
+    http.expectOne('/api/batches/b1/review').flush({ canDecide: true, runs: [] });
   });
 
   it('offers another try when the status can’t be read', async () => {

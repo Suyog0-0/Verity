@@ -54,7 +54,19 @@ def preparation(p: dict) -> tuple[str, str, dict, str]:
             "Your uploaded files are unchanged. To try again, open the batch, choose Revise batch, then Finish batch.")
 
 
-TEMPLATES = {"upload_accepted": arrival, "preparation_finished": preparation}
+def loading(p: dict) -> tuple[str, str, dict, str]:
+    short = p["batchId"][:8]
+    facts = {"Batch": short, "Finished": datetime.fromisoformat(p["finishedAt"]).strftime("%d %b %Y, %H:%M UTC")}
+    if p["status"] == "loaded":
+        facts |= {f"{d.capitalize()} added": f"{n['added']:,}" + (f" ({n['alreadyThere']:,} were already loaded)" if n["alreadyThere"] else "")
+                  for d, n in p["counts"].items()}
+        return f"batch {short} is loaded", "Your batch is loaded", facts, "Nothing. The approved rows are saved and this batch is complete."
+    facts["What happened"] = p["message"]
+    return (f"batch {short} could not be loaded", "Your batch could not be loaded", facts,
+            "Open the batch in Verity. You can try the load again, or revise the batch to correct its files.")
+
+
+TEMPLATES = {"upload_accepted": arrival, "preparation_finished": preparation, "load_finished": loading}
 
 
 def build_email(row: dict, sender: str) -> EmailMessage:

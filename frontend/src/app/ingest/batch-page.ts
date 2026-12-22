@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
-import { Batch, BatchApi, Dataset, DatasetState, fileSize, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
+import { Batch, BatchApi, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
 import { PreparationPanel } from './preparation-panel';
 import { StatusChip } from './status-chip';
@@ -32,6 +32,7 @@ export class BatchPage implements OnInit {
   protected readonly shownStatus = shownStatus;
 
   protected readonly open = computed(() => !this.batch()?.sealedAt);
+  protected readonly finished = computed(() => !!this.batch() && isFinished(this.batch()!.status));
   protected readonly uploading = computed(() => Object.values(this.steps()).some(Boolean));
   protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);
   protected readonly leftOut = computed(() => this.batch()?.datasets.filter((d) => !d.expected).map((d) => d.dataset) ?? []);

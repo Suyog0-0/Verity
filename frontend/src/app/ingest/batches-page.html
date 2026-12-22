@@ -55,7 +55,7 @@
             </ul>
             <div class="next sm:max-lg:self-center">
               <app-status-chip class="hidden lg:block" [value]="shownStatus(b)" />
-              <p class="font-medium lg:mt-1.5 {{ b.group === 'finished' ? 'text-muted' : 'text-teal-deep' }}">
+              <p class="font-medium lg:mt-1.5 {{ b.group === 'finished' && b.stage !== 'ready_for_review' ? 'text-muted' : 'text-teal-deep' }}">
                 <span class="group-hover:underline group-hover:underline-offset-4">{{ b.next }}</span>&nbsp;<app-icon name="next" class="size-4 align-[-0.2em]" /></p>
             </div>
           </li>

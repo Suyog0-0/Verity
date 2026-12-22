@@ -68,7 +68,7 @@ customers  →  policies  →  claims
 
 A policy without its customer makes no sense, so policies depend on customers, and claims depend on policies. You can still upload in any order. If claims arrive first, Verity keeps the file and shows "waiting for policies".
 
-To finish a batch, each parent must be **in the same batch** or **already loaded** by an earlier one. Loading arrives in Phase 5, so for now the parent has to be in the batch.
+To finish a batch, each parent must be **in the same batch** or **already loaded** by an earlier one. Preparation still needs the parent file in the same batch, so include it even if it's already loaded: identical rows are kept as they are ([Phase 5](phase-5.md)).
 
 ## 7. What does "sealing" mean?
 

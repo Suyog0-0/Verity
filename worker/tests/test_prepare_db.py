@@ -41,9 +41,9 @@ def worker():
         yield conn
 
 
-def seal(admin, sha="a" * 64, datasets=("customers",), batch=None, path="incoming/x.csv", size=10, event_revision=1, upload=None, finished=True):
+def seal(admin, sha="a" * 64, datasets=("customers",), batch=None, path="incoming/x.csv", size=10, event_revision=1, upload=None, finished=True, owner=None):
     """What the API leaves behind when a user presses Finish batch."""
-    owner, batch = uuid.uuid4(), batch or uuid.uuid4()
+    owner, batch = owner or uuid.uuid4(), batch or uuid.uuid4()
     admin.execute("insert into app.batches (id, owner_id, expected_datasets, status, sealed_at) values (%s, %s, %s, %s, case when %s then now() end)",
                   (batch, owner, list(datasets), "ready_for_processing" if finished else "collecting", finished))
     files = []
@@ -294,7 +294,8 @@ def test_only_a_validated_stored_result_is_ready_for_review(admin, worker):
     assert end(worker, run, "ready_for_review", {"totals": {}}, []) == "ready_for_review"
     # Preparing a batch approves and loads nothing.
     assert admin.execute("select status, revision from app.batches where id = %s", (batch,)).fetchone() == ("ready_for_processing", 1)
-    assert admin.execute("select to_regnamespace('analytics')").fetchone()[0] is None
+    for table in ("app.reviews", "app.loads", "analytics.load_log"):
+        assert admin.execute(f"select count(*) from {table} where batch_id = %s", (batch,)).fetchone()[0] == 0
 
 
 def test_a_changed_plan_needs_the_next_version_and_there_are_at_most_three(admin, worker):

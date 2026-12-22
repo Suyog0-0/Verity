@@ -45,7 +45,7 @@ public class DatabaseSecurityTests
     public async Task Roles_have_only_the_access_they_need()
     {
         var user = Guid.NewGuid();
-        foreach (var table in new[] { "batches", "uploads", "events", "email_outbox", "runs", "run_steps" })
+        foreach (var table in new[] { "batches", "uploads", "events", "email_outbox", "runs", "run_steps", "approvers", "reviews", "loads", "staging" })
         {
             await DeniedAsync("verity_api", $"delete from app.{table}", user);
             await DeniedAsync("verity_worker", $"select * from app.{table}");
@@ -58,14 +58,29 @@ public class DatabaseSecurityTests
         await DeniedAsync("verity_api", "update app.runs set status = 'ready_for_review'", user);
         await DeniedAsync("verity_api", "insert into app.run_steps (owner_id, run_id, attempt, status) values (gen_random_uuid(), gen_random_uuid(), 1, 'storing')", user);
         await DeniedAsync("verity_api", "select artifacts, claim_token from app.runs", user);
+        foreach (var table in new[] { "customers", "policies", "claims", "load_log" })
+        {
+            await DeniedAsync("verity_api", $"select * from analytics.{table}", user);
+            await DeniedAsync("verity_worker", $"select * from analytics.{table}");
+        }
+        await DeniedAsync("verity_api", "insert into app.approvers (user_id) values (gen_random_uuid())", user);
+        await DeniedAsync("verity_api", "insert into app.reviews (owner_id, batch_id, revision, run_id, reviewer_id, decision, snapshot) select gen_random_uuid(), gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), 'approved', '{}'", user);
+        await DeniedAsync("verity_api", "select snapshot from app.reviews", user);
+        await DeniedAsync("verity_api", "update app.loads set status = 'loaded'", user);
+        await DeniedAsync("verity_api", "select worker_api.load_batch(gen_random_uuid(), gen_random_uuid())", user);
+        await DeniedAsync("verity_api", "select app.claim_load(null)", user);
+        await DeniedAsync("verity_worker", "select app.decide_review(gen_random_uuid(), 1, gen_random_uuid(), 'approved', '')");
+        await DeniedAsync("verity_worker", "select app.retry_load(gen_random_uuid(), 1)");
+        await DeniedAsync("verity_worker", "select app.review_files(gen_random_uuid())");
         await DeniedAsync("verity_worker", "select app.close_run(gen_random_uuid(), 'failed', '', '')");
     }
 
     [Fact]
     public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
     {
-        Assert.Equal(6L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity"));
-        Assert.Equal(6L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_class where relnamespace = 'app'::regnamespace and relkind = 'r'"));
+        const string tables = "select count(*) from pg_class where relnamespace in ('app'::regnamespace, 'analytics'::regnamespace) and relkind = 'r'";
+        Assert.Equal(14L, await ApiFixture.ScalarAsync<long>(tables));
+        Assert.Equal(14L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
             """
             select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace)
@@ -74,7 +89,7 @@ public class DatabaseSecurityTests
                     or (p.prosecdef and p.proowner <> 'verity_fn_owner'::regrole))
             """));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_roles where rolname like 'verity%' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)"));
-        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api']) s where has_schema_privilege(r, s, 'usage')"));
+        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api', 'analytics']) s where has_schema_privilege(r, s, 'usage')"));
     }
 
     [Fact]

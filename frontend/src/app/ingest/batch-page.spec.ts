@@ -54,6 +54,14 @@ describe('BatchPage', () => {
 
   const dialog = () => page().querySelector('dialog[open]');
 
+  it('keeps showing a loaded batch, but offers no way to change it', async () => {
+    const files = [valid('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })];
+    await show(batch({ status: 'loaded', sealedAt: '2026-12-22T11:00:00Z', datasets: files }));
+    expect(page().textContent).toContain('this batch is complete and can’t be changed');
+    expect(button('Revise batch')).toBeUndefined();
+    http.expectOne(`/api/batches/${ID}/preparation`);
+  });
+
   it('names missing files and keeps Finish batch disabled', async () => {
     await show(batch({ status: 'waiting_for_dependencies', datasets: [dataset('customers'), valid('policies', ['customers']), dataset('claims', { expected: false })] }));
     expect(page().textContent).toContain('Next: Upload customers.');

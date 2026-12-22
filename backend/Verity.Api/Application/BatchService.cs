@@ -25,15 +25,20 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     public Task<BatchSummary[]> ListAsync(Guid user, CancellationToken ct) => db.RunAsync(user, async c =>
     {
         string[] loaded = [];
+        var stages = new Dictionary<Guid, string?>();
         var batches = await c.QueryAsync(
             """
             select id, status, revision, expected_datasets, created_at, sealed_at,
-                   array(select distinct unnest(l.expected_datasets) from app.batches l where l.status = 'loaded')
-              from app.batches order by created_at desc limit 50
+                   array(select distinct unnest(l.expected_datasets) from app.batches l where l.status = 'loaded'),
+                   (select coalesce((select case l.status when 'queued' then 'approved' when 'failed' then 'load_failed' else l.status end
+                                       from app.loads l where l.review_id = v.id order by l.created_at desc limit 1), v.decision, r.status)
+                      from app.runs r left join app.reviews v on v.run_id = r.id where r.batch_id = b.id and r.revision = b.revision)
+              from app.batches b order by created_at desc limit 50
             """,
             r =>
             {
                 loaded = r.GetFieldValue<string[]>(6);
+                stages[r.GetGuid(0)] = NullableText(r, 7);
                 return ReadBatch(r);
             }, ct);
         // The newest file per batch, dataset and status: never more rows than that, however many were uploaded.
@@ -54,7 +59,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
             return new BatchSummary(b.Id, StatusOf(b, datasets), b.Revision, b.Expected, b.CreatedAt, b.SealedAt,
                 [.. datasets.Select(d => d.State != "valid" && files[b.Id].Any(f => f.Dataset == d.Dataset && f.Status == "receiving" && f.Recent)
                     ? d with { State = "uploading", File = File(d.Dataset, "receiving") }
-                    : d with { File = File(d.Dataset, d.State) })]);
+                    : d with { File = File(d.Dataset, d.State) })], b.Status == "ready_for_processing" ? stages[b.Id] : null);
         }).ToArray();
     }, ct);
 

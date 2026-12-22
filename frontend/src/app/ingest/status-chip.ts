@@ -15,7 +15,13 @@ const STATUSES: Record<string, Status> = {
   // Preparation
   queued: ['Waiting to start', AMBER, 'clock'],
   running: ['In progress', INK, 'busy'],
-  ready_for_review: ['Ready for review', TEAL, 'valid'],
+  prepared: ['Prepared', TEAL, 'valid'],
+  ready_for_review: ['Awaiting review', AMBER, 'clock'],
+  // Review and loading
+  approved: ['Approved', TEAL, 'check'],
+  result_rejected: ['Rejected', RED, 'none'],
+  loading: ['Loading', INK, 'busy'],
+  load_failed: ['Loading failed', RED, 'alert'],
   failed: ['Failed', RED, 'alert'],
   blocked: ['Stopped', RED, 'alert'],
   // Files

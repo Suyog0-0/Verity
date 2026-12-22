@@ -171,7 +171,7 @@ The tests use their own small key, never the real one.
 | Status | Meaning | What to do |
 |---|---|---|
 | Waiting to start | No worker has picked it up | Start the worker |
-| Ready for review | A checked copy is stored | Wait for Phase 5 |
+| Awaiting review | A checked copy is stored | Approve or reject it ([Phase 5](phase-5.md)) |
 | Failed | The data or the script didn't pass | Read the reason, fix the file |
 | Stopped (`blocked`) | Something needed was missing: a model, a file, a matching fingerprint | Fix that first |
 | `superseded` | You revised the batch, so the old run stopped | Nothing |
@@ -182,7 +182,7 @@ You also get one email about the result, if the email worker is running.
 
 ## 17. Why does a person still have to approve?
 
-The checks prove that the result follows the rules. They can't prove that the rules are right. `Mid → Central` passes every check, and it may still be wrong for your company. Nothing is approved or loaded in Phase 4, and there's no button for it yet.
+The checks prove that the result follows the rules. They can't prove that the rules are right. `Mid → Central` passes every check, and it may still be wrong for your company. Nothing is approved or loaded in Phase 4. The decision comes in [Phase 5](phase-5.md).
 
 ## Decisions worth knowing
 

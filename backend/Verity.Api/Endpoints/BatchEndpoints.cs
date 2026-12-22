@@ -7,6 +7,7 @@ public static class BatchEndpoints
 {
     public sealed record SaveBatch(string[]? ExpectedDatasets);
     public sealed record AtRevision(int Revision);
+    public sealed record Decide(int Revision, Guid RunId, string? Decision, string? Comment);
     public sealed record RequestUpload(string? Dataset, string? FileName, long SizeBytes, string? Sha256);
 
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder app)
@@ -34,6 +35,20 @@ public static class BatchEndpoints
             .WithSummary("Email delivery status for a batch");
         batches.MapGet("/{id:guid}/preparation", (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) => service.PreparationAsync(user.Id(), id, ct))
             .WithSummary("How a finished batch is being prepared: stages, counts and the result");
+
+        batches.MapGet("/{id:guid}/review", (Guid id, ClaimsPrincipal user, ReviewService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
+            .WithSummary("Every prepared revision with its decision and loads");
+        batches.MapGet("/{id:guid}/review/{runId:guid}/{dataset}", (Guid id, Guid runId, string dataset, ClaimsPrincipal user, ReviewService service, HttpResponse response, CancellationToken ct) =>
+            {
+                response.Headers.CacheControl = "no-store"; // these are people's records
+                return service.RowsAsync(user.Id(), id, runId, dataset, ct);
+            })
+            .WithSummary("The first rows that were changed or set aside in one dataset").WithRequestTimeout(TimeSpan.FromMinutes(2));
+        batches.MapPost("/{id:guid}/review", (Guid id, Decide body, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
+                service.DecideAsync(user.Id(), id, body.Revision, body.RunId, body.Decision, body.Comment, ct))
+            .WithSummary("Approve or reject one prepared result, once. Approving queues the load").ProducesProblem(400).ProducesProblem(403);
+        batches.MapPost("/{id:guid}/load/retry", (Guid id, AtRevision body, ClaimsPrincipal user, ReviewService service, CancellationToken ct) => service.RetryAsync(user.Id(), id, body.Revision, ct))
+            .WithSummary("Try a failed load again. The approval stays, and nothing is prepared again").ProducesProblem(403);
 
         app.MapPost("/api/notifications/{id:guid}/requeue", async (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) =>
             {

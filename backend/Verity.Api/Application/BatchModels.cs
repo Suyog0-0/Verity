@@ -25,8 +25,9 @@ public sealed record DatasetSummary(string Dataset, bool Expected, string State,
 public sealed record FileSummary(string FileName, long SizeBytes, DateTime CreatedAt, string? RejectReason);
 
 /// <param name="Status">As in <see cref="BatchView"/>.</param>
+/// <param name="Stage">Where a finished batch is: its preparation's status, then rejected, approved, loading or load_failed. Null before a worker starts.</param>
 public sealed record BatchSummary(
-    Guid Id, string Status, int Revision, string[] ExpectedDatasets, DateTime CreatedAt, DateTime? SealedAt, DatasetSummary[] Datasets);
+    Guid Id, string Status, int Revision, string[] ExpectedDatasets, DateTime CreatedAt, DateTime? SealedAt, DatasetSummary[] Datasets, string? Stage = null);
 
 /// <param name="UploadUrl">Null when this exact file is already the accepted version, so nothing needs sending.</param>
 public sealed record UploadTicket(Guid UploadId, string? UploadUrl, string ContentType, DateTimeOffset? ExpiresAt);
@@ -44,3 +45,28 @@ public sealed record PreparationView(
 
 /// <param name="Facts">A few counts about what the stage found. Null while it's still working.</param>
 public sealed record PreparationStep(string Status, int Attempt, DateTime StartedAt, DateTime? FinishedAt, JsonElement? Facts);
+
+/// <summary>Every prepared revision of a batch, newest first, with its decision and loads.</summary>
+/// <param name="CanDecide">Whether this account is on the approvers list. The database checks again on every decision.</param>
+public sealed record ReviewView(bool CanDecide, ReviewedRun[] Runs);
+
+/// <param name="Decision">approved, rejected, or null while nobody has decided.</param>
+public sealed record ReviewedRun(
+    Guid Id, int Revision, bool Current, string Status, DateTimeOffset? FinishedAt,
+    string? Decision, string? Comment, DateTimeOffset? DecidedAt, LoadView[] Loads);
+
+/// <param name="Status">queued, loading, loaded, failed or superseded.</param>
+/// <param name="Counts">Per dataset: rows added, and identical rows that were already there. Only once loaded.</param>
+public sealed record LoadView(
+    string Status, int Attempt, Dictionary<string, LoadCount>? Counts, string? Message, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
+
+public sealed record LoadCount(int Added, int AlreadyThere);
+
+/// <param name="Limit">At most this many rows are in each list.</param>
+public sealed record RowsView(string[] Columns, int Limit, IReadOnlyList<ChangedRow> Changed, SetAsideRow[] SetAside);
+
+public sealed record ChangedRow(int Row, string[] Before, string[] After);
+
+/// <param name="Column">The column that failed its check. Null for an exact copy, which is about the whole row.</param>
+/// <param name="Proposed">A value the model suggested but wasn't sure enough about, which was not used. For an exact copy: the row it repeats.</param>
+public sealed record SetAsideRow(int Row, string[] Values, string Reason, string? Column, string? Proposed);
