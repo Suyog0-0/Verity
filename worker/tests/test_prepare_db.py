@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
 import threading
 import uuid
 
@@ -174,6 +175,14 @@ def test_a_batch_that_cannot_be_claimed_is_never_replaced_by_another(admin, work
     assert claim_batch(worker, wanted) is None
     assert everything_about(admin, other) == before
     assert claim(worker)["batch_id"] == other
+
+
+@pytest.mark.parametrize("wanted", [0, 1])
+def test_either_of_two_waiting_batches_can_be_asked_for(admin, worker, wanted):
+    batches = [seal(admin)[1], seal(admin)[1]]
+    untouched = everything_about(admin, batches[1 - wanted])
+    assert claim_batch(worker, batches[wanted])["batch_id"] == batches[wanted]
+    assert everything_about(admin, batches[1 - wanted]) == untouched
 
 
 def test_a_stopped_workers_batch_can_be_asked_for_again(admin, worker):
@@ -376,25 +385,69 @@ def test_finishing_a_batch_wakes_the_worker(admin):
         assert [n.channel for n in conn.notifies(timeout=5, stop_after=1)] == ["verity_prepare"]
 
 
-@pytest.mark.parametrize("breaks", [False, True])
-def test_the_batch_command_prepares_that_batch_and_exits(admin, worker, tmp_path, monkeypatch, capsys, breaks):
-    source = tmp_path / "customers.csv"
-    source.write_bytes(b"customer_id\nC00001\n")
-    sha = hashlib.sha256(source.read_bytes()).hexdigest()
-    _, other = seal(admin)
-    expire(admin, claim(worker))
-    _, wanted = seal(admin, sha, path=str(source), size=source.stat().st_size)
-    before = everything_about(admin, other)
-    sandbox = FakeSandbox(verdict())
-    if breaks:
-        monkeypatch.setattr(sandbox, "run", lambda *a, **k: 1 / 0)
+# ---------- The commands ----------
+@pytest.fixture
+def command(admin, tmp_path, monkeypatch):
+    """Runs the real command against the test database. Only the model, the sandbox and Storage are stand-ins."""
+    sandbox = FakeSandbox(verdict(), verdict())
     monkeypatch.setattr(cli, "settings", lambda names: {"VERITY_WORKER_DB": url("verity_worker")})
-    monkeypatch.setattr(cli.ModelService, "from_env", lambda env: ModelService([("fake", "one")], {"fake": Provider(reply())}))
+    monkeypatch.setattr(cli.ModelService, "from_env", lambda env: ModelService([("fake", "one")], {"fake": Provider(reply(), reply())}))
     monkeypatch.setattr(cli, "Sandbox", lambda: sandbox)
     monkeypatch.setattr(cli, "S3Files", lambda env, prefix: Folder(tmp_path))
-    monkeypatch.setattr(cli.sys, "argv", ["prepare", "--batch", str(wanted)])
+
+    def seal_file():
+        source = tmp_path / f"{uuid.uuid4()}.csv"  # every upload has its own path, as in Storage
+        source.write_bytes(b"customer_id\nC00001\n")
+        return seal(admin, hashlib.sha256(source.read_bytes()).hexdigest(), path=str(source), size=source.stat().st_size)[1]
+
+    def run(*args):
+        monkeypatch.setattr(cli.sys, "argv", ["prepare", *args])
+        return cli.main()
+
+    run.sandbox, run.seal = sandbox, seal_file
+    run.result = lambda batch: admin.execute("select status, attempt from app.runs where batch_id = %s", (batch,)).fetchall()
+    return run
+
+
+@pytest.mark.parametrize("breaks", [False, True])
+def test_the_batch_command_prepares_that_batch_and_exits(admin, worker, command, monkeypatch, capsys, breaks):
+    _, other = seal(admin)
+    expire(admin, claim(worker))
+    wanted = command.seal()
+    before = everything_about(admin, other)
+    if breaks:
+        monkeypatch.setattr(command.sandbox, "run", lambda *a, **k: 1 / 0)
     result = "queued" if breaks else "ready_for_review"
-    assert cli.main() == (1 if breaks else 0) and f"{wanted}: {result}" in capsys.readouterr().out
-    assert cli.main() == 1 and "No other batch was touched" in capsys.readouterr().out  # asking again changes nothing
-    assert admin.execute("select status, attempt from app.runs where batch_id = %s", (wanted,)).fetchall() == [(result, 1)]
+    assert command("--batch", str(wanted)) == (1 if breaks else 0) and f"{wanted}: {result}" in capsys.readouterr().out
+    assert command("--batch", str(wanted)) == 1 and "No other batch was touched" in capsys.readouterr().out  # asking again changes nothing
+    assert command.result(wanted) == [(result, 1)]
     assert everything_about(admin, other) == before
+
+
+def test_once_still_prepares_everything_waiting_then_stops(command, capsys):
+    first, second = command.seal(), command.seal()
+    assert command("--once") == 0 and "2 run(s) finished" in capsys.readouterr().out
+    assert command.result(first) == command.result(second) == [("ready_for_review", 1)]
+
+
+def test_listening_prepares_what_waits_then_wakes_for_the_next_batch(command, monkeypatch):
+    batches, drain = [command.seal()], cli.drain
+
+    def drain_and_note(*args):
+        done = drain(*args)
+        if done and len(batches) == 2:
+            raise KeyboardInterrupt  # how a person stops it
+        if done:
+            threading.Timer(0.5, lambda: batches.append(command.seal())).start()  # by now it sleeps with no time limit: only the wake-up helps
+        return done
+
+    monkeypatch.setattr(cli, "drain", drain_and_note)
+    give_up = threading.Timer(20, lambda: signal.pthread_kill(threading.main_thread().ident, signal.SIGINT))  # a missed wake-up fails the test instead of hanging it
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)  # background jobs start with Ctrl+C ignored
+    give_up.start()
+    try:
+        assert command() == 0
+    finally:
+        give_up.cancel()
+        signal.signal(signal.SIGINT, before)
+    assert [command.result(b) for b in batches] == [[("ready_for_review", 1)]] * 2
