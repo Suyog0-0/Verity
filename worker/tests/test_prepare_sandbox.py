@@ -175,12 +175,12 @@ def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_pa
 def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypatch):
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     good = {f"{m} 05, 2021": f"2021-{i:02d}-05" for i, m in enumerate(months, 1)} | {
-        "Oct 09, 2022": "2022-10-09", "Dec 31, 2020": "2020-12-31", "Feb 29, 2020": "2020-02-29", "2020-01-01": "2020-01-01", "2021/03/04": "2021-03-04"}
+        "Oct 09, 2022": "2022-10-09", "Dec 31, 2020": "2020-12-31", "Feb 29, 2020": "2020-02-29", "2020-01-01": "2020-01-01", "2021/03/04": "2021-03-04", "Jan 5, 2021": "2021-01-05"}
     bad = ["Feb 30, 2021", "Feb 29, 2021", "Foo 05, 2021", "Jan 32, 2021", "Jan 00, 2021", "January 05, 2021", "Jan 05 2021", "Jan 05, 21", "03/04/2020", ""]
     given = {"customers": [["customer_id", "age", "gender", "region", "join_date"], *([f"C{i:05d}", 30, "male", "Mid", v] for i, v in enumerate([*good, *bad], 1))],
              "policies": [["policy_id", "customer_id", "type", "premium", "start_date", "end_date"],
                           *([f"P{i:06d}", c, "home", "300.00", start, "2030-01-01"] for i, (c, start) in enumerate(
-                              [("C00001", "Mar 25, 2021"), ("C00002", "Mar 25, 2021"), ("C00003", "2021-01-01"), ("C00018", "Mar 25, 2021"), ("C00001", "Feb 30, 2021")], 1))],
+                              [("C00001", "Mar 25, 2021"), ("C00002", "Mar 25, 2021"), ("C00003", "2021-01-01"), ("C00019", "Mar 25, 2021"), ("C00001", "Feb 30, 2021")], 1))],
              "claims": [["claim_id", "policy_id", "claim_date", "amount", "status"],
                         *([f"CL{i:06d}", p, day, "10.00", "paid"] for i, (p, day) in enumerate(
                             [("P000001", "Oct 09, 2022"), ("P000002", "Mar 25, 2021"), ("P000003", "2022-01-01"), ("P000001", "Mar 24, 2021"), ("P000004", "Oct 09, 2022")], 1))]}
@@ -213,7 +213,7 @@ def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypat
     assert [(r["claim_id"], r["reason"]) for r in aside["claims"]] == [("CL000004", "before_parent"), ("CL000005", "parent_set_aside")]
     report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
     changed = {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"]}
-    assert changed == {"A05": ("approved", 17), "D01": ("approved", 15), "M01": ("model", 1), "D02": ("approved", 2), "D03": ("approved", 2)}
+    assert changed == {"A05": ("approved", 18), "D01": ("approved", 16), "M01": ("model", 1), "D02": ("approved", 2), "D03": ("approved", 2)}
     assert report["provenance"]["approvedMappings"]["version"] == 2
 
 

@@ -236,6 +236,15 @@ def test_version_2_matches_nothing_until_a_batch_is_registered(monkeypatch):
     assert plans.approved(BATCH, 1, three_files(), three_profiles()) == ([], None)
 
 
+def test_version_2_as_shipped_applies_to_its_own_batch_only():
+    scope = plans.APPROVED_V2["scope"]
+    files = [{"dataset": d, "uploadId": u["upload"], "sha256": u["sha256"]} for d, u in scope["uploads"].items()]
+    rules, source = plans.approved("e777d4e0-dfe5-437f-a39f-c67e0cf4c3c4", 1, files, three_profiles())
+    assert source["version"] == 2 and [r.id for r in rules if r.formats] == ["D01", "D02", "D03"] and len(rules) == 8
+    for batch, revision, given in ((SCOPE["batch"], 1, files), ("fc49a9e6-bca0-4c25-9937-2fc7e6aca534", 1, files), (scope["batch"], 2, files), (scope["batch"], 1, files[:2])):
+        assert plans.approved(batch, revision, given, three_profiles()) == ([], None)
+
+
 def test_the_first_batch_still_gets_version_1_only(registered):
     rules, source = plans.approved(SCOPE["batch"], 1, [THE_FILE, *three_files()[1:]], three_profiles())
     assert source["version"] == 1 and {r.op for r in rules} == {"map_values"}
