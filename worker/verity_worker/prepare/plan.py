@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 RULES = Path(__file__).parents[2] / "rules"
 CHECKS = json.loads((RULES / "checks.json").read_text())
 # Each list is for the exact uploads in its scope, never a general rule. A scope with empty ids matches nothing.
-APPROVED, APPROVED_V2 = (json.loads((RULES / name).read_text()) for name in ("approved_mappings.json", "approved_mappings_v2.json"))
+APPROVED, APPROVED_V2, APPROVED_V3 = (json.loads((RULES / f"approved_mappings{v}.json").read_text()) for v in ("", "_v2", "_v3"))
 MIN_CONFIDENCE = 0.8
 MAX_PLAN_VERSION = 3  # the first plan plus two repairs; the database enforces the same limit
 Dataset = Literal["customers", "policies", "claims"]
@@ -90,7 +90,7 @@ class Refused(BaseModel):
 def approved(batch: str, revision: int, files: list[dict], profile: dict) -> tuple[list[Rule], dict | None]:
     """The approved rules for these exact uploads, and which list they came from. Any difference means none."""
     given = {(f["dataset"], f["uploadId"], f["sha256"]) for f in files}
-    for source in (APPROVED, APPROVED_V2):
+    for source in (APPROVED, APPROVED_V2, APPROVED_V3):
         scope = source["scope"]
         if source is APPROVED:  # version 1 covers one column of one file
             uploads, spellings, dates = {scope["dataset"]: scope}, {scope["dataset"]: {source["column"]: source["becomes"]}}, {}

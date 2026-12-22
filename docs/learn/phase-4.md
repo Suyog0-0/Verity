@@ -110,16 +110,26 @@ The list has a version. Its id, version and SHA-256 are written into the frozen 
 | `Feb 30, 2021`, `Jan 32, 2021`, `Foo 05, 2021`, `Jan 05 2021` | Not a real date in this format, so the row is set aside with its original value |
 | `03/04/2020` | Could be March or April, so it's set aside as before |
 
-The generator's three other formats are still recognised by the model.
+**Then the model failed on the other three.** With that format gone, the question was shorter, and the local model answered it in the wrong list and never finished its reply. The run stopped as `blocked` after 180 seconds. A longer wait wouldn't have helped. So all four formats in `OTHER_DATE_FORMATS` are now fixed rules, in every date column:
 
-There are two lists, in `worker/rules/`:
+| Written as | Example | Read as |
+|---|---|---|
+| `DD Mon YYYY` | `25 Mar 2021` | `2021-03-25` |
+| `Mon DD, YYYY` | `Mar 25, 2021` | `2021-03-25` |
+| `YYYY/MM/DD` | `2021/03/25` | `2021-03-25` |
+| `DD/MM/YYYY` | `25/03/2021` | `2021-03-25`, but only if the day is above 12 or equals the month |
+
+For these files that leaves nothing to ask, so **no model is called**. The run records that as `modelSkipped`, with the reason, instead of pretending a model answered. If a file has any spelling or date shape the list doesn't cover, the model is asked about that part as usual.
+
+There are three lists, in `worker/rules/`:
 
 | File | Holds | Applies to |
 |---|---|---|
 | `approved_mappings.json` (version 1) | Regions | Revision 1 of the first batch. It never changes, because that run's plan contains its fingerprint |
-| `approved_mappings_v2.json` (version 2) | The same regions and the date format, for all three files | Revision 1 of the second batch, `e777d4e0` |
+| `approved_mappings_v2.json` (version 2) | The same regions and `Mon DD, YYYY`, for all three files | Revision 1 of the second batch, `e777d4e0`. That run was blocked before a plan was frozen, so no plan contains this list. It's kept as a record |
+| `approved_mappings_v3.json` (version 3) | The same regions and all four date formats, for all three files | Nothing yet: its ids are empty |
 
-**How version 2 was given its batch:** its ids were empty until the three files had been uploaded and the batch finished. Then the batch id, revision and three upload ids were written into its `scope`, the three SHA-256 values were compared with the ones stored with the uploads, and that was committed before preparing. All three files must match, or none of the list is used. Another batch would need a new list of its own; this one is now part of a plan, so it no longer changes.
+**How a list gets its batch:** its ids stay empty until the three files have been uploaded and the batch finished. Then the batch id, revision and three upload ids are written into its `scope`, the three SHA-256 values are compared with the ones stored with the uploads, and that is committed before preparing. All three files must match, or none of the list is used. Another batch needs a new list of its own.
 
 ## 7. Why Pydantic?
 

@@ -1,6 +1,7 @@
 """The real container: its walls, the real Spark jobs, and a validator that can't be fooled. Needs Docker and the image."""
 from __future__ import annotations
 
+import calendar
 import csv
 import hashlib
 import json
@@ -9,6 +10,7 @@ import os
 import subprocess
 import time
 import uuid
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -215,6 +217,47 @@ def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypat
     changed = {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"]}
     assert changed == {"A05": ("approved", 18), "D01": ("approved", 16), "M01": ("model", 1), "D02": ("approved", 2), "D03": ("approved", 2)}
     assert report["provenance"]["approvedMappings"]["version"] == 2
+
+
+def test_every_generator_date_format_is_read_strictly_in_every_date_column(tmp_path, monkeypatch):
+    ways = ["%d %b %Y", "%b %d, %Y", "%Y/%m/%d", "%d/%m/%Y"]
+    days = [date(2021, m, calendar.monthrange(2021, m)[1]) for m in range(1, 13)] + [date(2020, 2, 29)]
+    good = [(day.strftime(w), day.isoformat()) for w in ways for day in days] + [("05/05/2021", "2021-05-05"), ("2021-06-30", "2021-06-30")]
+    bad = ["31 Feb 2021", "Feb 30, 2021", "2021/02/29", "31/04/2021", "2021/13/01", "12 Foo 2021", "Foo 12, 2021", "03/04/2020", "04/25/2021", "25-12-2021",
+           "25.12.2021", "2021/2/3", "25 December 2021", ""]
+    start, end, claimed = date(2022, 3, 25), date(2030, 12, 31), date(2023, 10, 15)
+    given = {"customers": [["customer_id", "age", "gender", "region", "join_date"], *([f"C{i:05d}", 30, "male", "N.", v] for i, v in enumerate([*(g for g, _ in good), *bad], 1))],
+             "policies": [["policy_id", "customer_id", "type", "premium", "start_date", "end_date"],
+                          *([f"P{i:06d}", f"C{i:05d}", "home", "300.00", start.strftime(w), end.strftime(w)] for i, w in enumerate(ways, 1)),
+                          ["P000005", "C00001", "home", "300.00", "2022-01-01", "Feb 30, 2030"]],
+             "claims": [["claim_id", "policy_id", "claim_date", "amount", "status"],
+                        *([f"CL{i:06d}", f"P{i:06d}", claimed.strftime(w), "10.00", "paid"] for i, w in enumerate(ways, 1)),
+                        ["CL000005", "P000001", "24/03/2022", "10.00", "paid"], ["CL000006", "P000005", "15 Oct 2023", "10.00", "paid"]]}
+    (tmp_path / "in").mkdir()
+    uploads = {}
+    for name, rows in given.items():
+        with (tmp_path / "in" / f"{name}.csv").open("w", newline="") as f:
+            csv.writer(f).writerows(rows)
+        uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
+    monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
+
+    class Silent:
+        async def generate(self, model, prompt, schema):  # asked only about the shapes that aren't the generator's
+            assert not {"99 Aaa 9999", "Aaa 99, 9999", "9999/99/99", "99/99/9999"} & {s["shape"] for d in json.loads(prompt.split("FACTS\n")[-1])["unusual_dates"] for s in d["shapes"]}
+            return RawReply('{"values": [], "dates": []}', model)
+
+    assert cli.local(tmp_path / "in", tmp_path / "out", ModelService([("m", "m")], {"m": Silent()}), Sandbox(IMAGE)) == "ready_for_review"
+    clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
+    assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == {i: iso for i, (_, iso) in enumerate(good, 1)}
+    assert [(int(r["source_row"]), r["join_date"], r["reason"]) for r in aside["customers"]] == [(i, v, "bad_format" if v else "missing") for i, v in enumerate(bad, len(good) + 1)]
+    assert [(r["start_date"], r["end_date"]) for r in clean["policies"]] == [(start.isoformat(), end.isoformat())] * 4
+    assert [(r["policy_id"], r["end_date"], r["failed_check"]) for r in aside["policies"]] == [("P000005", "Feb 30, 2030", "policies.end_date.bad_format")]
+    assert [r["claim_date"] for r in clean["claims"]] == [claimed.isoformat()] * 4
+    assert [(r["claim_id"], r["claim_date"], r["reason"]) for r in aside["claims"]] == [("CL000005", "24/03/2022", "before_parent"), ("CL000006", "15 Oct 2023", "parent_set_aside")]
+    report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
+    assert {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"] and r["formats" if r["op"] == "parse_dates" else "values"]} == {
+        "A01": ("approved", len(good)), "D01": ("approved", len(good) - 1), "D02": ("approved", 4), "D03": ("approved", 4), "D04": ("approved", 4)}
+    assert report["provenance"]["approvedMappings"]["version"] == 3
 
 
 # ---------- The validator doesn't trust the cleaning code ----------

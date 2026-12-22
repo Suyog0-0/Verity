@@ -1,0 +1,33 @@
+{
+  "id": "generated-files",
+  "version": 3,
+  "source": "REGION_VARIANTS and OTHER_DATE_FORMATS in data_gen/generate.py",
+  "scope": {
+    "batch": null,
+    "revision": null,
+    "uploads": {
+      "customers": {"upload": null, "sha256": "0f61727d1c450edf2b05cfd2eb263a9ab6b077b2b45cd711121a5992eb45f373"},
+      "policies": {"upload": null, "sha256": "d619be9698bd893165b85afbe055dcad10bd2c226e5635e2df48ef85063f35eb"},
+      "claims": {"upload": null, "sha256": "73d0b1555d74a8f82c84d4869987ed1b2478ba76c7401686ed6af56aae875076"}
+    }
+  },
+  "spellings": {
+    "customers": {
+      "region": {
+        "North": ["north", "NORTH", "Northern", "N."],
+        "South": ["south", "SOUTH", "Southern", "S."],
+        "East": ["east", "EAST", "Eastern", "E."],
+        "West": ["west", "WEST", "Western", "W."],
+        "Central": ["central", "CENTRAL", "Centre", "Mid"]
+      }
+    }
+  },
+  "dates": {
+    "customers": {"join_date": ["DD Mon YYYY", "Mon DD, YYYY", "YYYY/MM/DD", "DD/MM/YYYY"]},
+    "policies": {
+      "start_date": ["DD Mon YYYY", "Mon DD, YYYY", "YYYY/MM/DD", "DD/MM/YYYY"],
+      "end_date": ["DD Mon YYYY", "Mon DD, YYYY", "YYYY/MM/DD", "DD/MM/YYYY"]
+    },
+    "claims": {"claim_date": ["DD Mon YYYY", "Mon DD, YYYY", "YYYY/MM/DD", "DD/MM/YYYY"]}
+  }
+}

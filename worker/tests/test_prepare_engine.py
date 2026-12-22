@@ -282,6 +282,85 @@ def test_the_model_can_neither_see_nor_override_an_approved_date_format(register
     assert plan["approved_mappings"] == {"id": "generated-files", "version": 2, "sha256": plans.digest(plans.APPROVED_V2)}
 
 
+# ---------- Version 3: regions and every date format the generator writes ----------
+def unregistered(source: dict) -> dict:
+    return {"batch": None, "revision": None, "uploads": {d: {**u, "upload": None} for d, u in source["scope"]["uploads"].items()}}
+
+
+@pytest.fixture
+def registered_v3(monkeypatch):
+    uploads = {f["dataset"]: {"upload": f["uploadId"], "sha256": f["sha256"]} for f in three_files()}
+    monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": BATCH, "revision": 1, "uploads": uploads})
+
+
+def with_end_date() -> dict:
+    p = three_profiles()
+    p["datasets"]["policies"]["columns"]["end_date"] = column("date", readable={}, other_shapes=[])
+    return p
+
+
+def test_version_3_has_the_same_regions_and_every_format_the_generator_writes():
+    source = ast.parse((Path(__file__).parents[2] / "data_gen" / "generate.py").read_text())
+    formats = next(ast.literal_eval(n.value) for n in source.body if isinstance(n, ast.Assign) and n.targets[0].id == "OTHER_DATE_FORMATS")
+    names = [f.replace("%d", "DD").replace("%b", "Mon").replace("%m", "MM").replace("%Y", "YYYY") for f in formats]
+    columns = {(d, c) for d, spec in plans.CHECKS["datasets"].items() for c, s in spec["columns"].items() if s["kind"] == "date"}
+    assert {(d, c): f for d, cs in plans.APPROVED_V3["dates"].items() for c, f in cs.items()} == {k: names for k in columns} and len(names) == 4
+    assert plans.APPROVED_V3["spellings"] == {"customers": {"region": plans.APPROVED["becomes"]}}
+
+
+def test_version_3_is_filled_in_completely_or_not_at_all(monkeypatch):
+    scope = plans.APPROVED_V3["scope"]
+    ids = [scope["batch"], scope["revision"], *(u["upload"] for u in scope["uploads"].values())]
+    assert all(ids) or not any(ids)
+    monkeypatch.setitem(plans.APPROVED_V3, "scope", unregistered(plans.APPROVED_V3))
+    assert plans.approved(BATCH, 1, three_files(), with_end_date()) == ([], None)
+
+
+@pytest.mark.parametrize("batch, revision, change, kept", [
+    (str(uuid.uuid4()), 1, {}, 3),  # any other batch, so any other user's too
+    (SCOPE["batch"], 1, {}, 3), ("e777d4e0-dfe5-437f-a39f-c67e0cf4c3c4", 1, {}, 3), ("fc49a9e6-bca0-4c25-9937-2fc7e6aca534", 1, {}, 3),
+    (BATCH, 2, {}, 3), (BATCH, 1, {}, 2),
+    *((BATCH, 1, {d: {"uploadId": "someone-elses"}}, 3) for d in DATES), *((BATCH, 1, {d: {"sha256": "0" * 64}}, 3) for d in DATES),
+])
+def test_any_difference_switches_version_3_off(registered_v3, batch, revision, change, kept):
+    files = [{**f, **change.get(f["dataset"], {})} for f in three_files()][:kept]
+    assert plans.approved(batch, revision, files, with_end_date()) == ([], None)
+
+
+def test_version_3_leaves_the_model_nothing_to_ask_or_change(registered_v3):
+    p = with_end_date()
+    settled, source = plans.approved(BATCH, 1, three_files(), p)
+    assert [(r.id, r.dataset, r.column) for r in settled[5:]] == [
+        ("D01", "customers", "join_date"), ("D02", "policies", "start_date"), ("D03", "policies", "end_date"), ("D04", "claims", "claim_date")]
+    assert source["version"] == 3 and plans.evidence(p, settled) == {}
+    everything = {"values": [], "dates": [{"dataset": d, "column": c, "formats": ["DD/MM/YYYY", "Mon DD, YYYY"], "confidence": 1, "reason": "mine"} for d, c in DATES.items()]}
+    rules, refused = plans.review(plans.Proposal.model_validate(everything), p, plans.evidence(p, settled), settled)
+    assert rules == [] and len(refused) == 3
+
+
+def whole_run(go, monkeypatch, **extra):
+    file = {"upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()}
+    monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "b", "revision": 1, "uploads": {"customers": file}})
+    monkeypatch.setitem(plans.APPROVED_V3, "dates", {"customers": plans.APPROVED_V3["dates"]["customers"]})
+    return go(**extra)
+
+
+def test_no_model_is_called_when_nothing_is_left_to_ask(go, monkeypatch):
+    status, records, _, provider = whole_run(go, monkeypatch, answers=[ErrorKind.TIMEOUT])
+    step, report = records.results["plan_frozen"], records.end["report"]
+    assert status == "ready_for_review" and provider.calls == 0
+    assert step["model"] is None and step["sentToModel"] == {} and step["modelSkipped"] == report["modelSkipped"] == engine.NO_QUESTION
+    assert "plan_frozen" in records.moves and not [r for r in step["plan"]["rules"] if r["origin"] == "model"]
+
+
+def test_a_run_that_asked_a_model_never_says_it_was_skipped(go):
+    _, records, _, provider = go()
+    assert provider.calls == 1 and "modelSkipped" not in records.results["plan_frozen"] and "modelSkipped" not in records.end["report"]
+    frozen = records.results["plan_frozen"]
+    _, again, _, provider = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})  # the first attempt asked
+    assert provider.calls == 0 and "modelSkipped" not in again.end["report"]
+
+
 # ---------- The generated script ----------
 def test_file_values_can_only_become_quoted_text():
     rule = reviewed(reply())[0][0].model_copy(update={"values": ['"); import os; os.system("x")#', "a'b"]})

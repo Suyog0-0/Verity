@@ -29,6 +29,7 @@ from .sandbox import JOBS, Sandbox
 log = logging.getLogger("verity.prepare")
 MAX_FILE_BYTES = 50 * 2**20
 HEARTBEAT_S = 60
+NO_QUESTION = "No model was asked: approved and system rules cover every spelling and date the profile found."
 
 
 class LostClaim(Exception):
@@ -147,7 +148,8 @@ class Preparation:
             model = {"provider": answer.provider, "model": answer.model, "fallbackUsed": answer.fallback_used, "inputTokens": answer.input_tokens,
                      "outputTokens": answer.output_tokens, "promptSha256": hashlib.sha256(question.encode()).hexdigest(), "attempts": [vars(a) for a in answer.attempts]}
         frozen = plans.build(state["profile"], rules, refused, settled, mappings)
-        self.records.advance({**frozen, "model": model, "sentToModel": facts}, "plan_frozen")
+        skipped = {} if facts else {"modelSkipped": NO_QUESTION}
+        self.records.advance({**frozen, "model": model, "sentToModel": facts, **skipped}, "plan_frozen")
         return {"plan": frozen["plan"], "plan_hash": frozen["hash"], "refused": frozen["refused"], "model": model}
 
     def write_code(self, state: State) -> State:
@@ -226,7 +228,7 @@ class Preparation:
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": state["refused"],
             "suspicious": state["profile"]["suspicious"], "repairs": plan["version"] - 1,
-            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": state["model"],
+            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": state["model"], **({"modelSkipped": NO_QUESTION} if not state["model"] and not self.run.plan else {}),
             "provenance": {
                 "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {n: f["sha256"] for n, f in result["files"].items()},
                 "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"], "approvedMappings": plan.get("approved_mappings"),
