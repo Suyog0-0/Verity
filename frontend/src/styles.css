@@ -1,37 +1,140 @@
 @import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
-/* The palette of the README diagrams. Amber = waiting on a person, red = errors only. */
+/* One accent (teal) for actions and "verified". Amber = waiting on something. Red = a real failure.
+   Every text colour here is at least 4.5:1 on every surface it is used on. */
 @theme {
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --color-navy: #0f1b2d;
-  --color-ink: #1f2a37;
-  --color-muted: #5b6675;
-  --color-line: #d5dce5;
-  --color-canvas: #f6f8fb;
-  --color-teal: #0e7c74;
-  --color-teal-tint: #e3f3f1;
-  --color-blue: #2457c5;
-  --color-blue-tint: #e8eefb;
-  --color-amber: #b45309;
-  --color-amber-tint: #fdf1e1;
-  --color-red: #b42318;
-  --color-red-tint: #fdecea;
-  --color-green: #15803d;
-  --color-green-tint: #e6f4ea;
-  --color-slate: #475569;
-  --color-slate-tint: #eef2f6;
+  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
+  --font-display: "Schibsted Grotesk Variable", "IBM Plex Sans Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+
+  --color-bar: #0e1b2c;
+  --color-bar-text: #e6edf5;
+  --color-bar-muted: #9fb0c3;
+  --color-ink: #12263f;
+  --color-muted: #51627a;
+  --color-canvas: #f3f6f8;
+  --color-sunken: #ebf0f4;
+  --color-line: #d9e1e8;
+  --color-edge: #7b8a9a; /* control borders: 3:1 on white */
+  --color-teal: #0f7c78;
+  --color-teal-deep: #0b6562;
+  --color-teal-tint: #e4f2f1;
+  --color-teal-bright: #4fb9b3; /* on the dark bar only */
+  --color-amber: #85510f;
+  --color-amber-mark: #b7791f; /* icons and lines, not text */
+  --color-amber-tint: #fbf2e0;
+  --color-red: #a12d3f;
+  --color-red-tint: #fbecee;
+
+  --radius-control: 0.375rem;
+  --radius-panel: 0.625rem;
+  --shadow-dialog: 0 1.5rem 4rem -1rem rgb(14 27 44 / 0.35);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
-  body { @apply bg-canvas text-ink antialiased; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-blue; }
+  html { color-scheme: light; accent-color: var(--color-teal); scrollbar-gutter: stable; }
+  body { @apply bg-canvas text-ink font-sans text-sm antialiased; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { @apply font-display font-semibold; text-wrap: balance; }
+  ::selection { background: var(--color-teal); color: white; }
+  :focus-visible { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
+  app-icon { @apply inline-block size-[1.125rem] shrink-0; }
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-semibold; }
-  .btn:disabled, .btn-busy { @apply cursor-not-allowed opacity-50; }
-  .btn-primary { @apply bg-teal text-white hover:bg-teal/90; }
-  .btn-secondary { @apply border border-line bg-white text-navy hover:bg-slate-tint; }
-  .card { @apply rounded-xl border border-line bg-white; }
-  .field { @apply mt-1 block min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm; }
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold whitespace-nowrap select-none sm:min-h-10;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled, .btn-off { @apply cursor-not-allowed; }
+  .btn-primary { @apply bg-teal text-white; }
+  .btn-primary:disabled { @apply bg-line text-muted; }
+  .btn-secondary { @apply border border-edge bg-white text-ink; }
+  .btn-secondary:disabled, .btn-off { @apply border-line text-muted; }
+  .btn-quiet { @apply px-2 text-muted underline decoration-line underline-offset-4; }
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) { @apply bg-teal-deep; }
+    .btn-secondary:hover:not(:disabled, .btn-off) { @apply bg-sunken; }
+    .btn-quiet:hover:not(:disabled) { @apply text-ink decoration-ink; }
+  }
+  .btn:focus-within:has(input:focus-visible) { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
+
+  .link { @apply font-semibold text-teal-deep underline decoration-teal/40 underline-offset-4 hover:decoration-teal-deep; }
+  .panel { @apply rounded-panel border border-line bg-white; }
+  .notice { @apply flex gap-2 rounded-control px-3 py-2; }
+  .notice app-icon { @apply mt-0.5; }
+
+  /* 16px on phones, so iOS doesn't zoom the page when a field gets focus. */
+  .field { @apply block min-h-11 w-full rounded-control border border-edge bg-white px-3 text-base text-ink sm:text-sm; transition: border-color 120ms ease; }
+  select.field {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2351627a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-size: 1.125rem;
+  }
+  .field:hover { @apply border-ink; }
+  .field[aria-invalid="true"] { @apply border-red; }
+
+  /* A batch in the list: a small card on phones, two lines on tablets, one line on laptops. */
+  .row-grid {
+    @apply gap-x-3 gap-y-2.5 px-4 sm:px-6;
+    grid-template: "ref status" "files files" "next next" / minmax(0, 1fr) auto;
+  }
+  .ref { grid-area: ref; } .files { grid-area: files; } .status { grid-area: status; } .next { grid-area: next; } .go { grid-area: go; align-self: center; }
+  @media (width >= 48rem) {
+    .row-grid { @apply items-baseline gap-x-4; grid-template: "ref files status go" "ref next next go" / 8.5rem 17.5rem minmax(0, 1fr) 1.125rem; }
+  }
+  @media (width >= 64rem) {
+    .row-grid { @apply gap-x-6; grid-template: "ref files status next go" / 10rem 18rem 11rem minmax(0, 1fr) 1.125rem; }
+  }
+
+  .upload-row {
+    @apply items-baseline gap-x-6 gap-y-0.5;
+    grid-template: "set state" "file file" "when rev" / minmax(0, 1fr) auto;
+  }
+  @media (width >= 64rem) { .upload-row { grid-template: "set file rev when state" / 6rem minmax(0, 1fr) 6rem 10rem 8rem; } }
+
+  progress.upload { @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-line; }
+  progress.upload::-webkit-progress-bar { background: var(--color-line); }
+  progress.upload::-webkit-progress-value { background: var(--color-teal); }
+  progress.upload::-moz-progress-bar { background: var(--color-teal); }
+
+  .skeleton { @apply inline-block rounded bg-line; animation: breathe 1.4s ease-in-out infinite alternate; }
+  .spin { animation: spin 0.7s linear infinite; }
+
+  dialog.sheet {
+    @apply m-auto w-[min(30rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-dialog;
+    opacity: 0;
+    transform: translateY(0.5rem);
+    transition: opacity 160ms ease, transform 200ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
+  }
+  dialog.sheet::backdrop { background: rgb(14 27 44 / 0.45); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
+  dialog.sheet[open], dialog.sheet[open]::backdrop { opacity: 1; transform: none; }
+  @starting-style {
+    dialog.sheet[open] { opacity: 0; transform: translateY(0.5rem); }
+    dialog.sheet[open]::backdrop { opacity: 0; }
+  }
+  /* On phones the dialog sits at the bottom, where a thumb can reach its buttons. */
+  @media (width < 40rem) {
+    dialog.sheet { @apply mb-0 w-full max-w-none rounded-b-none px-5 pt-6; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  }
+}
+
+@keyframes breathe { to { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, dialog.sheet { transform: none !important; }
+  .skeleton { animation: none; }
+  .spin { animation-duration: 2s; }
 }

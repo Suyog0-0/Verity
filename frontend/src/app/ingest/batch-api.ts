@@ -4,6 +4,12 @@ import { catchError, firstValueFrom, lastValueFrom, of, tap, throwError } from '
 
 export const DATASETS = ['customers', 'policies', 'claims'] as const;
 export type Dataset = (typeof DATASETS)[number];
+/** What people need to know before they choose a file. The API checks the real thing (Domain/Datasets.cs). */
+export const DATASET_INFO: Record<Dataset, { about: string; needs: Dataset | null; columns: string }> = {
+  customers: { about: 'Who is insured', needs: null, columns: 'customer_id, age, gender, region, join_date' },
+  policies: { about: 'What cover each customer holds', needs: 'customers', columns: 'policy_id, customer_id, type, premium, start_date, end_date' },
+  claims: { about: 'What was claimed on each policy', needs: 'policies', columns: 'claim_id, policy_id, claim_date, amount, status' },
+};
 export type BatchStatus = 'collecting' | 'waiting_for_dependencies' | 'ready_to_seal' | 'ready_for_processing' | 'loaded';
 
 export interface Upload {
@@ -12,6 +18,7 @@ export interface Upload {
   revision: number;
   fileName: string;
   sizeBytes: number;
+  sha256: string;
   status: 'receiving' | 'valid' | 'invalid' | 'superseded';
   rejectReason: string | null;
   createdAt: string;
@@ -39,6 +46,27 @@ export interface BatchSummary {
   expectedDatasets: Dataset[];
   createdAt: string;
 }
+/** One word for a dataset's place in its batch. "waiting" is a valid file whose parent file isn't here yet. */
+export type FileState = 'valid' | 'waiting' | 'invalid' | 'missing' | 'not_included';
+export const fileState = (d: DatasetState): FileState =>
+  !d.expected ? 'not_included' : d.state === 'valid' && d.waitingFor.length ? 'waiting' : d.state;
+
+export const isFinished = (status: BatchStatus) => status === 'ready_for_processing' || status === 'loaded';
+
+/** "customers, policies and claims" */
+export const listOf = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+/** What the user has to do before the batch can be finished, or '' when nothing is in the way. */
+export function whatIsNeeded(batch: Batch): string {
+  const expected = batch.datasets.filter((d) => d.expected);
+  const rejected = expected.filter((d) => d.state === 'invalid').map((d) => d.dataset);
+  if (rejected.length) return `Replace the rejected ${listOf(rejected)} file${rejected.length > 1 ? 's' : ''}`;
+  const missing = expected.filter((d) => d.state === 'missing').map((d) => d.dataset);
+  if (missing.length) return `Upload ${listOf(missing)}`;
+  const parents = expected.flatMap((d) => d.waitingFor);
+  return parents.length ? `Add ${listOf(parents)} to this batch` : '';
+}
+
 interface Ticket {
   uploadId: string;
   uploadUrl: string | null;
@@ -47,6 +75,8 @@ interface Ticket {
 export type UploadStep = { name: 'preparing' } | { name: 'uploading'; percent: number } | { name: 'validating' };
 
 export const MAX_BYTES = 50 * 1024 * 1024;
+export const fileSize = (bytes: number) =>
+  bytes < 1024 ? `${bytes} bytes` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 @Injectable({ providedIn: 'root' })
 export class BatchApi {

@@ -1,36 +1,37 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../core/auth';
+import { Icon } from '../ui/icon';
+import { Mark } from '../ui/mark';
 
 @Component({
-  imports: [FormsModule],
-  template: `
-    <form class="card mx-auto mt-8 max-w-sm p-6 sm:mt-16" ngNativeValidate (ngSubmit)="submit()">
-      <h1 class="text-xl font-bold text-navy">Sign in</h1>
-      <label class="mt-5 block text-sm font-medium">Email
-        <input class="field" type="email" name="email" autocomplete="username" required [(ngModel)]="email" />
-      </label>
-      <label class="mt-4 block text-sm font-medium">Password
-        <input class="field" type="password" name="password" autocomplete="current-password" required [(ngModel)]="password" />
-      </label>
-      <p class="mt-3 text-sm text-red empty:hidden" role="alert">{{ error() }}</p>
-      <button class="btn btn-primary mt-5 w-full" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
-    </form>
-  `,
+  imports: [FormsModule, Icon, Mark],
+  templateUrl: './sign-in.html',
 })
 export class SignIn {
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
+  private readonly emailBox = viewChild.required<ElementRef<HTMLInputElement>>('emailBox');
+  private readonly passwordBox = viewChild.required<ElementRef<HTMLInputElement>>('passwordBox');
   protected email = '';
   protected password = '';
+  protected readonly visible = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly emailError = signal('');
+  protected readonly passwordError = signal('');
 
   protected async submit() {
-    this.busy.set(true);
+    if (this.busy()) return;
     this.error.set('');
-    const problem = await this.auth.signIn(this.email, this.password);
+    this.emailError.set(!this.email.trim() ? 'Enter your email address.' : !/^\S+@\S+$/.test(this.email.trim()) ? 'Enter a full email address, like name@company.com.' : '');
+    this.passwordError.set(this.password ? '' : 'Enter your password.');
+    if (this.emailError()) return this.emailBox().nativeElement.focus();
+    if (this.passwordError()) return this.passwordBox().nativeElement.focus();
+
+    this.busy.set(true);
+    const problem = await this.auth.signIn(this.email.trim(), this.password);
     this.busy.set(false);
     if (problem) this.error.set(problem);
     else await this.router.navigateByUrl('/');

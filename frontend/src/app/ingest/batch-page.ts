@@ -1,45 +1,59 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Batch, BatchApi, Dataset, DatasetState, MAX_BYTES, messageFrom, UploadStep } from './batch-api';
+import { Dialog } from '../ui/dialog';
+import { Icon } from '../ui/icon';
+import { Batch, BatchApi, Dataset, DatasetState, fileSize, listOf, MAX_BYTES, messageFrom, whatIsNeeded } from './batch-api';
+import { DatasetRow, Sending } from './dataset-row';
 import { StatusChip } from './status-chip';
 
+const FIRST_UPLOADS = 5;
+
 @Component({
-  imports: [DatePipe, RouterLink, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Icon, RouterLink, StatusChip],
   templateUrl: './batch-page.html',
+  // A file dropped beside a row would otherwise make the browser leave the page and open it.
+  host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()' },
 })
 export class BatchPage implements OnInit {
   private readonly api = inject(BatchApi);
   readonly id = input.required<string>(); // from the route
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   protected readonly batch = signal<Batch | null>(null);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected readonly steps = signal<Partial<Record<Dataset, UploadStep>>>({});
+  protected readonly copied = signal(false);
+  protected readonly allUploads = signal(false);
+  protected readonly steps = signal<Partial<Record<Dataset, Sending>>>({});
   protected readonly fileErrors = signal<Partial<Record<Dataset, string>>>({});
+  protected readonly size = fileSize;
+  protected readonly list = listOf;
 
   protected readonly open = computed(() => !this.batch()?.sealedAt);
   protected readonly uploading = computed(() => Object.values(this.steps()).some(Boolean));
-  protected readonly history = computed(() => this.batch()?.uploads.filter((u) => u.status !== 'valid') ?? []);
-  /** Why "Finish batch" isn't available yet, in the user's terms. */
-  protected readonly blocker = computed(() => {
-    const expected = this.batch()?.datasets.filter((d) => d.expected) ?? [];
-    const missing = expected.filter((d) => d.state !== 'valid').map((d) => d.dataset);
-    if (missing.length) return `Still needed, a valid file for: ${missing.join(', ')}.`;
-    const parents = expected.flatMap((d) => d.waitingFor);
-    return parents.length ? `Add ${parents.join(' and ')} to this batch: the files you uploaded depend on it.` : '';
-  });
+  protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);
+  protected readonly leftOut = computed(() => this.batch()?.datasets.filter((d) => !d.expected).map((d) => d.dataset) ?? []);
+  protected readonly needed = computed(() => (this.batch() ? whatIsNeeded(this.batch()!) : ''));
+  protected readonly waiting = computed(() => [...new Set(this.expected().flatMap((d) => d.waitingFor))]);
+  protected readonly uploads = computed(() => this.batch()?.uploads.slice(0, this.allUploads() ? undefined : FIRST_UPLOADS) ?? []);
 
   ngOnInit() {
     void this.load();
   }
 
   protected load = () => this.run(() => this.api.get(this.id()));
-  protected seal = () => this.run(() => this.api.seal(this.batch()!));
-  protected revise = () => this.run(() => this.api.revise(this.batch()!));
+  protected seal = () => this.lock(() => this.api.seal(this.batch()!));
+  protected revise = () => this.lock(() => this.api.revise(this.batch()!));
   protected include = (dataset: Dataset, included: boolean) => {
     const names = this.batch()!.datasets.filter((d) => (d.dataset === dataset ? included : d.expected)).map((d) => d.dataset);
     return this.run(() => this.api.save(this.id(), names));
   };
+
+  /** The button that was pressed is replaced, so keyboard focus moves to the panel that says what happened. */
+  private async lock(action: () => Promise<Batch>) {
+    await this.run(action);
+    this.panel()?.nativeElement.focus();
+  }
 
   private async run(action: () => Promise<Batch>) {
     this.busy.set(true);
@@ -53,18 +67,16 @@ export class BatchPage implements OnInit {
     }
   }
 
-  protected async choose(dataset: Dataset, event: Event) {
-    const picker = event.target as HTMLInputElement;
-    const file = picker.files?.[0];
-    picker.value = ''; // so choosing the same file again still fires
-    if (!file) return;
-    const problem = !file.name.toLowerCase().endsWith('.csv') ? 'Choose a file whose name ends in .csv.'
-      : file.size === 0 ? 'That file is empty.'
-      : file.size > MAX_BYTES ? 'That file is bigger than 50 MB.' : '';
+  protected async choose(dataset: Dataset, files: File[]) {
+    const [file] = files;
+    const problem = files.length > 1 ? 'Drop one file at a time.'
+      : !file.name.toLowerCase().endsWith('.csv') ? `${file.name} isn’t a CSV file. Choose a file whose name ends in .csv.`
+      : file.size === 0 ? `${file.name} is empty. Choose a file with a header and rows.`
+      : file.size > MAX_BYTES ? `${file.name} is ${fileSize(file.size)}. The limit is 50 MB.` : '';
     this.fileErrors.update((all) => ({ ...all, [dataset]: problem }));
     if (problem) return;
     try {
-      this.batch.set(await this.api.upload(this.id(), dataset, file, (step) => this.steps.update((all) => ({ ...all, [dataset]: step }))));
+      this.batch.set(await this.api.upload(this.id(), dataset, file, (step) => this.steps.update((all) => ({ ...all, [dataset]: { ...step, file } }))));
     } catch (e) {
       this.fileErrors.update((all) => ({ ...all, [dataset]: messageFrom(e) }));
     } finally {
@@ -72,23 +84,21 @@ export class BatchPage implements OnInit {
     }
   }
 
-  protected chipFor(d: DatasetState): string {
-    return this.steps()[d.dataset]?.name ?? (d.expected ? d.state : 'not_included');
+  protected async copyId() {
+    await navigator.clipboard.writeText(this.id());
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 2000);
   }
 
-  protected percent(dataset: Dataset): number | null {
-    const step = this.steps()[dataset];
-    return step?.name === 'uploading' ? step.percent : null;
-  }
-
-  /** The newest file's rejection, shown until a later file is accepted. */
-  protected rejection(d: DatasetState): string {
+  /** The newest file, if it was rejected. Shown until a later file is accepted. */
+  protected rejected(d: DatasetState) {
     const newest = this.batch()!.uploads.find((u) => u.dataset === d.dataset && u.status !== 'receiving');
-    if (newest?.status !== 'invalid') return '';
-    return `${newest.fileName} was rejected. ${newest.rejectReason}` + (d.current ? ' The earlier valid file is still in use.' : '');
+    return newest?.status === 'invalid' ? newest : undefined;
   }
 
-  protected size(bytes: number): string {
-    return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  /** How the dataset below depends on this one: null when it isn't in the batch. */
+  protected link(index: number): 'met' | 'waiting' | null {
+    const next = this.batch()!.datasets[index + 1];
+    return !next?.expected ? null : next.waitingFor.length ? 'waiting' : 'met';
   }
 }

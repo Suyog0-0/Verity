@@ -8,7 +8,7 @@ import { BatchPage } from './batch-page';
 
 const ID = '0199aaaa-0000-7000-8000-000000000000';
 const upload = (dataset: Dataset, status: Upload['status'], rejectReason: string | null = null): Upload => ({
-  id: `${dataset}-${status}`, dataset, revision: 1, fileName: `${dataset}.csv`, sizeBytes: 2048, status, rejectReason, createdAt: '2026-12-22T10:00:00Z',
+  id: `${dataset}-${status}`, dataset, revision: 1, fileName: `${dataset}.csv`, sizeBytes: 2048, sha256: 'ab'.repeat(32), status, rejectReason, createdAt: '2026-12-22T10:00:00Z',
 });
 const dataset = (name: Dataset, change: Partial<DatasetState> = {}): DatasetState => ({ dataset: name, expected: true, state: 'missing', waitingFor: [], current: null, ...change });
 const valid = (name: Dataset, waitingFor: Dataset[] = []) => dataset(name, { state: 'valid', waitingFor, current: upload(name, 'valid') });
@@ -26,6 +26,12 @@ describe('BatchPage', () => {
     await new Promise((done) => setTimeout(done, 5));
     await fixture.whenStable();
   };
+
+  // jsdom has no modal dialogs.
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+  });
 
   /** The request goes out once the file is fingerprinted, which takes longer on a busy machine. */
   const uploadRequest = () => vi.waitFor(() => http.expectOne(`/api/batches/${ID}/uploads`));
@@ -46,26 +52,33 @@ describe('BatchPage', () => {
     picker.dispatchEvent(new Event('change'));
   }
 
+  const dialog = () => page().querySelector('dialog[open]');
+
   it('names missing files and keeps Finish batch disabled', async () => {
     await show(batch({ status: 'waiting_for_dependencies', datasets: [dataset('customers'), valid('policies', ['customers']), dataset('claims', { expected: false })] }));
-    expect(page().textContent).toContain('Still needed, a valid file for: customers.');
-    expect(page().textContent).toContain('File kept safely, waiting for customers.');
+    expect(page().textContent).toContain('Next: Upload customers.');
+    expect(page().textContent).toContain('This file is valid and stored. It’s waiting for customers.');
     expect(button('Finish batch')!.disabled).toBe(true);
   });
 
-  it('seals a complete batch, then offers only Revise batch', async () => {
+  it('asks before sealing, locks the files, then asks before revising', async () => {
     const files = [valid('customers'), valid('policies'), valid('claims')];
     await show(batch({ status: 'ready_to_seal', datasets: files }));
     button('Finish batch')!.click();
+    http.expectNone(`/api/batches/${ID}/seal`);
+    expect(dialog()!.textContent).toContain('claims.csv');
+    button('Finish and lock files')!.click();
     const seal = http.expectOne(`/api/batches/${ID}/seal`);
     expect(seal.request.body).toEqual({ revision: 1 });
     seal.flush(batch({ status: 'ready_for_processing', sealedAt: '2026-12-22T11:00:00Z', datasets: files }));
     await settle();
-    expect(page().textContent).toContain('Sealed');
-    expect(page().textContent).toContain('Ready for processing');
+    expect(page().textContent).toContain('Files are locked');
     expect(page().querySelector('input[type=file]')).toBeNull();
     expect(button('Finish batch')).toBeUndefined();
-    expect(button('Revise batch')!.disabled).toBe(false);
+    button('Revise batch')!.click();
+    http.expectNone(`/api/batches/${ID}/revise`);
+    button('Start revision 2')!.click();
+    expect(http.expectOne(`/api/batches/${ID}/revise`).request.body).toEqual({ revision: 1 });
   });
 
   it('shows real progress, uploads straight to storage, and reports a rejection', async () => {
@@ -82,12 +95,28 @@ describe('BatchPage', () => {
     expect(page().querySelector('progress')!.value).toBe(40);
     put.flush('');
     await settle();
-    expect(page().textContent).toContain('Uploaded, validating');
+    expect(page().textContent).toContain('Validating');
     const bad = upload('customers', 'invalid', 'The header is missing: age.');
     http.expectOne(`/api/batches/${ID}/uploads/u1/complete`).flush(batch({ datasets: [dataset('customers', { state: 'invalid' }), dataset('policies'), dataset('claims')], uploads: [bad] }));
     await settle();
-    expect(page().textContent).toContain('customers.csv was rejected. The header is missing: age.');
+    expect(page().textContent).toMatch(/customers\.csv was rejected\.\s*The header is missing: age\./);
     expect(page().querySelector('progress')).toBeNull();
+  });
+
+  it('takes one dropped file, and only while files can change', async () => {
+    const drop = (files: File[]) => page().querySelector('app-dataset-row')!.dispatchEvent(Object.assign(new Event('drop'), { dataTransfer: { files } }));
+    await show(batch());
+    drop([new File(['x'], 'a.csv'), new File(['x'], 'b.csv')]);
+    await settle();
+    expect(page().textContent).toContain('Drop one file at a time.');
+    drop([new File(['x'], 'customers.csv')]);
+    expect((await uploadRequest()).request.body).toMatchObject({ dataset: 'customers', fileName: 'customers.csv' });
+
+    TestBed.resetTestingModule();
+    await show(batch({ sealedAt: '2026-12-22T11:00:00Z', datasets: [valid('customers'), valid('policies'), valid('claims')] }));
+    drop([new File(['x'], 'customers.csv')]);
+    await settle();
+    http.expectNone(`/api/batches/${ID}/uploads`);
   });
 
   it('carries on to the check when storage already has the file', async () => {
@@ -112,6 +141,7 @@ describe('BatchPage', () => {
     http.expectNone(`/api/batches/${ID}/uploads`);
 
     button('Finish batch')!.click();
+    button('Finish and lock files')!.click();
     http.expectOne(`/api/batches/${ID}/seal`).flush({ detail: 'This batch is now at revision 2. Refresh and try again.' }, { status: 409, statusText: 'Conflict' });
     await settle();
     expect(page().textContent).toContain('This batch is now at revision 2.');

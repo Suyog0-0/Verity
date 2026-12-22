@@ -1,28 +1,38 @@
 import { Component, computed, input } from '@angular/core';
+import { Icon, IconName } from '../ui/icon';
 
-const STATUSES: Record<string, [label: string, tone: string]> = {
-  collecting: ['Collecting files', 'border-blue bg-blue-tint text-blue'],
-  waiting_for_dependencies: ['Waiting for dependencies', 'border-amber bg-amber-tint text-amber'],
-  ready_to_seal: ['Ready to finish', 'border-teal bg-teal-tint text-teal'],
-  sealed: ['Sealed', 'border-slate bg-slate-tint text-slate'],
-  ready_for_processing: ['Ready for processing', 'border-green bg-green-tint text-green'],
-  loaded: ['Loaded', 'border-green bg-green-tint text-green'],
-  missing: ['Missing', 'border-amber bg-amber-tint text-amber'],
-  receiving: ['Not finished', 'border-slate bg-slate-tint text-slate'],
-  preparing: ['Preparing', 'border-blue bg-blue-tint text-blue'],
-  uploading: ['Uploading', 'border-blue bg-blue-tint text-blue'],
-  validating: ['Uploaded, validating', 'border-blue bg-blue-tint text-blue'],
-  valid: ['Valid', 'border-green bg-green-tint text-green'],
-  invalid: ['Invalid', 'border-red bg-red-tint text-red'],
-  superseded: ['Superseded', 'border-slate bg-slate-tint text-slate'],
-  not_included: ['Not included', 'border-line bg-white text-muted'],
+type Status = [label: string, tone: string, icon: IconName];
+const TEAL = 'text-teal-deep', AMBER = 'text-amber', RED = 'text-red', QUIET = 'text-muted', INK = 'text-ink';
+const STATUSES: Record<string, Status> = {
+  // Batches
+  collecting: ['Collecting files', INK, 'empty'],
+  waiting_for_dependencies: ['Waiting for dependencies', AMBER, 'clock'],
+  ready_to_seal: ['Ready to finish', TEAL, 'valid'],
+  ready_for_processing: ['Finished', INK, 'lock'],
+  loaded: ['Loaded', TEAL, 'valid'],
+  // Files
+  missing: ['Not uploaded', QUIET, 'empty'],
+  receiving: ['Not completed', QUIET, 'none'],
+  preparing: ['Preparing', INK, 'busy'],
+  uploading: ['Uploading', INK, 'busy'],
+  validating: ['Validating', INK, 'busy'],
+  valid: ['Valid', TEAL, 'valid'],
+  waiting: ['Waiting for dependencies', AMBER, 'clock'],
+  invalid: ['Invalid', RED, 'alert'],
+  superseded: ['Superseded', QUIET, 'none'],
+  not_included: ['Not included', QUIET, 'none'],
 };
+export const statusOf = (value: string): Status => STATUSES[value] ?? [value, QUIET, 'empty'];
 
+/** Every status in the app: always an icon and a word, never colour alone. */
 @Component({
   selector: 'app-status-chip',
-  template: `<span class="inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ status()[1] }}">{{ status()[0] }}</span>`,
+  imports: [Icon],
+  template: `<span class="font-medium {{ status()[1] }}">
+    @if (icon()) { <app-icon class="mr-1.5 align-[-0.25em]" [name]="status()[2]" /> }{{ status()[0] }}</span>`,
 })
 export class StatusChip {
   readonly value = input.required<string>();
-  protected readonly status = computed(() => STATUSES[this.value()] ?? [this.value(), STATUSES['sealed'][1]]);
+  readonly icon = input(true);
+  protected readonly status = computed(() => statusOf(this.value()));
 }

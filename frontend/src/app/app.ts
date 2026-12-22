@@ -1,15 +1,31 @@
-import { Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { Auth } from './core/auth';
+import { Mark } from './ui/mark';
 
 @Component({
-  imports: [RouterLink, RouterOutlet],
+  imports: [Mark, RouterLink, RouterOutlet],
   selector: 'app-root',
   templateUrl: './app.html',
 })
 export class App {
   private readonly auth = inject(Auth);
-  protected readonly router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  protected readonly signedIn = signal(false);
+  protected readonly email = signal<string | undefined>(undefined);
+
+  constructor() {
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(async (e) => {
+      const inside = !e.urlAfterRedirects.startsWith('/sign-in');
+      // After moving between pages, start keyboard and screen-reader users at the new page, not the old link.
+      if (inside && this.signedIn()) this.main()?.nativeElement.focus();
+      this.signedIn.set(inside);
+      this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);
+    });
+  }
 
   protected async signOut() {
     await this.auth.signOut();

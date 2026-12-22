@@ -28,13 +28,21 @@ export class Auth {
     return (await (await this.load()).getSession()).data.session?.access_token;
   }
 
+  /** Whose session this is, for the header. */
+  async email(): Promise<string | undefined> {
+    return (await (await this.load()).getSession()).data.session?.user?.email;
+  }
+
   /** Returns a message to show, or null when signed in. */
   async signIn(email: string, password: string): Promise<string | null> {
     try {
       const { error } = await (await this.load()).signInWithPassword({ email, password });
-      return error ? (error.status === 400 ? 'That email and password don’t match an account.' : error.message) : null;
+      if (!error) return null;
+      if (error.status === 400) return 'That email and password don’t match an account. Check both and try again.';
+      if (error.status === 429) return 'Too many attempts. Wait a minute, then try again.';
+      return 'Sign-in isn’t working right now. Try again in a moment.';
     } catch {
-      return 'The Verity API isn’t responding. Is it running?';
+      return 'Verity isn’t responding. Check your connection and try again.';
     }
   }
 

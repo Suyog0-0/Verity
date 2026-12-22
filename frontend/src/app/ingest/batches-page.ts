@@ -1,69 +1,54 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { BatchApi, BatchSummary, Dataset, DATASETS, messageFrom } from './batch-api';
-import { StatusChip } from './status-chip';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Icon } from '../ui/icon';
+import { Batch, BatchApi, BatchSummary, Dataset, DATASET_INFO, DATASETS, FileState, fileState, isFinished, messageFrom, whatIsNeeded } from './batch-api';
+import { NewBatch } from './new-batch';
+import { StatusChip, statusOf } from './status-chip';
+
+type Group = 'open' | 'ready' | 'finished';
+interface Row extends BatchSummary {
+  /** Undefined while the batch's files are still being read. */
+  group?: Group;
+  files: { dataset: Dataset; state: FileState | null }[];
+  next: string;
+}
 
 @Component({
-  imports: [DatePipe, RouterLink, StatusChip],
-  template: `
-    <h1 class="text-2xl font-bold text-navy">Upload batches</h1>
-    <p class="mt-1 text-muted">A batch is a set of files that belong together. You review and finish it as one.</p>
-
-    <section class="card mt-6 p-5" aria-labelledby="new-batch">
-      <h2 id="new-batch" class="font-semibold text-navy">New batch</h2>
-      <fieldset class="mt-3">
-        <legend class="text-sm text-muted">Which files will it contain?</legend>
-        <div class="mt-2 flex flex-wrap gap-x-6 gap-y-1">
-          @for (name of names; track name) {
-            <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium capitalize">
-              <input type="checkbox" class="size-4 accent-teal" [checked]="chosen().includes(name)" (change)="toggle(name)" />{{ name }}
-            </label>
-          }
-        </div>
-      </fieldset>
-      <p class="mt-1 text-sm text-muted">Policies need customers, and claims need policies: in this batch or already loaded.</p>
-      <button class="btn btn-primary mt-4" [disabled]="busy() || !chosen().length" (click)="create()">{{ busy() ? 'Creating…' : 'Create batch' }}</button>
-      <p class="mt-3 text-sm text-red empty:hidden" role="alert">{{ error() }}</p>
-    </section>
-
-    <h2 class="mt-8 font-semibold text-navy">Recent batches</h2>
-    @if (batches(); as list) {
-      <ul class="card mt-3 divide-y divide-line">
-        @for (batch of list; track batch.id) {
-          <li>
-            <a class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-canvas" [routerLink]="['/batches', batch.id]">
-              <span class="font-mono text-sm font-semibold text-navy">{{ batch.id.slice(0, 8) }}</span>
-              <span class="text-sm capitalize text-muted">{{ batch.expectedDatasets.join(', ') }}</span>
-              <span class="text-sm text-muted sm:ml-auto">{{ batch.createdAt | date: 'd MMM y, HH:mm' }}</span>
-              <app-status-chip [value]="batch.status" />
-            </a>
-          </li>
-        } @empty {
-          <li class="px-5 py-8 text-center text-sm text-muted">No batches yet. Create your first one above.</li>
-        }
-      </ul>
-    } @else if (loadError()) {
-      <div class="card mt-3 p-5 text-sm" role="alert">
-        <p class="text-red">{{ loadError() }}</p>
-        <button class="btn btn-secondary mt-3" (click)="load()">Try again</button>
-      </div>
-    } @else {
-      <p class="card mt-3 px-5 py-8 text-center text-sm text-muted" role="status">Loading batches…</p>
-    }
-  `,
+  imports: [DatePipe, Icon, NewBatch, RouterLink, StatusChip],
+  templateUrl: './batches-page.html',
 })
 export class BatchesPage {
   private readonly api = inject(BatchApi);
-  private readonly router = inject(Router);
-  // Chosen once per page, so pressing the button again after a lost reply can't create a second batch.
-  private readonly newId = crypto.randomUUID();
-  protected readonly names = DATASETS;
-  protected readonly chosen = signal<Dataset[]>([...DATASETS]);
-  protected readonly batches = signal<BatchSummary[] | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  private readonly batches = signal<BatchSummary[] | null>(null);
+  /** The list has no file details, so each open batch is read once. A finished batch needs no reading: all its files are valid. */
+  private readonly details = signal<Record<string, Batch | 'failed'>>({});
+  private readonly destroyed = inject(DestroyRef);
   protected readonly loadError = signal('');
+  protected readonly show = signal<Group | 'all'>('all');
+  protected readonly query = signal('');
+  protected readonly oldestFirst = signal(false);
+  protected readonly statusOf = statusOf;
+  protected readonly names = DATASETS;
+  protected readonly info = DATASET_INFO;
+
+  protected readonly rows = computed(() => this.batches()?.map((b) => this.row(b)));
+  protected readonly filters = computed(() => {
+    const rows = this.rows() ?? [];
+    const settled = rows.every((r) => r.group);
+    const count = (group: Group) => (settled ? rows.filter((r) => r.group === group).length : null);
+    return [
+      { id: 'all' as const, label: 'All', count: rows.length },
+      { id: 'open' as const, label: 'Needs files', count: count('open') },
+      { id: 'ready' as const, label: 'Ready to finish', count: count('ready') },
+      { id: 'finished' as const, label: 'Finished', count: count('finished') },
+    ];
+  });
+  protected readonly shown = computed(() => {
+    const wanted = this.query().trim().toLowerCase();
+    const rows = (this.rows() ?? []).filter((r) => (this.show() === 'all' || r.group === this.show()) && r.id.startsWith(wanted));
+    return this.oldestFirst() ? rows.reverse() : rows;
+  });
 
   constructor() {
     void this.load();
@@ -72,26 +57,35 @@ export class BatchesPage {
   protected async load() {
     this.loadError.set('');
     try {
-      this.batches.set(await this.api.list());
+      const batches = await this.api.list();
+      this.batches.set(batches);
+      // shortcut: one at a time, because the API has only a few database connections. Add file states to the list endpoint if this gets slow.
+      for (const { id } of batches.filter((b) => !isFinished(b.status))) {
+        if (this.destroyed.destroyed) return;
+        const detail = await this.api.get(id).catch(() => 'failed' as const);
+        this.details.update((all) => ({ ...all, [id]: detail }));
+      }
     } catch (e) {
       this.loadError.set(messageFrom(e));
     }
   }
 
-  protected toggle(name: Dataset) {
-    this.chosen.update((c) => (c.includes(name) ? c.filter((n) => n !== name) : [...c, name]));
+  protected clear() {
+    this.show.set('all');
+    this.query.set('');
   }
 
-  protected async create() {
-    this.busy.set(true);
-    this.error.set('');
-    try {
-      await this.api.save(this.newId, this.chosen());
-      await this.router.navigate(['/batches', this.newId]);
-    } catch (e) {
-      this.error.set(messageFrom(e));
-    } finally {
-      this.busy.set(false);
-    }
+  private row(b: BatchSummary): Row {
+    const detail = this.details()[b.id];
+    const done = isFinished(b.status);
+    const files = DATASETS.map((dataset) => {
+      if (!b.expectedDatasets.includes(dataset)) return { dataset, state: 'not_included' as const };
+      if (done) return { dataset, state: 'valid' as const };
+      return { dataset, state: detail && detail !== 'failed' ? fileState(detail.datasets.find((d) => d.dataset === dataset)!) : null };
+    });
+    if (done) return { ...b, group: 'finished', files, next: 'Nothing to do' };
+    if (!detail) return { ...b, files, next: '' };
+    if (detail === 'failed') return { ...b, group: 'open', files, next: 'Open to see its files' };
+    return { ...b, status: detail.status, group: detail.status === 'ready_to_seal' ? 'ready' : 'open', files, next: whatIsNeeded(detail) || 'Review and finish' };
   }
 }
