@@ -1,6 +1,7 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { Icon, IconName } from '../ui/icon';
 import { BatchApi, messageFrom, num, Preparation } from './batch-api';
+import { Review, ReviewApi } from './review-api';
 import { ReviewPanel } from './review-panel';
 import { StatusChip } from './status-chip';
 
@@ -28,12 +29,15 @@ const MARKS: Record<Mark, [icon: IconName, tone: string, word: string]> = {
 })
 export class PreparationPanel implements OnInit {
   private readonly api = inject(BatchApi);
+  private readonly reviews = inject(ReviewApi);
   readonly batch = input.required<string>();
   readonly loaded = output();
   protected readonly run = signal<Preparation | null>(null);
   protected readonly error = signal('');
   protected readonly marks = MARKS;
   private timer?: ReturnType<typeof setTimeout>;
+  /** Asked for together with the preparation, because a finished one is followed by its review. */
+  protected early?: Promise<Review | null>;
 
   protected readonly final = computed(() => FINAL.includes(this.run()?.status ?? ''));
   protected readonly chip = computed(() => { const s = this.run()!.status; return s === 'ready_for_review' ? 'prepared' : s === 'queued' || this.final() ? s : 'running'; });
@@ -55,6 +59,7 @@ export class PreparationPanel implements OnInit {
   }
 
   ngOnInit() {
+    this.early = this.reviews.get(this.batch()).catch(() => null);
     void this.refresh();
   }
 

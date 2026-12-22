@@ -109,7 +109,7 @@ The database must have the Phase 5 migration first. Without it, the batch list a
 
 - A policies file still needs its customers file in the same batch, and claims need policies, because preparation checks them against each other. Send the parent file along again: identical rows are simply kept.
 - After a conflict, the screen says how many rows differ in each file, but not which ones.
-- Each page of rows reads the whole file again. A file with 400,000 rows took about 4 seconds on a laptop.
+- Each page of rows reads the whole file again. A file with 320,000 rows takes about 0.6 seconds on a laptop, and longer on the small server.
 - There is no undo for a loaded batch.
 
 ## Check yourself

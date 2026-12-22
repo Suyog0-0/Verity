@@ -30,6 +30,8 @@ export class ReviewPanel implements OnInit {
   readonly report = input.required<Report>();
   /** Every rule of the final frozen plan. */
   readonly rules = input.required<Rule[]>();
+  /** The review, when it was already asked for. It isn't used if the preparation finished after it was sent. */
+  readonly early = input<Promise<Review | null>>();
   /** Once every row is in, so the page around this can show that the batch is complete. */
   readonly loaded = output();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -114,7 +116,9 @@ export class ReviewPanel implements OnInit {
     clearTimeout(this.timer);
     if (!document.hidden) {
       try {
-        this.show(await this.api.get(this.batch()));
+        const early = this.review() ? null : this.early();
+        const review = early && (await early);
+        this.show(review?.runs.some((r) => r.current && r.finishedAt) ? review : await this.api.get(this.batch()));
         this.loadError.set('');
       } catch (e) {
         this.loadError.set(messageFrom(e));

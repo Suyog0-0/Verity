@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.VisualBasic.FileIO;
 using Verity.Api.Domain;
 using Verity.Api.Infrastructure;
 
@@ -64,12 +63,22 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         async Task<Stream> Open(string path) => await store.OpenAsync(path, ct)
             ?? throw ApiException.Conflict("result_missing", "The stored result couldn't be found, so its rows can't be shown.");
 
-        await using var original = await Open(Path("inputs", "dataset", dataset));
-        await using var clean = await Open(Path("outputs", "name", $"{dataset}.clean.csv"));
-        await using var aside = await Open(Path("outputs", "name", $"{dataset}.set_aside.csv"));
+        var opening = new[] { Path("inputs", "dataset", dataset), Path("outputs", "name", $"{dataset}.clean.csv"), Path("outputs", "name", $"{dataset}.set_aside.csv") }.Select(Open).ToArray();
+        try
+        {
+            await Task.WhenAll(opening);
+        }
+        catch
+        {
+            foreach (var file in opening.Where(o => o.IsCompletedSuccessfully)) await file.Result.DisposeAsync();
+            throw;
+        }
+        await using var original = opening[0].Result;
+        await using var clean = opening[1].Result;
+        await using var aside = opening[2].Result;
 
         // All three files are in source order, so one pass over them is enough and only one page is kept in memory.
-        // shortcut: every page reads the whole dataset again, so keep an index per run if files grow far beyond the upload limit.
+        // shortcut: every page reads the whole dataset again, so keep an index per run if files near the 50 MB limit become common.
         using var kept = Rows(clean, [.. columns, "source_row"]).GetEnumerator();
         using var removed = Rows(aside, [.. columns, "source_row", "reason", "failed_check", "proposed"]).GetEnumerator();
         var (moreKept, moreRemoved) = (kept.MoveNext(), removed.MoveNext());
@@ -109,10 +118,11 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
     /// <summary>Data rows with their values in the order asked for, whatever order the file has.</summary>
     private static IEnumerable<string[]> Rows(Stream csv, string[] columns)
     {
-        using var parser = new TextFieldParser(csv, Encoding.UTF8) { Delimiters = [","], HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
-        var header = parser.ReadFields() ?? [];
+        using var reader = new StreamReader(csv, Encoding.UTF8);
+        var parser = new CsvReader(reader);
+        var header = parser.ReadRow() ?? [];
         var order = columns.Select(c => Array.IndexOf(header, c)).ToArray();
-        while (parser.ReadFields() is { } fields) yield return [.. order.Select(i => fields[i])];
+        while (parser.ReadRow() is { } fields) yield return [.. order.Select(i => fields[i])];
     }
 
     private async Task RunAsync(Guid user, string sql, CancellationToken ct, params object?[] args)

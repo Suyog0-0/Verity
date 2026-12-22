@@ -18,7 +18,7 @@ Browser ──> Vercel                     the website's files
 - **Build:** `npm run build` in `frontend/`, which writes `dist/frontend/browser`.
 - **API address:** `API_ORIGIN` in the production section of `frontend/angular.json`. It's part of the build, not a Vercel variable. In development it's empty, and the dev server passes `/api` on.
 - **Vercel variables:** none. The API gives the browser Supabase's address and its public key.
-- **Settings:** `frontend/vercel.json` sends every page address to `index.html`, so refreshing any page works, and stops other sites from showing Verity in a frame.
+- **Settings:** `frontend/vercel.json` sends every page address to `index.html`, so refreshing any page works, and stops other sites from showing Verity in a frame. Browsers keep scripts, styles and fonts for a week: their names change with their content, so a new version is still picked up at once.
 
 Deploy a new version from `frontend/`:
 
@@ -30,7 +30,7 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 
 ## API
 
-- **Build and start:** `backend/Dockerfile`, which runs `dotnet publish` and then `dotnet Verity.Api.dll` on port 10000.
+- **Build and start:** `backend/Dockerfile`, which runs `dotnet publish` and then `dotnet Verity.Api.dll` on port 10000. The code is compiled to machine code during the build (ReadyToRun), so the first requests after a cold start have less to wait for.
 - **Settings:** `render.yaml`. A push with only code changes doesn't deploy: press **Manual Deploy** on the service in Render. A pushed change to `render.yaml` itself is applied straight away, because the Blueprint (`verity-production`) has Auto Sync on.
 - **Health check:** `/health`. It only says that the API is running. It doesn't check the database. To check that too, sign in and open a batch: the batch list needs the database, and a file's rows need the private storage.
 

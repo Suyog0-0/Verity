@@ -28,6 +28,7 @@ describe('PreparationPanel', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
+    http.match((r) => r.url.includes('/review')); // asked for early, and only some tests answer it
     http.verify();
   });
   const answer = async (body: Preparation) => {
@@ -68,7 +69,24 @@ describe('PreparationPanel', () => {
     expect(stages()[2]).toContain('3 rules frozen in plan version 2, with ideas from test-model. 1 idea not used');
     expect(stages()[4]).toContain('All 60 checks passed');
     expect(text()).toContain('Repaired once');
-    http.expectOne('/api/batches/b1/review').flush({ canDecide: true, runs: [] });
+  });
+
+  const REVIEW = '/api/batches/b1/review';
+  const reviewed = (finishedAt: string | null) => ({ canDecide: false, runs: [{ id: 'r1', revision: 1, current: true, finishedAt, decision: null, comment: null, decidedAt: null, loads: [] }] });
+
+  it('asks for the review together with the preparation, and only once', async () => {
+    http.expectOne(REVIEW).flush(reviewed('2026-12-20T09:58:00Z'));
+    await answer(run({ status: 'ready_for_review', steps: DONE, report: REPORT, rules: RULES, planVersion: 2 }));
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectNone(REVIEW);
+    expect(http.match((r) => r.url.includes('/review/r1')).length).toBeGreaterThan(0); // it went straight on to the rows
+  });
+
+  it('asks for the review again when the preparation finished after the first answer', async () => {
+    http.expectOne(REVIEW).flush(reviewed(null));
+    await answer(run({ status: 'ready_for_review', steps: DONE, report: REPORT, rules: RULES, planVersion: 2 }));
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne(REVIEW).flush(reviewed('2026-12-20T09:58:00Z'));
   });
 
   it('offers another try when the status can’t be read', async () => {

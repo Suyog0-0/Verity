@@ -52,7 +52,7 @@ app.Use((context, next) =>
     context.Response.OnStarting(() =>
     {
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        context.Response.Headers.CacheControl = "no-store";
+        if (context.Response.Headers.CacheControl.Count == 0) context.Response.Headers.CacheControl = "no-store";
         return Task.CompletedTask;
     });
     return next();
@@ -89,8 +89,11 @@ app.MapHealthEndpoints();
 app.MapBatchEndpoints();
 app.MapAskEndpoints();
 // What the browser needs to sign in. Both values are public by design.
-app.MapGet("/api/config", (IConfiguration config) =>
-        new { supabaseUrl = config.Required("SUPABASE_URL"), supabasePublishableKey = config.Required("SUPABASE_PUBLISHABLE_KEY") })
+app.MapGet("/api/config", (IConfiguration config, HttpResponse response) =>
+    {
+        response.Headers.CacheControl = "private, max-age=3600"; // every page load waits for this, and it's the same for everyone
+        return new { supabaseUrl = config.Required("SUPABASE_URL"), supabasePublishableKey = config.Required("SUPABASE_PUBLISHABLE_KEY") };
+    })
     .WithTags("Config");
 
 app.Run();

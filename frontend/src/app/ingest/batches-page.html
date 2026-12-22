@@ -4,7 +4,8 @@
       <h1>Batches</h1>
       <p class="mt-3 text-base text-on-deep">Sets of customer, policy and claim files that belong together.</p>
     </div>
-    @if (rows()?.length) { <button class="btn btn-primary max-sm:w-full" (click)="creator.open()"><app-icon name="plus" />New batch</button> }
+    <!-- Its place is kept while the list loads, so the list doesn't jump down when it arrives. -->
+    @if (rows()?.length || !rows() && !loadError()) { <button class="btn btn-primary max-sm:w-full" [class.invisible]="!rows()" (click)="creator.open()"><app-icon name="plus" />New batch</button> }
   </div>
 </section>
 <app-new-batch #creator />

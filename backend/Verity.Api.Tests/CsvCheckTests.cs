@@ -54,6 +54,38 @@ public class CsvCheckTests
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"{clock.Elapsed}");
     }
 
+    /// <summary>Only a quotation mark that starts a value opens one, so an inch sign doesn't join the rows below it.</summary>
+    [Fact]
+    public void A_quotation_mark_inside_a_value_is_still_fine() =>
+        Assert.Null(Check("customers", Encoding.UTF8.GetBytes(Customers + "C0,34,F,5\" North,2020-01-01\n" + string.Concat(Enumerable.Repeat("C1,34,F,North,2020-01-01\n", 5000)))));
+
+    [Theory]
+    [InlineData("a,b\nc,d", "a|b;c|d")]
+    [InlineData("a,\r\n\n  \n,b\r", "a|;|b")] // blank lines are skipped, empty values aren't
+    [InlineData("\"a,\"\"b\"\"\", c \n", "a,\"b\"| c ")]
+    [InlineData(" \"a\" ,b\"c\"\n", "a|b\"c\"")]
+    [InlineData("\"a\r\n\nb\",c", "a\r\n\nb|c")]
+    public void Reads_values_exactly(string csv, string expected)
+    {
+        var reader = new CsvReader(new StringReader(csv));
+        var rows = new List<string>();
+        while (reader.ReadRow() is { } row) rows.Add(string.Join('|', row));
+        Assert.Equal(expected, string.Join(';', rows));
+    }
+
+    /// <summary>Values and quoted pairs that straddle the reader's buffer must come out whole.</summary>
+    [Fact]
+    public void Reads_values_across_buffer_edges()
+    {
+        for (var length = 16370; length < 16390; length++)
+        {
+            var reader = new CsvReader(new StringReader($"{new string('x', length)},\"a\"\"\r\nb\"\r\nlast"));
+            Assert.Equal([new string('x', length), "a\"\r\nb"], reader.ReadRow()!);
+            Assert.Equal(["last"], reader.ReadRow()!);
+            Assert.Null(reader.ReadRow());
+        }
+    }
+
     [Fact]
     public void A_line_break_inside_quotes_is_still_fine() =>
         Assert.Null(CsvCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!));

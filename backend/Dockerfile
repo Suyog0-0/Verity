@@ -2,7 +2,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY backend/Verity.Api .
-RUN dotnet publish -c Release -o /app
+# Compiled ahead of time, because Render Free starts the API cold after every quiet spell.
+RUN dotnet publish -c Release --use-current-runtime --self-contained false -p:PublishReadyToRun=true -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

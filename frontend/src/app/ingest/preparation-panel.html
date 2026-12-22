@@ -1,4 +1,4 @@
-@if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" (loaded)="loaded.emit()" /> }
+@if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" [early]="early" (loaded)="loaded.emit()" /> }
 
 @if (!run() && !error()) {
   <!-- As tall as the window, so nothing on screen jumps when the review arrives above the rest. -->
