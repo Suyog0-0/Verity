@@ -16,7 +16,7 @@
   <div class="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
     <ol class="panel divide-y divide-line" aria-label="Files in this batch">
       @for (d of b.datasets; track d.dataset) {
-        <li><app-dataset-row [data]="d" [rejected]="rejected(d)" [sending]="steps()[d.dataset]" [problem]="fileErrors()[d.dataset] ?? ''" [open]="open()"
+        <li><app-dataset-row [data]="d" [rejected]="rejected(d)" [sending]="steps()[d.dataset]" [problem]="fileErrors()[d.dataset] ?? ''" [note]="notes()[d.dataset] ?? ''" [open]="open()"
               [busy]="busy()" [removable]="expected().length > 1 && !uploading()" [link]="link($index)"
               (chosen)="choose(d.dataset, $event)" (include)="include(d.dataset, $event)" /></li>
       }

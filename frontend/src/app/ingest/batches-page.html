@@ -59,9 +59,11 @@
           </li>
         } @empty {
           <li class="px-6 py-14 text-center">
-            <p class="font-semibold">No batches match</p>
-            <p class="mt-1 text-muted">Try another filter, or the first characters of the reference.</p>
-            <button class="btn btn-secondary mt-4" (click)="clear()">Show all batches</button>
+            @if (settled() || show() === 'all') {
+              <p class="font-semibold">No batches match</p>
+              <p class="mt-1 text-muted">Try another filter, or the first characters of the reference.</p>
+              <button class="btn btn-secondary mt-4" (click)="clear()">Show all batches</button>
+            } @else { <p class="text-muted" role="status">Still reading your batches…</p> }
           </li>
         }
       </ul>

@@ -50,6 +50,10 @@
       @if (problem()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ problem() }}</span></p> }
     </div>
 
+    <div role="status">
+      @if (note()) { <p class="notice mt-3 bg-canvas text-muted"><app-icon name="file" /><span class="min-w-0 break-words">{{ note() }}</span></p> }
+    </div>
+
     @if (sending(); as step) {
       <div class="mt-3 rounded-control border border-line bg-canvas px-4 py-3">
         <div class="flex items-baseline justify-between gap-4">

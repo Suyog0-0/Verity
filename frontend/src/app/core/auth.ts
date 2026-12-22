@@ -2,7 +2,7 @@ import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthClient } from '@supabase/auth-js';
-import { firstValueFrom, from, switchMap } from 'rxjs';
+import { firstValueFrom, from, switchMap, tap } from 'rxjs';
 
 /** Supabase sign-in. The API tells the browser the project URL and its public key, so no build contains them. */
 @Injectable({ providedIn: 'root' })
@@ -51,11 +51,14 @@ export class Auth {
   }
 }
 
-/** Adds the token to Verity API calls only. Signed storage URLs must never receive it. */
+/** Adds the token to Verity API calls only. Signed storage URLs must never receive it. A refused token leads back to sign-in. */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/') || request.url === '/api/config') return next(request);
-  return from(inject(Auth).token()).pipe(
+  const auth = inject(Auth);
+  const router = inject(Router);
+  return from(auth.token()).pipe(
     switchMap((token) => next(token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request)),
+    tap({ error: (e) => e.status === 401 && void auth.signOut().finally(() => router.navigateByUrl('/sign-in?ended')) }),
   );
 };
 

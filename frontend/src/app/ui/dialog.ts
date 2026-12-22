@@ -17,6 +17,9 @@ export class Dialog {
   protected readonly id = `dialog-${count++}`;
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
 
-  open = () => this.box().nativeElement.showModal();
+  open = () => {
+    this.box().nativeElement.showModal();
+    this.box().nativeElement.scrollTop = 0; // in a short window, focusing the button scrolls past the heading
+  };
   close = () => this.box().nativeElement.close();
 }

@@ -25,6 +25,8 @@ export class DatasetRow {
   readonly rejected = input<Upload>();
   readonly sending = input<Sending>();
   readonly problem = input('');
+  /** Something worth saying that isn't a problem. */
+  readonly note = input('');
   /** Whether files can change at all: false once the batch is finished. */
   readonly open = input.required<boolean>();
   readonly busy = input(false);

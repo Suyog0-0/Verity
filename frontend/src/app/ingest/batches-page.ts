@@ -33,10 +33,11 @@ export class BatchesPage {
   protected readonly info = DATASET_INFO;
 
   protected readonly rows = computed(() => this.batches()?.map((b) => this.row(b)));
+  /** Every batch's files have been read, so the filters are complete. */
+  protected readonly settled = computed(() => (this.rows() ?? []).every((r) => r.group));
   protected readonly filters = computed(() => {
     const rows = this.rows() ?? [];
-    const settled = rows.every((r) => r.group);
-    const count = (group: Group) => (settled ? rows.filter((r) => r.group === group).length : null);
+    const count = (group: Group) => (this.settled() ? rows.filter((r) => r.group === group).length : null);
     return [
       { id: 'all' as const, label: 'All', count: rows.length },
       { id: 'open' as const, label: 'Needs files', count: count('open') },
@@ -59,12 +60,15 @@ export class BatchesPage {
     try {
       const batches = await this.api.list();
       this.batches.set(batches);
-      // shortcut: one at a time, because the API has only a few database connections. Add file states to the list endpoint if this gets slow.
-      for (const { id } of batches.filter((b) => !isFinished(b.status))) {
-        if (this.destroyed.destroyed) return;
-        const detail = await this.api.get(id).catch(() => 'failed' as const);
-        this.details.update((all) => ({ ...all, [id]: detail }));
-      }
+      const unread = batches.filter((b) => !isFinished(b.status)).map((b) => b.id);
+      const readNext = async () => {
+        for (let id = unread.shift(); id && !this.destroyed.destroyed; id = unread.shift()) {
+          const detail = await this.api.get(id).catch(() => 'failed' as const);
+          this.details.update((all) => ({ ...all, [id!]: detail }));
+        }
+      };
+      // shortcut: three at a time, because the API has five database connections. Add file states to the list endpoint if this gets slow.
+      await Promise.all([readNext(), readNext(), readNext()]);
     } catch (e) {
       this.loadError.set(messageFrom(e));
     }

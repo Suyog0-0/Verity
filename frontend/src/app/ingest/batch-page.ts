@@ -13,7 +13,7 @@ const FIRST_UPLOADS = 5;
   imports: [DatasetRow, DatePipe, Dialog, Icon, RouterLink, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
-  host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()' },
+  host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },
 })
 export class BatchPage implements OnInit {
   private readonly api = inject(BatchApi);
@@ -26,6 +26,7 @@ export class BatchPage implements OnInit {
   protected readonly allUploads = signal(false);
   protected readonly steps = signal<Partial<Record<Dataset, Sending>>>({});
   protected readonly fileErrors = signal<Partial<Record<Dataset, string>>>({});
+  protected readonly notes = signal<Partial<Record<Dataset, string>>>({});
   protected readonly size = fileSize;
   protected readonly list = listOf;
 
@@ -67,6 +68,11 @@ export class BatchPage implements OnInit {
     }
   }
 
+  /** Closing or reloading the page would lose a file that's still on its way, so the browser asks first. */
+  protected leaving(event: Event) {
+    if (this.uploading()) event.preventDefault();
+  }
+
   protected async choose(dataset: Dataset, files: File[]) {
     const [file] = files;
     const problem = files.length > 1 ? 'Drop one file at a time.'
@@ -74,9 +80,16 @@ export class BatchPage implements OnInit {
       : file.size === 0 ? `${file.name} is empty. Choose a file with a header and rows.`
       : file.size > MAX_BYTES ? `${file.name} is ${fileSize(file.size)}. The limit is 50 MB.` : '';
     this.fileErrors.update((all) => ({ ...all, [dataset]: problem }));
+    this.notes.update((all) => ({ ...all, [dataset]: '' }));
     if (problem) return;
+    let sent = false;
     try {
-      this.batch.set(await this.api.upload(this.id(), dataset, file, (step) => this.steps.update((all) => ({ ...all, [dataset]: { ...step, file } }))));
+      this.batch.set(await this.api.upload(this.id(), dataset, file, (step) => {
+        sent ||= step.name === 'uploading';
+        this.steps.update((all) => ({ ...all, [dataset]: { ...step, file } }));
+      }));
+      // The API asks for the bytes unless this exact file is already the accepted one.
+      if (!sent) this.notes.update((all) => ({ ...all, [dataset]: `${file.name} has the same contents as the file already here, so nothing changed.` }));
     } catch (e) {
       this.fileErrors.update((all) => ({ ...all, [dataset]: messageFrom(e) }));
     } finally {

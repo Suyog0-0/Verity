@@ -133,6 +133,26 @@ describe('BatchPage', () => {
     expect(page().textContent).toContain('Replace file');
   });
 
+  it('says so when the chosen file is the one already accepted', async () => {
+    const same = batch({ datasets: [valid('customers'), dataset('policies'), dataset('claims')] });
+    await show(same);
+    choose(0, new File(['x'], 'copy.csv'));
+    (await uploadRequest()).flush({ uploadId: 'u1', uploadUrl: null, contentType: 'text/csv' });
+    await settle();
+    http.expectOne(`/api/batches/${ID}/uploads/u1/complete`).flush(same);
+    await settle();
+    expect(page().textContent).toContain('copy.csv has the same contents as the file already here, so nothing changed.');
+  });
+
+  it('asks before the page closes only while a file is uploading', async () => {
+    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    await show(batch());
+    expect(leave()).toBe(false);
+    choose(0, new File(['x'], 'customers.csv'));
+    await uploadRequest();
+    expect(leave()).toBe(true);
+  });
+
   it('refuses a non-CSV file without calling the API, and shows the API’s own refusals', async () => {
     await show(batch({ status: 'ready_to_seal', datasets: [valid('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })] }));
     choose(0, new File(['x'], 'customers.xlsx'));

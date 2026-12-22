@@ -66,6 +66,17 @@ describe('BatchesPage', () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it('doesn’t claim nothing matches while batches are still being read', async () => {
+    let finish!: (batch: Batch) => void;
+    const { page, press, settle } = await show([summary('aaaa1111')], { aaaa1111: new Promise<Batch>((done) => (finish = done)) as unknown as Batch });
+    await press('Needs files');
+    expect(page.textContent).toContain('Still reading your batches');
+    expect(page.textContent).not.toContain('No batches match');
+    finish(detail('aaaa1111', 'ready_to_seal', 'valid'));
+    await settle();
+    expect(page.textContent).toContain('No batches match');
+  });
+
   it('helps a new user start', async () => {
     const { page } = await show([]);
     expect(page.textContent).toContain('Create your first batch');

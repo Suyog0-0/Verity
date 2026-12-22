@@ -1,6 +1,6 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Icon } from '../ui/icon';
 import { Mark } from '../ui/mark';
@@ -18,7 +18,7 @@ export class SignIn {
   protected password = '';
   protected readonly visible = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  protected readonly error = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('ended') ? 'Your session has ended. Sign in again.' : '');
   protected readonly emailError = signal('');
   protected readonly passwordError = signal('');
 
