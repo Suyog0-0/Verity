@@ -31,7 +31,7 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 ## API
 
 - **Build and start:** `backend/Dockerfile`, which runs `dotnet publish` and then `dotnet Verity.Api.dll` on port 10000.
-- **Settings:** `render.yaml`. Automatic deploys are off: press **Manual Deploy** on the service in Render.
+- **Settings:** `render.yaml`. A push with only code changes doesn't deploy: press **Manual Deploy** on the service in Render. A pushed change to `render.yaml` itself is applied straight away, because the Blueprint (`verity-production`) has Auto Sync on.
 - **Health check:** `/health`. It only says that the API is running. It doesn't check the database. To check that too, sign in and open a batch: the batch list needs the database, and a file's rows need the private storage.
 
 | Variable | Set in |
