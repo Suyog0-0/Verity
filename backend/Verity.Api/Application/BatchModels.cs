@@ -4,7 +4,7 @@ public sealed record UploadView(
     Guid Id, string Dataset, int Revision, string FileName, long SizeBytes, string Sha256, string Status,
     string? RejectCode, string? RejectReason, Guid? SupersededBy, DateTime CreatedAt, DateTime? ValidatedAt);
 
-/// <param name="State">missing, invalid (the newest file was rejected and nothing valid exists) or valid.</param>
+/// <param name="State">missing, invalid (a file was rejected in this revision and nothing valid exists) or valid.</param>
 /// <param name="WaitingFor">Parent datasets that are neither accepted in this batch nor already loaded.</param>
 public sealed record DatasetView(string Dataset, bool Expected, string State, string[] WaitingFor, UploadView? Current);
 
@@ -16,7 +16,12 @@ public sealed record BatchView(
     Guid Id, string Status, int Revision, DateTime CreatedAt, DateTime? SealedAt,
     DatasetView[] Datasets, IReadOnlyList<UploadView> Uploads);
 
-public sealed record BatchSummary(Guid Id, string Status, int Revision, string[] ExpectedDatasets, DateTime CreatedAt, DateTime? SealedAt);
+/// <param name="State">As in <see cref="DatasetView"/>, or uploading when a file was started recently and hasn't been checked yet.</param>
+public sealed record DatasetSummary(string Dataset, bool Expected, string State, string[] WaitingFor);
+
+/// <param name="Status">As in <see cref="BatchView"/>.</param>
+public sealed record BatchSummary(
+    Guid Id, string Status, int Revision, string[] ExpectedDatasets, DateTime CreatedAt, DateTime? SealedAt, DatasetSummary[] Datasets);
 
 /// <param name="UploadUrl">Null when this exact file is already the accepted version, so nothing needs sending.</param>
 public sealed record UploadTicket(Guid UploadId, string? UploadUrl, string ContentType, DateTimeOffset? ExpiresAt);

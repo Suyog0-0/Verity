@@ -15,11 +15,11 @@
           <button class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 font-medium whitespace-nowrap sm:min-h-9"
                   [class]="show() === f.id ? 'bg-ink text-white' : 'text-muted hover:bg-line/60 hover:text-ink'"
                   [attr.aria-pressed]="show() === f.id" (click)="show.set(f.id)">{{ f.label }}
-            @if (f.count === null) { <span class="skeleton h-3.5 w-3"></span> } @else { <span class="font-normal">{{ f.count }}</span> }
+            <span class="font-normal">{{ f.count }}</span>
           </button>
         }
       </div>
-      <div class="flex w-full gap-3 sm:w-auto">
+      <div class="flex w-full gap-3 max-[22rem]:flex-col sm:w-auto">
         <label class="relative min-w-0 grow sm:w-56"><span class="sr-only">Find a batch by reference</span>
           <app-icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
           <input type="search" class="field pl-9 placeholder:text-muted sm:min-h-9" placeholder="Find reference" autocomplete="off" spellcheck="false"
@@ -45,25 +45,24 @@
             </div>
             <ul class="files grid grid-cols-[1.15fr_1fr_1fr] gap-2" aria-label="Files">
               @for (f of b.files; track f.dataset) {
-                @if (f.state; as state) {
-                  <li class="whitespace-nowrap {{ state === 'not_included' ? 'text-muted' : statusOf(state)[1] }}">
-                    @if (state === 'not_included') { <span class="sr-only">{{ f.dataset }}: not included</span> }
-                    @else { <app-icon class="mr-1.5 align-[-0.25em]" [name]="statusOf(state)[2]" /><span class="capitalize">{{ f.dataset }}</span><span class="sr-only">: {{ statusOf(state)[0] }}</span> }
-                  </li>
-                } @else { <li class="whitespace-nowrap text-muted"><span class="mr-1.5 inline-block size-[1.125rem] align-[-0.25em] rounded-full bg-line" [class.skeleton]="!b.group"></span><span class="capitalize">{{ f.dataset }}</span></li> }
+                <li class="whitespace-nowrap {{ statusOf(f.state)[1] }}">
+                  @if (f.state === 'not_included') { <span class="sr-only">{{ f.dataset }}: not included</span> }
+                  @else {
+                    <!-- The list is one reading, not live, so an upload gets a still icon instead of a spinner. -->
+                    <app-icon class="mr-1.5 align-[-0.25em]" [name]="f.state === 'uploading' ? 'upload' : statusOf(f.state)[2]" /><span class="capitalize">{{ f.dataset }}</span><span class="sr-only">: {{ statusOf(f.state)[0] }}</span>
+                  }
+                </li>
               }
             </ul>
-            <div class="status">@if (b.group) { <app-status-chip [value]="b.status" [icon]="false" /> } @else { <span class="skeleton h-4 w-28"></span> }</div>
+            <div class="status"><app-status-chip [value]="b.status" [icon]="false" /></div>
             <p class="next" [class.text-muted]="b.group === 'finished'">{{ b.next }}</p>
             <app-icon name="next" class="go hidden text-muted group-hover:text-ink md:block" />
           </li>
         } @empty {
           <li class="px-6 py-14 text-center">
-            @if (settled() || show() === 'all') {
-              <p class="font-semibold">No batches match</p>
-              <p class="mt-1 text-muted">Try another filter, or the first characters of the reference.</p>
-              <button class="btn btn-secondary mt-4" (click)="clear()">Show all batches</button>
-            } @else { <p class="text-muted" role="status">Still reading your batches…</p> }
+            <p class="font-semibold">No batches match</p>
+            <p class="mt-1 text-muted">Try another filter, or the first characters of the reference.</p>
+            <button class="btn btn-secondary mt-4" (click)="clear()">Show all batches</button>
           </li>
         }
       </ul>

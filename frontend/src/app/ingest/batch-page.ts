@@ -103,10 +103,10 @@ export class BatchPage implements OnInit {
     setTimeout(() => this.copied.set(false), 2000);
   }
 
-  /** The newest file, if it was rejected. Shown until a later file is accepted. */
+  /** The newest file, if it was rejected in this revision. Shown until a later file is accepted. */
   protected rejected(d: DatasetState) {
     const newest = this.batch()!.uploads.find((u) => u.dataset === d.dataset && u.status !== 'receiving');
-    return newest?.status === 'invalid' ? newest : undefined;
+    return newest?.status === 'invalid' && newest.revision === this.batch()!.revision ? newest : undefined;
   }
 
   /** How the dataset below depends on this one: null when it isn't in the batch. */

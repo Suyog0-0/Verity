@@ -103,6 +103,13 @@ describe('BatchPage', () => {
     expect(page().querySelector('progress')).toBeNull();
   });
 
+  it('forgets a rejection from an earlier revision', async () => {
+    const files = [dataset('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })];
+    await show(batch({ revision: 2, datasets: files, uploads: [upload('customers', 'invalid', 'The header is missing: age.')] }));
+    expect(page().querySelector('app-dataset-row')!.textContent).not.toContain('was rejected');
+    expect(page().querySelector('[aria-labelledby=history]')!.textContent).toContain('The header is missing: age.');
+  });
+
   it('takes one dropped file, and only while files can change', async () => {
     const drop = (files: File[]) => page().querySelector('app-dataset-row')!.dispatchEvent(Object.assign(new Event('drop'), { dataTransfer: { files } }));
     await show(batch());

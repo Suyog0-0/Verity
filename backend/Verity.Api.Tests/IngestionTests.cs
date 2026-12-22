@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -31,6 +32,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         public async Task<BatchView> Create(params string[] datasets) => await Ok(await Http.PutAsJsonAsync(Url, new { expectedDatasets = datasets }, Ct));
         public async Task<BatchView> Get() => await Ok(await Http.GetAsync(Url, Ct));
+        public async Task<BatchSummary> Listed() => (await Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct))!.Single(b => b.Id == Batch);
         public Task<HttpResponseMessage> Seal(int revision = 1) => Http.PostAsJsonAsync($"{Url}/seal", new { revision }, Ct);
         public Task<HttpResponseMessage> Revise(int revision = 1) => Http.PostAsJsonAsync($"{Url}/revise", new { revision }, Ct);
         public Task<HttpResponseMessage> Complete(Guid upload) => Http.PostAsync($"{Url}/uploads/{upload}/complete", null, Ct);
@@ -293,6 +295,135 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         var list = await s.Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct);
         Assert.Equal(s.Batch, Assert.Single(list!).Id);
         await Refused(HttpStatusCode.BadRequest, "invalid_datasets", await s.Http.PutAsJsonAsync($"/api/batches/{Guid.NewGuid()}", new { expectedDatasets = new[] { "people" } }, Ct));
+    }
+
+    // ---------- The list ----------
+
+    private static string States(BatchSummary b) => $"{b.Status}: {string.Join(" ", b.Datasets.Select(d => d.Expected ? d.State + (d.WaitingFor.Length > 0 ? "*" : "") : "-"))}";
+
+    /// <summary>The list must tell the same story as the batch page.</summary>
+    private static async Task<string> SameInBoth(Session s)
+    {
+        var (listed, opened) = (await s.Listed(), await s.Get());
+        Assert.Equal(opened.Status, listed.Status);
+        Assert.Equal(opened.Datasets.Select(d => (d.Dataset, d.Expected, d.State, string.Join(",", d.WaitingFor))), listed.Datasets.Select(d => (d.Dataset, d.Expected, d.State, string.Join(",", d.WaitingFor))));
+        return States(listed);
+    }
+
+    [Fact]
+    public async Task List_shows_each_files_state_from_missing_to_finished()
+    {
+        var s = NewSession();
+        await s.Create("customers", "policies"); // * = waiting for the file it depends on
+        Assert.Equal("collecting: missing missing* -", await SameInBoth(s));
+        await s.Upload("policies");
+        Assert.Equal("waiting_for_dependencies: missing valid* -", await SameInBoth(s));
+        await s.Upload("customers", "wrong,header\n1,2\n");
+        Assert.Equal("waiting_for_dependencies: invalid valid* -", await SameInBoth(s));
+
+        await s.Ticket("customers", Csv("customers"));
+        Assert.Equal("waiting_for_dependencies: uploading valid* -", States(await s.Listed()));
+        await ApiFixture.ScalarAsync<Guid>("update app.uploads set created_at = now() - interval '11 minutes' where batch_id = $1 and status = 'receiving' returning id", s.Batch);
+        Assert.Equal("waiting_for_dependencies: invalid valid* -", States(await s.Listed())); // its link has expired, so it isn't arriving any more
+
+        await s.Upload("customers");
+        Assert.Equal("ready_to_seal: valid valid -", await SameInBoth(s));
+        await Ok(await s.Seal());
+        Assert.Equal("ready_for_processing: valid valid -", await SameInBoth(s));
+        Assert.NotNull((await s.Listed()).SealedAt);
+    }
+
+    [Fact]
+    public async Task List_ignores_superseded_files_and_rejections_from_earlier_revisions()
+    {
+        var s = NewSession();
+        await s.Create("customers", "policies");
+        await s.Upload("customers", Csv("customers", "1"));
+        await s.Upload("customers", Csv("customers", "2"));
+        Assert.Equal(1, await s.Count("uploads", "status = 'superseded'"));
+        await s.Upload("policies", "wrong,header\n1,2\n");
+        Assert.Equal("collecting: valid invalid -", await SameInBoth(s));
+
+        await s.Create("customers");
+        await Ok(await s.Seal());
+        await Ok(await s.Revise());
+        await s.Create("customers", "policies");
+        Assert.Equal("collecting: valid missing -", await SameInBoth(s)); // the accepted file carried over, the old rejection didn't
+        Assert.Equal(2, (await s.Listed()).Revision);
+
+        await s.Ticket("policies", Csv("policies", "1"));
+        await s.Ticket("policies", Csv("policies", "2")); // replaces the one above before it arrives
+        await ApiFixture.ScalarAsync<Guid>("update app.uploads set created_at = now() - interval '11 minutes' where batch_id = $1 and status = 'receiving' returning id", s.Batch);
+        Assert.Equal("collecting: valid missing -", States(await s.Listed()));
+    }
+
+    [Fact]
+    public async Task List_counts_your_own_loaded_data_and_never_someone_elses()
+    {
+        var (a, b) = (NewSession(), NewSession());
+        foreach (var s in new[] { a, b })
+        {
+            await s.Create("policies");
+            await s.Upload("policies");
+        }
+        await Loaded(a.User, "customers");
+        Assert.Equal("ready_to_seal: - valid -", States(await a.Listed()));
+        Assert.Equal("waiting_for_dependencies: - valid* -", States(await b.Listed()));
+        Assert.Equal(b.Batch, Assert.Single((await b.Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct))!).Id);
+    }
+
+    [Fact]
+    public async Task List_reveals_no_storage_details()
+    {
+        var s = NewSession();
+        await s.Create("customers");
+        await s.Upload("customers");
+        var body = JsonDocument.Parse(await s.Http.GetStringAsync("/api/batches", Ct)).RootElement[0];
+        Assert.Equal(["id", "status", "revision", "expectedDatasets", "createdAt", "sealedAt", "datasets"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["dataset", "expected", "state", "waitingFor"], body.GetProperty("datasets")[0].EnumerateObject().Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task List_makes_the_same_number_of_queries_for_one_batch_and_for_many()
+    {
+        var user = Guid.NewGuid();
+        async Task Add(int batches)
+        {
+            for (var i = 0; i < batches; i++)
+            {
+                var s = new Session(api, user);
+                await s.Create(AllThree);
+                await s.Upload("customers");
+            }
+        }
+
+        await Add(1);
+        var one = await QueriesToList(user, 1);
+        await Add(11);
+        Assert.Equal(3, one); // who the user is, the batches, their files
+        Assert.Equal(one, await QueriesToList(user, 12));
+    }
+
+    /// <summary>Counts the commands Npgsql reports for this one request, told apart from other tests' by its trace id.</summary>
+    private async Task<int> QueriesToList(Guid user, int expectedBatches)
+    {
+        var trace = ActivityTraceId.CreateRandom();
+        var queries = 0;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Npgsql" or "Microsoft.AspNetCore",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = a =>
+            {
+                if (a.Source.Name == "Npgsql" && a.TraceId == trace && a.TagObjects.Any(t => t.Key is "db.query.text" or "db.statement")) Interlocked.Increment(ref queries);
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/batches");
+        request.Headers.Add("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom()}-01");
+        var response = await api.ClientFor(user).SendAsync(request, Ct);
+        Assert.Equal(expectedBatches, (await response.Content.ReadFromJsonAsync<BatchSummary[]>(Ct))!.Length);
+        return queries;
     }
 
     // ---------- Security ----------

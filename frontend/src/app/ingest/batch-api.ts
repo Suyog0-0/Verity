@@ -23,11 +23,14 @@ export interface Upload {
   rejectReason: string | null;
   createdAt: string;
 }
-export interface DatasetState {
+export interface DatasetSummary {
   dataset: Dataset;
   expected: boolean;
-  state: 'missing' | 'invalid' | 'valid';
+  /** Only the batch list says "uploading": it's a file that was on its way when the list was read. */
+  state: 'missing' | 'uploading' | 'invalid' | 'valid';
   waitingFor: Dataset[];
+}
+export interface DatasetState extends DatasetSummary {
   current: Upload | null;
 }
 export interface Batch {
@@ -43,12 +46,12 @@ export interface BatchSummary {
   id: string;
   status: BatchStatus;
   revision: number;
-  expectedDatasets: Dataset[];
   createdAt: string;
+  datasets: DatasetSummary[];
 }
 /** One word for a dataset's place in its batch. "waiting" is a valid file whose parent file isn't here yet. */
-export type FileState = 'valid' | 'waiting' | 'invalid' | 'missing' | 'not_included';
-export const fileState = (d: DatasetState): FileState =>
+export type FileState = 'valid' | 'waiting' | 'invalid' | 'uploading' | 'missing' | 'not_included';
+export const fileState = (d: DatasetSummary): FileState =>
   !d.expected ? 'not_included' : d.state === 'valid' && d.waitingFor.length ? 'waiting' : d.state;
 
 export const isFinished = (status: BatchStatus) => status === 'ready_for_processing' || status === 'loaded';
@@ -57,12 +60,13 @@ export const isFinished = (status: BatchStatus) => status === 'ready_for_process
 export const listOf = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /** What the user has to do before the batch can be finished, or '' when nothing is in the way. */
-export function whatIsNeeded(batch: Batch): string {
+export function whatIsNeeded(batch: { datasets: DatasetSummary[] }): string {
   const expected = batch.datasets.filter((d) => d.expected);
   const rejected = expected.filter((d) => d.state === 'invalid').map((d) => d.dataset);
   if (rejected.length) return `Replace the rejected ${listOf(rejected)} file${rejected.length > 1 ? 's' : ''}`;
   const missing = expected.filter((d) => d.state === 'missing').map((d) => d.dataset);
   if (missing.length) return `Upload ${listOf(missing)}`;
+  if (expected.some((d) => d.state === 'uploading')) return 'Wait for the upload to end';
   const parents = expected.flatMap((d) => d.waitingFor);
   return parents.length ? `Add ${listOf(parents)} to this batch` : '';
 }

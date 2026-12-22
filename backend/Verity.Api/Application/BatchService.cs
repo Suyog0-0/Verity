@@ -16,13 +16,43 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
 
     private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt);
+    private sealed record FileRow(Guid BatchId, string Dataset, string Status, int Revision, bool Recent);
     private sealed record PendingUpload(Guid Id, string Dataset, int Revision, string ObjectPath, string Sha256, long SizeBytes, string Status);
 
     // ---------- Reading ----------
 
-    public Task<List<BatchSummary>> ListAsync(Guid user, CancellationToken ct) => db.RunAsync(user, c => c.QueryAsync(
-        "select id, status, revision, expected_datasets, created_at, sealed_at from app.batches order by created_at desc limit 50",
-        r => new BatchSummary(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5)), ct), ct);
+    /// <summary>The newest batches and their files' states, in two queries however many batches there are.</summary>
+    public Task<BatchSummary[]> ListAsync(Guid user, CancellationToken ct) => db.RunAsync(user, async c =>
+    {
+        string[] loaded = [];
+        var batches = await c.QueryAsync(
+            """
+            select id, status, revision, expected_datasets, created_at, sealed_at,
+                   array(select distinct unnest(l.expected_datasets) from app.batches l where l.status = 'loaded')
+              from app.batches order by created_at desc limit 50
+            """,
+            r =>
+            {
+                loaded = r.GetFieldValue<string[]>(6);
+                return ReadBatch(r);
+            }, ct);
+        // At most one row per batch, dataset and status, however many files were ever uploaded.
+        var files = (await c.QueryAsync(
+            """
+            select batch_id, dataset, status, max(revision), max(created_at) > now() - $2
+              from app.uploads where batch_id = any($1) and status <> 'superseded' group by batch_id, dataset, status
+            """,
+            r => new FileRow(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetBoolean(4)), ct,
+            batches.Select(b => b.Id).ToArray(), UploadLifetime)).ToLookup(f => f.BatchId);
+
+        return batches.Select(b =>
+        {
+            var datasets = StatesOf(b, files[b.Id].Select(f => (f.Dataset, f.Status, f.Revision)).ToArray(), loaded);
+            var arriving = files[b.Id].Where(f => f.Status == "receiving" && f.Recent).Select(f => f.Dataset).ToArray();
+            return new BatchSummary(b.Id, StatusOf(b, datasets), b.Revision, b.Expected, b.CreatedAt, b.SealedAt,
+                [.. datasets.Select(d => d.State != "valid" && arriving.Contains(d.Dataset) ? d with { State = "uploading" } : d)]);
+        }).ToArray();
+    }, ct);
 
     public Task<BatchView> GetAsync(Guid user, Guid batchId, CancellationToken ct) =>
         db.RunAsync(user, async c => await ViewAsync(c, await BatchAsync(c, batchId, false, ct), ct), ct);
@@ -268,7 +298,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 
     private static async Task<BatchRow> BatchAsync(NpgsqlConnection c, Guid id, bool forUpdate, CancellationToken ct) => (await c.QueryAsync(
         "select id, status, revision, expected_datasets, created_at, sealed_at from app.batches where id = $1" + (forUpdate ? " for update" : ""),
-        r => new BatchRow(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5)), ct, id))
+        ReadBatch, ct, id))
         .FirstOrDefault() ?? throw ApiException.NotFound();
 
     private static async Task<PendingUpload> UploadAsync(NpgsqlConnection c, Guid batchId, Guid id, CancellationToken ct) =>
@@ -285,6 +315,34 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         """,
         ct, user, batch.Id, new NpgsqlParameter { Value = (object?)uploadId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid }, batch.Revision, type, dedupeKey, Json(payload));
 
+    private static BatchRow ReadBatch(NpgsqlDataReader r) =>
+        new(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5));
+
+    /// <summary>
+    /// The one place that decides a dataset's state, so the list and the batch page can't disagree. An accepted file
+    /// carries over to later revisions. A rejected one matters only in the revision it was sent to.
+    /// </summary>
+    private static DatasetSummary[] StatesOf(BatchRow batch, (string Dataset, string Status, int Revision)[] uploads, ICollection<string> loaded)
+    {
+        bool Valid(string dataset) => uploads.Any(u => u.Dataset == dataset && u.Status == "valid");
+        return Datasets.All.Select(d =>
+        {
+            var state = Valid(d.Name) ? "valid"
+                : uploads.Any(u => u.Dataset == d.Name && u.Status == "invalid" && u.Revision == batch.Revision) ? "invalid" : "missing";
+            var parentReady = d.Parent is null || loaded.Contains(d.Parent) || (batch.Expected.Contains(d.Parent) && Valid(d.Parent));
+            return new DatasetSummary(d.Name, batch.Expected.Contains(d.Name), state, parentReady ? [] : [d.Parent!]);
+        }).ToArray();
+    }
+
+    private static string StatusOf(BatchRow batch, DatasetSummary[] datasets)
+    {
+        var expected = datasets.Where(d => d.Expected).ToArray();
+        return batch.Status != "collecting" ? batch.Status
+            : expected.Any(d => d.State == "valid" && d.WaitingFor.Length > 0) ? "waiting_for_dependencies"
+            : expected.All(d => d.State == "valid") ? "ready_to_seal"
+            : "collecting";
+    }
+
     private static async Task<BatchView> ViewAsync(NpgsqlConnection c, BatchRow batch, CancellationToken ct)
     {
         var uploads = await c.QueryAsync(
@@ -296,21 +354,10 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
                 NullableText(r, 7), NullableText(r, 8), r.IsDBNull(9) ? null : r.GetGuid(9), r.GetDateTime(10), NullableDate(r, 11)), ct, batch.Id);
         var loaded = await c.QueryAsync("select distinct unnest(expected_datasets) from app.batches where status = 'loaded'", r => r.GetString(0), ct);
 
-        var accepted = uploads.Where(u => u.Status == "valid" && batch.Expected.Contains(u.Dataset)).Select(u => u.Dataset).ToHashSet();
-        var datasets = Datasets.All.Select(d =>
-        {
-            var current = uploads.FirstOrDefault(u => u.Dataset == d.Name && u.Status == "valid");
-            var state = current is not null ? "valid" : uploads.Any(u => u.Dataset == d.Name && u.Status == "invalid") ? "invalid" : "missing";
-            string[] waitingFor = d.Parent is null || accepted.Contains(d.Parent) || loaded.Contains(d.Parent) ? [] : [d.Parent];
-            return new DatasetView(d.Name, batch.Expected.Contains(d.Name), state, waitingFor, current);
-        }).ToArray();
-
-        var expected = datasets.Where(d => d.Expected).ToArray();
-        var status = batch.Status != "collecting" ? batch.Status
-            : expected.Any(d => d.State == "valid" && d.WaitingFor.Length > 0) ? "waiting_for_dependencies"
-            : expected.All(d => d.State == "valid") ? "ready_to_seal"
-            : "collecting";
-        return new BatchView(batch.Id, status, batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads);
+        var states = StatesOf(batch, uploads.Select(u => (u.Dataset, u.Status, u.Revision)).ToArray(), loaded);
+        var datasets = states.Select(d => new DatasetView(d.Dataset, d.Expected, d.State, d.WaitingFor,
+            uploads.FirstOrDefault(u => u.Dataset == d.Dataset && u.Status == "valid"))).ToArray();
+        return new BatchView(batch.Id, StatusOf(batch, states), batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads);
     }
 
     private static NpgsqlParameter Json(object value) => new() { Value = JsonSerializer.Serialize(value, JsonSerializerOptions.Web), NpgsqlDbType = NpgsqlDbType.Jsonb };

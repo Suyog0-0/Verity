@@ -1,10 +1,10 @@
 import { Routes } from '@angular/router';
-import { signedIn } from './core/auth';
+import { signedIn, signedOut } from './core/auth';
 import { BatchesPage } from './ingest/batches-page';
 import { SignIn } from './ingest/sign-in';
 
 export const routes: Routes = [
-  { path: 'sign-in', component: SignIn, title: 'Sign in · Verity' },
+  { path: 'sign-in', component: SignIn, canActivate: [signedOut], title: 'Sign in · Verity' },
   { path: '', component: BatchesPage, canActivate: [signedIn], title: 'Batches · Verity', pathMatch: 'full' },
   { path: 'batches/:id', loadComponent: () => import('./ingest/batch-page').then((m) => m.BatchPage), canActivate: [signedIn], title: 'Batch · Verity' },
   { path: '**', redirectTo: '' },

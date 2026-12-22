@@ -2,8 +2,10 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Component } from '@angular/core';
 import { vi } from 'vitest';
-import { Auth, authInterceptor } from './auth';
+import { Auth, authInterceptor, signedIn, signedOut } from './auth';
 
 describe('authInterceptor', () => {
   it('sends the token to the Verity API and never to storage', async () => {
@@ -51,5 +53,50 @@ describe('authInterceptor', () => {
     await refuse('/api/batches');
     expect(signOut).toHaveBeenCalledOnce();
     expect(go).toHaveBeenCalledWith('/sign-in?ended');
+  });
+});
+
+@Component({ template: 'page' })
+class Page {}
+
+describe('signed-in and signed-out pages', () => {
+  afterEach(() => localStorage.clear());
+
+  /** Opens a page and returns where the visitor ends up. */
+  async function open(url: string, token: () => Promise<string | undefined>, stored = true) {
+    if (stored) localStorage.setItem('verity-auth', '{}');
+    const asked = vi.fn(token);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'sign-in', component: Page, canActivate: [signedOut] }, { path: '', component: Page, canActivate: [signedIn] }]),
+        { provide: Auth, useValue: { token: asked } },
+      ],
+    });
+    await (await RouterTestingHarness.create()).navigateByUrl(url);
+    return { url: TestBed.inject(Router).url, asked, stored: localStorage.getItem('verity-auth') };
+  }
+
+  it('sends someone who is signed in from the sign-in page to their batches, and keeps their session', async () => {
+    const { url, stored } = await open('/sign-in', async () => 'token');
+    expect(url).toBe('/');
+    expect(stored).toBe('{}');
+  });
+
+  it('shows the sign-in page to a new visitor without asking about a session', async () => {
+    const { url, asked } = await open('/sign-in', async () => undefined, false);
+    expect(url).toBe('/sign-in');
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('explains an expired session once, without going back and forth', async () => {
+    const { url, asked } = await open('/', async () => undefined);
+    expect(url).toMatch(/^\/sign-in\?ended/);
+    expect(asked).toHaveBeenCalledTimes(2); // once by each page
+  });
+
+  it('doesn’t say the session ended when it was never there or can’t be checked', async () => {
+    expect((await open('/', async () => undefined, false)).url).toBe('/sign-in');
+    TestBed.resetTestingModule();
+    expect((await open('/', () => Promise.reject(new Error('down')))).url).toBe('/sign-in');
   });
 });

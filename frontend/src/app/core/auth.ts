@@ -4,6 +4,8 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthClient } from '@supabase/auth-js';
 import { firstValueFrom, from, switchMap, tap } from 'rxjs';
 
+const SESSION = 'verity-auth';
+
 /** Supabase sign-in. The API tells the browser the project URL and its public key, so no build contains them. */
 @Injectable({ providedIn: 'root' })
 export class Auth {
@@ -14,7 +16,7 @@ export class Auth {
     this.client ??= firstValueFrom(
       this.http.get<{ supabaseUrl: string; supabasePublishableKey: string }>('/api/config'),
     ).then(
-      (c) => new AuthClient({ url: `${c.supabaseUrl}/auth/v1`, headers: { apikey: c.supabasePublishableKey }, storageKey: 'verity-auth' }),
+      (c) => new AuthClient({ url: `${c.supabaseUrl}/auth/v1`, headers: { apikey: c.supabasePublishableKey }, storageKey: SESSION }),
       (error) => {
         this.client = undefined; // let the next attempt try again
         throw error;
@@ -64,6 +66,15 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
 export const signedIn: CanActivateFn = async () => {
   const router = inject(Router);
-  const token = await inject(Auth).token().catch(() => undefined);
-  return token ? true : router.parseUrl('/sign-in');
+  const stored = localStorage.getItem(SESSION);
+  const token = await inject(Auth).token().catch(() => null); // null: Verity couldn't be reached, so nothing is known to have ended
+  return token ? true : router.parseUrl(stored && token === undefined ? '/sign-in?ended' : '/sign-in');
+};
+
+/** Someone who is already signed in goes to their batches instead. Without a stored session there's nothing to ask the network. */
+export const signedOut: CanActivateFn = async () => {
+  const router = inject(Router);
+  const auth = inject(Auth);
+  if (!localStorage.getItem(SESSION)) return true;
+  return (await auth.token().catch(() => undefined)) ? router.parseUrl('/') : true;
 };
