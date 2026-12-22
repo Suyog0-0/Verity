@@ -73,7 +73,7 @@ Asking questions about the data in plain English is planned, not built. See the 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     U([You]) --> W
 
     subgraph live["Live"]
@@ -99,7 +99,7 @@ flowchart LR
     A --> D
     A --> S
     P --> X
-    manual <--> supa
+    supa <--> manual
 ```
 
 The web app never talks to the database directly. The API and the workers each have their own limited database login, and row-level security keeps every user's data separate.
