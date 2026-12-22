@@ -79,17 +79,17 @@ public class DatabaseSecurityTests
     public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
     {
         const string tables = "select count(*) from pg_class where relnamespace in ('app'::regnamespace, 'analytics'::regnamespace) and relkind = 'r'";
-        Assert.Equal(14L, await ApiFixture.ScalarAsync<long>(tables));
-        Assert.Equal(14L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
+        Assert.Equal(15L, await ApiFixture.ScalarAsync<long>(tables));
+        Assert.Equal(15L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
             """
-            select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace)
+            select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace, 'ask'::regnamespace, 'analytics'::regnamespace)
                and (not coalesce(p.proconfig @> array['search_path=""'], false)
                     or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
                     or (p.prosecdef and p.proowner <> 'verity_fn_owner'::regrole))
             """));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_roles where rolname like 'verity%' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)"));
-        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api', 'analytics']) s where has_schema_privilege(r, s, 'usage')"));
+        Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api', 'analytics', 'ask']) s where has_schema_privilege(r, s, 'usage')"));
     }
 
     [Fact]

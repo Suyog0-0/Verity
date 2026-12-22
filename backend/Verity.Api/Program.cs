@@ -24,6 +24,10 @@ builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
 builder.Services.AddSingleton<ReviewService>();
+builder.Services.AddSingleton<AskDb>();
+builder.Services.AddHttpClient<ModelService>(client => client.Timeout = Timeout.InfiniteTimeSpan); // each call sets its own limit
+builder.Services.AddTransient<AskService>();
+builder.Services.AddAskLimit();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>
@@ -66,10 +70,12 @@ if (app.Environment.IsDevelopment())
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // after sign-in: it counts per user
 app.UseRequestTimeouts();
 
 app.MapHealthEndpoints();
 app.MapBatchEndpoints();
+app.MapAskEndpoints();
 // What the browser needs to sign in. Both values are public by design.
 app.MapGet("/api/config", (IConfiguration config) =>
         new { supabaseUrl = config.Required("SUPABASE_URL"), supabasePublishableKey = config.Required("SUPABASE_PUBLISHABLE_KEY") })

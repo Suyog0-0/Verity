@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,6 +28,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
 
     public FakeStore Store { get; } = new();
     public LogCapture Logs { get; } = new();
+    public FakeModels Models { get; } = new();
 
     public static string ConnectionString(string role)
     {
@@ -37,6 +41,9 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseEnvironment("Testing")
         .UseSetting("VERITY_API_DB", ConnectionString("verity_api"))
+        .UseSetting("VERITY_READER_DB", ConnectionString("verity_reader"))
+        .UseSetting("MODEL_CHAIN", "gemini-test-1,gemini-test-2,ollama:not-set-up")
+        .UseSetting("GEMINI_API_KEY", "test-gemini-key")
         .UseSetting("SUPABASE_URL", "https://test.supabase.co")
         .UseSetting("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
         .UseSetting("NOTIFY_EMAIL_TO", "owner@example.com")
@@ -45,6 +52,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
         .ConfigureTestServices(services =>
         {
             services.AddSingleton<IObjectStore>(Store);
+            services.AddHttpClient<ModelService>().ConfigurePrimaryHttpMessageHandler(() => Models).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 var metadata = new OpenIdConnectConfiguration { Issuer = Issuer };
@@ -92,6 +100,30 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
 
         public Task<Stream?> OpenAsync(string path, CancellationToken ct) =>
             Failure is not null ? throw Failure : Task.FromResult<Stream?>(Files.TryGetValue(path, out var bytes) ? new MemoryStream(bytes) : null);
+    }
+
+    /// <summary>Stands in for Gemini's address: gives the queued replies in order and keeps every prompt.</summary>
+    public sealed class FakeModels : HttpMessageHandler
+    {
+        private readonly ConcurrentQueue<(HttpStatusCode Status, string Text)> _replies = new();
+        public List<string> Prompts { get; } = [];
+
+        private static string Draft(bool answerable, string reason, string sql) => JsonSerializer.Serialize(new { answerable, reason, sql, explanation = "Worked out from the claims.", followUps = new[] { "How many claims are pending?" } });
+        public void Reply(string sql) => Raw(Draft(true, "", sql));
+        public void Unanswerable(string reason) => Raw(Draft(false, reason, ""));
+        public void Raw(string text) => _replies.Enqueue((HttpStatusCode.OK, text));
+        public void Fail(HttpStatusCode status) => _replies.Enqueue((status, ""));
+        public void Clear() => _replies.Clear();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Assert.Equal("generativelanguage.googleapis.com", request.RequestUri!.Host);
+            var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement;
+            Prompts.Add(body.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
+            Assert.True(_replies.TryDequeue(out var reply), "The model was called more often than the test expects.");
+            return new(reply.Status) { Content = JsonContent.Create(new { candidates = new[] { new { content = new { parts = new[] { new { text = reply.Text } } } } } }) };
+        }
+        protected override void Dispose(bool disposing) { } // shared by every client in the test
     }
 
     public sealed class LogCapture : ILoggerProvider, ILogger

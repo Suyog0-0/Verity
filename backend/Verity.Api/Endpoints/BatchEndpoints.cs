@@ -61,5 +61,5 @@ public static class BatchEndpoints
     }
 
     /// <summary>The tenant is always the verified token's subject. Nothing in a URL or body can change it.</summary>
-    private static Guid Id(this ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue("sub")!);
+    internal static Guid Id(this ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue("sub")!);
 }

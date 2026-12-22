@@ -1,0 +1,108 @@
+using System.Globalization;
+using System.Text.Json;
+using Npgsql;
+using Verity.Api.Application;
+
+namespace Verity.Api.Infrastructure;
+
+/// <summary>A result column. <c>Type</c> is "number", "date" or "text".</summary>
+public sealed record AskColumn(string Name, string Type);
+public sealed record AskRows(IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated);
+
+/// <summary>
+/// Runs one checked question as verity_reader, a login that can read three views and nothing else. Every question is
+/// one transaction that is always rolled back.
+/// </summary>
+public sealed class AskDb(IConfiguration config) : IAsyncDisposable
+{
+    public const int MaxRows = 1000;
+    // shortcut: a fixed planner cost, far above any sensible question on ~20,000 rows. Raise it when the data grows about tenfold.
+    private const double MaxCost = 100_000;
+    private static readonly HashSet<string> Tables = ["customers", "policies", "claims"];
+
+    // Lazy: without VERITY_READER_DB the rest of the API still works.
+    private readonly Lazy<NpgsqlDataSource> _source = new(() =>
+        NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(config.Required("VERITY_READER_DB")) { MaxPoolSize = 3 }));
+
+    public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct)
+    {
+        await using var connection = await _source.Value.OpenConnectionAsync(ct);
+        await connection.ExecuteAsync("begin read write", ct);
+        try
+        {
+            await connection.ExecuteAsync("select ask.set_tenant($1)", ct, user); // the verified token's subject
+            await connection.ExecuteAsync("set transaction read only", ct);       // nothing after this can write, or choose another user
+            await connection.ExecuteAsync("set local statement_timeout = '5s'", ct);
+            try
+            {
+                // The $1 matters: with a parameter Npgsql sends the text as it is, and Postgres refuses more than one statement.
+                var limited = $"select * from (\n{checkedSql}\n) q limit $1";
+                CheckPlan((await connection.QueryAsync($"explain (verbose, format json) {limited}", r => r.GetString(0), ct, MaxRows + 1L))[0]);
+                return await ReadAsync(connection, limited, ct);
+            }
+            catch (PostgresException e) when (Reason(e) is { } reason)
+            {
+                throw new QueryRejected(reason);
+            }
+        }
+        finally
+        {
+            await connection.ExecuteAsync("rollback", CancellationToken.None);
+        }
+    }
+
+    private static async Task<AskRows> ReadAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
+    {
+        // As text: an average can have more digits than a .NET decimal holds.
+        await using var command = new NpgsqlCommand(sql, connection) { AllResultTypesAreUnknown = true, Parameters = { new() { Value = MaxRows + 1L } } };
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var columns = Enumerable.Range(0, reader.FieldCount).Select(i => new AskColumn(reader.GetName(i), reader.GetDataTypeName(i) switch
+        {
+            "integer" or "bigint" or "smallint" or "real" or "double precision" => "number",
+            var type when type.StartsWith("numeric", StringComparison.Ordinal) => "number",
+            var type when type == "date" || type.StartsWith("timestamp", StringComparison.Ordinal) => "date",
+            _ => "text",
+        })).ToList();
+        var rows = new List<object?[]>();
+        while (await reader.ReadAsync(ct))
+            rows.Add([.. columns.Select((column, i) => reader.IsDBNull(i) ? null : column.Type == "number" ? Number(reader.GetString(i)) : (object)reader.GetString(i))]);
+        var truncated = rows.Count > MaxRows;
+        return new(columns, truncated ? rows[..MaxRows] : rows, truncated);
+    }
+
+    private static object? Number(string text) => double.Parse(text, CultureInfo.InvariantCulture) is var value && double.IsFinite(value) ? value : null;
+
+    /// <summary>Asks Postgres what it is about to do, and refuses anything but reading the three business tables at a sensible cost.</summary>
+    public static void CheckPlan(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var plan = document.RootElement[0].GetProperty("Plan");
+        if (plan.GetProperty("Total Cost").GetDouble() > MaxCost) throw new QueryRejected("The query would read too much. Join on the id columns and group the result.");
+        Visit(plan);
+
+        static void Visit(JsonElement node)
+        {
+            if (node.GetProperty("Node Type").GetString() is "ModifyTable" or "LockRows" or "Function Scan" or "Table Function Scan")
+                throw new QueryRejected("The query may only read the views.");
+            if (node.TryGetProperty("Relation Name", out var table)
+                && !(node.TryGetProperty("Schema", out var schema) && schema.GetString() == "analytics" && Tables.Contains(table.GetString()!)))
+                throw new QueryRejected("The query may only read the views.");
+            if (node.TryGetProperty("Plans", out var children))
+                foreach (var child in children.EnumerateArray()) Visit(child);
+        }
+    }
+
+    // What the model may hear about a failure. Only class 42 (unknown column, wrong types, bad grammar) is quoted: those
+    // messages are about the query. Others can repeat a value from the data. Null: not the query's fault.
+    private static string? Reason(PostgresException e) => e.SqlState switch
+    {
+        PostgresErrorCodes.QueryCanceled => "The query took longer than 5 seconds. Make it simpler.",
+        PostgresErrorCodes.DivisionByZero => "Division by zero. Use nullif on the divisor.",
+        ['4', '2', ..] => e.MessageText,
+        ['2', '1' or '2', ..] => $"The query failed on some values (code {e.SqlState}).",
+        ['2', '5', ..] => "The query may only read.",
+        _ => null,
+    };
+
+    public ValueTask DisposeAsync() => _source.IsValueCreated ? _source.Value.DisposeAsync() : ValueTask.CompletedTask;
+}
