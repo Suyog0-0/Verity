@@ -7,7 +7,7 @@ namespace Verity.Api.Infrastructure;
 
 public interface IObjectStore
 {
-    /// <summary>A short-lived URL that allows one PUT of exactly this many bytes to exactly this path.</summary>
+    /// <summary>A short-lived URL that allows one PUT of exactly this many bytes to exactly this path. It can't replace a file.</summary>
     string SignUpload(string path, long sizeBytes, TimeSpan lifetime);
 
     /// <returns>The stored file, or null if nothing has been uploaded to that path.</returns>
@@ -42,6 +42,7 @@ public sealed class SupabaseObjectStore(IConfiguration config) : IObjectStore, I
             Expires = DateTime.UtcNow.Add(lifetime),
         };
         request.Headers.ContentLength = sizeBytes; // signed, so a different size is refused
+        request.Headers["If-None-Match"] = "*"; // signed too: once a file is stored, the same URL gets 412
         return _s3.GetPreSignedURL(request);
     }
 

@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Npgsql;
+using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests;
 
@@ -67,6 +69,22 @@ public class DatabaseSecurityTests
             """));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from pg_roles where rolname like 'verity%' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['app', 'worker_api']) s where has_schema_privilege(r, s, 'usage')"));
+    }
+
+    [Fact]
+    public void Upload_url_fixes_size_and_type_and_cannot_replace_a_file()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["SUPABASE_S3_ENDPOINT"] = "https://storage.test/s3", ["SUPABASE_S3_REGION"] = "local",
+            ["SUPABASE_S3_ACCESS_KEY_ID"] = "id", ["SUPABASE_S3_SECRET_ACCESS_KEY"] = "very-secret",
+        }).Build();
+        using var store = new SupabaseObjectStore(config);
+        var url = store.SignUpload("incoming/a.csv", 10, TimeSpan.FromMinutes(10));
+        Assert.StartsWith("https://storage.test/s3/verity-data/incoming/a.csv?", url);
+        Assert.Contains("X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost%3Bif-none-match", url);
+        Assert.Contains("X-Amz-Expires=600", url);
+        Assert.DoesNotContain("very-secret", url);
     }
 
     [Fact]

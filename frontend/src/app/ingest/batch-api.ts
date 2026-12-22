@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom, lastValueFrom, tap } from 'rxjs';
+import { catchError, firstValueFrom, lastValueFrom, of, tap, throwError } from 'rxjs';
 
 export const DATASETS = ['customers', 'policies', 'claims'] as const;
 export type Dataset = (typeof DATASETS)[number];
@@ -70,12 +70,14 @@ export class BatchApi {
       step({ name: 'uploading', percent: 0 });
       await lastValueFrom(
         this.http
-          .put(ticket.uploadUrl, file, { headers: { 'Content-Type': ticket.contentType }, responseType: 'text', observe: 'events', reportProgress: true })
+          .put(ticket.uploadUrl, file, { headers: { 'Content-Type': ticket.contentType, 'If-None-Match': '*' }, responseType: 'text', observe: 'events', reportProgress: true })
           .pipe(
             tap((event) => {
               if (event.type === HttpEventType.UploadProgress)
                 step({ name: 'uploading', percent: Math.round((100 * event.loaded) / (event.total ?? file.size)) });
             }),
+            // 412: an earlier try did arrive and only its reply was lost. The API checks the stored file next either way.
+            catchError((e: HttpErrorResponse) => (e.status === 412 ? of(null) : throwError(() => e))),
           ),
       );
     }

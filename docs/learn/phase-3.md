@@ -52,7 +52,7 @@ The browser needs to put a file in a private bucket, but it must never hold the 
 2. The API uses its secret key to sign a link and sends back only the link.
 3. The browser sends the file to that link, straight to Storage.
 
-It's like a cloakroom ticket: it works for one coat, tonight only, and nobody gave you the key to the cloakroom. We tried to misuse a real link. A different path, a different size, a different file type, and an expired link were all refused.
+It's like a cloakroom ticket: it works for one coat, tonight only, and nobody gave you the key to the cloakroom. We tried to misuse a real link. A different path, a different size, a different file type, and an expired link were all refused. So was using the same link twice: once a file is stored, the link can't replace it.
 
 ## 5. What is a batch?
 
@@ -145,13 +145,19 @@ Sealing saves a `batch_ready` event with the batch id, the revision, and each fi
 
 1. Check that the event's revision is still the batch's revision, and that the batch is still ready. If not, ignore the event.
 2. Read exactly the files listed in the event.
-3. Calculate each SHA-256 again. An upload link works for 10 minutes, so a file could in theory be overwritten after it was accepted. A changed file has a different fingerprint and must be refused.
+3. Calculate each SHA-256 again. An upload link can't change a stored file, but anything holding the server's Storage key could, and storage can fail. A changed file has a different fingerprint and must be refused.
 
 ## How users are kept apart
 
 When you sign in, Supabase gives your browser a signed **token** that says who you are. The API checks the signature and takes your user id only from there, never from the web address or the request.
 
 Then there's a second lock. For each request, the API tells Postgres which user is asking, and **row-level security** hides everyone else's rows. Even if we forgot a filter in our code, the database would still return nothing. The email sender has its own login, which can't read any table at all. It can only call three small functions.
+
+## Checking who you're talking to
+
+Encryption alone isn't enough. It hides your words from others, but it doesn't prove who is listening. Imagine whispering a password to someone in a very convincing costume.
+
+So the API and the email program also check the database server's **certificate**, a kind of ID card signed by Supabase. The file `supabase/prod-ca-2021.crt` holds Supabase's public signature to compare it with. The setting is called `verify-full`. If the ID card is wrong, the program refuses to connect.
 
 ## Try it
 

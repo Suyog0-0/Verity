@@ -87,6 +87,21 @@ describe('BatchPage', () => {
     expect(page().querySelector('progress')).toBeNull();
   });
 
+  it('carries on to the check when storage already has the file', async () => {
+    await show(batch());
+    choose(0, new File(['x'], 'customers.csv'));
+    await settle();
+    http.expectOne(`/api/batches/${ID}/uploads`).flush({ uploadId: 'u1', uploadUrl: 'https://storage.test/signed', contentType: 'text/csv' });
+    await settle();
+    const put = http.expectOne('https://storage.test/signed');
+    expect(put.request.headers.get('If-None-Match')).toBe('*');
+    put.flush('', { status: 412, statusText: 'Precondition Failed' });
+    await settle();
+    http.expectOne(`/api/batches/${ID}/uploads/u1/complete`).flush(batch({ datasets: [valid('customers'), dataset('policies'), dataset('claims')] }));
+    await settle();
+    expect(page().textContent).toContain('Replace file');
+  });
+
   it('refuses a non-CSV file without calling the API, and shows the API’s own refusals', async () => {
     await show(batch({ status: 'ready_to_seal', datasets: [valid('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })] }));
     choose(0, new File(['x'], 'customers.xlsx'));

@@ -76,8 +76,8 @@ def check_postgres() -> None:
     import psycopg
 
     # The Supabase pooler drops startup "options", so read-only is set per transaction
-    # (psycopg then sends BEGIN READ ONLY). sslmode=require refuses an unencrypted link.
-    with psycopg.connect(url, connect_timeout=15, sslmode="require") as conn:
+    # (psycopg then sends BEGIN READ ONLY). verify-full also checks that the server really is Supabase.
+    with psycopg.connect(url, connect_timeout=15, sslmode="verify-full", sslrootcert=ROOT / "supabase/prod-ca-2021.crt") as conn:
         conn.read_only = True
         version, user, num = conn.execute(
             "select version(), current_user, current_setting('server_version_num')"
@@ -91,7 +91,11 @@ def check_postgres() -> None:
                and table_schema in ('public','app','analytics','ask','worker_api')
                order by 1 limit 50"""
         ).fetchall()
-    record("supabase.postgres_ssl", "PASS" if ssl_on and read_only == "on" else "FAIL", f"client link ssl={ssl_on} (sslmode=require); transaction read-only={read_only}")
+    record("supabase.postgres_ssl", "PASS" if ssl_on and read_only == "on" else "FAIL", f"client link ssl={ssl_on} (verify-full); transaction read-only={read_only}")
+    for name in ("VERITY_API_DB", "VERITY_WORKER_DB"):
+        if value := env(name):
+            strict = "sslmode=verify-full" in value or "SSL Mode=VerifyFull" in value
+            record(f"supabase.{name.lower()}_ssl", "PASS" if strict else "FAIL", "checks the server's certificate" if strict else "must use verify-full; see provision_db_roles.py")
     record("supabase.postgres", "PASS", f"{version.split(' on ')[0]} (server_version_num {num}) as {user}")
     record("supabase.tables", "PASS", f"{len(tables)} app-visible table(s): {[t[0] for t in tables] or 'none'}")
 

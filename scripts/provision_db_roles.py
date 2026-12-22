@@ -10,17 +10,19 @@ from __future__ import annotations
 import os
 import secrets
 from pathlib import Path
+from urllib.parse import quote
 
 import psycopg
 from dotenv import dotenv_values
 from psycopg import sql
 
-ENV = Path(__file__).resolve().parents[1] / ".env"
+ROOT = Path(__file__).resolve().parents[1]
+ENV, CA = ROOT / ".env", ROOT / "supabase/prod-ca-2021.crt"
 
 
 def main() -> None:
     env = dotenv_values(ENV)
-    with psycopg.connect(env["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
+    with psycopg.connect(env["DATABASE_URL"], sslmode="verify-full", sslrootcert=CA, connect_timeout=15) as conn:
         info = conn.info
         for role, name in (("verity_api", "VERITY_API_DB"), ("verity_worker", "VERITY_WORKER_DB")):
             if env.get(name):
@@ -32,8 +34,8 @@ def main() -> None:
             conn.commit()
             # The session pooler wants "<role>.<project ref>" as the user name.
             user = role + ("." + info.user.split(".", 1)[1] if "." in info.user else "")
-            value = (f"Host={info.host};Port={info.port};Database={info.dbname};Username={user};Password={password};SSL Mode=Require;Maximum Pool Size=5"
-                     if role == "verity_api" else f"postgresql://{user}:{password}@{info.host}:{info.port}/{info.dbname}?sslmode=require")
+            value = (f"Host={info.host};Port={info.port};Database={info.dbname};Username={user};Password={password};SSL Mode=VerifyFull;Root Certificate={CA};Maximum Pool Size=5"
+                     if role == "verity_api" else f"postgresql://{user}:{password}@{info.host}:{info.port}/{info.dbname}?sslmode=verify-full&sslrootcert={quote(str(CA))}")
             with open(os.open(ENV, os.O_WRONLY | os.O_APPEND), "a") as f:
                 f.write(f"\n{name}='{value}'\n")
             print(f"{name}: created and saved to .env")

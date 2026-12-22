@@ -113,10 +113,11 @@ Verity uses **controlled autonomy**. The agent has room to make choices about an
 | Untrusted code | Docker sandbox: `--network none`, read-only root, non-root user, all capabilities dropped, no env vars, 2 GB / 2 CPUs / 512 processes | Implemented |
 | Model calls | One module, keys from env only, no prompts or keys in logs, validated JSON only | Implemented |
 | Answer key | Written outside the repo (`~/verity-eval`, `700`/`600`), never mounted or sent to a model | Implemented |
-| Setup checks | Read-only transactions, SSL required | Implemented |
+| Database connections | `verify-full`: encrypted, and the server's certificate is checked against [Supabase's root](supabase/prod-ca-2021.crt) | Implemented |
+| Setup checks | Read-only transactions | Implemented |
 | Browser | No secrets in Angular; the build is scanned | Implemented |
 | Users' data | The user id comes only from a verified token; row-level security is forced on every table; the API and worker use separate limited logins | Implemented |
-| Uploads | Private bucket; each URL allows one exact path, size and type for 10 minutes; the stored file is hashed again | Implemented |
+| Uploads | Private bucket; each URL allows one exact path, size and type for 10 minutes and can't replace a stored file; the API hashes the stored file again | Implemented |
 | Approval gate | Load only after a person approves, in one transaction | Planned |
 
 ## AI models and fallback
@@ -191,7 +192,7 @@ worker/
   tests/           worker tests (Spark + GX, model module)
 data_gen/          synthetic data generator + tests
 scripts/           setup checks, sandbox self-test, secret scan, test database, database logins
-supabase/          migrations: tables, security rules, private bucket
+supabase/          migrations (tables, security rules, private bucket), Supabase's root certificate
 docs/
   assets/          README diagrams (SVG)
   learn/           plain-English notes for each phase
@@ -300,7 +301,7 @@ uv run --project worker pytest data_gen
 scripts/secret_scan.sh                            # gitleaks + .env and bundle checks; run before every commit
 ```
 
-There are 121 tests: 51 for the API and database, 55 for the worker, 9 for the data generator and 6 for the frontend. The upload tests cover bad files, wrong hashes, repeated and simultaneous requests, files in any order, sealing, revisions, email retries, and one user trying to reach another's data.
+There are 124 tests: 52 for the API and database, 56 for the worker, 9 for the data generator and 7 for the frontend. The upload tests cover bad files, wrong hashes, repeated and simultaneous requests, files in any order, sealing, revisions, email retries, and one user trying to reach another's data.
 
 The model module's 36 tests cover success, fallback across all three models, 429, 503, 504 and timeouts, unknown models, malformed JSON, schema failures, the one corrective call, bad keys, a missing Ollama, metadata, a hard bound on calls, and logs that never contain keys or prompts.
 
@@ -336,7 +337,8 @@ There are about 5,000 customers, 8,000 policies and 4,700 claims, with 745 plant
 - **An email can arrive twice.** If Gmail accepts it and the worker crashes before recording that, it's sent again. Duplicates carry the same `Message-ID`.
 - **Emails need a computer that allows SMTP.** Supabase Edge Functions and some free hosts block port 587, so the worker sends them.
 - **Rejected and replaced files stay in Storage.** Nothing deletes them yet, and the free tier has limited space.
-- A signed URL can be reused until it expires (10 minutes). Phase 4 must compare the file with the recorded SHA-256 before using it.
+- Phase 4 must compare each file with its recorded SHA-256 before using it. Upload links can't change a stored file, but the server's own Storage key could.
+- The database connection strings in `.env` hold the full path of the certificate file. If you move the project folder, update them; until then, connections fail instead of going unchecked.
 
 ## Roadmap
 

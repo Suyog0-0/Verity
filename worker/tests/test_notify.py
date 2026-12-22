@@ -6,6 +6,7 @@ import logging
 import os
 import smtplib
 import threading
+import time
 import uuid
 
 import psycopg
@@ -133,6 +134,46 @@ def test_postgres_wakes_the_listener(admin):
     assert delivered.wait(5)
     admin.execute("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'verity_worker' and query ilike '%outbox%'")
     thread.join(5)
+
+
+@needs_db
+def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch):
+    """No notification is ever replayed. Reading the table at every start and reconnect is what recovers them."""
+    before, during, sent, connects = queue(admin), None, [], []
+    real_listen, real_connect = notify.listen, notify.connect
+    monkeypatch.setattr(notify, "load_dotenv", lambda: None)
+    monkeypatch.setattr(notify, "listen", lambda conn, sender: real_listen(conn, sender, lambda m: sent.append(m["Message-ID"])))
+    for name, value in {"VERITY_WORKER_DB": url("verity_worker"), "SMTP_HOST": "x", "SMTP_PORT": "1", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(notify.sys, "argv", ["notify"])
+
+    def connect(db):
+        nonlocal during
+        connects.append(1)
+        if len(connects) == 2:
+            during = queue(admin)  # the wake-up for this one goes to nobody
+        if len(connects) == 3:
+            raise KeyboardInterrupt  # ends main()
+        return real_connect(db)
+
+    monkeypatch.setattr(notify, "connect", connect)
+    thread = threading.Thread(target=notify.main, daemon=True)
+    thread.start()
+
+    def cut_when(row_id):
+        for _ in range(100):
+            if state(admin, row_id)[0] == "sent":
+                break
+            time.sleep(0.05)
+        admin.execute("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'verity_worker'")
+
+    cut_when(before)
+    while during is None:
+        time.sleep(0.05)
+    cut_when(during)
+    thread.join(10)
+    assert not thread.is_alive()
+    assert sent == [f"<{before}@verity>", f"<{during}@verity>"]
 
 
 def test_email_has_both_formats_and_only_metadata():
