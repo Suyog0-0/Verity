@@ -87,6 +87,8 @@ export interface Rule {
   reason: string;
   severity: 'low' | 'medium' | 'high';
   confidence: number;
+  /** 'approved': a person approved these spellings in advance, for this exact file only. */
+  origin?: 'system' | 'model' | 'approved';
 }
 export interface Ledger {
   received: number;

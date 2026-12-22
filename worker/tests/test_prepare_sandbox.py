@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import logging
 import os
@@ -151,6 +152,24 @@ def test_the_same_input_gives_byte_identical_clean_files(result, tmp_path, monke
         assert (again / f"{name}.clean.csv").read_bytes() == (result / f"{name}.clean.csv").read_bytes()
     first, second = (json.loads((f / "report.json").read_text())["report"]["provenance"] for f in (result, again))
     assert (first["planSha256"], first["codeSha256"]) == (second["planSha256"], second["codeSha256"])
+
+
+def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_path, monkeypatch):
+    approved, regions = plans.APPROVED["becomes"], plans.CHECKS["datasets"]["customers"]["columns"]["region"]["values"]
+    given = [*(v for values in approved.values() for v in values), *regions, "Nrth", "mid", "N"]  # the last three are close, but not in the table
+    source = tmp_path / "in" / "customers.csv"
+    source.parent.mkdir()
+    source.write_text("customer_id,age,gender,region,join_date\n" + "".join(f"C{i:05d},30,male,{v},2020-01-01\n" for i, v in enumerate(given, 1)))
+    monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "local", "revision": 1, "dataset": "customers", "upload": "customers.csv",
+                                                  "sha256": hashlib.sha256(source.read_bytes()).hexdigest()})
+    assert cli.local(source.parent, tmp_path / "out", ModelService([("m", "m")], {"m": Model()}), Sandbox(IMAGE)) == "ready_for_review"
+    meaning = {v: region for region, values in approved.items() for v in values} | {r: r for r in regions}
+    clean = {int(r["source_row"]): r["region"] for r in table(tmp_path / "out" / "customers.clean.csv")}
+    assert clean == {i: meaning[v] for i, v in enumerate(given, 1) if v in meaning}
+    aside = table(tmp_path / "out" / "customers.set_aside.csv")
+    assert [(int(r["source_row"]), r["region"], r["reason"]) for r in aside] == [(i, given[i - 1], "unknown_category") for i in (26, 27, 28)]
+    changes = json.loads((tmp_path / "out" / "report.json").read_text())["report"]["changes"]
+    assert {r["id"]: (r["origin"], r["changed"]) for r in changes} == {f"A{i:02d}": ("approved", 4) for i in range(1, 6)}
 
 
 # ---------- The validator doesn't trust the cleaning code ----------

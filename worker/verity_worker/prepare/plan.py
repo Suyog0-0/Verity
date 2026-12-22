@@ -1,7 +1,7 @@
 """Cleaning rules: what the model may see, what it may propose, and how a plan is checked, frozen and turned into code.
 
-The model only ever suggests that a spelling means an allowed value, or how a date column is written. Everything
-else is a fixed system rule. A value that nothing can safely correct is set aside for a person, never guessed.
+The model only ever suggests that a spelling means an allowed value, or how a date column is written. Spellings a
+person approved for one exact file run first and the model isn't asked about them. Everything else is a fixed system rule. A value that nothing can safely correct is set aside for a person, never guessed.
 """
 from __future__ import annotations
 
@@ -15,7 +15,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-CHECKS = json.loads((Path(__file__).parents[2] / "rules" / "checks.json").read_text())
+RULES = Path(__file__).parents[2] / "rules"
+CHECKS = json.loads((RULES / "checks.json").read_text())
+APPROVED = json.loads((RULES / "approved_mappings.json").read_text())  # for one exact upload, never a general rule
 MIN_CONFIDENCE = 0.8
 MAX_PLAN_VERSION = 3  # the first plan plus two repairs; the database enforces the same limit
 Dataset = Literal["customers", "policies", "claims"]
@@ -54,7 +56,7 @@ class Proposal(BaseModel):
 class Rule(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str
-    origin: Literal["system", "model"]
+    origin: Literal["system", "model", "approved"]
     dataset: Dataset
     column: str | None = None
     op: Literal["drop_duplicates", "map_values", "parse_dates", "set_aside", "set_aside_conflicting_ids", "set_aside_wrong_order", "set_aside_unmatched"]
@@ -83,22 +85,41 @@ class Refused(BaseModel):
     suggests: dict[str, str] = {}  # shown to the reviewer next to the rows that were set aside
 
 
+# ---------- What a person approved ----------
+def approved(batch: str, revision: int, files: list[dict], profile: dict) -> list[Rule]:
+    """The approved spellings, if this is the exact upload they were approved for. Any difference means none."""
+    scope = APPROVED["scope"]
+    if (batch, revision) != (scope["batch"], scope["revision"]) or not any(
+            (f["dataset"], f["uploadId"], f["sha256"]) == (scope["dataset"], scope["upload"], scope["sha256"]) for f in files):
+        return []
+    d, column = scope["dataset"], APPROVED["column"]
+    found = {v["value"]: v["count"] for v in profile["datasets"][d]["columns"][column]["values"]}
+    return [Rule(id=f"A{i:02d}", origin="approved", dataset=d, column=column, op="map_values", category="inconsistent_category",
+                 detects=f"{column} is one of: {', '.join(values)}", does=f"change it to {becomes}",
+                 reason=f"approved spelling list {APPROVED['id']} v{APPROVED['version']}", confidence=1, severity="low",
+                 expected=sum(found.get(v, 0) for v in values), quarantines=False,
+                 validated_by=f"{d}.{column}.unknown_category", values=values, becomes=becomes)
+            for i, (becomes, values) in enumerate(APPROVED["becomes"].items(), 1)]
+
+
 # ---------- What the model may see ----------
 SAFE_VALUE = re.compile(r"[A-Za-z][A-Za-z .&/-]{0,29}")
 
 
-def evidence(profile: dict) -> dict:
+def evidence(profile: dict, settled: list[Rule] = []) -> dict:
     """The only facts that ever leave this machine: allowed values, unknown spellings and date shapes, with counts.
 
     No row, id, age, amount or actual date is included. A spelling is sent only if it occurs at least twice and
-    looks like a short word, so a stray name, number or sentence in the wrong column stays here.
+    looks like a short word, so a stray name, number or sentence in the wrong column stays here. Spellings that an
+    approved rule already settles aren't sent, so the model can't propose another meaning for them.
     """
     out: dict = {"unknown_spellings": [], "unusual_dates": []}
     for d, data in profile["datasets"].items():
         for column, p in data["columns"].items():
             allowed = CHECKS["datasets"][d]["columns"][column].get("values", [])
+            known = {*allowed, *(v for r in settled if (r.dataset, r.column) == (d, column) for v in r.values)}
             unknown = {v["value"]: v["count"] for v in p.get("values", [])
-                       if v["value"] not in allowed and v["count"] >= 2 and SAFE_VALUE.fullmatch(v["value"])}
+                       if v["value"] not in known and v["count"] >= 2 and SAFE_VALUE.fullmatch(v["value"])}
             if unknown:
                 out["unknown_spellings"].append({"dataset": d, "column": column, "allowed": allowed, "found": unknown})
             if p.get("readable"):
@@ -214,8 +235,8 @@ def set_aside(number: int, dataset: str, column: str, check: str, expected: int,
                 quarantines=True, validated_by=f"{dataset}.{column}.{check}", check=check, suggestions=suggestions or None)
 
 
-def build(profile: dict, model_rules: list[Rule], refused: list[Refused]) -> dict:
-    """The model's accepted rules plus the fixed system rules, in the order they will run."""
+def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settled: list[Rule] = []) -> dict:
+    """The approved rules, the model's accepted rules and the fixed system rules, in the order they will run."""
     rules: list[Rule] = []
     n = 0
 
@@ -228,7 +249,7 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused]) -> dic
                           quarantines=op != "drop_duplicates", validated_by=f"{dataset}.{validated_by}"))
 
     for d, data in profile["datasets"].items():
-        spec, mine = CHECKS["datasets"][d], [r for r in model_rules if r.dataset == d]
+        spec, mine = CHECKS["datasets"][d], [r for r in [*settled, *model_rules] if r.dataset == d]
         system(d, "drop_duplicates", None, "duplicate_row", "every column is identical to an earlier row", "an exact copy adds no information",
                data["duplicate_rows"], "duplicates_are_real")
         rules += mine
@@ -250,12 +271,13 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused]) -> dic
             system(d, "set_aside_unmatched", key, "broken_relationship", f"{key} matches no clean row in {spec['parent']['dataset']}"
                    + (f", or {spec['not_before_parent'][0]} is before its {spec['not_before_parent'][1]}" if "not_before_parent" in spec else ""),
                    "a row needs a valid parent", sum(v for k, v in data["relationships"].items() if not k.endswith("wrong_order")), f"{key}.orphan")
-    return freeze(1, rules, refused)
+    return freeze(1, rules, refused, {"id": APPROVED["id"], "version": APPROVED["version"], "sha256": digest(APPROVED)} if settled else None)
 
 
-def freeze(version: int, rules: list[Rule], refused: list[Refused]) -> dict:
+def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None) -> dict:
     """Fix the plan. Its hash covers every rule and the checks it will be judged by."""
-    plan = {"version": version, "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules]}
+    plan = {"version": version, "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules],
+            **({"approved_mappings": mappings} if mappings else {})}
     return {"plan": plan, "version": version, "hash": digest(plan), "refused": [r.model_dump() for r in refused]}
 
 
@@ -273,7 +295,7 @@ def repair(plan: dict, failed: list[dict]) -> dict | None:
         new = set_aside(sum(r.origin == "system" for r in rules) + 1, dataset, *rest, expected=f["unexpected"])
         # After that dataset's last value rule, before its id and relationship rules.
         rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op == "set_aside_conflicting_ids"), new)
-    return freeze(plan["version"] + 1, rules, []) if plan["version"] < MAX_PLAN_VERSION else None
+    return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings")) if plan["version"] < MAX_PLAN_VERSION else None
 
 
 # ---------- From plan to PySpark script ----------

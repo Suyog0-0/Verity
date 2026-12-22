@@ -77,6 +77,31 @@ It answers with groups such as `N., NORTH → North`, plus a confidence and a sh
 
 The exact facts that were sent are saved with the run, so you can check this yourself. If no model answers, the run stops as `blocked`. It doesn't carry on with guesses.
 
+### Spellings a person approved in advance
+
+The made-up files in `data/` come from our own generator, and the generator has a list of the odd spellings it writes (`REGION_VARIANTS` in `data_gen/generate.py`). For one upload of those files, the project owner approved that list. So the model doesn't have to guess there:
+
+| Written as | Becomes |
+|---|---|
+| `north`, `NORTH`, `Northern`, `N.` | North |
+| `south`, `SOUTH`, `Southern`, `S.` | South |
+| `east`, `EAST`, `Eastern`, `E.` | East |
+| `west`, `WEST`, `Western`, `W.` | West |
+| `central`, `CENTRAL`, `Centre`, `Mid` | Central |
+
+**This isn't a general rule.** `Mid` means Central in this file because our generator says so. In someone else's file it could mean anything. The list is used only if the batch, its revision, the upload's id and the file's SHA-256 all match the ones in `worker/rules/approved_mappings.json`. Any other file, even a new upload of the same `customers.csv`, gets nothing from it.
+
+| | Approved spellings | The model's suggestions |
+|---|---|---|
+| Decided by | A person, before the run | The model, during the run |
+| Rule ids | `A01`, `A02`, … | `M01`, `M02`, … |
+| Can change between runs | No | Yes |
+| Order | First | After them |
+
+Matching is exact, so `mid` or `N` isn't on the list. (Spaces around a value are removed first, as for every column.) The model is never asked about an approved spelling, and an answer about one is refused. A spelling that isn't on the list is treated as before.
+
+The list has a version. Its id, version and SHA-256 are written into the frozen plan, so they're covered by the plan's own fingerprint and stay there after a repair. If the list ever changes, its version must go up. The report shows them too, under provenance.
+
 ## 7. Why Pydantic?
 
 A model returns text, and text can say anything. Pydantic describes the only answer we accept: which fields, which types, which limits. If the reply doesn't fit, the model gets one chance to correct it, and then the next model is tried.
@@ -92,7 +117,7 @@ Refused ideas aren't lost. They're saved with the reason, for the reviewer. A le
 
 ## 8. What does "freezing" a plan mean?
 
-Accepted ideas and the fixed checks become one list of rules: the plan. The plan gets a SHA-256 fingerprint and is saved **before** any cleaning starts. Before every run the fingerprint is compared again. After freezing, no AI is involved at all.
+Approved spellings, accepted ideas and the fixed checks become one list of rules: the plan. The plan gets a SHA-256 fingerprint and is saved **before** any cleaning starts. Before every run the fingerprint is compared again. After freezing, no AI is involved at all.
 
 That gives two things: the same plan and files always give the same result, and you can point at the exact rule behind every change.
 

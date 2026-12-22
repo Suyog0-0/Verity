@@ -1,6 +1,7 @@
 """The plan, the workflow and its limits. No Docker, database, network or real model: every boundary is a stand-in."""
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -124,6 +125,71 @@ def test_repair_only_sets_rows_aside_and_stops_after_version_3():
     assert third["version"] == 3 and plans.repair(third["plan"], [{"check": "customers.region.missing", "unexpected": 1}]) is None
     for broken in ("customers.row_accounting", "customers.changes_explained", "customers.schema", "claims.policy_id.orphan"):
         assert plans.repair(plan, [{"check": broken, "unexpected": 1}]) is None
+
+
+# ---------- Spellings a person approved for one exact file ----------
+SCOPE = plans.APPROVED["scope"]
+THE_FILE = {"dataset": "customers", "uploadId": SCOPE["upload"], "sha256": SCOPE["sha256"]}
+
+
+def test_the_approved_table_is_exactly_the_generators():
+    source = ast.parse((Path(__file__).parents[2] / "data_gen" / "generate.py").read_text())  # read, never run
+    table = next(ast.literal_eval(n.value) for n in source.body if isinstance(n, ast.Assign) and n.targets[0].id == "REGION_VARIANTS")
+    assert plans.APPROVED["becomes"] == table and sum(map(len, table.values())) == 20
+    assert "Mid" in table["Central"] and "N." in table["North"]
+    assert [*table] == plans.CHECKS["datasets"]["customers"]["columns"]["region"]["values"]
+
+
+def test_the_exact_upload_gets_every_approved_spelling():
+    rules = plans.approved(SCOPE["batch"], SCOPE["revision"], [THE_FILE], profile())
+    assert {r.becomes: r.values for r in rules} == plans.APPROVED["becomes"]
+    assert {(r.origin, r.op, r.confidence) for r in rules} == {("approved", "map_values", 1)} and [r.id for r in rules] == ["A01", "A02", "A03", "A04", "A05"]
+    assert {r.becomes: r.expected for r in rules if r.expected} == {"North": 6, "Central": 4}
+
+
+@pytest.mark.parametrize("batch, revision, change", [
+    (str(uuid.uuid4()), 1, {}),
+    ("fc49a9e6-bca0-4c25-9937-2fc7e6aca534", 1, {}),
+    (SCOPE["batch"], 2, {}),
+    (SCOPE["batch"], 1, {"sha256": "0" * 64}),
+    (SCOPE["batch"], 1, {"uploadId": str(uuid.uuid4())}),
+    (SCOPE["batch"], 1, {"dataset": "policies"}),
+    ("local", 1, {"uploadId": "customers.csv"}),  # the same bytes under the same name, uploaded some other way
+])
+def test_any_other_file_gets_no_approved_spellings(batch, revision, change):
+    assert plans.approved(batch, revision, [{**THE_FILE, **change}], profile()) == []
+
+
+def test_the_model_can_neither_see_nor_override_an_approved_spelling():
+    p = profile()
+    p["datasets"]["customers"]["columns"]["region"]["values"].append({"value": "Nrth", "count": 2})
+    settled = plans.approved(SCOPE["batch"], 1, [THE_FILE], p)
+    facts = plans.evidence(p, settled)
+    assert facts["unknown_spellings"][0]["found"] == {"Nrth": 2}  # not in the table, so still an open question
+    rules, refused = plans.review(plans.Proposal.model_validate_json(reply(values=["N.", "Mid"], becomes="South")), p, facts)
+    assert [r.op for r in rules] == ["parse_dates"] and len(refused) == 2
+    order = [(r["origin"], r["op"]) for r in plans.build(p, rules, refused, settled)["plan"]["rules"]]
+    assert order[1:7] == [("approved", "map_values")] * 5 + [("model", "parse_dates")]
+
+
+def test_what_the_table_does_not_list_is_still_set_aside():
+    rules = plans.build(profile(), [], [], plans.approved(SCOPE["batch"], 1, [THE_FILE], profile()))["plan"]["rules"]
+    assert [r["expected"] for r in rules if r.get("check") == "unknown_category"] == [5]  # 15 unknown, 10 approved
+
+
+def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, monkeypatch):
+    # The real table, pointed at this test's file.
+    monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "b", "revision": 1, "dataset": "customers", "upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()})
+    status, records, _, _ = go(FakeSandbox(verdict("customers.join_date.bad_format"), verdict()))
+    frozen, mappings = records.results["plan_frozen"], {"id": "generated-customers-regions", "version": 1, "sha256": plans.digest(plans.APPROVED)}
+    assert status == "ready_for_review" and frozen["version"] == 2 and frozen["plan"]["approved_mappings"] == mappings
+    assert frozen["hash"] == plans.digest(frozen["plan"]) != plans.digest({**frozen["plan"], "approved_mappings": {**mappings, "version": 2}})
+    assert records.end["report"]["provenance"]["approvedMappings"] == mappings
+
+
+def test_a_plan_without_approved_spellings_says_nothing_about_them(go):
+    _, records, _, _ = go()
+    assert "approved_mappings" not in records.results["plan_frozen"]["plan"] and records.end["report"]["provenance"]["approvedMappings"] is None
 
 
 # ---------- The generated script ----------

@@ -1,0 +1,20 @@
+{
+  "id": "generated-customers-regions",
+  "version": 1,
+  "source": "REGION_VARIANTS in data_gen/generate.py",
+  "scope": {
+    "batch": "0216fb07-5e62-48ab-8ae4-66685ac0dcb9",
+    "revision": 1,
+    "dataset": "customers",
+    "upload": "01a29e01-5557-750f-ac8a-80479293eaee",
+    "sha256": "0f61727d1c450edf2b05cfd2eb263a9ab6b077b2b45cd711121a5992eb45f373"
+  },
+  "column": "region",
+  "becomes": {
+    "North": ["north", "NORTH", "Northern", "N."],
+    "South": ["south", "SOUTH", "Southern", "S."],
+    "East": ["east", "EAST", "Eastern", "E."],
+    "West": ["west", "WEST", "Western", "W."],
+    "Central": ["central", "CENTRAL", "Centre", "Mid"]
+  }
+}

@@ -134,7 +134,8 @@ class Preparation:
         return {"profile": profile}
 
     def propose(self, state: State) -> State:
-        facts, model, rules, refused = plans.evidence(state["profile"]), None, [], []
+        settled = plans.approved(self.run.batch_id, self.run.revision, self.run.files, state["profile"])
+        facts, model, rules, refused = plans.evidence(state["profile"], settled), None, [], []
         if facts:
             question = plans.prompt(facts)
             try:
@@ -145,7 +146,7 @@ class Preparation:
             rules, refused = plans.review(answer.data, state["profile"], facts)
             model = {"provider": answer.provider, "model": answer.model, "fallbackUsed": answer.fallback_used, "inputTokens": answer.input_tokens,
                      "outputTokens": answer.output_tokens, "promptSha256": hashlib.sha256(question.encode()).hexdigest(), "attempts": [vars(a) for a in answer.attempts]}
-        frozen = plans.build(state["profile"], rules, refused)
+        frozen = plans.build(state["profile"], rules, refused, settled)
         self.records.advance({**frozen, "model": model, "sentToModel": facts}, "plan_frozen")
         return {"plan": frozen["plan"], "plan_hash": frozen["hash"], "refused": frozen["refused"], "model": model}
 
@@ -228,7 +229,7 @@ class Preparation:
             "checks": {"passed": len(result["checks"]), "failed": 0}, "model": state["model"],
             "provenance": {
                 "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {n: f["sha256"] for n, f in result["files"].items()},
-                "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"],
+                "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"], "approvedMappings": plan.get("approved_mappings"),
                 "planVersion": plan["version"], "planSha256": state["plan_hash"], "codeSha256": hashlib.sha256(state["code"].encode()).hexdigest(),
                 "sandboxImage": self.sandbox.image, "attempt": self.run.attempt, "executions": state["runs"]}}
 

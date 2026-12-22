@@ -221,6 +221,18 @@ describe('ReviewPanel', () => {
     expect(rules[2].textContent).toContain('set the row aside with its original values.');
   });
 
+  it('never credits the model with a spelling a person approved in advance', async () => {
+    const [first, ...others] = REPORT.changes;
+    const mine = { ...first, origin: 'approved' as const, reason: 'approved spelling list x v1', severity: 'low' as const, confidence: 1 };
+    await start(review());
+    fixture.componentRef.setInput('report', { ...REPORT, changes: [mine, ...others] });
+    fixture.componentRef.setInput('rules', [mine]);
+    await settle();
+    await click('customers');
+    expect(table()[0][5]).toContain('region: approved spelling list x v1 (approved in advance, low severity).');
+    expect(text()).toContain('approved in advance for this file only, not suggested by the model.');
+  });
+
   it('offers another try when the review or its rows can’t be read', async () => {
     http.expectOne(URL).flush(null, { status: 500, statusText: 'x' });
     await settle();
