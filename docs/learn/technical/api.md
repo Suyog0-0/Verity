@@ -1,0 +1,113 @@
+# API
+
+Every address the API offers. When you run it on your own computer, Swagger at `http://localhost:5080/swagger` shows the exact fields and lets you try them. The live API has no Swagger page.
+
+## Rules for every request
+
+| Topic | Rule |
+|---|---|
+| Address | Live: `https://verity-api-suyog.onrender.com`. Local: `http://localhost:5080` |
+| Sign-in | `Authorization: Bearer <token>` with a Supabase Auth token, on everything except `/health` and `/api/config` |
+| Whose data | Always the token's user. Another user's batch answers 404, as if it didn't exist |
+| Format | JSON, at most 64 KB a request. Files go to storage, not through the API |
+| Time limit | 30 seconds, 2 minutes for checking a file, 3 minutes for Ask |
+| Other sites | Only the website's own address may call it, with `GET`, `POST` or `PUT` |
+| Errors | `application/problem+json` with `status`, `code` and a `detail` sentence that is safe to show |
+
+```json
+{ "status": 409, "code": "stale_revision", "detail": "A sentence for the person." }
+```
+
+## Public
+
+| Method and path | Purpose | Answer |
+|---|---|---|
+| `GET /health` | Is the API running? It doesn't check the database | 200 `{ status, service, checkedAt }` |
+| `GET /api/config` | What the browser needs to sign in | 200 `{ supabaseUrl, supabasePublishableKey }` |
+
+## Batches and files
+
+| Method and path | Purpose | Request | Answer |
+|---|---|---|---|
+| `GET /api/batches` | The 50 newest batches | | 200, list with files, status and stage |
+| `GET /api/batches/{id}` | One batch with all its uploads | | 200 batch |
+| `PUT /api/batches/{id}` | Create a batch under an id the browser chose, or change its files while it's open | `{ expectedDatasets }` | 200 batch |
+| `POST /api/batches/{id}/uploads` | Start an upload | `{ dataset, fileName, sizeBytes, sha256 }` | 200 `{ uploadId, uploadUrl, contentType, expiresAt }`. `uploadUrl` is null if that exact file was already accepted |
+| `POST /api/batches/{id}/uploads/{uploadId}/complete` | Check the file that was sent | | 200 batch. A bad file is a normal answer with status `invalid` and a reason |
+| `POST /api/batches/{id}/seal` | Finish the batch and lock its files | `{ revision }` | 200 batch |
+| `POST /api/batches/{id}/revise` | Open it again as the next revision | `{ revision }` | 200 batch |
+
+## Preparation, review and loading
+
+| Method and path | Purpose | Request | Answer |
+|---|---|---|---|
+| `GET /api/batches/{id}/preparation` | Status, steps, rules and report | | 200, or 409 `not_sealed` |
+| `GET /api/batches/{id}/review` | All results, decisions and loads | | 200 `{ canDecide, runs }` |
+| `GET /api/batches/{id}/review/{runId}/{dataset}` | Rows before and after, 50 a page | `?show=unchanged\|changed\|set_aside\|duplicate&page=1` | 200 `{ columns, page, pageSize, total, counts, rows }` |
+| `POST /api/batches/{id}/review` | Approve or reject | `{ revision, runId, decision, comment }` | 200 review, or 403 `not_approver` |
+| `POST /api/batches/{id}/load/retry` | Try a failed load again | `{ revision }` | 200 review, or 403 `not_approver` |
+
+## Emails
+
+| Method and path | Purpose | Answer |
+|---|---|---|
+| `GET /api/batches/{id}/notifications` | The batch's emails and their state | 200 list |
+| `POST /api/notifications/{id}/requeue` | Send a dead email again | 204, or 409 `not_dead` |
+
+The website has no screen for these two yet.
+
+## Ask
+
+| Method and path | Purpose | Request | Answer |
+|---|---|---|---|
+| `POST /api/ask` | Answer a question | `{ question }`, 3 to 500 characters | 200 answer |
+| `POST /api/ask/stream` | The same, with progress. The website uses this one | The same | 200 `text/event-stream` |
+
+An answer holds:
+
+| Field | Meaning |
+|---|---|
+| `question`, `answered` | The question, and whether the data could answer it |
+| `headline`, `keyNumbers`, `chart` | Worked out by the API from the rows. `chart` is `line`, `bar` or null |
+| `columns`, `rows`, `truncated` | The result, at most 1,000 rows, and how each column's numbers are written |
+| `explanation`, `followUps`, `sql`, `model` | From the model: how it understood the question, more questions, the query, and which model it was |
+
+The stream sends these events:
+
+| Event | Data |
+|---|---|
+| `step` | `{ stage, state, model, provider, note }`. Stage is `model`, `check`, `plan` or `run`. State is `active`, `done` or `failed` |
+| `answer` | The answer above. Ends the stream |
+| `problem` | `{ status, code, detail }`. Ends the stream |
+
+Closing the connection stops the work. Both addresses share a limit of 20 questions a minute for each person.
+
+## Errors
+
+| Status | Codes | Meaning |
+|---|---|---|
+| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question` | The request itself is wrong |
+| 401 | | No token, or it has expired |
+| 403 | `not_approver` | The account may not decide |
+| 404 | `not_found` | It doesn't exist or belongs to someone else |
+| 409 | `missing_files`, `missing_dependencies`, `dataset_not_expected`, `file_not_arrived`, `upload_superseded` | The batch's files aren't ready for this |
+| 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `not_failed`, `not_dead` | Something changed first, or the step doesn't fit the current state |
+| 409 | `result_missing`, `result_inconsistent` | A prepared file is missing or can't be accounted for |
+| 422 | `no_valid_query` | No query passed the checks after three retries |
+| 429 | `too_many_questions` | More than 20 questions in a minute |
+| 500 | `internal_error` | A fault in Verity |
+| 503 | `service_unavailable`, `models_unavailable` | The database, the storage or every model can't be reached |
+| 504 | `ask_timeout` | The question took longer than 150 seconds |
+
+## Services the API calls
+
+| Service | For |
+|---|---|
+| Supabase Auth | The public keys that check a token's signature |
+| PostgreSQL | All records, through two limited logins |
+| Supabase Storage | Signing upload links, reading files to check and review them |
+| Gemini | Writing the query for Ask |
+
+## Related
+
+[Architecture](architecture.md) · [How Ask works](ask.md) · [Database](database.md)

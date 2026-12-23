@@ -22,7 +22,7 @@
 
 See all your sets of files, called batches, and what each one needs next.
 
-<img src="docs/assets/verity-batches.webp" width="100%" alt="The Batches page, listing five sets of files with their dates, status and next step.">
+<img src="docs/assets/verity-batches.webp" width="100%" alt="The Batches page, listing sets of files with their dates, status and next step.">
 
 ### Review
 
@@ -60,8 +60,8 @@ Type a question about your data and get a short answer with a table and, when it
 - **Your batch isn't moving:** cleaning and loading are started by hand for now, so it may wait a while.
 - **You can't ask about a batch:** its data has to be approved and marked **Loaded** first.
 
-Still stuck? [Open an issue](https://github.com/Suyog0-0/Verity/issues), but leave out passwords and personal data because issues are public.
+The [user manual](docs/learn/user-manual/README.md) explains every step. Still stuck? [Open an issue](https://github.com/Suyog0-0/Verity/issues), but leave out passwords and personal data because issues are public.
 
 ---
 
-<sub>Verity is not connected with Verisk. Building or running it yourself? See the [developer guide](docs/development.md).</sub>
+<sub>Verity is not connected with Verisk. Building or running it yourself? See the [developer guide](docs/development.md) and the [project documentation](docs/learn/README.md).</sub>

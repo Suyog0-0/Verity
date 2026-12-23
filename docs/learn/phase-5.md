@@ -1,4 +1,35 @@
-# Phase 5: a person decides, then the data is loaded
+# Phase 5: Human review and loading
+
+> **In simple words:** A person looks at the cleaned rows and says yes or no. Only approved rows are saved for use, either all of them or none.
+
+| | |
+|---|---|
+| **Status** | Completed. The live activity feed from the original brief was postponed |
+| **Built** | 22 December 2026, commit `97f0cb6`, with review fixes in `d51ef87` |
+
+## Goals and requirements
+
+**Goals**
+
+- Show a reviewer what happened to every row, and why.
+- Record one clear decision for each result.
+- Load an approved result completely or not at all.
+
+**Requirements**
+
+- Only listed people may decide, and only about their own batches.
+- What is loaded must be exactly what was approved.
+- Loaded data is never overwritten.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | The decision stores fingerprints of what was decided on, and the load compares them again. Rows wait in a staging table and are loaded in one transaction |
+| APIs and integrations | Supabase Storage. [Review and load addresses](technical/api.md#preparation-review-and-loading) |
+| Database changes | Tables `approvers`, `reviews`, `loads` and `staging`, and the `analytics` schema |
+
+## How it was built
 
 Phase 4 stops with a cleaned copy that nobody has approved. In this phase a person looks at that copy and approves or rejects it. Only an approved copy is loaded into the analytics tables, and it's loaded completely or not at all.
 
@@ -89,7 +120,7 @@ If the reason is in the files, trying again won't help. Revise the batch instead
 
 ## 9. Keeping users apart
 
-Every row in `analytics` has an `owner_id`, and it's part of every key. Two users can both have a customer `C00001`, and a policy can't point at somebody else's customer. Row-level security allows a load to touch only the rows of the batch's owner. The API and the worker can't read the `analytics` tables at all; that comes with Ask in Phase 6.
+Every row in `analytics` has an `owner_id`, and it's part of every key. Two users can both have a customer `C00001`, and a policy can't point at somebody else's customer. Row-level security allows a load to touch only the rows of the batch's owner. The API's and the worker's logins can't read the `analytics` tables at all. Ask has a separate login that can read three views ([Phase 6](phase-6.md)).
 
 ## Run it
 
@@ -105,15 +136,33 @@ cd worker && uv run python -m verity_worker.load
 
 The database must have the Phase 5 migration first. Without it, the batch list and the review can't be read.
 
-## Known limits
-
-- A policies file still needs its customers file in the same batch, and claims need policies, because preparation checks them against each other. Send the parent file along again: identical rows are simply kept.
-- After a conflict, the screen says how many rows differ in each file, but not which ones.
-- Each page of rows reads the whole file again. A file with 320,000 rows takes about 0.6 seconds on a laptop, and longer on the small server.
-- There is no undo for a loaded batch.
-
 ## Check yourself
 
 1. Why does the decision store fingerprints, and not only the batch number?
 2. Why is it safe that the waiting area can be half full?
 3. The **Approve** button is hidden for some people. Why does the database check anyway?
+
+## Testing and validation
+
+Tests cover permissions, two decisions at once, changed files, conflicts and failed loads. On 22 December 2026 the full invented dataset was approved and loaded on the hosted database: 4,935 customers, 7,725 policies and 4,429 claims, checked row by row.
+
+## Outcome
+
+Approval is the only way for data to become usable, and every loaded row can be traced to a file, a rule and a decision.
+
+## Known limitations
+
+- A policies file still needs its customers file in the same batch, and claims need policies, because preparation checks them against each other. Send the parent file along again: identical rows are simply kept.
+- After a conflict, the screen says how many rows differ in each file, but not which ones.
+- Each page of rows reads the whole file again. A file with 320,000 rows takes about 0.6 seconds on a laptop, and longer on the small server.
+- There is no undo for a loaded batch.
+- Someone has to start the load worker. It isn't hosted.
+
+## What changed later
+
+- The original brief wanted a rejected result to go back to the AI with the comment. Here a rejection is final for that result, and the person revises the batch.
+- The brief's live activity screen became a status list that asks for news every 4 seconds. Live progress was built for Ask in [Phase 7](phase-7.md).
+
+## Related
+
+[Phase summary](phase-summary.md) · [Database](technical/database.md) · [User manual: reviewing a batch](user-manual/reviewing-a-batch.md) · Previous: [Phase 4](phase-4.md) · Next: [Phase 6](phase-6.md)

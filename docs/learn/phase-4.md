@@ -1,4 +1,36 @@
-# Phase 4: the engine that prepares your data
+# Phase 4: Data preparation
+
+> **In simple words:** Verity makes a cleaned copy of the files and checks every row of it. Rows it can't fix safely are put aside with a reason, never thrown away.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 22 December 2026, commit `a4af53b`, with one-batch runs in `733233d` and approved lists up to `f1d4af8` |
+
+## Goals and requirements
+
+**Goals**
+
+- Clean a finished batch without anyone pressing a button in between.
+- Account for every single row.
+- Stop before anything is used, so that a person can decide.
+
+**Requirements**
+
+- The AI never sees rows and never writes the code that runs.
+- The rules are fixed before cleaning starts.
+- Cleaning runs without network or passwords.
+- At most two repairs, then stop and explain.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | A fixed workflow in LangGraph. The model suggests meanings, and Verity's own code does the rest. Cleaning and checking run in separate containers |
+| APIs and integrations | Gemini or Ollama, Docker, Supabase Storage. [`GET …/preparation`](technical/api.md#preparation-review-and-loading) |
+| Database changes | Tables `runs` and `run_steps`, and the functions that let a worker claim a run |
+
+## How it was built
 
 In this phase Verity learned to clean a finished batch by itself. It measures the files, asks an AI model for ideas, turns the good ideas into fixed rules, runs those rules in a locked box, checks the result, and stores a cleaned copy. Then it stops. A person still has to approve the result, and that's Phase 5.
 
@@ -246,7 +278,7 @@ The checks prove that the result follows the rules. They can't prove that the ru
 | The model suggests meanings and doesn't write PySpark | Easier to check, repeatable, and small enough for a local model |
 | Two repairs, not three | The Phase 4 limit |
 | Results are CSV files in the existing private bucket | No new storage to secure |
-| The worker runs on your computer | Hosting it is a Phase 7 question |
+| The worker runs on your computer | Hosting it was left for [Phase 7](phase-7.md) and hasn't been done |
 
 ## Try it
 
@@ -293,3 +325,29 @@ It did **not** show that a run can be limited to one batch. `--batch` didn't exi
 **The model that skipped a question.** The local model never suggested a single region. Our schema had marked that list as optional, so it left it out. Making the list required and adding one example to the question took corrected regions from 0 to 144 of 150 on test data.
 
 **Comparing the wrong things.** Hundreds of claims were called "unusual" because life insurance claims were compared with car claims. They're now compared within the same policy type.
+
+## Testing and validation
+
+Tests cover the engine, the rules, the database functions and the sandbox, with small invented files and a temporary database. The first hosted run is described above.
+
+The full invented dataset was prepared later the same day: of 17,631 rows, 17,089 were clean, 472 were set aside and 70 were exact copies. That run needed no model, because approved lists covered every spelling and date format.
+
+## Outcome
+
+A finished batch becomes a checked result with a report, or stops with a reason. Nothing is loaded without a person.
+
+## Known limitations
+
+- Someone has to start the worker. It isn't hosted.
+- It needs Docker, and a local model as a fallback.
+- An approved list belongs to one exact upload and has to be registered by hand.
+- The small local model sometimes misses spellings or never finishes a reply.
+
+## What changed later
+
+- The original brief let the AI write PySpark and try three repairs. The table of decisions above explains the changes.
+- [Phase 5](phase-5.md) added the decision and the load.
+
+## Related
+
+[Phase summary](phase-summary.md) · [Workflows: the life of a batch](technical/workflows.md#the-life-of-a-batch) · Previous: [Phase 3](phase-3.md) · Next: [Phase 5](phase-5.md)

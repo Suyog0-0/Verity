@@ -1,6 +1,37 @@
-# Phase 3: uploads, batches and emails
+# Phase 3: Uploads and batches
 
-In this phase Verity became something you can use. You sign in, create a batch, upload your CSV files, and finish the batch. Verity checks each file and emails you when one is accepted. It doesn't clean anything yet: that's Phase 4.
+> **In simple words:** People can sign in and upload their files as one set, called a batch. Verity checks each file when it arrives and says clearly if something is wrong.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 22 December 2026, commit `1207d8b`, with security fixes in `0da4b03` |
+
+## Goals and requirements
+
+**Goals**
+
+- Let a person sign in, create a batch, upload files and finish the batch.
+- Check every file on arrival and give a clear reason for a refusal.
+- Tell the owner by email when a file is accepted.
+
+**Requirements**
+
+- People can only reach their own batches and files.
+- A lost connection or a double click must not create anything twice.
+- The browser never holds a storage password.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | The database record comes first and the file second. Files go straight to storage through a signed link. Emails wait in an outbox table |
+| APIs and integrations | Supabase Auth and Storage, Gmail. The first [batch, upload and email addresses](technical/api.md#batches-and-files) |
+| Database changes | The private bucket. Tables `batches`, `uploads`, `events` and `email_outbox`. Logins `verity_api` and `verity_worker` |
+
+## How it was built
+
+In this phase Verity became something you can use. You sign in, create a batch, upload your CSV files, and finish the batch. Verity checks each file and emails you when one is accepted. Cleaning came later, in [Phase 4](phase-4.md).
 
 | Part | Where |
 |---|---|
@@ -30,7 +61,7 @@ There's a deeper problem too. A file lying in Storage doesn't say who sent it, w
 
 **How the email sender gets woken up.** Postgres can send a small signal to a connected program. The program says `LISTEN`, and a database trigger says `NOTIFY` when an email is queued. In between, the program sleeps. The signal carries no data and may get lost, for example when the program is off. That's fine, because the email is a row in a table, and the program looks at the table every time it starts.
 
-*Why not a Supabase webhook or Edge Function?* Edge Functions block the port used for email (587). Webhooks need a public web address, and Verity isn't deployed yet.
+*Why not a Supabase webhook or Edge Function?* Edge Functions block the port used for email (587). Webhooks need a public web address, and Verity had none at the time.
 
 ## 3. Private Storage
 
@@ -42,7 +73,7 @@ Every file goes to a path like this:
 incoming/<user id>/<batch id>/r1/<upload id>.csv
 ```
 
-Verity makes up every part of that path. Your own file name is only a label on the screen. If it were part of the path, someone could name a file `../../processed/evil.csv` and try to write somewhere they shouldn't. The folders `processed/`, `reports/` and `rejected/` are reserved for later phases.
+Verity makes up every part of that path. Your own file name is only a label on the screen. If it were part of the path, someone could name a file `../../processed/evil.csv` and try to write somewhere they shouldn't. Prepared results go to a separate folder, `preparation/`.
 
 ## 4. How does a signed upload work?
 
@@ -139,9 +170,9 @@ Because two computers are involved, and the message between them can get lost:
 
 You must choose: maybe send twice, or maybe never send. Verity chooses maybe twice, called **at-least-once**, because a duplicate is annoying but a missing notice is worse. Both copies carry the same `Message-ID`, so they're easy to recognise.
 
-## 15. How Phase 4 will use a finished batch
+## 15. How Phase 4 uses a finished batch
 
-Sealing saves a `batch_ready` event with the batch id, the revision, and each file's id and SHA-256. Phase 4 must do three things before it starts:
+Sealing saves a `batch_ready` event with the batch id, the revision, and each file's id and SHA-256. Phase 4 does three things before it starts:
 
 1. Check that the event's revision is still the batch's revision, and that the batch is still ready. If not, ignore the event.
 2. Read exactly the files listed in the event.
@@ -171,3 +202,27 @@ Leave the email program off if you don't want real emails. They'll wait in the t
 - **A badly encoded file crashed the check** instead of being rejected with a clear message. A test with deliberately broken bytes found it.
 
 The lesson: tests with fakes are fast and useful, but also try the real thing once.
+
+## Testing and validation
+
+Automated tests cover the API, the database rules and the screens, including eight identical requests at once. Real upload links were also misused on purpose, and all attempts were refused. The project's notes record one approved live email test. It wasn't repeated for this document.
+
+## Outcome
+
+The first version of Verity that a person could use, with the batch rules every later phase builds on.
+
+## Known limitations
+
+- Three file types with fixed columns, 50 MB each.
+- An email may arrive twice, but it is never lost silently.
+- The app has no screen for failed emails. The API can list them and send them again.
+- The email worker isn't hosted, so emails wait until someone starts it.
+
+## What changed later
+
+- The original brief checked the storage every 30 seconds. This phase replaced that with events, as section 2 explains.
+- The screens were redesigned several times. See [Phase 7](phase-7.md).
+
+## Related
+
+[Phase summary](phase-summary.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md) · Previous: [Phase 2](phase-2.md) · Next: [Phase 4](phase-4.md)

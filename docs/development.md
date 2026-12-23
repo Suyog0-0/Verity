@@ -2,120 +2,17 @@
 
 How Verity is built, and how to run it on your own computer. To learn what the app does and how to use it, read the [README](../README.md).
 
-[Architecture](#architecture) · [Run it locally](#run-it-locally) · [Testing](#testing) · [What runs where](#what-runs-where) · [Current limits](#current-limits) · [Roadmap](#roadmap)
+[Principles](#principles) · [Run it locally](#run-it-locally) · [Testing](#testing) · [Current limits](#current-limits) · [More documentation](#more-documentation)
 
 ## Principles
 
 | Principle | In practice |
 |---|---|
-| **AI proposes** | A model may suggest what an unknown spelling means. It never sees whole rows and never writes the cleaning code. |
+| **AI proposes** | A model may suggest what an unknown spelling means, or write a query. It never sees rows and never writes the cleaning code. |
 | **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
 | **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
-## What each part does
-
-| Area | What works today |
-|---|---|
-| **Uploads** | Batches of up to three CSV files, 50 MB each. Files go straight to private storage and are checked for size, fingerprint and columns. |
-| **Batches** | Files are locked when a batch is finished. Changing one means opening a new revision. |
-| **Preparation** | Finds problems, freezes a versioned set of rules, cleans a copy in a sandbox and checks every row. |
-| **Set-aside rows** | Rows that can't be fixed safely keep their original values and a reason. They are never loaded or silently deleted. |
-| **Review** | Every row before and after, filters by result, the rules, file fingerprints and history. |
-| **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
-| **Email notices** | Queued in the database, so none are lost while the email worker is off. |
-
-## Architecture
-
-```mermaid
-flowchart TB
-    U([You]) --> W
-
-    subgraph live["Live"]
-        W["Web app<br/>Angular on Vercel"]
-        A["API<br/>ASP.NET Core on Render"]
-        subgraph supa["Supabase"]
-            I["Sign-in"]
-            D[("PostgreSQL")]
-            S[("Private files")]
-        end
-    end
-
-    subgraph manual["Started by hand on a computer"]
-        P["Prepare worker"]
-        X["Docker sandbox<br/>no network"]
-        L["Load worker"]
-        N["Email worker"]
-    end
-
-    W -->|sign in| I
-    W -->|requests with a token| A
-    W -->|upload with a short-lived link| S
-    A --> D
-    A --> S
-    P --> X
-    supa <--> manual
-```
-
-The web app never talks to the database directly. The API and the workers each have their own limited database login, and row-level security keeps every user's data separate.
-
-## How a batch moves through Verity
-
-```mermaid
-flowchart TB
-    A["Upload customers, policies and claims"] --> B["Finish the batch<br/>files are locked"]
-    B --> C["Measure the data and find problems"]
-    C --> D["Freeze the cleaning rules"]
-    D --> E["Clean a copy in the sandbox"]
-    E --> F{"Do all checks pass?"}
-    F -->|"no, up to two repairs"| D
-    F -->|"still no"| X["Stop and report"]
-    F -->|yes| G{"Human review"}
-    G -->|reject| R["Stop, with a comment"]
-    G -->|approve| H["Load the clean rows"]
-
-    classDef person fill:#e2f3f0,stroke:#0d7470,color:#10272d
-    class A,B,G person
-```
-
-The shaded steps are done by a person in the web app. The prepare and load workers do the rest.
-
-<details>
-<summary><b>What the AI model can and can't see</b></summary>
-
-<br>
-
-A model is asked only about spellings and date formats that Verity doesn't already know.
-
-| Sent | Never sent |
-|---|---|
-| Dataset and column names, and the allowed values | Rows |
-| Unknown short spellings that occur at least twice, with counts | Customer, policy or claim ids |
-| Date shapes, with counts | Real dates, ages, premiums or amounts |
-
-If no model answers, the run stops. It doesn't continue with guesses. A date that could mean two different days is set aside, whatever the model suggests.
-
-</details>
-
-<details>
-<summary><b>What seals the sandbox</b></summary>
-
-<br>
-
-Each cleaning job runs in a new container that is thrown away afterwards. It has no network, no passwords, a read-only system, an ordinary user without special rights, and limits on memory, processors, output and time. Only a short list of known cleaning operations is accepted.
-
-</details>
-
-## Technology
-
-| Layer | Built with |
-|---|---|
-| Web app | Angular 22, TypeScript, Tailwind CSS 4 |
-| API | ASP.NET Core on .NET 10, Npgsql |
-| Data | Supabase: PostgreSQL 17, Auth and S3-compatible storage |
-| Workers | Python 3.12, LangGraph, Pydantic |
-| Cleaning and checks | PySpark 4.1, Great Expectations 1.25, Docker |
-| AI models | Gemini, or a local model through Ollama |
-| Tests | xUnit, pytest, Vitest |
+The [architecture](learn/technical/architecture.md) shows the parts and the technology, and the [workflows](learn/technical/workflows.md) show how a batch moves through them.
 
 ## Run it locally
 
@@ -234,17 +131,6 @@ These need no credentials and never touch your Supabase project. The worker test
 | `uv run --project worker pytest data_gen` | Invented data |
 | `scripts/secret_scan.sh` | That no passwords or keys would be published |
 
-## What runs where
-
-| Part | Address | Hosted on |
-|---|---|---|
-| Web app | [verity-suyog.vercel.app](https://verity-suyog.vercel.app) | Vercel, Hobby plan |
-| API | [verity-api-suyog.onrender.com](https://verity-api-suyog.onrender.com/health) | Render, Free plan, Frankfurt |
-| Database, sign-in and private file storage | Not public | Supabase |
-| Python workers | None | Not hosted. Someone starts them by hand |
-
-The [deployment guide](deployment.md) covers the hosting setup, how to publish a new version, the settings each host needs and the known limits. The [design notes](design.md) explain how the app looks and why.
-
 ## Current limits
 
 - **Workers are manual.** A finished or approved batch waits until someone runs the matching worker.
@@ -252,20 +138,14 @@ The [deployment guide](deployment.md) covers the hosting setup, how to publish a
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims, with fixed columns.
 
-## Roadmap
+## More documentation
 
-| Phase | Status |
+| To learn about | Read |
 |---|---|
-| [0. Foundation](learn/phase-0.md) | Done |
-| [1. Invented data](learn/phase-1.md) | Done |
-| [2. AI model connection](learn/phase-2.md) | Done |
-| [3. Uploads and batches](learn/phase-3.md) | Done |
-| [4. Data preparation](learn/phase-4.md) | Done |
-| [5. Human review and loading](learn/phase-5.md) | Done |
-| [6. Ask questions in plain English](learn/phase-6.md) | Done |
-| 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
-
-Each finished phase links to notes written for beginners.
+| Everything, with links | [Documentation index](learn/README.md) |
+| What was built in each phase, and what is open | [Phase summary](learn/phase-summary.md) |
+| Hosting and releases | [Deployment guide](deployment.md) |
+| How the app looks, and why | [Design notes](design.md) |
 
 ## Contributing and licence
 

@@ -1,8 +1,38 @@
-# Phase 6: ask a question in plain English
+# Phase 6: Ask questions in plain English
+
+> **In simple words:** People can type a question about their approved data and get an answer with a table and often a chart. The AI writes the search, but the numbers always come from the data itself.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 22 December 2026, commits `955a4b1` to `63704f8`. Fully live since 23 December 2026 |
+
+## Goals and requirements
+
+**Goals**
+
+- Answer everyday questions without formulas or code.
+- Show the result as a sentence, a table and a fitting chart.
+- Say so when the data can't answer.
+
+**Requirements**
+
+- The AI never receives rows or results.
+- A question can only read, and only the person's own approved data.
+- Every number comes from the database.
+- Time, cost and size have limits.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | Several independent safety layers, so that one mistake isn't enough. The API works out sentence and chart, not the model |
+| APIs and integrations | Gemini. [`POST /api/ask` and `/api/ask/stream`](technical/api.md#ask) |
+| Database changes | Schema `ask` with three views, the tenant function, and the read-only login `verity_reader` |
+
+## How it was built
 
 A person types a question. An AI model writes one SQL query, Verity checks it, and only then does it run on that person's own approved data. The model never sees a result, and it never works out a number.
-
-**Status:** live. The hosted database and API have had it since 2026-12-22, and the website since 2026-12-23, after the models passed the check on two days. See [Putting it live](#7-putting-it-live).
 
 | Part | Where |
 |---|---|
@@ -133,3 +163,27 @@ The local model isn't available when hosted. If every Gemini model fails, the sc
 scripts/test_db.sh                                  # every API, database and worker test
 cd frontend && npx ng test --watch=false            # the screen
 ```
+
+## Testing and validation
+
+Tests send hostile SQL to the checker and straight to the database. Ten questions were compared with separate calculations on two days, and all were right (section 7).
+
+## Outcome
+
+Ask is live and answers from the approved data only.
+
+## Known limitations
+
+- A safe query can still misread a question, so the app shows how it was understood.
+- No history is kept.
+- It depends on free Gemini models. If all are busy, there is no answer.
+- The limit of 20 questions a minute is counted in the API's memory, so a restart resets it.
+
+## What changed later
+
+- Live progress (`/api/ask/stream`), new charts and one number format for each column came in [Phase 7](phase-7.md), commits `17f8951` and `acad089`.
+- A security review on 22 December closed gaps in the checker (section 3).
+
+## Related
+
+[Phase summary](phase-summary.md) · [How Ask works, with diagrams](technical/ask.md) · [User manual: asking questions](user-manual/asking-questions.md) · Previous: [Phase 5](phase-5.md) · Next: [Phase 7](phase-7.md)

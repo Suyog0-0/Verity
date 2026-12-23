@@ -1,0 +1,50 @@
+# Verity documentation
+
+Everything about Verity in one place. New here? Read the [phase summary](phase-summary.md). Want to use the app? Open the [user manual](user-manual/README.md).
+
+## Using Verity
+
+| Page | What you learn |
+|---|---|
+| [User manual](user-manual/README.md) | What Verity does, and where to find what |
+| [Getting started](user-manual/getting-started.md) | Signing in and finding your way |
+| [Batches](user-manual/batches.md) | Status, adding files, revising |
+| [Reviewing a batch](user-manual/reviewing-a-batch.md) | Checking rows, approving, rejecting |
+| [Asking questions](user-manual/asking-questions.md) | Good questions, progress, answers |
+| [Charts and tables](user-manual/charts-and-tables.md) | Finding exact values |
+| [Troubleshooting](user-manual/troubleshooting.md) | What to do when something doesn't work |
+
+## The project
+
+The [phase summary](phase-summary.md) has the overview, the timeline, the outcome and the verification record.
+
+| Phase | Name | Status |
+|---|---|---|
+| [0](phase-0.md) | Foundation | Completed |
+| [1](phase-1.md) | Invented data | Completed |
+| [2](phase-2.md) | AI model connection | Completed |
+| [3](phase-3.md) | Uploads and batches | Completed |
+| [4](phase-4.md) | Data preparation | Completed |
+| [5](phase-5.md) | Human review and loading | Completed, live activity feed postponed |
+| [6](phase-6.md) | Ask questions in plain English | Completed |
+| [7](phase-7.md) | Deployment and finishing touches | Partially completed |
+
+The [original brief](../../Verity_prompt.md) shows what was planned at the start.
+
+## How it works
+
+| Page | Diagrams |
+|---|---|
+| [Architecture](technical/architecture.md) | [The whole system](technical/architecture.md#the-whole-system), [the workers](technical/architecture.md#the-workers), [inside the API](technical/architecture.md#inside-the-api) |
+| [Workflows and data flow](technical/workflows.md) | [Using the app](technical/workflows.md#using-the-app), [the life of a batch](technical/workflows.md#the-life-of-a-batch), [where the data goes](technical/workflows.md#where-the-data-goes) |
+| [How Ask works](technical/ask.md) | [Message by message](technical/ask.md#one-question-message-by-message), [every way it can go](technical/ask.md#every-way-it-can-go) |
+| [Database](technical/database.md) | [Batches and files](technical/database.md#batches-and-files), [from preparation to loading](technical/database.md#from-preparation-to-loading), [approved data](technical/database.md#approved-data) |
+| [API](technical/api.md) | |
+
+## Running and changing it
+
+| Page | For |
+|---|---|
+| [Developer guide](../development.md) | Running Verity on your own computer, tests |
+| [Deployment guide](../deployment.md) | Hosting, releases, settings, health checks |
+| [Design notes](../design.md) | How the app looks, and why |

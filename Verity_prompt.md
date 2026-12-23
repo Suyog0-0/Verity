@@ -1,5 +1,7 @@
 # Verity: build instructions
 
+> **Historical document.** This is the original brief from December 2026, kept as a record. Parts of the plan changed while building. The [phase summary](docs/learn/phase-summary.md) describes what exists today.
+
 ## Your role
 You are a senior data and AI engineer, and my teacher. I know basic Python and SQL. I am new to PySpark, web development and agents. This is a mentorship project, and I must be able to explain every part of it.
 

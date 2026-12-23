@@ -1,0 +1,294 @@
+# Phase summary
+
+The whole project in one place: what each phase added, what works today, and what is still open.
+
+[Overview](#overview) · [Timeline](#timeline) · [Phases](#phases) · [Final outcome](#final-outcome) · [Verification record](#verification-record)
+
+## Overview
+
+**What Verity is.** A web app for insurance files. It cleans a copy of customer, policy and claim files, shows a person what happened to every row, and answers questions about the rows that person approved.
+
+**The problem.** Such files contain missing values, impossible numbers, mixed date formats and links that lead nowhere. Fixing them by hand is slow, and automatic fixes are hard to trust when nobody can see what changed.
+
+**The objectives.** Account for every row. Let AI help without letting it decide. Keep one clear approval by a person. Make the approved data easy to question.
+
+**The journey.** The first phases built the tools, test data and the connection to AI models. The next three built the way of a batch: upload, preparation, review and loading. The last two added Ask, put Verity online and finished the design and the guides. Some plans changed on the way, and each phase says which and why.
+
+Verity is a learning project, and all its data is invented.
+
+## Timeline
+
+```mermaid
+timeline
+    title Verity, December 2026
+    21 December : Phase 0 Foundation
+                : Phase 1 Invented data
+                : Phase 2 AI model connection
+    22 December : Phase 3 Uploads and batches
+                : Phase 4 Data preparation
+                : Phase 5 Human review and loading
+                : Phase 7 Website and API go online
+                : Phase 6 Ask in plain English
+    23 December : Phase 6 Ask live on the website
+                : Phase 7 New design, live progress, guides
+```
+
+*When each phase was committed. Phases 6 and 7 overlapped.*
+
+| Phase | Name | Status |
+|---|---|---|
+| [0](phase-0.md) | Foundation | Completed |
+| [1](phase-1.md) | Invented data | Completed |
+| [2](phase-2.md) | AI model connection | Completed |
+| [3](phase-3.md) | Uploads and batches | Completed |
+| [4](phase-4.md) | Data preparation | Completed |
+| [5](phase-5.md) | Human review and loading | Completed, live activity feed postponed |
+| [6](phase-6.md) | Ask questions in plain English | Completed |
+| [7](phase-7.md) | Deployment and finishing touches | Partially completed |
+
+## Phases
+
+### Phase 0 — Foundation
+
+**In simple words:** We set up all the tools Verity needs and checked that they work together. This gave us a safe place to build everything else.
+
+**Technical explanation**
+
+- **Purpose:** make sure every tool works together before any feature is written.
+- **Implementation:** three projects in one repository: Angular, ASP.NET Core and Python, each with pinned versions. A Docker sandbox without network or special rights.
+- **Integrations:** read-only checks of Supabase, Gemini, Ollama and Gmail.
+- **Database changes:** none.
+- **Design decision:** untrusted code and trusted checks run in separate containers.
+- **Validation:** a small test suite for each project, a sandbox self-test on two processor types, a setup check and a secret scan.
+- **Outcome:** a tested base. Google's overload left one Gemini model unconfirmed.
+
+**Key deliverables:** Project skeletons, `worker/sandbox/`, `scripts/check_setup.py`, `scripts/sandbox_selftest.sh`, `scripts/secret_scan.sh`
+
+**Status:** Completed. Built 21 December 2026, commit `33a9694`.
+
+**Read more:** [Phase 0](phase-0.md) · [Architecture](technical/architecture.md) · [Developer guide](../development.md)
+
+### Phase 1 — Invented data
+
+**In simple words:** We made pretend insurance files and hid known mistakes in them. That lets us measure how well Verity finds and fixes problems.
+
+**Technical explanation**
+
+- **Purpose:** have files whose every mistake is known, so results can be measured.
+- **Implementation:** `data_gen/generate.py` builds correct data and then plants 745 mistakes, one for each row it touches.
+- **Integrations and database changes:** none.
+- **Design decision:** a private seed and a strong generator, so the public code can't reveal the answer key.
+- **Validation:** the tests prove that every row outside the key is clean and that the same seed gives the same files.
+- **Outcome:** about 17,600 rows in three files, with an answer key outside the repository.
+
+**Key deliverables:** `data_gen/generate.py`, its tests, and the scorer `data_gen/score.py` added in Phase 4
+
+**Status:** Completed. Built 21 December 2026, commit `7587177`.
+
+**Read more:** [Phase 1](phase-1.md) · [Phase 4: keeping the answer key secret](phase-4.md#15-keeping-the-answer-key-secret)
+
+### Phase 2 — AI model connection
+
+**In simple words:** We connected Verity to AI models that can help it understand text. If one model is busy, Verity asks the next one.
+
+**Technical explanation**
+
+- **Purpose:** one dependable way to call AI models.
+- **Implementation:** `worker/verity_worker/llm/` with one adapter for each provider. `MODEL_CHAIN` sets the order.
+- **Integrations:** Gemini and Ollama.
+- **Database changes:** none.
+- **Design decisions:** one call for each model, one correction for a badly formed reply, then the next model. Replies must match a Pydantic schema.
+- **Validation:** tests with faked providers, plus a few live calls.
+- **Outcome:** a busy or broken model no longer stops the work while another one is left.
+
+**Key deliverables:** `errors.py`, `providers.py`, `service.py` and their tests
+
+**Status:** Completed. Built 21 December 2026, commit `5da1ff0`.
+
+**Read more:** [Phase 2](phase-2.md) · [Where AI is used](technical/architecture.md#where-ai-is-used)
+
+### Phase 3 — Uploads and batches
+
+**In simple words:** People can sign in and upload their files as one set, called a batch. Verity checks each file when it arrives and says clearly if something is wrong.
+
+**Technical explanation**
+
+- **Purpose:** let people sign in and bring files in safely.
+- **Implementation:** batches with revisions, direct uploads through signed links, file checks in the API, and an outbox for emails.
+- **Components:** `BatchService`, `CsvCheck`, `notify.py` and the first screens.
+- **Integrations:** Supabase Auth and Storage, Gmail.
+- **Database changes:** the private bucket, four tables, two limited logins and row-level security.
+- **Design decisions:** events instead of asking the storage every 30 seconds. Every action can be repeated without harm.
+- **Validation:** API, database and screen tests, misuse of real upload links, and one approved live email.
+- **Outcome:** a complete, checked set of files with a history.
+
+**Key deliverables:** Batch and upload addresses, two migrations, the email worker, the sign-in and batch pages
+
+**Status:** Completed. Built 22 December 2026, commit `1207d8b`, with security fixes in `0da4b03`.
+
+**Read more:** [Phase 3](phase-3.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md) · [API](technical/api.md#batches-and-files)
+
+### Phase 4 — Data preparation
+
+**In simple words:** Verity makes a cleaned copy of the files and checks every row of it. Rows it can't fix safely are put aside with a reason, never thrown away.
+
+**Technical explanation**
+
+- **Purpose:** clean a finished batch and prove that no row was lost.
+- **Implementation:** a LangGraph workflow measures the data, freezes a plan, cleans a copy in the sandbox and checks it in a second container.
+- **Components:** `engine.py`, `plan.py`, `sandbox.py`, the PySpark jobs and `checks.json`.
+- **Integrations:** Gemini or Ollama, Docker, Great Expectations.
+- **Database changes:** `runs`, `run_steps` and the functions to claim a run.
+- **Design decisions:** the model only suggests meanings. Verity's own code can do seven known operations. Two repairs at most.
+- **Validation:** engine, sandbox and database tests, then hosted runs with invented data.
+- **Outcome:** of 17,631 rows, 17,089 clean, 472 set aside and 70 copies removed.
+
+**Key deliverables:** The prepare worker, two migrations, approved lists for the invented files, the preparation panel
+
+**Status:** Completed. Built 22 December 2026, commit `a4af53b`, with one-batch runs in `733233d` and approved lists up to `f1d4af8`.
+
+**Read more:** [Phase 4](phase-4.md) · [The life of a batch](technical/workflows.md#the-life-of-a-batch)
+
+### Phase 5 — Human review and loading
+
+**In simple words:** A person looks at the cleaned rows and says yes or no. Only approved rows are saved for use, either all of them or none.
+
+**Technical explanation**
+
+- **Purpose:** make a person's approval the only way for data to be used.
+- **Implementation:** a review screen for every row, a decision with fingerprints, and a load in one transaction.
+- **Components:** `ReviewService`, `load.py`, `review-panel.ts` and `scripts/approvers.py`.
+- **Integrations:** Supabase Storage.
+- **Database changes:** `approvers`, `reviews`, `loads`, `staging` and the `analytics` tables.
+- **Design decisions:** only listed people decide. Loaded rows are never overwritten. A rejection is final for that result.
+- **Validation:** tests for permissions, two decisions at once, changed files and conflicts, then one hosted load checked row by row.
+- **Outcome:** 17,089 approved rows loaded. The brief's live activity feed was postponed.
+
+**Key deliverables:** The review screen, the load worker, one migration, the approver list
+
+**Status:** Completed. The live activity feed from the original brief was postponed. Built 22 December 2026, commit `97f0cb6`, with review fixes in `d51ef87`.
+
+**Read more:** [Phase 5](phase-5.md) · [Database](technical/database.md) · [Reviewing a batch](user-manual/reviewing-a-batch.md)
+
+### Phase 6 — Ask questions in plain English
+
+**In simple words:** People can type a question about their approved data and get an answer with a table and often a chart. The AI writes the search, but the numbers always come from the data itself.
+
+**Technical explanation**
+
+- **Purpose:** let people question their approved data in plain English.
+- **Implementation:** a model writes one SQL query. Verity checks it, runs it read-only, and works out the sentence, chart and table itself.
+- **Components:** `AskService`, `SqlCheck`, `AskDb`, `ModelService` and the Ask page.
+- **Integrations:** Gemini.
+- **Database changes:** the `ask` views, a tenant function and a read-only login.
+- **Design decisions:** the model never sees rows. Several layers must all agree before a query runs.
+- **Validation:** hostile SQL in the tests, and ten questions compared with separate calculations on two days, all correct.
+- **Outcome:** live since 23 December 2026.
+
+**Key deliverables:** The Ask page, `/api/ask` and `/api/ask/stream`, the SQL checker, one migration
+
+**Status:** Completed. Built 22 December 2026, commits `955a4b1` to `63704f8`. Fully live since 23 December 2026.
+
+**Read more:** [Phase 6](phase-6.md) · [How Ask works](technical/ask.md) · [Asking questions](user-manual/asking-questions.md)
+
+### Phase 7 — Deployment and finishing touches
+
+**In simple words:** We put Verity on the internet, made it easier to use, faster and safer, and wrote its guides. Cleaning, loading and emails still have to be started by hand.
+
+**Technical explanation**
+
+- **Purpose:** put Verity online and finish it.
+- **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review and speed work.
+- **Integrations:** Vercel and Render.
+- **Database changes:** none.
+- **Design decisions:** progress is only shown when it really happens. The API is released before the website.
+- **Validation:** all automated tests, and checks on the live site after the release.
+- **Outcome:** website and API are live. Hosting the workers and the demo script from the brief are open.
+
+**Key deliverables:** Hosting setup, the current design, README, developer guide, user manual and this documentation
+
+**Status:** Partially completed. The website and API are live, the workers aren't hosted. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
+
+**Read more:** [Phase 7](phase-7.md) · [Deployment](../deployment.md) · [Design notes](../design.md)
+
+## Final outcome
+
+**What Verity can do today**
+
+- Take in a set of up to three linked files and refuse a bad one with a clear reason.
+- Clean a copy, account for every row, and set aside what it can't fix safely.
+- Show every row before and after, and record one approval or rejection.
+- Load approved rows completely or not at all.
+- Answer questions in plain English with a sentence, a table and often a chart.
+
+**Main objectives**
+
+| Objective | Achieved? |
+|---|---|
+| Every row is accounted for | Yes. The counts must add up, or the run fails |
+| AI helps but doesn't decide | Yes. It suggests meanings and writes queries, and both are checked |
+| One human approval | Yes. The database refuses to load anything without it |
+| Approved data is easy to question | Yes |
+| Runs online at no cost | Partly. The workers run on a person's computer |
+
+**What is still open**
+
+- Hosting the prepare, load and email workers.
+- The live activity feed for a running preparation. The page shows a status list instead.
+- A screen for emails that couldn't be sent.
+- The demo script from the original brief.
+- Tests that run by themselves on GitHub.
+
+**Three outdated comments in the code.** They were found while writing these pages. They don't change what Verity does, and code was not part of this work.
+
+| Where | It says | The code does |
+|---|---|---|
+| `backend/Verity.Api/Program.cs` | Requests wait beyond 10 connections | The limit is 5 |
+| `supabase/migrations/20261222230000_ask.sql` | The API uses 3 reader connections | It uses 2. An applied migration is never edited |
+| `backend/Verity.Api/Infrastructure/ModelService.cs` | A local model may take 180 seconds | The whole question ends after 150 |
+
+## Verification record
+
+**Repeated during this closeout, 23 December 2026**
+
+| Check | Result |
+|---|---|
+| API and database tests, on a temporary database | 210 of 210 passed |
+| Worker tests, including the real sandbox | 243 of 243 passed |
+| Website tests | 72 of 72 passed |
+| Invented data tests | 10 of 10 passed |
+| Production builds of the website and the API | Both succeeded |
+| Search for passwords and keys in the repository | Nothing found |
+| Live website and API | Both answered. The API refused requests without a token |
+| API page against the source code | Every address is listed, and every error code exists |
+
+**Done earlier and not repeated**
+
+| Check | Result then |
+|---|---|
+| Sandbox self-test on ARM64 and AMD64, 21 December | All limits held |
+| Setup check against the real services, 21 December | Passed, except one overloaded Gemini model |
+| Misusing real upload links, 22 December | Every attempt refused |
+| Preparing and loading the full invented dataset, 22 December | 17,089 of 17,631 rows clean and loaded, compared row by row |
+| Ten questions against separate calculations, 22 and 23 December | 10 of 10 on both days |
+| Production builds and checks on the live site after the release, 23 December | Passed |
+
+**Not performed**
+
+- Uploading, preparing, approving or loading on the live site during this closeout, because that would change real records.
+- New questions to Gemini, to spare its free limit.
+- An upload on the live site under the current content security policy.
+- A practice run of going back to an earlier release.
+- A test with many people at once.
+
+**Known limitations**
+
+- The workers have to be started by hand.
+- The API sleeps when idle, and the next request waits about a minute.
+- Ask depends on free Gemini models, which are sometimes busy.
+- A loaded batch can't be undone in the app.
+- Development and the live site share one database.
+
+## Related
+
+[Documentation index](README.md) · [User manual](user-manual/README.md) · [Architecture](technical/architecture.md) · [Deployment](../deployment.md)

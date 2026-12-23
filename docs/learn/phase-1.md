@@ -1,4 +1,34 @@
-# Phase 1: fake data with planted errors
+# Phase 1: Invented data
+
+> **In simple words:** We made pretend insurance files and hid known mistakes in them. That lets us measure how well Verity finds and fixes problems.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 21 December 2026, commit `7587177` |
+
+## Goals and requirements
+
+**Goals**
+
+- Create realistic customer, policy and claim files without any real data.
+- Plant a known number of mistakes and keep a private list of them.
+
+**Requirements**
+
+- The same seed must always give the same files.
+- The cleaning engine must never be able to see the list of mistakes.
+- Every file stays well below 50 MB.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | Correct data is made first and then damaged, one mistake for each row. A private seed keeps the public code from revealing the answers |
+| APIs and integrations | None. It's a program for the command line |
+| Database changes | None |
+
+## How it was built
 
 Verity's agent will clean messy insurance files. To know whether it does a good job, we need files whose every mistake we know in advance. This phase builds those files, plus a private answer key that lists every mistake.
 
@@ -7,7 +37,7 @@ Verity's agent will clean messy insurance files. To know whether it does a good 
 | File | Where | What |
 |---|---|---|
 | `data_gen/generate.py` | in the repo | Makes the three CSV files and the answer key |
-| `data_gen/test_generate.py` | in the repo | 9 tests |
+| `data_gen/test_generate.py` | in the repo | 9 tests, and one for the scorer added later |
 | `data/customers.csv`, `policies.csv`, `claims.csv` | `data/`, **ignored by Git** | The files you'll upload to Verity |
 | `planted_errors.csv`, `manifest.json` | `~/verity-eval/`, **outside the repo** | The answer key. The agent must never see it. |
 | `VERITY_DATA_SEED` | your local `.env` only | The private seed that decides every random choice |
@@ -119,7 +149,7 @@ Options: `--customers 5000`, `--out data`, `--answer-key-dir ~/verity-eval`. If 
 
 If the agent could read the key or the seed, it could "cheat" by copying answers instead of finding errors. Then the score would mean nothing.
 
-**Phase 4 scoring (not built yet).** The agent will report what it found and fixed. A separate scoring script outside the sandbox will compare that report with the key. It will count correct finds, misses and false alarms, and check every fix against `true_value`.
+**Scoring.** `data_gen/score.py`, added in Phase 4, runs outside the sandbox and compares a finished result with the key. It prints totals only.
 
 ## 8. The tests
 
@@ -150,3 +180,25 @@ Tested: a fake token in a tracked file made the scan fail without printing the t
 - Uploading, detecting files and loading them: later phases.
 - The cleaning agent, and scoring it against the key: Phase 4.
 - Cells containing text that looks like instructions to the AI (prompt injection) are not planted. The spec doesn't list them, but they would be a good test to add in Phase 4.
+
+## Testing and validation
+
+The tests are described in section 8. They passed again on 23 December 2026: 10 of 10.
+
+## Outcome
+
+Three files with 745 planted mistakes, and a private answer key to compare results with.
+
+## Known limitations
+
+- Invented data is tidier than real data. Only the listed kinds of mistake occur.
+- No cell contains text that tries to give an AI instructions.
+
+## What changed later
+
+- `data_gen/score.py`, which compares a result with the answer key, was added in [Phase 4](phase-4.md#15-keeping-the-answer-key-secret).
+- The generator's own list of spellings and date formats later became approved rules for these files.
+
+## Related
+
+[Phase summary](phase-summary.md) · Previous: [Phase 0](phase-0.md) · Next: [Phase 2](phase-2.md)

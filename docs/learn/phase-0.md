@@ -1,8 +1,39 @@
-# Phase 0: setting up the workshop
+# Phase 0: Foundation
+
+> **In simple words:** We set up all the tools Verity needs and checked that they work together. This gave us a safe place to build everything else.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 21 December 2026, commit `33a9694` |
+
+## Goals and requirements
+
+**Goals**
+
+- Prove that every tool works on one computer before writing features.
+- Show that a script can reach the database, the file storage, the AI models and the mail server.
+- Build a container in which untrusted code can do no harm.
+
+**Requirements**
+
+- No cost: free plans and free tools only.
+- Exact, pinned versions.
+- No password or key in Git, checked before every commit.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | Three separate projects (Angular, ASP.NET Core, Python) in one repository. Untrusted code and trusted checks run in two different containers |
+| APIs and integrations | `GET /health`. Read-only checks against Supabase, Gemini, Ollama and Gmail |
+| Database changes | None |
+
+## How it was built
 
 Phase 0 builds no product features. It makes sure every tool works on this Mac before we write real code, so later problems are about our code and not about the setup.
 
-## 1. What is in the repository now
+## 1. The repository at the end of Phase 0
 
 ```
 verity/
@@ -23,6 +54,8 @@ verity/
 ├── .env.example       every setting name, with placeholder values
 └── .gitignore         keeps secrets, build output and data out of Git
 ```
+
+Later phases filled the empty folders and added more files. `.github/workflows/` is still empty.
 
 There are three separate projects: Angular (npm), .NET (NuGet) and Python (uv). Each has its own dependency file and its own tests, so you can work on one without the others.
 
@@ -175,6 +208,8 @@ Copy `.env.example` to `.env` (it's git-ignored), then fill in each value. Never
 | `NOTIFY_EMAIL_TO` | Where Verity sends notices (used from a later phase) | Personal |
 | `VERITY_EVAL_DIR` | A folder **outside** the repo for the private answer key (used from a later phase) | No |
 
+Later phases added the three database logins `VERITY_API_DB`, `VERITY_WORKER_DB` and `VERITY_READER_DB`, which a script fills in, and `VERITY_DATA_SEED`. The [developer guide](../development.md#2-add-your-settings) lists every setting.
+
 Run `chmod 600 .env` so only your user can read it.
 
 - Supabase: JWKS signing keys; Postgres version, user and table list over an **SSL, read-only** connection; and the Storage bucket list (listing only, no uploads).
@@ -215,7 +250,7 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 ## 10. GitHub repository
 
 - Public repository: https://github.com/Suyog0-0/Verity (default branch `main`).
-- The Phase 0 baseline is commit `33a9694` (`chore: establish clean Verity project baseline`), with 65 files. The earlier Phase 0 commits were combined into this one in Phase 1, so that only your account is credited (they carried a co-author line for Claude). The project files are byte-for-byte the same.
+- The Phase 0 baseline is commit `33a9694` (`chore: establish clean Verity project baseline`), with 65 files. The earlier Phase 0 commits were combined into this one in Phase 1. The project files are byte-for-byte the same.
 - Commits use GitHub's private **noreply** address. It's set for this repository only (`git config --local user.email`), so your personal email never appears in public history.
 - Before the push, personal details were removed (the Gmail address in `Verity_prompt.md` and `.env.example`). `scripts/secret_scan.sh` and gitleaks found no leaks.
 - **Public repo, so GitHub Actions minutes on standard runners cost nothing.** No payment method is on file, so nothing can be billed. Workflows will use standard GitHub-hosted runners only.
@@ -234,14 +269,13 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 | Integration | `scripts/check_setup.py` | JWKS, Postgres 17.12 (SSL, read-only), Storage, Ollama, fallback and Gmail login pass. `gemini-helium` has returned valid structured answers, but Google's overload is intermittent: some calls get `503`. `gemini-3.8-flash` returned only `503`/`504`, so it's unverified. |
 | Secrets | `scripts/secret_scan.sh` | no leaks |
 
-## 12. What is still open
+## 12. What was open, and what became of it
 
-| Item | Status | Next step |
-|---|---|---|
-| `gemini-3.8-flash` call | **Pending external verification.** It's listed for your key, but Google returned `503` / `504` (high demand) on every try. `gemini-helium` passed: valid structured answer (after the output limit was raised to 1024). | Re-run `check_setup.py` later. Nothing to change on your side. |
-| GitHub Actions budget | **Decided: no separate budget.** No payment method is on file, so usage can't be billed. The repo is public, and standard runners are free for public repos. | None |
-| Tenant-transaction test on `supabase/postgres` 17.12 | **Deferred** to the phase that creates the schema. It needs tables and RLS policies to test. | Later phase |
-| Phase 1 | **Not started.** Needs your approval. | You |
+| Open at the end of Phase 0 | Since then |
+|---|---|
+| `gemini-3.8-flash` had only answered `503` or `504` | It stays second in the worker's chain. The live API uses other models ([Phase 2](phase-2.md#what-changed-later)) |
+| A separate GitHub Actions budget | Not needed. No workflow has been added |
+| Testing that users are kept apart in the database | Done in [Phase 3](phase-3.md) and extended in Phases 4 to 6. `scripts/test_db.sh` runs these tests |
 
 ## 13. What you should be able to explain after Phase 0
 
@@ -251,3 +285,25 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 4. **Two containers for safety.** Untrusted Spark code runs with no network, no secrets and a read-only disk. A separate trusted container checks the result with Great Expectations rules the untrusted code never sees.
 5. **Secrets.** They live only in `.env`, and every commit is scanned. A public repo makes this non-negotiable.
 6. **Honest checks.** A test that never completed isn't a pass. That's why `UNAVAILABLE` and `BLOCKED` exist.
+
+## Testing and validation
+
+Section 11 holds the results of that time. Every part passed except one Gemini model, which Google reported as overloaded.
+
+## Outcome
+
+A working skeleton of all three projects, a tested sandbox, a setup check and a secret scan. Every later phase used them.
+
+## Known limitations
+
+- The first setup was checked on one Mac only.
+- The sandbox build for AMD64 was tested through emulation, not on a real AMD64 computer.
+
+## What changed later
+
+- The original brief named Next.js and FastAPI. The project was built with Angular and ASP.NET Core from this phase on.
+- The brief also asked for a private repository. It is public.
+
+## Related
+
+[Phase summary](phase-summary.md) · [Developer guide](../development.md) · [Architecture](technical/architecture.md) · Next: [Phase 1](phase-1.md)

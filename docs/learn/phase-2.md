@@ -1,4 +1,34 @@
-# Phase 2: the model module
+# Phase 2: AI model connection
+
+> **In simple words:** We connected Verity to AI models that can help it understand text. If one model is busy, Verity asks the next one.
+
+| | |
+|---|---|
+| **Status** | Completed |
+| **Built** | 21 December 2026, commit `5da1ff0` |
+
+## Goals and requirements
+
+**Goals**
+
+- Put every call to an AI model in one place.
+- Keep working when a model is busy, slow or gives a bad reply.
+
+**Requirements**
+
+- Free models only, so the number of calls must have a limit.
+- Every reply is checked before it's used.
+- No key or prompt in a log.
+
+## Architecture at a glance
+
+| Topic | In this phase |
+|---|---|
+| Design decisions | One small adapter for each provider. The order of models is a setting. One call for each model, plus one correction for a badly formed reply |
+| APIs and integrations | Gemini through Google's SDK, Ollama over local HTTP |
+| Database changes | None |
+
+## How it was built
 
 This phase built one small part of Verity: the code that talks to AI models. Every later phase (the agent, Ask) will use it, so it has to be boring and dependable.
 
@@ -156,3 +186,25 @@ cd worker && uv run pytest tests/test_llm.py -v
 ```bash
 uv run --project worker python scripts/check_setup.py
 ```
+
+## Testing and validation
+
+36 tests with faked providers were written in this phase, and section 12 lists what was tried live. The worker tests now include them.
+
+## Outcome
+
+One dependable module, used by the setup check and the prepare worker.
+
+## Known limitations
+
+- Free Gemini models are sometimes overloaded, which no code can prevent.
+- The local model needs about 9 GB of memory, so it isn't available on hosted servers.
+
+## What changed later
+
+- [Phase 6](phase-6.md#5-which-model-answers) repeated the same rules in C#, because Ask runs in the API and not in the Python worker.
+- The live API has its own chain: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, then `gemini-helium`. The chain shown below is the worker's.
+
+## Related
+
+[Phase summary](phase-summary.md) · [Architecture: where AI is used](technical/architecture.md#where-ai-is-used) · Previous: [Phase 1](phase-1.md) · Next: [Phase 3](phase-3.md)

@@ -7,11 +7,50 @@
 | Database, sign-in, file storage | The existing Supabase project | Not copied or replaced |
 | Python workers | **Not hosted** | Run by hand on your own computer |
 
+```mermaid
+flowchart LR
+    subgraph local["Your computer"]
+        R["Repository"]
+        K["Workers<br/>started by hand"]
+    end
+    B(["Browser"])
+    V["Vercel<br/>website files"]
+    N["Render<br/>API in a container"]
+    H["GitHub"]
+    subgraph supa["Supabase"]
+        AU["Auth"]
+        PG[("PostgreSQL")]
+        ST[("Private storage")]
+    end
+    G["Gemini"]
+
+    R -->|"git push"| H
+    H -->|"Manual Deploy"| N
+    R -->|"vercel deploy"| V
+    B -->|"pages"| V
+    B -->|"/api with a token"| N
+    B -->|"sign-in"| AU
+    B -->|"uploads with a signed link"| ST
+    N --> PG
+    N --> ST
+    N --> G
+    K --> PG
+    K --> ST
 ```
-Browser ──> Vercel                     the website's files
-   ├──────> Render ──> Supabase        everything under /api, with the user's token
-   └──────> Supabase                   sign-in, and uploads through short-lived signed links
-```
+
+*Where each part runs, and how a new version gets there. This page is about operating the hosts. The [architecture](learn/technical/architecture.md) explains what each part does.*
+
+## Releasing a new version
+
+Every release needs the owner's approval. Pushing code to GitHub doesn't deploy it.
+
+1. Run the [tests](development.md#testing), and start from a clean checkout, because the website is built from the files on your computer.
+2. If there is a new migration, back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
+3. Deploy the [API](#api) in Render, then open `/health`.
+4. Deploy the [website](#website) with Vercel.
+5. Sign in, open a batch and look at some rows. That checks sign-in, the database and the storage. Ask one question if Ask changed.
+
+To go back, return the website to its earlier version first, then the API. This has never been practised.
 
 ## Website
 
@@ -28,7 +67,7 @@ vercel build --prod && vercel deploy --prebuilt --prod
 
 Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connects it by itself; undo that with `vercel git disconnect`.
 
-When a version changes both, deploy the API first. The website that shows Ask's progress needs `POST /api/ask/stream`; the older website keeps working with the newer API, because `POST /api/ask` is unchanged.
+The API goes first because the website that shows Ask's progress needs `POST /api/ask/stream`; the older website keeps working with the newer API, because `POST /api/ask` is unchanged.
 
 ## API
 
