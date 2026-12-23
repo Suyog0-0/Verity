@@ -46,7 +46,7 @@
 
       @if (a.answered) {
         <div class="mt-10 grid gap-x-16 gap-y-10" [class.lg:grid-cols-[2fr_3fr]]="a.chart">
-          <div class="text-muted" [class.max-lg:order-last]="a.chart">
+          <div class="text-muted max-lg:min-w-0 lg:max-w-[65vw]" [class.max-lg:order-last]="a.chart">
             @if (a.explanation) { <p class="max-w-[65ch]">{{ a.explanation }}</p> }
             @if (a.chart) { <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" /> }
             @else if (a.keyNumbers.length > 1) {
