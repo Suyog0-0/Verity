@@ -94,9 +94,27 @@ describe('signed-in and signed-out pages', () => {
     expect(asked).toHaveBeenCalledTimes(2); // once by each page
   });
 
-  it('doesn’t say the session ended when it was never there or can’t be checked', async () => {
-    expect((await open('/', async () => undefined, false)).url).toBe('/sign-in');
-    TestBed.resetTestingModule();
-    expect((await open('/', () => Promise.reject(new Error('down')))).url).toBe('/sign-in');
+  it('sends someone without a session to sign in, without asking the server', async () => {
+    const { url, asked } = await open('/', async () => undefined, false);
+    expect(url).toBe('/sign-in');
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('opens the page when the session can’t be checked, so the page can say what’s wrong', async () => {
+    expect((await open('/', () => Promise.reject(new Error('down')))).url).toBe('/');
+  });
+});
+
+describe('an API that never answers', () => {
+  it('counts as not responding after 90 seconds', async () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const failed = vi.fn();
+    TestBed.inject(Auth).token().catch(failed);
+    await vi.advanceTimersByTimeAsync(89_000);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }));
+    vi.useRealTimers();
   });
 });

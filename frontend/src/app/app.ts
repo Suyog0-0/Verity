@@ -1,7 +1,8 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, NavigationError, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { bootDone, bootFailed } from './boot';
 import { Auth } from './core/auth';
 import { Mark } from './ui/mark';
 
@@ -21,11 +22,14 @@ export class App {
   protected readonly asking = signal(false);
 
   constructor() {
+    const injector = inject(Injector);
+    this.router.events.pipe(filter((e) => e instanceof NavigationError), takeUntilDestroyed()).subscribe((e) => bootFailed(e.url));
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(async (e) => {
       const inside = !e.urlAfterRedirects.startsWith('/sign-in');
       // After moving between pages, start keyboard and screen-reader users at the new page, not the old link.
       if (inside && this.signedIn()) this.main()?.nativeElement.focus();
       this.signedIn.set(inside);
+      afterNextRender(bootDone, { injector }); // not before the page is drawn, or a blank one shows in between
       this.batch.set(e.urlAfterRedirects.match(/^\/batches\/([^/?#]{1,8})/)?.[1] ?? '');
       this.asking.set(/^\/ask(?![^/?#])/.test(e.urlAfterRedirects));
       this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);

@@ -1,8 +1,8 @@
-import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthClient } from '@supabase/auth-js';
-import { firstValueFrom, from, switchMap, tap } from 'rxjs';
+import { firstValueFrom, from, switchMap, tap, throwError, timeout } from 'rxjs';
 
 const SESSION = 'verity-auth';
 
@@ -17,7 +17,10 @@ export class Auth {
 
   private load(): Promise<InstanceType<typeof AuthClient>> {
     this.client ??= firstValueFrom(
-      this.http.get<{ supabaseUrl: string; supabasePublishableKey: string }>('/api/config'),
+      this.http.get<{ supabaseUrl: string; supabasePublishableKey: string }>('/api/config').pipe(
+        // The first page waits for this. A sleeping server needs about a minute, and nobody should wait for ever.
+        timeout({ first: 90_000, with: () => throwError(() => new HttpErrorResponse({ status: 0 })) }),
+      ),
     ).then(
       (c) => new AuthClient({ url: `${c.supabaseUrl}/auth/v1`, headers: { apikey: c.supabasePublishableKey }, storageKey: SESSION }),
       (error) => {
@@ -28,9 +31,12 @@ export class Auth {
     return this.client;
   }
 
-  /** The current access token, refreshed first if it has expired. */
+  /** The current access token, refreshed first if it has expired. Fails when that can't be checked, which isn't the same as having none. */
   async token(): Promise<string | undefined> {
-    return (await (await this.load()).getSession()).data.session?.access_token;
+    const { data, error } = await (await this.load()).getSession();
+    // A refused session has been cleared by now. One that is still there only couldn't be refreshed.
+    if (error && localStorage.getItem(SESSION)) throw new HttpErrorResponse({ status: 0 });
+    return data.session?.access_token;
   }
 
   /** Whose session this is, for the header. */
@@ -73,9 +79,10 @@ export const apiOrigin: HttpInterceptorFn = (request, next) =>
 
 export const signedIn: CanActivateFn = async () => {
   const router = inject(Router);
-  const stored = localStorage.getItem(SESSION);
-  const token = await inject(Auth).token().catch(() => null); // null: Verity couldn't be reached, so nothing is known to have ended
-  return token ? true : router.parseUrl(stored && token === undefined ? '/sign-in?ended' : '/sign-in');
+  if (!localStorage.getItem(SESSION)) return router.parseUrl('/sign-in');
+  // If Verity can't be reached, nothing is known to have ended: open the page, which says what's wrong and can try again.
+  const open = await inject(Auth).token().then(Boolean, () => true);
+  return open || router.parseUrl('/sign-in?ended');
 };
 
 /** Someone who is already signed in goes to their batches instead. Without a stored session there's nothing to ask the network. */

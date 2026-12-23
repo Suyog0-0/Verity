@@ -187,6 +187,13 @@
 
   .skeleton { @apply inline-block rounded-control bg-line; animation: breathe 1.4s ease-in-out infinite alternate; }
   .spin { animation: spin 0.7s linear infinite; }
+  /* The loading screen in index.html. Text waits a moment, so a quick start doesn't flash it. */
+  .boot-line { @apply h-0.5 bg-marker; transform-origin: left; animation: sweep 1.4s var(--ease-out) infinite; }
+  .boot-busy { animation: show 200ms 400ms backwards; }
+  .boot-slow { animation: show 200ms 8s backwards; }
+  .boot-failed, [data-failed] :is(.boot-busy, .boot-line) { display: none; }
+  [data-failed] .boot-failed { display: block; }
+  [data-failed] .boot-retry { animation: none; }
 
   dialog.sheet {
     @apply m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-sheet sm:p-8;
@@ -216,12 +223,14 @@
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; animation-timing-function: var(--ease-out); }
 ::view-transition-old(band), ::view-transition-new(band) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
 
+@keyframes show { from { opacity: 0; visibility: hidden; } }
+@keyframes sweep { from { transform: scaleX(0); } 70%, to { transform: none; } to { opacity: 0; } }
 @keyframes breathe { to { opacity: 0.45; } }
 @keyframes down { from { clip-path: inset(0 0 100% 0); } }
 @keyframes up { from { clip-path: inset(100% 0 0 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton, .mark-draw path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .skeleton, .boot-line, .mark-draw path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }
