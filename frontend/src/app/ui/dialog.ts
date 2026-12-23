@@ -7,7 +7,8 @@ let count = 0;
   selector: 'app-dialog',
   template: `
     <dialog #box class="sheet" closedby="any" [attr.aria-labelledby]="id">
-      <h2 class="text-lg" [id]="id">{{ heading() }}</h2>
+      <!-- Yellow, because a dialog always waits for the person reading it. -->
+      <header class="band is-you -mx-5 -mt-6 mb-6 px-5 py-6 sm:-mx-9 sm:-mt-9 sm:px-9 sm:py-7"><h2 class="display text-4xl leading-none!" [id]="id">{{ heading() }}</h2></header>
       <ng-content />
     </dialog>
   `,

@@ -34,6 +34,8 @@ export class PreparationPanel implements OnInit {
   readonly loaded = output();
   /** The batch itself doesn't say how far it is, so this tells the page around it. */
   readonly stage = output<string>();
+  /** Why it ended the way it did, in a sentence, or nothing. */
+  readonly outcome = output<string>();
   protected readonly run = signal<Preparation | null>(null);
   protected readonly error = signal('');
   protected readonly marks = MARKS;
@@ -59,7 +61,7 @@ export class PreparationPanel implements OnInit {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     // With a result, the review knows more: it may already be decided or loaded.
-    effect(() => { const run = this.run(); if (run && !run.report) this.stage.emit(run.status); });
+    effect(() => { const run = this.run(); if (run && !run.report) { this.stage.emit(run.status); this.outcome.emit(run.outcomeMessage ?? ''); } });
   }
 
   ngOnInit() {

@@ -17,7 +17,7 @@ export class AnswerChart {
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly number = computed(() => this.answer().columns.findIndex((c, i) => i > 0 && c.type === 'number'));
   protected readonly label = computed(() => `${this.answer().chart === 'line' ? 'Line' : 'Bar'} chart. ${this.answer().headline} The table below has every value.`);
-  protected readonly height = computed(() => (this.answer().chart === 'line' ? 340 : this.answer().rows.length * 46 + 12));
+  protected readonly height = computed(() => (this.answer().chart === 'line' ? 400 : this.answer().rows.length * 56 + 12));
 
   constructor() {
     let chart: ReturnType<typeof init> | undefined;
@@ -41,11 +41,11 @@ export class AnswerChart {
     const { rows, columns, chart } = this.answer();
     const css = getComputedStyle(document.documentElement);
     const colour = (name: string) => css.getPropertyValue(`--color-${name}`).trim();
-    const text = { color: colour('muted'), fontFamily: css.getPropertyValue('--font-sans'), fontSize: 13 };
+    const text = { color: colour('muted'), fontFamily: css.getPropertyValue('--font-sans'), fontSize: 14 };
     const line = chart === 'line';
     const drawn = rows.map((r) => r[this.number()]);
     const top = Math.max(...drawn.map((v) => (typeof v === 'number' ? v : -Infinity)));
-    const labels = { type: 'category' as const, data: rows.map((r) => String(r[0] ?? '(none)')), axisTick: { show: false }, axisLine: { lineStyle: { color: colour('line') } }, axisLabel: text };
+    const labels = { type: 'category' as const, data: rows.map((r) => String(r[0] ?? '(none)')), axisTick: { show: false }, axisLine: { lineStyle: { color: colour('line') } }, axisLabel: { ...text, margin: 14 } };
     const shown = (value: unknown) => (typeof value === 'number' ? shownNumber(value) : 'No value');
     const values = { type: 'value' as const, splitLine: { show: line, lineStyle: { color: colour('line') } }, axisLabel: { ...text, show: line, formatter: shown } };
     return {
@@ -61,7 +61,7 @@ export class AnswerChart {
         color: colour('teal'),
         ...(line
           ? { type: 'line' as const, lineStyle: { width: 2 }, symbolSize: 8, showSymbol: rows.length <= 24 }
-          : { type: 'bar' as const, barMaxWidth: 28, itemStyle: { borderRadius: [0, 2, 2, 0] }, label: { ...text, show: true, position: 'right' as const, color: colour('ink'), formatter: (p: { value: unknown }) => (p.value === null ? '' : shown(p.value)) } }),
+          : { type: 'bar' as const, barMaxWidth: 36, label: { ...text, show: true, position: 'right' as const, color: colour('ink'), formatter: (p: { value: unknown }) => (p.value === null ? '' : shown(p.value)) } }),
       }],
     };
   }

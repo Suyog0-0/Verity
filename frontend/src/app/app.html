@@ -1,17 +1,17 @@
 @if (signedIn()) {
   <a class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ink"
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
-  <header class="band border-b border-deep-line">
+  <header class="band border-b border-rule">
     <div class="wrap flex min-h-16 items-center gap-4 sm:gap-10">
       <a routerLink="/" class="flex min-h-11 items-center"><app-brand /></a>
       <nav aria-label="Main" class="min-w-0">
         <ul class="flex items-center gap-5 sm:gap-7">
           <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>
-            @if (batch()) { <span class="text-on-deep max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</li>
+            @if (batch()) { <span class="text-quiet max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</li>
           <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="asking() ? 'page' : null">Ask</a></li>
         </ul>
       </nav>
-      <span class="ml-auto hidden max-w-64 truncate text-on-deep md:block">{{ email() }}</span>
+      <span class="ml-auto hidden max-w-64 truncate text-quiet md:block">{{ email() }}</span>
       <button class="btn btn-quiet -mr-4 px-4 max-md:ml-auto" (click)="signOut()">Sign out</button>
     </div>
   </header>

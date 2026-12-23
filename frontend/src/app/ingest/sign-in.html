@@ -1,15 +1,18 @@
-<div class="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.4fr_1fr] lg:grid-rows-1">
-  <section class="band band-page flex flex-col px-5 pt-6 pb-8 sm:px-12 sm:pt-10 lg:px-16 lg:pb-14" aria-label="Verity">
-    <app-brand />
-    <p class="display mt-8 leading-[0.95]! text-[clamp(1.75rem,8.5vw,5rem)] sm:mt-16 lg:text-[clamp(3rem,6vw,7.5rem)]">Every row <span class="block whitespace-nowrap">accounted for.</span></p>
+<div class="flex min-h-dvh flex-col">
+  <div class="band"><div class="flex min-h-16 items-center px-4 sm:px-8 lg:px-14"><app-brand /></div></div>
+  <div class="grid grow grid-rows-[auto_1fr] lg:grid-cols-[1.7fr_1fr] lg:grid-rows-1">
+  <section class="band is-you band-page flex flex-col px-4 pt-7 pb-7 sm:px-8 sm:pt-10 sm:pb-8 lg:px-14 lg:pb-12" aria-label="Verity">
+    <p class="display leading-[0.84]! text-[min(calc((100vw-2rem)/5.1),7rem)] lg:text-[calc((63vw-7rem)/5.1)]">Every row <span class="block whitespace-nowrap">accounted for.</span></p>
     <!-- An illustration, not real numbers. -->
-    <app-tally class="tally-drawn mt-8 h-14 sm:mt-16 sm:h-56 lg:h-auto lg:min-h-40 lg:flex-1" [clean]="389" [aside]="8" [copies]="3" [columns]="50" />
-    <p class="mt-5 flex flex-wrap gap-x-6 text-on-deep max-sm:text-xs" aria-hidden="true"><span class="key clean">Clean</span><span class="key aside">Set aside</span><span class="key copy">Copy removed</span></p>
-    <p class="mt-8 hidden max-w-[60ch] text-base text-on-deep sm:block">Verity checks customer, policy and claim files as they arrive, and that every file they depend on is there too.</p>
+    <app-tally class="tally-drawn mt-8 h-20 sm:h-28 lg:mt-14 lg:h-auto lg:min-h-40 lg:flex-1" [clean]="283" [aside]="4" [copies]="1" [columns]="72" />
+    <div class="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+      <p class="hidden max-w-[52ch] text-lg sm:block">Verity checks customer, policy and claim files as they arrive, and that every file they depend on is there too.</p>
+      <p class="flex flex-wrap gap-x-6 max-sm:text-xs" aria-hidden="true"><span class="key clean">Clean</span><span class="key aside">Set aside</span><span class="key copy">Copy removed</span></p>
+    </div>
   </section>
 
   <form class="mx-auto flex w-full max-w-md flex-col px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10" novalidate (ngSubmit)="submit()">
-    <h1 class="text-3xl! sm:text-4xl!">Sign in</h1>
+    <h1 class="text-5xl! sm:text-6xl!">Sign in</h1>
     <p class="mt-2 text-muted">Use the account your administrator created for you.</p>
 
     <label class="mt-8 block font-semibold" for="email">Email</label>
@@ -37,4 +40,5 @@
       @if (error()) { <p class="flex gap-2" [class]="ended() ? 'text-muted' : 'text-red'"><app-icon [name]="ended() ? 'clock' : 'alert'" class="mt-0.5" /><span>{{ error() }}</span></p> }
     </div>
   </form>
+  </div>
 </div>

@@ -1,4 +1,4 @@
-@if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" [early]="early" (stage)="stage.emit($event)" (loaded)="loaded.emit()" /> }
+@if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" [early]="early" (stage)="stage.emit($event)" (outcome)="outcome.emit($event)" (loaded)="loaded.emit()" /> }
 
 @if (!run() && !error()) {
   <!-- As tall as the window, so nothing on screen jumps when the review arrives above the rest. -->
@@ -15,15 +15,14 @@
     @if (r.status === 'queued') {
       <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
     } @else if (r.outcomeMessage) {
-      <div class="notice mt-4 bg-red-tint text-red"><app-icon name="alert" />
-        <p>{{ r.outcomeMessage }} <span class="text-ink">Your uploaded files are unchanged. To try again, choose Revise batch, then finish it again.</span></p></div>
+      <p class="mt-3 max-w-[75ch]">{{ r.outcomeMessage }} Your uploaded files are unchanged. To try again, choose Revise batch, then finish it again.</p>
     }
 
-    <ol class="mt-6 mb-6 grid gap-x-5 gap-y-3 lg:grid-cols-6" aria-label="Preparation stages">
+    <ol class="mt-5 mb-6 divide-y divide-line border-y border-line" aria-label="Preparation stages">
       @for (s of stages(); track s.label) {
-        <li class="flex gap-3 lg:block lg:border-t-3 lg:pt-3 {{ s.mark === 'done' ? 'border-teal' : s.mark === 'now' ? 'border-marker' : s.mark === 'stopped' ? 'border-red' : 'border-line' }}"><app-icon [name]="marks[s.mark][0]" class="mt-0.5 size-5! lg:mb-1.5 {{ marks[s.mark][1] }}" />
-          <div class="min-w-0"><span [class.font-semibold]="s.mark !== 'later'" [class.text-muted]="s.mark === 'later'">{{ s.label }}</span><span class="sr-only">: {{ marks[s.mark][2] }}</span>
-            @if (s.note) { <span class="block text-muted">{{ s.note }}</span> }</div></li>
+        <li class="flex items-start gap-4 py-3.5" [class.text-lg]="s.mark === 'now' || s.mark === 'stopped'"><app-icon [name]="marks[s.mark][0]" class="mt-0.5 size-5! {{ marks[s.mark][1] }}" />
+          <div class="grid min-w-0 grow gap-x-10 lg:grid-cols-[2fr_3fr]"><span><span [class.font-semibold]="s.mark !== 'later'" [class.text-muted]="s.mark === 'later'">{{ s.label }}</span><span class="sr-only">: {{ marks[s.mark][2] }}</span></span>
+            @if (s.note) { <span class="text-sm text-muted">{{ s.note }}</span> }</div></li>
       }
     </ol>
     @if (repairs()) { <p class="mt-4 text-muted">Repaired {{ repairs() === 1 ? 'once' : 'twice' }}: rows that still failed a check were set aside, and everything was checked again.</p> }

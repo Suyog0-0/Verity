@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../ui/icon';
 import { BatchApi, BatchSummary, Dataset, DATASET_INFO, DATASETS, DatasetSummary, fileSize, FileState, fileState, isFinished, listOf, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
+import { Gate } from './gate';
 import { NewBatch } from './new-batch';
 import { StatusChip, statusOf } from './status-chip';
 
@@ -35,7 +36,7 @@ function detail(d: DatasetSummary): string {
 }
 
 @Component({
-  imports: [DatePipe, Icon, NewBatch, NgTemplateOutlet, RouterLink, StatusChip],
+  imports: [DatePipe, Gate, Icon, NewBatch, NgTemplateOutlet, RouterLink, StatusChip],
   templateUrl: './batches-page.html',
 })
 export class BatchesPage {
@@ -45,6 +46,8 @@ export class BatchesPage {
   protected readonly show = signal<Group | 'all'>('all');
   protected readonly query = signal('');
   protected readonly oldestFirst = signal(false);
+  /** The batch that was just chosen: its gate grows into the one on its own page. */
+  protected readonly chosen = signal('');
   protected readonly statusOf = statusOf;
   protected readonly shownStatus = shownStatus;
   protected readonly names = DATASETS;
@@ -62,9 +65,9 @@ export class BatchesPage {
       { id: 'finished' as const, label: 'Finished', count: count('finished') },
     ];
   });
-  private readonly attention = computed(() => (this.rows() ?? []).filter((r) => r.group === 'attention'));
+  protected readonly attention = computed(() => (this.rows() ?? []).filter((r) => r.group === 'attention'));
   /** The first few, so the page opens on what to do. The rest are under the filter. */
-  protected readonly urgent = computed(() => this.attention().slice(0, 3));
+  protected readonly urgent = computed(() => this.attention().slice(0, this.attention().length > 5 ? 4 : 5));
   protected readonly headline = computed(() => {
     const n = this.attention().length;
     return !this.rows()?.length ? 'Batches' : !n ? 'Nothing needs attention' : `${n} ${n === 1 ? 'batch needs' : 'batches need'} attention`;

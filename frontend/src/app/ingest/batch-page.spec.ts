@@ -70,6 +70,7 @@ describe('BatchPage', () => {
     preparation.flush({ status: 'blocked', attempt: 1, outcomeMessage: 'A check failed.', finishedAt: null, steps: [], report: null, rules: null, planVersion: null });
     await settle();
     expect(title()).toBe('Stopped');
+    expect(page().querySelector('#finish-why')!.textContent).toContain('A check failed.');
   });
 
   it('names missing files and keeps Finish batch disabled', async () => {
@@ -77,6 +78,14 @@ describe('BatchPage', () => {
     expect(page().querySelector('h1')!.textContent).toBe('Upload customers');
     expect(page().textContent).toContain('This file is valid and stored. It’s waiting for customers.');
     expect(button('Finish batch')!.disabled).toBe(true);
+  });
+
+  it('opens the file box of the file the title asks for', async () => {
+    await show(batch({ datasets: [valid('customers'), dataset('policies'), dataset('claims')] }));
+    const opened: string[] = [];
+    page().querySelectorAll<HTMLInputElement>('input[type=file]').forEach((box) => box.addEventListener('click', (e) => { e.preventDefault(); opened.push(box.id); }));
+    button('Choose the policies file')!.click();
+    expect(opened).toEqual(['file-policies']);
   });
 
   it('says when a file that was left out is needed after all', async () => {

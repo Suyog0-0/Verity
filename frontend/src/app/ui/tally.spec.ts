@@ -3,7 +3,8 @@ import { rowsPerMark, Tally } from './tally';
 
 describe('Tally', () => {
   it('uses a round number of rows per mark and stays under about 500 marks', () => {
-    expect([0, 1, 500, 501, 17_640, 2_000_000].map(rowsPerMark)).toEqual([1, 1, 1, 2, 40, 4000]);
+    expect([0, 1, 500, 501, 17_640, 2_000_000].map((rows) => rowsPerMark(rows))).toEqual([1, 1, 1, 2, 40, 4000]);
+    expect(rowsPerMark(7922, 200)).toBe(40); // one line on a laptop
   });
 
   it('draws the real proportions and never hides a small exception', async () => {

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { messageFrom } from '../ingest/batch-api';
 import { Icon } from '../ui/icon';
 import { AnswerChart } from './answer-chart';
@@ -24,6 +24,12 @@ export class AskPage {
   protected readonly error = signal('');
   protected readonly answer = signal<AskAnswer | null>(null);
   protected readonly columnName = columnName;
+  /** The answer in words, cut so that every second part is one of its key numbers, which get marked. */
+  protected readonly headline = computed(() => {
+    const { headline = '', keyNumbers = [] } = this.answer() ?? {};
+    const numbers = keyNumbers.map((k) => shownNumber(k.value).replace(/[.]/g, '\\.')).join('|');
+    return numbers ? headline.split(new RegExp(`(?<![\\p{L}\\d.,-])(${numbers})(?![\\d-]|[.,]\\d)`, 'u')) : [headline];
+  });
 
   /** Example and follow-up buttons vanish when pressed, so the keyboard goes back to the question box. */
   protected choose(question: string) {

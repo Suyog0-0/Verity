@@ -1,29 +1,30 @@
-<section class="band band-page" [class.min-h-[calc(100dvh-4.0625rem)]]="!busy() && !answer() && !error()">
+@let asked = busy() || !!answer() || !!error();
+<section class="band band-page" [class.asked]="asked" [class.min-h-[calc(100dvh-4.0625rem)]]="!asked">
   <div class="wrap band-body">
-    <h1 class="text-xl!">Ask</h1>
-    <p class="mt-1 max-w-[60ch] text-on-deep">Ask about your approved customers, policies and claims. Every number comes from that data.</p>
+    <h1 class="text-2xl! tracking-normal" [class.sr-only]="asked">Ask</h1>
+    <p class="mt-1 max-w-[60ch] text-quiet" [class.hidden]="asked">Ask about your approved customers, policies and claims. Every number comes from that data.</p>
 
-    <form class="mt-8 sm:mt-10" (submit)="$event.preventDefault(); ask()">
+    <form [class]="asked ? '' : 'mt-8 sm:mt-14'" (submit)="$event.preventDefault(); ask()">
       <label class="font-semibold" for="question">Your question</label>
-      <textarea #box id="question" rows="1" class="question mt-2" [attr.maxlength]="maxLength" placeholder="How many claims are pending?"
+      <textarea #box id="question" rows="1" class="question mt-2" [attr.maxlength]="maxLength" placeholder="For example, how many claims are pending?"
                 [value]="question()" (input)="question.set(box.value)" (keydown.enter)="enter($event)"></textarea>
       <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <button class="btn btn-primary max-sm:w-full" [disabled]="busy() || question().trim().length < 3">
           @if (busy()) { <app-icon name="busy" />Working… } @else { Ask }</button>
-        <p class="text-xs text-on-deep max-sm:hidden">Enter to ask, Shift + Enter for a new line</p>
+        <p class="text-xs text-quiet max-sm:hidden">Enter to ask, Shift + Enter for a new line</p>
       </div>
     </form>
-    @if (!busy() && !answer() && !error()) { <div class="mt-12 sm:mt-20"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
+    @if (!asked) { <div class="mt-14 sm:mt-24"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
   </div>
 </section>
 
-<div class="wrap" [class.pb-20]="answer() || error() || busy()">
+<div class="wrap" [class.pb-20]="asked">
   <div role="status">
     @if (busy()) {
       <div class="pt-10 sm:pt-14">
-        <p class="text-2xl font-semibold tracking-tight">Working out the answer</p>
+        <p class="display text-4xl sm:text-5xl">Working out the answer</p>
         <p class="mt-2 max-w-[65ch] text-muted">An AI model writes a query, Verity checks it, and only then does it run on your data. This can take a minute.</p>
-        <div class="mt-8 space-y-3" aria-hidden="true"><span class="skeleton block h-6 w-3/4"></span><span class="skeleton block h-6 w-1/2"></span><span class="skeleton block h-6 w-2/3"></span></div>
+        <div class="mt-8 space-y-4" aria-hidden="true"><span class="skeleton marks block h-9 w-3/4"></span><span class="skeleton marks block h-9 w-1/2"></span><span class="skeleton marks block h-9 w-2/3"></span></div>
       </div>
     } @else if (answer(); as a) {
       <p class="sr-only">{{ a.headline }}</p>
@@ -32,7 +33,7 @@
 
   @if (error()) {
     <section class="pt-10 sm:pt-14" role="alert">
-      <h2 class="text-2xl tracking-tight">No answer this time</h2>
+      <h2 class="display text-4xl sm:text-5xl">No answer this time</h2>
       <p class="mt-2 max-w-[65ch] text-muted">{{ error() }}</p>
       <button class="btn btn-secondary mt-5" (click)="ask()">Try again</button>
     </section>
@@ -41,7 +42,7 @@
   @if (answer(); as a) {
     <article class="pt-10 sm:pt-14" aria-labelledby="headline">
       @if (a.question !== question().trim()) { <p class="mb-2 text-muted wrap-anywhere">{{ a.question }}</p> }
-      <h2 id="headline" class="max-w-[32ch] text-3xl leading-[1.1]! tracking-tight wrap-anywhere sm:text-4xl lg:text-5xl">{{ a.headline }}</h2>
+      <h2 id="headline" class="display max-w-[26ch] text-4xl leading-[0.98]! wrap-anywhere sm:text-6xl lg:text-7xl">@for (part of headline(); track $index) {@if ($odd) {<mark>{{ part }}</mark>} @else {{{ part }}}}</h2>
       @if (!a.answered) { <p class="mt-4 max-w-[65ch] text-base text-muted">Verity answers only from the loaded customers, policies and claims, and doesn’t guess.</p> }
 
       @if (a.answered) {
@@ -62,7 +63,8 @@
         </div>
       }
 
-      @if (a.rows.length && !a.chart) { <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" /> }
+      <!-- One number is already the headline. One name or date isn’t. -->
+      @if (a.rows.length && !a.chart && (a.rows.length > 1 || a.columns.length > 1 || a.columns[0].type !== 'number')) { <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" /> }
 
       <footer class="mt-8 space-y-2">
         @if (a.sql) {
@@ -83,12 +85,12 @@
     <div class="mt-8 max-h-[36rem] max-w-full overflow-auto sm:w-fit text-ink border-t-2 border-b border-ink border-b-line" tabindex="0" role="region" aria-label="Result table">
       <table class="w-full text-left tabular-nums">
         <thead class="sticky top-0 bg-white text-muted"><tr>
-          @for (c of a.columns; track $index) { <th scope="col" class="py-2.5 pr-12 font-semibold whitespace-nowrap last:pr-0" [class.text-right]="c.type === 'number' && $index > 0">{{ columnName(c.name) }}</th> }
+          @for (c of a.columns; track $index) { <th scope="col" class="py-2.5 pr-6 align-bottom font-semibold sm:pr-12 sm:whitespace-nowrap last:pr-0" [class.text-right]="c.type === 'number' && $index > 0">{{ columnName(c.name) }}</th> }
         </tr></thead>
         <tbody>
           @for (row of a.rows; track $index) {
             <tr class="border-t border-line">@for (value of row; track $index) {
-              <td class="py-2 pr-12 whitespace-nowrap last:pr-0" [class.text-right]="a.columns[$index].type === 'number' && $index > 0">{{ shown(value, a.columns[$index].name) }}</td> }</tr>
+              <td class="py-2 pr-6 whitespace-nowrap sm:pr-12 last:pr-0" [class.text-right]="a.columns[$index].type === 'number' && $index > 0">{{ shown(value, a.columns[$index].name) }}</td> }</tr>
           }
         </tbody>
       </table>
@@ -99,10 +101,10 @@
 <ng-template #suggestions>
   <section aria-labelledby="suggestions">
     <h2 id="suggestions" class="text-base">{{ answer() ? 'Ask next' : 'Try one of these' }}</h2>
-    <ul class="mt-3 grid gap-x-10 border-t lg:grid-cols-2 {{ answer() ? 'border-ink' : 'border-deep-line' }}">
+    <ul class="mt-3 grid gap-x-14 border-t-2 lg:grid-cols-2 {{ answer() ? 'border-ink' : 'border-current' }}">
       @for (q of answer()?.followUps ?? examples; track q) {
-        <li class="border-b {{ answer() ? 'border-line' : 'border-deep-line' }}"><button type="button" class="group flex min-h-13 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-base font-medium" (click)="choose(q)">
-          <span class="decoration-2 underline-offset-4 group-hover:underline">{{ q }}</span><app-icon name="next" class="{{ answer() ? 'text-teal' : 'text-on-deep' }}" /></button></li>
+        <li class="border-b {{ answer() ? 'border-line' : 'border-rule' }}"><button type="button" class="group flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-lg font-semibold" (click)="choose(q)">
+          <span class="decoration-2 underline-offset-4 group-hover:underline">{{ q }}</span><app-icon name="next" class="{{ answer() ? 'text-teal' : 'text-marker' }}" /></button></li>
       }
     </ul>
   </section>

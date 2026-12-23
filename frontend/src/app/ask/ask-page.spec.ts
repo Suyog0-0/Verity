@@ -42,6 +42,23 @@ describe('AskPage', () => {
     expect(api).toHaveBeenLastCalledWith('How many are paid?');
   });
 
+  it('marks the key numbers, but not a digit that is part of a name', async () => {
+    const { page, press } = await show(async () => answer({ headline: 'Claims is highest for 2025-Q2, at 1,200, and lowest for Q7, at 7.' }));
+    await press('average claim amount by age group');
+    expect([...page.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['1,200', '7']);
+    expect(page.querySelector('h2')!.textContent).toBe('Claims is highest for 2025-Q2, at 1,200, and lowest for Q7, at 7.');
+  });
+
+  it('shows a single name, which the headline cannot say, but not a single number twice', async () => {
+    const results = [answer({ headline: '1 row', keyNumbers: [], columns: [{ name: 'region', type: 'text' }], rows: [['North']] }),
+      answer({ headline: 'Claims: 42', keyNumbers: [{ label: 'Claims', value: 42, of: null }], columns: [{ name: 'claims', type: 'number' }], rows: [[42]] })];
+    const { page, press } = await show(async () => results.shift()!);
+    await press('average claim amount by age group');
+    expect(page.querySelector('td')!.textContent!.trim()).toBe('North');
+    await press('How many are paid?');
+    expect(page.querySelector('td')).toBeNull();
+  });
+
   it('sends on Enter once, and says that it is working', async () => {
     let finish = (_: AskAnswer) => {};
     const { api, page, settle, text } = await show(() => new Promise((done) => (finish = done)));
