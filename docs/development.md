@@ -1,6 +1,6 @@
 # Developer guide
 
-How Verity is built, and how to run it on your own computer. To learn how to use the app, read the [user guide](../README.md).
+How Verity is built, and how to run it on your own computer. To learn what the app does and how to use it, read the [README](../README.md).
 
 [Architecture](#architecture) · [Run it locally](#run-it-locally) · [Testing](#testing) · [What runs where](#what-runs-where) · [Current limits](#current-limits) · [Roadmap](#roadmap)
 
@@ -266,3 +266,7 @@ The [deployment guide](deployment.md) covers the hosting setup, how to publish a
 | 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
 
 Each finished phase links to notes written for beginners.
+
+## Contributing and licence
+
+Code contributions aren't open yet, and the project doesn't have a licence yet. Verity is a learning project, not an official Verisk product.
