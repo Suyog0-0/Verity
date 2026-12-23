@@ -3,7 +3,7 @@ import { BarChart, LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
 import { init, use } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
-import { AskAnswer, columnName, drawnColumn, shown } from './ask-api';
+import { AskAnswer, columnName, drawnColumn, isYear, shown } from './ask-api';
 
 const LINE = 17;
 const longest = (texts: string[]) => Math.max(...texts.map((t) => t.length));
@@ -94,7 +94,7 @@ export class AnswerChart {
     if (this.line()) {
       // Ticks are round, so a short form is still exact. Every other place writes the number in full.
       const large = Math.max(-low, high) >= 100_000;
-      const tick = (value: number) => value.toLocaleString('en-US', large ? { notation: 'compact', maximumSignificantDigits: 4 } : { maximumSignificantDigits: 6 }) + column.unit;
+      const tick = (value: number) => value.toLocaleString('en-US', large ? { notation: 'compact', maximumSignificantDigits: 4 } : { useGrouping: !isYear(value, column), maximumSignificantDigits: 6 }) + column.unit;
       return {
         ...common,
         grid: { left: 0, right: 20, top: 24, bottom: 0, outerBoundsMode: 'same' as const },

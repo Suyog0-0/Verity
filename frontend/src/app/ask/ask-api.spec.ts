@@ -62,4 +62,11 @@ describe('AskApi', () => {
     expect([shown(43328132456.32, column('total', 2)), shown(0.0004, column('rate', 5)), shown(-84210.5, column('gap', 2)), shown(12.5, column('share_percent', 2, '%')), shown(0, column('n')), shown(null, column('n')), shown(2025, column('claim_year')), shown(null, { name: 'reason', type: 'text', decimals: 0, unit: '' })])
       .toEqual(['43,328,132,456.32', '0.00040', '-84,210.50', '12.50%', '0', '–', '2025', '(none)']);
   });
+
+  it('writes a year without a comma and an amount with one, as the headline does', () => {
+    const write = (name: string, value: number, decimals = 0) => shown(value, { name, type: 'number', decimals, unit: '' });
+    expect([write('claim_year', 2023), write('year', 2025), write('average_join_year', 2023.5, 2)]).toEqual(['2023', '2025', '2023.50']);
+    expect([write('claims', 2023), write('claims_per_year', 2023), write('claims_last_year', 2023), write('claims', 600000), write('amount_by_year', 600000)])
+      .toEqual(['2,023', '2,023', '2,023', '600,000', '600,000']);
+  });
 });

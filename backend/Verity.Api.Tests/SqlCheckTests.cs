@@ -109,6 +109,13 @@ public class SqlCheckTests
     [InlineData("rate", new[] { 0.0004, 0.00031 }, "0.00040")] // never "0.00"
     [InlineData("balance", new[] { -5.25, -7 }, "-5.25")]
     [InlineData("share_percent", new[] { 12, 12.5 }, "12.50%")]
+    [InlineData("claim_year", new[] { 2023.0, 2025 }, "2025")] // the same cases as in ask-api.spec.ts
+    [InlineData("average_join_year", new[] { 2022.0, 2023.5 }, "2023.50")]
+    [InlineData("claims", new[] { 600000.0, 2023 }, "600,000")]
+    [InlineData("claims", new[] { 1.0, 2023 }, "2,023")]
+    [InlineData("claims_per_year", new[] { 1.0, 2023 }, "2,023")]
+    [InlineData("claims_last_year", new[] { 1.0, 2023 }, "2,023")]
+    [InlineData("amount_by_year", new[] { 1.0, 600000 }, "600,000")]
     public void The_highest_value_is_written_with_the_decimals_and_unit_of_its_column(string name, double[] values, string highest)
     {
         var result = Result(["region", name], ["text", "number"], [.. values.Select((v, i) => new object?[] { $"R{i}", v })]);
@@ -141,6 +148,7 @@ public class SqlCheckTests
         var one = Result(["customers"], ["number"], [4935.0]);
         Assert.Equal("Customers: 4,935", AskService.Describe(one).Headline);
         Assert.Null(AskService.ChartFor(one));
+        Assert.Equal("Claim year: 2023", AskService.Describe(Result(["claim_year", "claims"], ["number", "number"], [2023.0, 2021.0])).Headline);
         Assert.Equal("Health: total premium 2,545.50", AskService.Describe(Result(["type", "total_premium"], ["text", "number"], ["health", 2545.5])).Headline);
         Assert.Equal("No loaded data matches that question.", AskService.Describe(Result(["average"], ["number"], new object?[] { null })).Headline);
         Assert.Equal("No loaded data matches that question.", AskService.Describe(Result(["average"], ["number"])).Headline);

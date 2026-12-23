@@ -73,12 +73,15 @@ function read(event: string): AskEvent {
   return type === 'answer' ? { answer: value } : { step: value };
 }
 
+/** A year is a label, not an amount: 2025, not 2,025. The headline has the same rule: Year in AskService.cs. */
+export const isYear = (value: number, { name }: AskColumn) =>
+  value >= 1900 && value < 2100 && /(?:^|_)(?<!_(?:per|a|each|every|this|last|previous|prior|in)_)year$/.test(name);
+
 /** A value as the chart and the table both write it. */
 export function shown(value: string | number | null, column: AskColumn): string {
   if (value === null) return column.type === 'number' ? '–' : '(none)';
-  // A year is a label, not an amount: 2025, not 2,025.
-  if (typeof value === 'string' || /(^|_)year$/.test(column.name)) return String(value);
-  return value.toLocaleString('en-US', { minimumFractionDigits: column.decimals, maximumFractionDigits: column.decimals }) + column.unit;
+  if (typeof value === 'string') return value;
+  return value.toLocaleString('en-US', { useGrouping: !isYear(value, column), minimumFractionDigits: column.decimals, maximumFractionDigits: column.decimals }) + column.unit;
 }
 export const columnName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replaceAll('_', ' ');
 /** The chart draws the first number after the labels. */

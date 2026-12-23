@@ -136,6 +136,10 @@ public sealed partial class AskService(ModelService models, AskDb db, TimeProvid
     [GeneratedRegex("(?:^|_)(?:percent|percentage|pct)$")]
     private static partial Regex Percent { get; }
 
+    // The browser's table and chart have the same rule: isYear in ask-api.ts. Not claims_per_year or claims_last_year, which are amounts.
+    [GeneratedRegex("(?:^|_)(?<!_(?:per|a|each|every|this|last|previous|prior|in)_)year$")]
+    private static partial Regex Year { get; }
+
     /// <summary>The headline and key numbers, from the returned rows only.</summary>
     public static (string Headline, IReadOnlyList<KeyNumber> Numbers) Describe(AskRows result)
     {
@@ -183,7 +187,8 @@ public sealed partial class AskService(ModelService models, AskDb db, TimeProvid
     // Through decimal, so that 43328.325 becomes .33 here as it does in the browser's table. As a double it would become .32.
     private static string Shown(double value, AskColumn column)
     {
-        var format = $"N{column.Decimals}";
+        // A year is a label, not an amount: 2025, not 2,025.
+        var format = $"{(value is >= 1900 and < 2100 && Year.IsMatch(column.Name) ? "F" : "N")}{column.Decimals}";
         return (decimal.TryParse(value.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var exact)
             ? exact.ToString(format, CultureInfo.InvariantCulture) : value.ToString(format, CultureInfo.InvariantCulture)) + column.Unit;
     }

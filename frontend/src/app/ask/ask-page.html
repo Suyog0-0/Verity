@@ -99,7 +99,7 @@
     <div class="result" tabindex="0" role="region" aria-label="Result table">
       <table>
         <thead><tr>
-          @for (c of a.columns; track $index) { <th scope="col" [class.number]="c.type === 'number' && $index > 0">@if (a.chart && $index === drawnColumn(a)) { <span class="mr-1.5 inline-block size-2.5 bg-teal" aria-hidden="true"></span> }{{ columnName(c.name) }}</th> }
+          @for (c of a.columns; track $index) { <th scope="col" [class.number]="c.type === 'number' && $index > 0"><span [class.drawn]="a.chart && $index === drawnColumn(a)">{{ columnName(c.name) }}</span></th> }
         </tr></thead>
         <tbody>
           @for (row of a.rows; track $index) {
