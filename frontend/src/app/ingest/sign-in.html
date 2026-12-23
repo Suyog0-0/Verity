@@ -1,13 +1,11 @@
 <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.4fr_1fr] lg:grid-rows-1">
   <section class="band band-page flex flex-col px-5 pt-6 pb-8 sm:px-12 sm:pt-10 lg:px-16 lg:pb-14" aria-label="Verity">
     <app-brand />
-    <p class="display mt-8 leading-none! text-[clamp(1.75rem,8.5vw,3.75rem)] sm:mt-40 lg:mt-auto lg:text-[clamp(3rem,5vw,6rem)]">Every row <span class="block whitespace-nowrap">accounted for.</span></p>
-    <ul class="mt-12 hidden border-b-[7px] border-double border-deep-line sm:block lg:max-w-xl">
-      @for (name of names; track name) {
-        <li class="flex justify-between gap-6 border-t border-deep-line py-3"><span class="font-semibold capitalize">{{ name }}</span><span class="text-on-deep">{{ info[name].about }}</span></li>
-      }
-    </ul>
-    <p class="mt-6 hidden max-w-[60ch] text-on-deep sm:block">Verity checks each file as it arrives, and that every file it depends on is there too.</p>
+    <p class="display mt-8 leading-[0.95]! text-[clamp(1.75rem,8.5vw,5rem)] sm:mt-16 lg:text-[clamp(3rem,6vw,7.5rem)]">Every row <span class="block whitespace-nowrap">accounted for.</span></p>
+    <!-- An illustration, not real numbers. -->
+    <app-tally class="tally-drawn mt-8 h-14 sm:mt-16 sm:h-56 lg:h-auto lg:min-h-40 lg:flex-1" [clean]="389" [aside]="8" [copies]="3" [columns]="50" />
+    <p class="mt-5 flex flex-wrap gap-x-6 text-on-deep max-sm:text-xs" aria-hidden="true"><span class="key clean">Clean</span><span class="key aside">Set aside</span><span class="key copy">Copy removed</span></p>
+    <p class="mt-8 hidden max-w-[60ch] text-base text-on-deep sm:block">Verity checks customer, policy and claim files as they arrive, and that every file they depend on is there too.</p>
   </section>
 
   <form class="mx-auto flex w-full max-w-md flex-col px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10" novalidate (ngSubmit)="submit()">

@@ -1,9 +1,10 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, Report, Rule } from './batch-api';
 import { Kind, Review, ReviewApi, ReviewRows } from './review-api';
+import { rowsPerMark, Tally } from '../ui/tally';
 import { StatusChip } from './status-chip';
 
 const REFRESH_MS = 4000;
@@ -20,7 +21,7 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip],
+  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip, Tally],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
@@ -34,6 +35,8 @@ export class ReviewPanel implements OnInit {
   readonly early = input<Promise<Review | null>>();
   /** Once every row is in, so the page around this can show that the batch is complete. */
   readonly loaded = output();
+  /** Every change of the decision or its load, for the title of the page around this. */
+  readonly stage = output<string>();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -72,6 +75,9 @@ export class ReviewPanel implements OnInit {
     const t = this.report().datasets[name];
     return t ? [{ name, ...t, why: Object.entries(t.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count]) => ({ count, text: this.why(reason) })) }] : [];
   }));
+  protected readonly each = computed(() => rowsPerMark(this.report().totals.received));
+  /** Fewer on a phone, where a hundred would be hairlines. shortcut: read once, listen for changes if people rotate mid-review. */
+  protected readonly columns = innerWidth < 640 ? 45 : 90;
   protected readonly included = computed(() => this.ledger().map((d) => d.name));
   protected readonly toLoad = computed(() => listOf(this.ledger().map((d) => `${num(d.clean)} ${d.name}`)));
   /** Counted by comparing the files, because the rules' own counts leave out removed spaces. */
@@ -105,6 +111,7 @@ export class ReviewPanel implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    effect(() => { if (this.review()) this.stage.emit(this.state() === 'result_rejected' ? 'rejected' : this.state()); });
   }
 
   ngOnInit() {

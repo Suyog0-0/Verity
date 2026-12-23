@@ -1,16 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
 import { Batch, BatchApi, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
 import { PreparationPanel } from './preparation-panel';
-import { StatusChip } from './status-chip';
+import { StatusChip, statusOf } from './status-chip';
 
 const FIRST_UPLOADS = 5;
 
 @Component({
-  imports: [DatasetRow, DatePipe, Dialog, Icon, PreparationPanel, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Icon, PreparationPanel, RouterLink, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
   host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },
@@ -29,7 +30,9 @@ export class BatchPage implements OnInit {
   protected readonly notes = signal<Partial<Record<Dataset, string>>>({});
   protected readonly size = fileSize;
   protected readonly list = listOf;
-  protected readonly shownStatus = shownStatus;
+  /** From the preparation or its review, once they have loaded. */
+  protected readonly stage = signal<string | null>(null);
+  protected readonly status = computed(() => this.uploading() ? 'uploading' : this.stage() === 'loaded' ? 'loaded' : shownStatus({ ...this.batch()!, stage: this.stage() }));
 
   protected readonly open = computed(() => !this.batch()?.sealedAt);
   protected readonly finished = computed(() => !!this.batch() && isFinished(this.batch()!.status));
@@ -37,6 +40,12 @@ export class BatchPage implements OnInit {
   protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);
   protected readonly leftOut = computed(() => this.batch()?.datasets.filter((d) => !d.expected).map((d) => d.dataset) ?? []);
   protected readonly needed = computed(() => (this.batch() ? whatIsNeeded(this.batch()!) : ''));
+  protected readonly title = computed(() => {
+    const status = this.status();
+    return this.uploading() ? 'Wait for the upload to end' : this.open() ? this.needed() || 'Finish this batch'
+      : status === 'ready_for_review' ? 'Review the result' : status === 'loading' ? 'Loading the clean rows' : status !== 'ready_for_processing' ? statusOf(status)[0]
+      : !this.stage() || this.stage() === 'queued' ? 'Files are locked' : 'Preparing your files';
+  });
   protected readonly validCount = computed(() => this.expected().filter((d) => d.state === 'valid').length);
   protected readonly waiting = computed(() => [...new Set(this.expected().flatMap((d) => d.waitingFor))]);
   protected readonly uploads = computed(() => this.batch()?.uploads.slice(0, this.allUploads() ? undefined : FIRST_UPLOADS) ?? []);
@@ -56,6 +65,7 @@ export class BatchPage implements OnInit {
   /** The button that was pressed is replaced, so keyboard focus moves to the panel that says what happened. */
   private async lock(action: () => Promise<Batch>) {
     await this.run(action);
+    if (!this.error()) this.stage.set(null); // it was about the revision before
     this.panel()?.nativeElement.focus();
   }
 

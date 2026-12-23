@@ -13,7 +13,7 @@
         <p class="text-xs text-on-deep max-sm:hidden">Enter to ask, Shift + Enter for a new line</p>
       </div>
     </form>
-    @if (!busy() && !answer() && !error()) { <div class="mt-12 sm:mt-16"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
+    @if (!busy() && !answer() && !error()) { <div class="mt-12 sm:mt-20"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
   </div>
 </section>
 
@@ -41,7 +41,7 @@
   @if (answer(); as a) {
     <article class="pt-10 sm:pt-14" aria-labelledby="headline">
       @if (a.question !== question().trim()) { <p class="mb-2 text-muted wrap-anywhere">{{ a.question }}</p> }
-      <h2 id="headline" class="max-w-[30ch] text-2xl leading-tight! tracking-tight wrap-anywhere sm:text-4xl">{{ a.headline }}</h2>
+      <h2 id="headline" class="max-w-[32ch] text-3xl leading-[1.1]! tracking-tight wrap-anywhere sm:text-4xl lg:text-5xl">{{ a.headline }}</h2>
       @if (!a.answered) { <p class="mt-4 max-w-[65ch] text-base text-muted">Verity answers only from the loaded customers, policies and claims, and doesn’t guess.</p> }
 
       @if (a.answered) {
@@ -80,7 +80,7 @@
 
 <!-- Beside its chart, or on its own. -->
 <ng-template #table let-a>
-    <div class="mt-8 max-h-[32rem] max-w-full overflow-auto sm:w-fit text-ink border-t-2 border-b border-ink border-b-line" tabindex="0" role="region" aria-label="Result table">
+    <div class="mt-8 max-h-[36rem] max-w-full overflow-auto sm:w-fit text-ink border-t-2 border-b border-ink border-b-line" tabindex="0" role="region" aria-label="Result table">
       <table class="w-full text-left tabular-nums">
         <thead class="sticky top-0 bg-white text-muted"><tr>
           @for (c of a.columns; track $index) { <th scope="col" class="py-2.5 pr-12 font-semibold whitespace-nowrap last:pr-0" [class.text-right]="c.type === 'number' && $index > 0">{{ columnName(c.name) }}</th> }

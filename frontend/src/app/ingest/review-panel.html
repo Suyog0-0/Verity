@@ -5,6 +5,17 @@
     <span role="status" [class.sr-only]="['ready_for_review', 'loaded'].includes(state())">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
   </div>
 
+  <!-- Every row, drawn, all files at one scale. The table under it has the same numbers. -->
+  <div class="mt-8 mb-12 space-y-5" aria-hidden="true">
+    @for (d of ledger(); track d.name) {
+      <div><p class="mb-2 flex justify-between gap-4"><span class="font-semibold capitalize">{{ d.name }}</span>@if (d.set_aside) { <span class="text-red">{{ num(d.set_aside) }} set aside</span> }</p>
+        <app-tally class="tally-drawn h-[calc(var(--lines)*1.625rem)]" [clean]="d.clean" [aside]="d.set_aside" [copies]="d.duplicates" [each]="each()" [columns]="columns" /></div>
+    }
+    <p class="flex flex-wrap gap-x-6 gap-y-1 text-muted">
+      <span class="key clean">Clean</span>@if (report().totals.set_aside) { <span class="key aside">Set aside</span> }@if (report().totals.duplicates) { <span class="key copy">Exact copy, removed</span> }
+      <span class="sm:ml-auto">{{ each() === 1 ? 'One mark for each row' : 'One mark for about ' + num(each()) + ' rows' }}</span></p>
+  </div>
+
   <!-- The whole idea of Verity as an account: what came in equals what happened to it. The caption says the same sum in words. -->
   <div class="relative overflow-x-auto"><table class="ledger"><caption class="sr-only">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</caption>
     <thead><tr><td></td>@for (d of ledger(); track d.name) { <th scope="col" class="capitalize">{{ d.name }}</th> }@if (ledger().length > 1) { <th scope="col">All</th> }</tr></thead>

@@ -185,6 +185,27 @@
   progress.upload::-webkit-progress-value { background: var(--color-teal); }
   progress.upload::-moz-progress-bar { background: var(--color-teal); }
 
+  /* Every row as a mark. Shape tells the kinds apart as well as colour. */
+  .tally path { fill: none; stroke: currentColor; stroke-width: 0.34; }
+  .tally .aside { fill: var(--color-red); stroke: none; }
+  .tally .copy { stroke: var(--color-edge); }
+  .band .tally .aside { fill: #ff8f8a; }
+  .band .tally .copy { stroke: var(--color-on-deep); }
+  .tally-drawn { animation: draw 900ms var(--ease-out) backwards; }
+  .key { @apply flex items-center gap-2; }
+  .key::before { @apply block h-4 w-0.5 bg-ink; content: ""; }
+  .key.aside::before { @apply bg-red; rotate: 30deg; }
+  .key.copy::before { @apply mt-2 h-2 bg-edge; }
+  .band .key::before { @apply bg-white; }
+  .band .key.aside::before { background: #ff8f8a; }
+  .band .key.copy::before { @apply bg-on-deep; }
+
+  /* What needs a person, on the deep field above the full list. */
+  .queue { @apply border-t border-deep-line; }
+  .queue li { @apply border-b border-deep-line; }
+  .queue a { @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[2fr_3fr_auto_auto]; }
+  .queue app-icon { @apply max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1; }
+
   .skeleton { @apply inline-block rounded-control bg-line; animation: breathe 1.4s ease-in-out infinite alternate; }
   .spin { animation: spin 0.7s linear infinite; }
   /* The loading screen in index.html. Text waits a moment, so a quick start doesn't flash it. */
@@ -219,10 +240,11 @@
 
 @keyframes show { from { opacity: 0; visibility: hidden; } }
 @keyframes sweep { from { transform: scaleX(0); } 70%, to { transform: none; } to { opacity: 0; } }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes breathe { to { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton, .boot-line, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .skeleton, .boot-line, .tally-drawn, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }

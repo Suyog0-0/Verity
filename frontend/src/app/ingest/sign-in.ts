@@ -4,10 +4,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Icon } from '../ui/icon';
 import { Brand } from '../ui/brand';
-import { DATASET_INFO, DATASETS } from './batch-api';
+import { Tally } from '../ui/tally';
 
 @Component({
-  imports: [FormsModule, Icon, Brand],
+  imports: [FormsModule, Icon, Brand, Tally],
   templateUrl: './sign-in.html',
 })
 export class SignIn {
@@ -15,8 +15,6 @@ export class SignIn {
   private readonly router = inject(Router);
   private readonly emailBox = viewChild.required<ElementRef<HTMLInputElement>>('emailBox');
   private readonly passwordBox = viewChild.required<ElementRef<HTMLInputElement>>('passwordBox');
-  protected readonly names = DATASETS;
-  protected readonly info = DATASET_INFO;
   protected email = '';
   protected password = '';
   protected readonly visible = signal(false);

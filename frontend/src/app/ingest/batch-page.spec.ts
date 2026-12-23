@@ -62,9 +62,19 @@ describe('BatchPage', () => {
     http.expectOne(`/api/batches/${ID}/preparation`);
   });
 
+  it('takes its title from the preparation, because the batch itself doesn’t say how far it is', async () => {
+    await show(batch({ status: 'ready_for_processing', sealedAt: '2026-12-22T11:00:00Z', datasets: [valid('customers'), valid('policies'), valid('claims')] }));
+    const title = () => page().querySelector('h1')!.textContent;
+    expect(title()).toBe('Files are locked');
+    const preparation = http.expectOne(`/api/batches/${ID}/preparation`);
+    preparation.flush({ status: 'blocked', attempt: 1, outcomeMessage: 'A check failed.', finishedAt: null, steps: [], report: null, rules: null, planVersion: null });
+    await settle();
+    expect(title()).toBe('Stopped');
+  });
+
   it('names missing files and keeps Finish batch disabled', async () => {
     await show(batch({ status: 'waiting_for_dependencies', datasets: [dataset('customers'), valid('policies', ['customers']), dataset('claims', { expected: false })] }));
-    expect(page().textContent).toContain('Next: Upload customers.');
+    expect(page().querySelector('h1')!.textContent).toBe('Upload customers');
     expect(page().textContent).toContain('This file is valid and stored. It’s waiting for customers.');
     expect(button('Finish batch')!.disabled).toBe(true);
   });
@@ -74,7 +84,7 @@ describe('BatchPage', () => {
     const rows = [...page().querySelectorAll('app-dataset-row')].map((r) => r.textContent);
     expect(rows[0]).toContain('Another file in this batch needs this one.');
     expect(rows[2]).toContain('This batch can be finished without a claims file.');
-    expect(page().textContent).toContain('Next: Add customers to this batch.');
+    expect(page().querySelector('h1')!.textContent).toBe('Add customers to this batch');
   });
 
   it('asks before sealing, locks the files, then asks before revising', async () => {

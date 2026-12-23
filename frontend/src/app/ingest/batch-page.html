@@ -1,33 +1,32 @@
 @if (batch(); as b) {
   <section class="band band-page">
     <div class="wrap band-body">
-      <h1>Batch <span class="font-mono font-medium tracking-tighter whitespace-nowrap">{{ b.id.slice(0, 8) }}</span></h1>
-      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-on-deep">
-        <app-status-chip [value]="uploading() ? 'uploading' : shownStatus(b)" />
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-on-deep">
+        <p class="font-semibold text-white">Batch <span class="font-mono font-medium">{{ b.id.slice(0, 8) }}</span></p>
+        <app-status-chip [value]="status()" />
         <p>Revision {{ b.revision }}, created {{ b.createdAt | date: 'd MMM y, HH:mm' }}</p>
         <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 hover:text-white sm:pointer-fine:min-h-7" (click)="copyId()">
           <app-icon [name]="copied() ? 'check' : 'copy'" class="size-4" /><span aria-live="polite">{{ copied() ? 'Copied' : 'Copy full reference' }}</span></button>
       </div>
 
-      <!-- What happens next, and the one button that makes it happen. -->
-      <div #panel tabindex="-1" role="region" aria-labelledby="finish" class="mt-6 border-t border-deep-line pt-6 outline-none sm:mt-8">
-        <div class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
-          <div class="max-w-[62ch] min-w-0">
+      <!-- What happens next is the title, beside the one button that makes it happen. -->
+      <div #panel tabindex="-1" role="region" aria-labelledby="finish" class="mt-4 outline-none sm:mt-6">
+        <h1 id="finish" class="max-w-[18ch]">{{ title() }}</h1>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-x-10 gap-y-5 sm:mt-6">
+          <p id="finish-why" class="max-w-[62ch] min-w-0 text-base text-on-deep">
             @if (open()) {
-              <h2 id="finish" class="text-2xl tracking-tight">{{ uploading() ? 'Wait for the upload to end.' : needed() ? 'Next: ' + needed() + '.' : 'Every file is valid. You can finish this batch.' }}</h2>
-              <p id="finish-why" class="mt-1 text-on-deep">
-                @if (needed()) { @if (validCount() < expected().length) { {{ validCount() }} of {{ expected().length }} files valid. You can finish the batch once every file is. } @else { Every file is valid, but nothing can be finished without {{ list(waiting()) }}. } }
-                @else { Finishing locks these files as one set. You’ll see a summary first. }
-              </p>
+              @if (needed()) { @if (validCount() < expected().length) { {{ validCount() }} of {{ expected().length }} files valid. You can finish the batch once every file is. } @else { Every file is valid, but nothing can be finished without {{ list(waiting()) }}. } }
+              @else { Every file is valid. Finishing locks these files as one set. You’ll see a summary first. }
             } @else {
-              <h2 id="finish" class="flex items-center gap-2 text-base"><app-icon name="lock" />Files are locked</h2>
-              <p class="mt-1 text-on-deep">Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }}. Verity prepares copies of them, so your uploaded files never change. @if (b.status === 'loaded') { Its rows are loaded, so this batch is complete and can’t be changed. } @else { Need to change a file? Reopen the batch as revision {{ b.revision + 1 }}. }</p>
+              Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }}. Verity prepares copies of the files, so your uploads never change. @if (b.status === 'loaded') { Its rows are loaded, so this batch is complete and can’t be changed. } @else { Need to change a file? Reopen the batch as revision {{ b.revision + 1 }}. }
             }
-          </div>
+          </p>
           @if (open()) {
             <button class="btn btn-primary max-sm:w-full disabled:justify-start disabled:border-0 disabled:px-0" aria-describedby="finish-why" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="finishing.open()">Finish batch</button>
           } @else if (b.status !== 'loaded') {
             <button class="btn btn-secondary max-sm:w-full" [disabled]="busy()" (click)="revising.open()">Revise batch</button>
+          } @else {
+            <a class="btn btn-primary max-sm:w-full" routerLink="/ask">Ask about your data</a>
           }
         </div>
         <div role="alert">@if (error()) { <p class="notice mt-5 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -36,7 +35,7 @@
   </section>
 
   <div class="wrap pb-20">
-  @if (finished()) { <app-preparation [batch]="b.id" (loaded)="load()" /> }
+  @if (finished()) { <app-preparation [batch]="b.id" (stage)="stage.set($event)" (loaded)="load()" /> }
 
   <details [class.fold]="finished()" [open]="!finished()">
   <summary class="section-head" [hidden]="!finished()"><h2>Files in this batch</h2></summary>
