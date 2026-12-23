@@ -42,19 +42,23 @@ All data in this project is invented.
 
 ## Screenshots
 
-**Review.** Original values sit beside the prepared ones, with the reason for each change.
+**Ask.** A question in plain English, answered from the approved data.
 
-<img src="docs/assets/verity-app-review.png" width="100%" alt="The review page: totals for each file, then a table of changed customer rows with the old value crossed out, the new value beside it and the reason.">
+<img src="docs/assets/verity-app-ask.jpg" width="100%" alt="The Ask page: the question What is the average claim amount by age group, the answer in one sentence, a table and a bar chart of six age groups.">
 
-**Batches.** Each batch shows its three files, its state and the next step.
+**Review.** What arrived, what was set aside, and what is left to approve.
 
-<img src="docs/assets/verity-app-batches.png" width="100%" alt="The batch list with three batches: one collecting files, one awaiting review and one loaded.">
+<img src="docs/assets/verity-app-review.jpg" width="100%" alt="The page of a loaded batch: for customers, policies and claims, the rows received, set aside and removed as copies, down to 17,089 clean rows.">
+
+**Batches.** Each batch shows its files, its state and the next step.
+
+<img src="docs/assets/verity-app-batches.jpg" width="100%" alt="The batch list with five batches: loaded, stopped, awaiting review, rejected and ready to finish.">
 
 **Preparation.** The steps behind each result are recorded.
 
-<img src="docs/assets/verity-app-preparation.png" width="100%" alt="The preparation panel: six completed steps, 31 frozen rules and 60 passed checks.">
+<img src="docs/assets/verity-app-preparation.jpg" width="100%" alt="The preparation section: six completed steps, 31 frozen rules and 60 passed checks.">
 
-<sub>Captured from Verity running locally, with invented data and a demo account.</sub>
+<sub>Captured from the live site on 23 December 2026. The data is invented, and the account's email address is hidden.</sub>
 
 ## Features
 
@@ -68,7 +72,7 @@ All data in this project is invented.
 | **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
 | **Email notices** | Queued in the database, so none are lost while the email worker is off. |
 
-Asking questions about the data in plain English is built and tested, and the live API can already do it, but the live site doesn't show it yet. See [how it works](docs/learn/phase-6.md).
+You can ask questions about the approved data in plain English on the live site. See [how it works](docs/learn/phase-6.md).
 
 ## Architecture
 
@@ -302,7 +306,7 @@ The [design notes](docs/design.md) explain how the app looks and why. The [deplo
 | [3. Uploads and batches](docs/learn/phase-3.md) | Done |
 | [4. Data preparation](docs/learn/phase-4.md) | Done |
 | [5. Human review and loading](docs/learn/phase-5.md) | Done |
-| [6. Ask questions in plain English](docs/learn/phase-6.md) | Built, not on the live site yet |
+| [6. Ask questions in plain English](docs/learn/phase-6.md) | Done |
 | 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
 
 Each finished phase links to notes written for beginners.

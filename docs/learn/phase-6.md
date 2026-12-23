@@ -2,7 +2,7 @@
 
 A person types a question. An AI model writes one SQL query, Verity checks it, and only then does it run on that person's own approved data. The model never sees a result, and it never works out a number.
 
-**Status:** live in the hosted database and API since 2026-12-22. The website doesn't show it yet: the models must first pass the check on a second day. See [Putting it live](#7-putting-it-live).
+**Status:** live. The hosted database and API have had it since 2026-12-22, and the website since 2026-12-23, after the models passed the check on two days. See [Putting it live](#7-putting-it-live).
 
 | Part | Where |
 |---|---|
@@ -92,8 +92,8 @@ Each step needs its own approval, in this order:
 1. **Done.** Back up the hosted database, then apply the migration. It only adds things. Check that every existing row is unchanged.
 2. **Done.** Run `uv run --project worker python scripts/provision_db_roles.py`. It gives `verity_reader` a password and writes `VERITY_READER_DB` to `.env`. Check on the hosted database that the login sees one person's rows and can't write.
 3. **Done.** Add the [three settings](../deployment.md#settings-for-ask) in Render and deploy the API.
-4. **One day of two done.** Ask the ten questions below through the live API, on two separate days. At least nine must be answered correctly each day.
-5. Deploy the website, only after step 4.
+4. **Done.** Ask the ten questions below through the live API, on two separate days. At least nine must be answered correctly each day.
+5. **Done, 2026-12-23.** Deploy the website, only after step 4.
 
 The ten questions, compared with a separate calculation from the tables:
 
@@ -111,9 +111,9 @@ The ten questions, compared with a separate calculation from the tables:
 | Day | Correct | Answered by | Time per question |
 |---|---|---|---|
 | 2026-12-22 | 10 of 10 | `gemini-3.5-flash-lite` 5, `gemini-3.1-flash-lite` 5 | 1.3 to 11.3 seconds, 4.4 on average |
-| Second day | Not run yet | | |
+| 2026-12-23 | 10 of 10 | `gemini-3.5-flash-lite` 10 | 1.0 to 1.6 seconds, 1.2 on average |
 
-On the first day the first model was often overloaded (error 503), so the second one answered half the questions. The third, `gemini-helium`, wasn't needed, so its turn is covered only by the automated tests. In earlier tests its free limit was 20 requests a day. Six more questions, which the data can't answer or which tried to get around the rules, were all declined without running a query.
+On the first day the first model was often overloaded (error 503), so the second one answered half the questions. The third, `gemini-helium`, wasn't needed, so its turn is covered only by the automated tests. In earlier tests its free limit was 20 requests a day. On both days six more questions, which the data can't answer or which tried to get around the rules, were all declined without running a query.
 
 The local model isn't available when hosted. If every Gemini model fails, the screen says that no model is available.
 

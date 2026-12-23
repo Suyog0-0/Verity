@@ -58,10 +58,6 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 - This chain is only for the live API. The worker and `.env` keep their own. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
 - Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
 
-## The Ask page isn't live yet
-
-The hosted database and API have Ask (Phase 6), and the website doesn't. Don't deploy the website from `main` until the model check in [phase-6.md](learn/phase-6.md#7-putting-it-live) has passed on a second day.
-
 ## Workers
 
 Preparing files, loading approved results and sending emails need the Python workers, and none of them is hosted or scheduled. On the live site you can upload, finish a batch and approve a result, but the work then waits until someone runs the matching worker.
@@ -72,6 +68,6 @@ The plan is to run them on GitHub Actions later. That needs its own approval, it
 
 - Render's free plan sleeps after 15 minutes without visitors. The next request waits about a minute.
 - All free services in one Render workspace share 750 running hours a month.
-- The free machine is small: opening a file's rows took about 5 seconds.
+- After a new website version, a tab still open on the old one may ask for a script that's gone. The site answers with a page instead of an error 404, so that link does nothing until the page is refreshed.
 - At its first database connection the log says `libgssapi_krb5.so.2` is missing. That's harmless: it's for Kerberos sign-in, which Verity doesn't use.
 - There is one Supabase project, so development and the live site work on the same data.
