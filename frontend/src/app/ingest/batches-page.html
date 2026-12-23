@@ -1,16 +1,25 @@
-<section class="band band-page">
-  <div class="wrap band-body flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+<section class="band band-page" [class.is-you]="urgent().length">
+  <div class="wrap band-body flex flex-wrap items-end justify-between gap-x-10 gap-y-7">
     <div>
-      <h1>Batches</h1>
-      <p class="mt-3 text-base text-on-deep">Sets of customer, policy and claim files that belong together.</p>
+      <h1 class="max-w-[13ch] sm:max-xl:min-h-[2lh] xl:max-w-none" [class.max-sm:min-h-[2lh]]="!rows() && !loadError()">@if (rows()?.length) { <span class="sr-only">Batches: </span> }{{ headline() }}</h1>
+      @if (!rows()?.length && (rows() || loadError())) { <p class="mt-5 text-lg text-quiet">Each batch is a set of customer, policy and claim files that belong together.</p> }
     </div>
     <!-- Its place is kept while the list loads, so the list doesn't jump down when it arrives. -->
     @if (rows()?.length || !rows() && !loadError()) { <button class="btn btn-primary max-sm:w-full" [class.invisible]="!rows()" (click)="creator.open()"><app-icon name="plus" />New batch</button> }
+    @if (urgent().length || !rows() && !loadError()) {
+      <ul class="queue w-full" aria-label="Needs attention">
+        @for (b of urgent(); track b.id) {
+          <li><a class="group" [routerLink]="['/batches', b.id]"><span class="text-xl font-bold tracking-tight decoration-2 underline-offset-4 group-hover:underline sm:text-2xl">{{ b.next }}</span><span class="text-quiet">{{ b.why }}</span>
+            <span class="font-mono text-quiet max-sm:col-start-1 max-sm:text-xs"><span class="sr-only">, batch </span>{{ b.id.slice(0, 8) }}</span><app-icon name="next" class="size-6!" /></a></li>
+        } @empty { @for (i of [1, 2]; track i) { <li><span class="skeleton my-4 h-18 w-72 max-w-full bg-lift sm:my-3.5 sm:h-8"></span></li> } }
+        @if (attention().length > urgent().length) { <li><button class="py-3.5 text-left font-semibold underline-offset-4 hover:underline" (click)="show.set('attention'); list.scrollIntoView()">Show all {{ attention().length }}</button></li> }
+      </ul>
+    }
   </div>
 </section>
 <app-new-batch #creator />
 
-<div class="wrap pt-6 pb-20 sm:pt-10">
+<div #list class="wrap pt-6 pb-20 sm:pt-10">
 @if (rows(); as all) {
   @if (all.length) {
     <div class="flex flex-wrap-reverse items-end justify-between gap-x-6 gap-y-4 border-b-2 border-ink">
@@ -31,36 +40,33 @@
       </div>
     </div>
 
-    <!-- Every row repeats these for screen readers, and for narrow windows where the titles aren't shown. -->
-    <div class="row-grid hidden border-b border-line py-2.5! text-xs text-muted lg:grid" aria-hidden="true">
-      <span class="ref">Batch</span><div class="strip files">@for (name of names; track name) { <span class="capitalize">{{ name }}</span> }</div><span class="next">Next step</span>
-    </div>
     <ul class="divide-y divide-line border-b border-line">
       @for (b of shown(); track b.id) {
         <li class="row-grid group relative isolate grid">
+          <app-gate class="w-14 xl:w-16" [status]="shownStatus(b)" [style.view-transition-name]="chosen() === b.id ? 'gate' : null" />
           <div class="ref">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <a class="font-mono text-base font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-teal-deep"
-                 [routerLink]="['/batches', b.id]"><span class="sr-only">Batch </span>{{ b.id.slice(0, 8) }}</a>
-              <app-status-chip class="lg:hidden" [value]="shownStatus(b)" />
-            </div>
-            <p class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">{{ b.createdAt | date: 'd MMM y, HH:mm' }}@if (b.revision > 1) { <span>Revision {{ b.revision }}</span> }</p>
+            <div class="flex flex-wrap items-center gap-x-3"><a class="font-mono text-lg font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-teal-deep"
+               [routerLink]="['/batches', b.id]" (click)="chosen.set(b.id)"><span class="sr-only">Batch </span>{{ b.id.slice(0, 8) }}</a>
+              <app-status-chip class="xl:hidden" [value]="shownStatus(b)" /></div>
+            <p class="flex flex-wrap gap-x-2 text-xs text-muted">{{ b.createdAt | date: 'd MMM y, HH:mm' }}@if (b.revision > 1) { <span>Revision {{ b.revision }}</span> }</p>
           </div>
-          <ul class="strip files" aria-label="Files">
+          <!-- On a phone, the files of a finished batch are only their names. -->
+          <ul class="strip files {{ b.group === 'finished' || b.sealedAt ? 'files-done' : '' }}" aria-label="Files">
             @for (f of b.files; track f.dataset) {
-              <li class="min-w-0 max-sm:flex max-sm:items-start max-sm:gap-x-3">
+              @let open = b.group !== 'finished' && !b.sealedAt;
+              <li class="min-w-0 {{ open ? 'max-sm:grid max-sm:grid-cols-[7rem_1fr] max-sm:items-baseline max-sm:gap-x-2' : f.state === 'not_included' ? 'max-sm:sr-only' : '' }}">
                 <!-- The list is one reading, not live, so an upload gets a still icon instead of a spinner. -->
-                <p class="flex shrink-0 items-center gap-1.5 max-sm:w-28"><span class="tone {{ statusOf(f.state)[1] }}"><app-icon class="size-4" [name]="f.state === 'uploading' ? 'upload' : statusOf(f.state)[2]" />
-                  <span class="capitalize lg:sr-only">{{ f.dataset }}</span><span class="sr-only">: </span><span [class]="f.state === 'valid' ? 'sr-only' : 'max-lg:sr-only'">{{ statusOf(f.state)[0] }}</span></span>
-                  @if (f.size) { <span class="ml-auto text-xs text-muted tabular-nums max-sm:hidden lg:ml-1">{{ f.size }}</span> }</p>
-                <p class="relative z-10 min-w-0 text-xs break-words text-muted max-sm:pt-0.5 {{ f.size ? 'truncate' : 'line-clamp-2' }}" [class.lg:hidden]="f.detail === statusOf(f.state)[0]" [title]="f.detail">{{ f.detail }}</p>
+                <p class="flex flex-wrap items-center gap-x-1.5 {{ open ? '' : 'max-sm:sr-only' }}"><span class="tone {{ statusOf(f.state)[1] }}"><app-icon class="size-4" [name]="f.state === 'uploading' ? 'upload' : statusOf(f.state)[2]" />
+                  <span class="capitalize">{{ f.dataset }}</span><span class="sr-only">: {{ statusOf(f.state)[0] }}</span></span>
+                  @if (f.size) { <span class="text-xs whitespace-nowrap text-muted tabular-nums max-sm:hidden xl:max-[90rem]:sr-only">{{ f.size }}</span> }</p>
+                <p class="relative min-w-0 text-xs text-muted {{ f.size ? 'truncate' : 'line-clamp-2 break-words' }}" [class.z-10]="open" [title]="f.detail">{{ f.detail }}</p>
               </li>
             }
           </ul>
-          <div class="next sm:max-lg:self-center">
-            <app-status-chip class="hidden lg:block" [value]="shownStatus(b)" />
-            <p class="flex items-start gap-1 font-semibold {{ b.group === 'finished' && b.stage !== 'ready_for_review' ? 'text-muted' : 'todo' }}">
-              <span class="decoration-2 underline-offset-4 group-hover:underline">{{ b.next }}</span><app-icon name="next" class="mt-1 size-4!" /></p>
+          <div class="next">
+            <app-status-chip class="hidden xl:block" [value]="shownStatus(b)" />
+            <p class="flex items-start gap-1 text-lg leading-snug font-semibold {{ b.group === 'finished' ? 'text-muted' : '' }}">
+              <span class="min-w-0 text-balance decoration-2 underline-offset-4 group-hover:underline">{{ b.next }}</span><app-icon name="next" class="mt-1 size-4!" /></p>
           </div>
         </li>
       } @empty {
@@ -76,7 +82,7 @@
     @if (all.length < 5) { <section class="section" aria-labelledby="needs"><div class="section-head"><h2 id="needs">What each file needs</h2></div><ng-container [ngTemplateOutlet]="guide" /></section> }
   } @else {
     <section>
-      <h2 class="display max-w-[16ch] text-3xl">Create your first batch</h2>
+      <h2 class="display max-w-[16ch] text-5xl leading-none!">Create your first batch</h2>
       <p class="mt-3 max-w-[60ch] text-base text-muted">Choose which files to include, upload them in any order, and finish the batch once every file is valid.</p>
       <button class="btn btn-primary mt-6 max-sm:w-full" (click)="creator.open()"><app-icon name="plus" />New batch</button>
       <div class="section"><div class="section-head"><h3 class="text-2xl tracking-tight">What each file needs</h3></div><ng-container [ngTemplateOutlet]="guide" /></div>
@@ -84,15 +90,15 @@
   }
 } @else if (loadError()) {
   <section role="alert">
-    <h2 class="text-2xl tracking-tight">Your batches didn’t load</h2>
-    <p class="mt-1 text-muted">{{ loadError() }}</p>
+    <h2 class="display text-4xl leading-none!">Your batches didn’t load</h2>
+    <p class="mt-3 text-muted">{{ loadError() }}</p>
     <button class="btn btn-secondary mt-5" (click)="load()">Try again</button>
   </section>
 } @else {
   <div class="divide-y divide-line border-t-2 border-ink" role="status"><span class="sr-only">Loading batches…</span>
     @for (i of [1, 2, 3, 4]; track i) {
-      <div class="row-grid grid"><div class="ref space-y-2"><span class="skeleton block h-5 w-24"></span><span class="skeleton block h-4 w-32"></span></div>
-        <div class="strip files">@for (j of names; track j) { <span class="skeleton h-6 sm:h-10"></span> }</div>
+      <div class="row-grid grid"><app-gate class="w-14 xl:w-16" status="" /><div class="ref space-y-2"><span class="skeleton block h-5 w-24"></span><span class="skeleton block h-4 w-32"></span></div>
+        <div class="strip"><span class="skeleton block h-6 max-w-96"></span></div>
         <div class="next max-sm:hidden"><span class="skeleton block h-5 w-28"></span></div></div>
     }
   </div>
@@ -104,7 +110,7 @@
     @for (name of names; track name) {
       <div>
         <dt class="text-base font-semibold capitalize">{{ name }}</dt>
-        <dd class="text-muted">{{ info[name].about }}.{{ info[name].needs ? ' Needs the ' + info[name].needs + ' file.' : ' Needs no other file.' }}</dd>
+        <dd class="text-muted sm:min-h-[2lh]">{{ info[name].about }}.{{ info[name].needs ? ' Needs the ' + info[name].needs + ' file.' : ' Needs no other file.' }}</dd>
         <dd class="mt-3 font-mono text-xs text-muted"><span class="sr-only">Columns: </span>@for (c of info[name].columns.split(', '); track c) { <span class="block border-t border-line py-1.5">{{ c }}</span> }</dd>
       </div>
     }

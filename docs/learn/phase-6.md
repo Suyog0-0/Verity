@@ -12,7 +12,7 @@ A person types a question. An AI model writes one SQL query, Verity checks it, a
 | Calling the models | `backend/Verity.Api/Infrastructure/ModelService.cs` |
 | Prompt, retries, headline, chart choice | `backend/Verity.Api/Application/AskService.cs` |
 | The screen | `frontend/src/app/ask/` |
-| Tests | `SqlCheckTests.cs`, `AskTests.cs`, `ask-page.spec.ts` |
+| Tests | `SqlCheckTests.cs`, `AskTests.cs`, `ask-page.spec.ts`, `ask-api.spec.ts` |
 
 ## 1. The path of one question
 
@@ -23,6 +23,16 @@ question ─▶ model writes SQL ─▶ checker ─▶ plan check ─▶ run, th
 ```
 
 `POST /api/ask` takes `{ "question": "..." }`. The user comes from the verified token. Nothing in the address or body can name another user.
+
+`POST /api/ask/stream` does the same work under the same rules and rate limit, and tells what happens on the way. It answers with server-sent events:
+
+| Event | Holds |
+|---|---|
+| `step` | The stage (`model`, `check`, `plan` or `run`), its state (`active`, `done` or `failed`), and for `model` which one was asked and why an earlier one failed |
+| `answer` | The same answer as `POST /api/ask`. It ends the stream |
+| `problem` | The status, code and message `POST /api/ask` would have refused with. It ends the stream |
+
+A step is sent when the work reaches it, never on a timer. The events never hold the prompt, a refused query, rows or a provider's own error text. Nothing is stored, and closing the connection stops the model call and the query.
 
 ## 2. Whose data is it?
 

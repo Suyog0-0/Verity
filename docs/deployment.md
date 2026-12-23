@@ -28,6 +28,8 @@ vercel build --prod && vercel deploy --prebuilt --prod
 
 Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connects it by itself; undo that with `vercel git disconnect`.
 
+When a version changes both, deploy the API first. The website that shows Ask's progress needs `POST /api/ask/stream`; the older website keeps working with the newer API, because `POST /api/ask` is unchanged.
+
 ## API
 
 - **Build and start:** `backend/Dockerfile`, which runs `dotnet publish` and then `dotnet Verity.Api.dll` on port 10000. The code is compiled to machine code during the build (ReadyToRun), so the first requests after a cold start have less to wait for.

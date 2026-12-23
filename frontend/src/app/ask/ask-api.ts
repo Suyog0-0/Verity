@@ -1,6 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { catchError, concatMap, defer, Observable } from 'rxjs';
+
+/** How a column's numbers are written is decided once, by the API, so the headline, chart and table can't disagree. */
+export interface AskColumn { name: string; type: 'number' | 'date' | 'text'; decimals: number; unit: '%' | '' }
 
 export interface AskAnswer {
   question: string;
@@ -8,10 +11,10 @@ export interface AskAnswer {
   answered: boolean;
   headline: string;
   explanation: string;
-  keyNumbers: { label: string; value: number; of: string | null }[];
+  keyNumbers: { label: string; value: number; of: string | null; text: string }[];
   /** The first column labels the marks, the first number after it is drawn. */
   chart: 'bar' | 'line' | null;
-  columns: { name: string; type: 'number' | 'date' | 'text' }[];
+  columns: AskColumn[];
   rows: (string | number | null)[][];
   truncated: boolean;
   sql: string | null;
@@ -19,12 +22,67 @@ export interface AskAnswer {
   model: string;
 }
 
+/** Something the API really did, sent as it happened. */
+export interface AskStep {
+  stage: 'model' | 'check' | 'plan' | 'run';
+  state: 'active' | 'done' | 'failed';
+  model: string | null;
+  provider: string | null;
+  note: string | null;
+}
+export type AskEvent = { step: AskStep } | { answer: AskAnswer };
+
 @Injectable({ providedIn: 'root' })
 export class AskApi {
   private readonly http = inject(HttpClient);
 
-  ask = (question: string) => firstValueFrom(this.http.post<AskAnswer>('/api/ask', { question }));
+  /** The steps as they happen, then the answer. Unsubscribing closes the connection, which also stops the work on the server. */
+  ask = (question: string): Observable<AskEvent> =>
+    defer(() => {
+      let seen = 0;
+      // HttpClient rather than EventSource, which can neither POST nor send the token.
+      return this.http.post('/api/ask/stream', { question }, { observe: 'events', reportProgress: true, responseType: 'text' }).pipe(
+        catchError((e: HttpErrorResponse) => {
+          throw new HttpErrorResponse({ status: e.status, url: e.url ?? undefined, error: json(e.error) }); // refused before it began: the reason is still text
+        }),
+        // One at a time, so that a refusal can't take the steps that came with it.
+        concatMap(function* (e): Generator<AskEvent> {
+          const ended = e.type === HttpEventType.Response;
+          const text = ended ? e.body : e.type === HttpEventType.DownloadProgress ? e.partialText : '';
+          const events = (text ?? '').split('\n\n').slice(0, -1); // the last one may still be on its way
+          for (; seen < events.length; seen++) yield read(events[seen]);
+          if (ended && !events.at(-1)?.startsWith('event: answer')) throw new HttpErrorResponse({ status: 0, url: e.url ?? undefined }); // cut off on the way
+        }),
+      );
+    });
 }
 
-export const shownNumber = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+function json(text: unknown): unknown {
+  try {
+    return JSON.parse(text as string);
+  } catch {
+    return null;
+  }
+}
+
+function read(event: string): AskEvent {
+  const [, type, data] = /^event: (\w+)\ndata: (.*)$/.exec(event)!;
+  const value = JSON.parse(data);
+  // A refusal comes as an event, because the response has already begun. From here on it is like any other.
+  if (type === 'problem') throw new HttpErrorResponse({ status: value.status, error: value });
+  return type === 'answer' ? { answer: value } : { step: value };
+}
+
+/** A year is a label, not an amount: 2025, not 2,025. The headline has the same rule: Year in AskService.cs. */
+export const isYear = (value: number, { name }: AskColumn) =>
+  value >= 1900 && value < 2100 && /(?:^|_)(?<!_(?:per|a|each|every|this|last|previous|prior|in)_)year$/.test(name);
+
+/** A value as the chart and the table both write it. */
+export function shown(value: string | number | null, column: AskColumn): string {
+  if (value === null) return column.type === 'number' ? '–' : '(none)';
+  if (typeof value === 'string') return value;
+  return value.toLocaleString('en-US', { useGrouping: !isYear(value, column), minimumFractionDigits: column.decimals, maximumFractionDigits: column.decimals }) + column.unit;
+}
 export const columnName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replaceAll('_', ' ');
+/** The chart draws the first number after the labels. */
+export const drawnColumn = ({ columns }: AskAnswer) => columns.findIndex((c, i) => i > 0 && c.type === 'number');

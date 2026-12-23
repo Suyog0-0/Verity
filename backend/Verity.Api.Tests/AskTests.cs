@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -212,6 +213,67 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.DoesNotContain("test-gemini-key", api.Logs.Text);
     }
 
+    private async Task<List<(string Type, JsonElement Data)>> Follow(Guid user, string question = "How many claims are there?")
+    {
+        using var response = await api.ClientFor(user).PostAsJsonAsync("/api/ask/stream", new { question }, Ct);
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType!.MediaType);
+        return await SseParser.Create(await response.Content.ReadAsStreamAsync(Ct), (type, data) => (type, JsonDocument.Parse(data.ToArray()).RootElement)).EnumerateAsync(Ct).Select(e => e.Data).ToListAsync(Ct);
+    }
+
+    private static string Steps(IEnumerable<(string Type, JsonElement Data)> events) => string.Join(", ", events.Where(e => e.Type == "step").Select(e =>
+        $"{e.Data.GetProperty("stage")} {e.Data.GetProperty("state")}{(e.Data.GetProperty("model").GetString() is { } model ? $" {model}" : "")}"));
+
+    [Fact]
+    public async Task The_stream_tells_each_real_step_then_the_same_answer()
+    {
+        var user = await UserWithData(10);
+        api.Models.Fail(HttpStatusCode.ServiceUnavailable);
+        api.Models.Reply("select * from analytics.claims"); // refused by the check
+        api.Models.Reply("select upper(amount) as x from ask.claims"); // refused by the database, before it runs
+        api.Models.Reply("select count(*) as claims from ask.claims");
+        var events = await Follow(user);
+        Assert.Equal(
+            "model active gemini-test-1, model failed gemini-test-1, model active gemini-test-2, model done gemini-test-2, check active, check failed, " +
+            "model active gemini-test-1, model done gemini-test-1, check active, check done, plan active, plan failed, " +
+            "model active gemini-test-1, model done gemini-test-1, check active, check done, plan active, plan done, run active, run done", Steps(events));
+        Assert.Equal("was overloaded", events[1].Data.GetProperty("note").GetString());
+        Assert.Equal("Gemini", events[1].Data.GetProperty("provider").GetString());
+        Assert.Equal("answer", events[^1].Type);
+        api.Models.Reply("select count(*) as claims from ask.claims");
+        Assert.Equal(JsonSerializer.Serialize(await Answer(await Ask(user, "How many claims are there?")), JsonSerializerOptions.Web), events[^1].Data.GetRawText());
+        var steps = string.Concat(events[..^1].Select(e => e.Data.GetRawText()));
+        Assert.All(["analytics", "upper", "select", "test-gemini-key", "How many"], secret => Assert.DoesNotContain(secret, steps));
+    }
+
+    [Fact]
+    public async Task A_stream_that_fails_ends_with_the_same_refusal_and_never_names_a_model_it_did_not_call()
+    {
+        var user = await UserWithData(10);
+        api.Models.Fail(HttpStatusCode.TooManyRequests);
+        api.Models.Fail(HttpStatusCode.InternalServerError);
+        var events = await Follow(user);
+        Assert.Equal("model active gemini-test-1, model failed gemini-test-1, model active gemini-test-2, model failed gemini-test-2", Steps(events)); // the local model isn't set up
+        Assert.Equal(("problem", 503, "models_unavailable"), (events[^1].Type, events[^1].Data.GetProperty("status").GetInt32(), events[^1].Data.GetProperty("code").GetString()));
+
+        Assert.Equal("invalid_question", Assert.Single(await Follow(user, " ")).Data.GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().PostAsJsonAsync("/api/ask/stream", new { question = "How many claims?" }, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Steps_arrive_while_the_model_works_and_leaving_stops_it()
+    {
+        api.Models.Hang();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ask/stream") { Content = JsonContent.Create(new { question = "How many claims?" }) };
+        using (var response = await api.ClientFor(Guid.NewGuid()).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct))
+        {
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(Ct));
+            Assert.Equal("event: step", await reader.ReadLineAsync(Ct));
+            Assert.Contains("\"active\"", await reader.ReadLineAsync(Ct));
+            Assert.False(api.Models.GivenUp.Task.IsCompleted);
+        }
+        await api.Models.GivenUp.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
     [Fact]
     public async Task A_question_the_data_cannot_answer_gets_a_reason_and_no_number()
     {
@@ -245,6 +307,7 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         var (busy, calm) = (Guid.NewGuid(), Guid.NewGuid());
         for (var i = 0; i < 20; i++) await Refused(400, "invalid_question", await Ask(busy, ""));
         await Refused(429, "too_many_questions", await Ask(busy, ""));
+        await Refused(429, "too_many_questions", await api.ClientFor(busy).PostAsJsonAsync("/api/ask/stream", new { question = "How many claims?" }, Ct)); // one count for both
         await Refused(400, "invalid_question", await Ask(calm, ""));
     }
 }

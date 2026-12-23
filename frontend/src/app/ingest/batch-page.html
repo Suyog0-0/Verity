@@ -1,33 +1,43 @@
 @if (batch(); as b) {
-  <section class="band band-page">
-    <div class="wrap band-body">
-      <h1>Batch <span class="font-mono font-medium tracking-tighter whitespace-nowrap">{{ b.id.slice(0, 8) }}</span></h1>
-      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-on-deep">
-        <app-status-chip [value]="uploading() ? 'uploading' : shownStatus(b)" />
-        <p>Revision {{ b.revision }}, created {{ b.createdAt | date: 'd MMM y, HH:mm' }}</p>
-        <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 hover:text-white sm:pointer-fine:min-h-7" (click)="copyId()">
+  <section class="band band-page is-{{ place()[1] }}">
+    <div class="wrap band-body place grid gap-x-6 gap-y-4 lg:gap-x-20">
+      <div class="flex flex-wrap content-start items-center gap-x-5 gap-y-1 text-quiet max-sm:text-xs [grid-area:about]">
+        <p class="font-semibold">Batch <span class="font-mono font-medium">{{ b.id.slice(0, 8) }}</span></p>
+        @if (told()) { <app-status-chip class="font-semibold" [value]="status()" /> }
+        <p>Revision {{ b.revision }}, {{ b.sealedAt ? 'finished' : 'created' }} {{ b.sealedAt ?? b.createdAt | date: 'd MMM y, HH:mm' }}</p>
+        <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 underline-offset-4 hover:underline sm:pointer-fine:min-h-7" (click)="copyId()">
           <app-icon [name]="copied() ? 'check' : 'copy'" class="size-4" /><span aria-live="polite">{{ copied() ? 'Copied' : 'Copy full reference' }}</span></button>
       </div>
 
-      <!-- What happens next, and the one button that makes it happen. -->
-      <div #panel tabindex="-1" role="region" aria-labelledby="finish" class="mt-6 border-t border-deep-line pt-6 outline-none sm:mt-8">
-        <div class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
-          <div class="max-w-[62ch] min-w-0">
-            @if (open()) {
-              <h2 id="finish" class="text-2xl tracking-tight">{{ uploading() ? 'Wait for the upload to end.' : needed() ? 'Next: ' + needed() + '.' : 'Every file is valid. You can finish this batch.' }}</h2>
-              <p id="finish-why" class="mt-1 text-on-deep">
-                @if (needed()) { @if (validCount() < expected().length) { {{ validCount() }} of {{ expected().length }} files valid. You can finish the batch once every file is. } @else { Every file is valid, but nothing can be finished without {{ list(waiting()) }}. } }
-                @else { Finishing locks these files as one set. You’ll see a summary first. }
-              </p>
-            } @else {
-              <h2 id="finish" class="flex items-center gap-2 text-base"><app-icon name="lock" />Files are locked</h2>
-              <p class="mt-1 text-on-deep">Finished {{ b.sealedAt | date: 'd MMM y, HH:mm' }}. Verity prepares copies of them, so your uploaded files never change. @if (b.status === 'loaded') { Its rows are loaded, so this batch is complete and can’t be changed. } @else { Need to change a file? Reopen the batch as revision {{ b.revision + 1 }}. }</p>
-            }
-          </div>
+      <div class="[grid-area:gate] lg:self-end">
+        <app-gate class="gate-drawn [view-transition-name:gate]" [status]="status()" />
+        <ol class="mt-4 grid grid-cols-5 text-center max-lg:sr-only lg:max-xl:text-xs" aria-label="Steps">
+          @for (step of life; track step) {
+            <li [class]="$index === place()[0] ? 'font-bold' : 'text-quiet'" [attr.aria-current]="$index === place()[0] ? 'step' : null">{{ step }}<span class="sr-only">{{ $index < place()[0] ? ', done' : $index === place()[0] ? ', now' : ', to come' }}</span></li>
+          }
+        </ol>
+      </div>
+
+      <!-- What happens next is the title, beside the one button that makes it happen. -->
+      <div #panel tabindex="-1" role="region" aria-labelledby="finish" class="min-w-0 outline-none [grid-area:body]">
+        <h1 id="finish" class="max-w-[17ch]">{{ title() }}</h1>
+        <p id="finish-why" class="mt-5 max-w-[58ch] text-lg text-quiet wrap-anywhere sm:mt-7">
           @if (open()) {
-            <button class="btn btn-primary max-sm:w-full disabled:justify-start disabled:border-0 disabled:px-0" aria-describedby="finish-why" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="finishing.open()">Finish batch</button>
+            @if (needed()) { @if (validCount() < expected().length) { {{ validCount() }} of {{ expected().length }} files valid. You can finish the batch once every file is. } @else { Every file is valid, but nothing can be finished without {{ list(waiting()) }}. } }
+            @else { Every file is valid. Finishing locks these files as one set. You’ll see a summary first. }
+          } @else {
+            @if (status() === 'loaded') { {{ outcome() || 'Its rows are loaded' }}, so this batch is complete and can’t be changed. } @else { {{ outcome() || 'Verity prepares copies of the files, so your uploads never change.' }} }
+          }
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3 sm:mt-7">
+          @if (open()) {
+            @if (wanted(); as d) { <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="pick(d)"><app-icon name="upload" />Choose the {{ d }} file</button> }
+            <button class="btn btn-primary max-sm:w-full" aria-describedby="finish-why" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="finishing.open()">@if (needed()) { <app-icon name="lock" /> }Finish batch</button>
           } @else if (b.status !== 'loaded') {
-            <button class="btn btn-secondary max-sm:w-full" [disabled]="busy()" (click)="revising.open()">Revise batch</button>
+            <!-- The way on when nothing else is left to do. Otherwise it stays in the background. -->
+            <button class="btn min-h-12 {{ ['stopped', 'closed'].includes(place()[1]) && status() !== 'load_failed' ? 'btn-primary max-sm:w-full' : 'btn-quiet -mx-4 underline decoration-1 underline-offset-4' }}" [disabled]="busy()" (click)="revising.open()">Revise batch</button>
+          } @else {
+            <a class="btn btn-primary max-sm:w-full" routerLink="/ask">Ask about your data</a>
           }
         </div>
         <div role="alert">@if (error()) { <p class="notice mt-5 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -36,11 +46,11 @@
   </section>
 
   <div class="wrap pb-20">
-  @if (finished()) { <app-preparation [batch]="b.id" (loaded)="load()" /> }
+  @if (finished()) { <app-preparation [batch]="b.id" (stage)="stage.set($event)" (outcome)="outcome.set($event)" (loaded)="load()" /> }
 
   <details [class.fold]="finished()" [open]="!finished()">
   <summary class="section-head" [hidden]="!finished()"><h2>Files in this batch</h2></summary>
-  <ol class="chain mt-5 {{ finished() ? 'pb-6' : 'lg:mt-12' }}" aria-label="Files in this batch">
+  <ol class="chain mt-5 {{ finished() ? 'pb-8' : 'lg:mt-14' }}" [style.--shares]="shares()" aria-label="Files in this batch">
     @for (d of b.datasets; track d.dataset) {
       <li><app-dataset-row [data]="d" [rejected]="rejected(d)" [sending]="steps()[d.dataset]" [problem]="fileErrors()[d.dataset] ?? ''" [note]="notes()[d.dataset] ?? ''" [open]="open()"
             [busy]="busy()" [removable]="expected().length > 1 && !uploading()" [link]="link($index)"
@@ -106,15 +116,17 @@
 } @else if (error()) {
   <section class="band band-page" role="alert"><div class="wrap band-body">
     <h1 class="max-w-[14ch]">This batch didn’t load</h1>
-    <p class="mt-4 text-base text-on-deep">{{ error() }}</p>
+    <p class="mt-5 text-lg text-quiet">{{ error() }}</p>
     <button class="btn btn-secondary mt-6" [disabled]="busy()" (click)="load()">Try again</button>
   </div></section>
 } @else {
   <div role="status"><span class="sr-only">Loading batch…</span>
-    <div class="band band-page"><div class="wrap band-body">
-      <span class="skeleton block h-10 w-72 max-w-full bg-deep-raised sm:h-14 sm:w-[28rem]"></span><span class="skeleton mt-5 block h-5 w-64 bg-deep-raised"></span><span class="skeleton mt-14 mb-3 block h-8 w-80 max-w-full bg-deep-raised"></span>
+    <div class="band band-page"><div class="wrap band-body place grid gap-x-6 gap-y-4 lg:gap-x-20">
+      <span class="skeleton block h-6 w-72 max-w-full bg-lift [grid-area:about]"></span>
+      <div class="[grid-area:gate] lg:self-end"><app-gate class="[view-transition-name:gate]" status="" /><span class="mt-4 block h-6 max-lg:hidden"></span></div>
+      <div class="[grid-area:body]"><span class="skeleton block h-13 w-full max-w-[34rem] bg-lift sm:h-24"></span><span class="skeleton mt-7 block h-6 w-96 max-w-full bg-lift"></span><span class="skeleton mt-7 block h-12 w-40 bg-lift"></span></div>
     </div></div>
-    <div class="wrap chain mt-5 lg:mt-12">
+    <div class="wrap chain mt-5 lg:mt-14">
       @for (i of [1, 2, 3]; track i) { <div class="file-row grid"><span class="skeleton size-6 rounded-full [grid-area:rail]"></span><span class="skeleton h-6 max-w-32 [grid-area:name]"></span><span class="skeleton h-24 [grid-area:body]"></span></div> }
     </div>
   </div>

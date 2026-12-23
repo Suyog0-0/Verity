@@ -3,26 +3,36 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
-/* The audited page. See docs/design.md.
-   Deep = where you act. White = the record. Marker = look here. Teal = checked. Red = refused.
-   Every text colour here is at least 4.5:1 on every surface it is used on. */
+/* The turning field. See docs/design.md.
+   The field at the top takes the colour of the situation: yellow = your turn, deep green = Verity's turn, red = something stopped, teal = done.
+   White = the record. Every text colour here is at least 4.5:1 on every surface it is used on. */
 @theme {
   --font-sans: "Mona Sans Variable", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
+  /* The type scale. Every size on every page is one of these; docs/design.md says what each is for. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5rem;
-  --text-title: 2.5rem;
-  --text-title--line-height: 1;
-  --text-display: 3.75rem;
-  --text-display--line-height: 0.98;
+  --text-base: 1rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: clamp(1.5rem, 1.35rem + 0.6vw, 1.875rem);
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 2.125rem;
+  --text-5xl--line-height: 1.05;
+  --text-answer: clamp(1.625rem, 1.3rem + 1.3vw, 2.5rem);
+  --text-answer--line-height: 1.08;
+  --text-figure: clamp(2.5rem, 2rem + 2vw, 3.75rem);
+  --text-figure--line-height: 1;
+  --text-title: clamp(2.5rem, 1.9rem + 2.4vw, 4.25rem);
+  --text-title--line-height: 0.92;
 
   --color-deep: #08343a;
-  --color-deep-raised: #10454c;
-  --color-deep-line: #2f6067;
-  --color-on-deep: #b4cfcf; /* quieter text on deep */
   --color-ink: #0c2327;
   --color-muted: #4a5f63;
   --color-canvas: #f3f7f6;
@@ -37,43 +47,65 @@
   --color-red: #a3283a;
   --color-red-tint: #fdecee;
 
-  --radius-control: 0.25rem;
-  --radius-panel: 0.375rem;
+  --radius-control: 0.125rem;
+  --radius-panel: 0.125rem;
   --shadow-sheet: 0 1.5rem 4rem -1rem rgb(5 28 33 / 0.45);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* What a field sets for everything on it, so a part of the page never has to know which field it is on. */
+@theme inline {
+  --color-field: var(--field);
+  --color-quiet: var(--quiet); /* quieter text */
+  --color-rule: var(--rule);
+  --color-lift: var(--lift); /* hover, and blocks that stand for something still loading */
 }
 
 /* Read only by the chart's script, so Tailwind has to be told to keep it. */
 @theme static { --color-teal-soft: #5e9a97; } /* bars beside the one that matters */
 
 @layer base {
+:root { --field: var(--color-white); --quiet: var(--color-muted); --rule: var(--color-line); --lift: var(--color-canvas); }
   html { color-scheme: light; accent-color: var(--color-teal); scrollbar-gutter: stable; }
   body { @apply bg-white text-ink font-sans text-sm antialiased; }
-  h1, h2, h3 { @apply font-semibold; font-stretch: 112%; text-wrap: balance; }
-  h1, .display { font-stretch: 125%; font-weight: 700; letter-spacing: -0.035em; }
-  h1 { @apply text-title sm:text-display; }
+  body:has(.turning.band) { @apply bg-deep; } /* the field reaches the foot of any screen */
+  h1, h2, h3 { @apply font-semibold; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  /* Narrow and heavy, so that letters stand like the strokes of the tally, and a long title still fits. */
+  h1, .display { font-stretch: 77%; font-weight: 800; letter-spacing: -0.022em; }
+  h1 { @apply text-title; }
   ::selection { background: var(--color-marker); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
   app-icon { @apply inline-block size-[1.125rem] shrink-0; }
 }
 
 @layer components {
-  .wrap { @apply mx-auto w-full max-w-[80rem] px-4 sm:px-8 lg:px-10; }
+  .wrap { @apply mx-auto w-full max-w-[92rem] px-4 sm:px-8 lg:px-14; }
 
-  /* The deep field. Everything a person does next sits on one. */
-  .band { @apply bg-deep text-white; }
-  .band-body { @apply pt-8 pb-8 sm:pt-12 sm:pb-10; }
-  .band :focus-visible { outline-color: var(--color-marker); }
+  /* A field. What it is about comes first on every page, and its colour says whose turn it is. */
+  .band {
+    --field: var(--color-deep); --quiet: #b4cfcf; --rule: #2f6067; --lift: #10454c; --act: var(--color-marker); --on-act: var(--color-ink);
+    @apply bg-field text-white;
+  }
+  .band.is-you { --field: var(--color-marker); --quiet: #4a400e; --rule: #a88a26; --lift: #ffe28a; --act: var(--color-deep); --on-act: var(--color-white); @apply text-ink; }
+  .band.is-stopped { --field: var(--color-red); --quiet: #ffdde0; --rule: #cf7d88; --lift: #b8404f; --act: var(--color-white); }
+  /* Ended by a person: nothing moves any more, so no colour. */
+  .band.is-closed { --field: var(--color-sunken); --quiet: var(--color-muted); --rule: var(--color-edge); --lift: var(--color-white); --act: var(--color-deep); --on-act: var(--color-white); @apply text-ink; }
+  .band.is-done { --field: var(--color-teal); --quiet: #d9f1ed; --rule: #55a19d; --lift: #20827e; }
+  .band-body { @apply pt-6 pb-8 sm:pt-10 sm:pb-12; }
+  .band :focus-visible { outline-color: var(--act); }
   .band-page { view-transition-name: band; }
+  .wordmark { font-stretch: 125%; font-weight: 700; letter-spacing: -0.035em; }
 
   /* A part of the record: a heavy rule, a title, then the entries. */
   .section { @apply mt-14 sm:mt-20; }
   .section-head { @apply flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t-2 border-ink pt-4; }
-  .section-head h2 { @apply text-2xl tracking-tight; }
+  .section-head h2 { @apply text-4xl; font-stretch: 77%; font-weight: 800; letter-spacing: -0.015em; }
 
   /* Parts of the record that open on request. */
   summary { @apply flex cursor-pointer items-center justify-between gap-4 py-3.5 font-semibold select-none; }
+  summary .tone { @apply text-sm tracking-normal; font-stretch: 100%; }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: "+" / ""; @apply text-xl leading-none font-normal text-teal; }
   [open] > summary::after { content: "−" / ""; }
@@ -81,34 +113,34 @@
   .fold { @apply border-t border-line; }
   .fold:last-child { @apply border-b; }
   .fold .section-head { @apply flex-nowrap items-center justify-between border-0 py-3.5; }
-  .fold .section-head h2 { @apply text-sm tracking-normal; }
+  .fold .section-head h2, .review summary { @apply text-2xl; font-stretch: 77%; font-weight: 800; letter-spacing: -0.01em; }
 
   .btn {
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold whitespace-nowrap select-none sm:pointer-fine:min-h-10;
     transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
   }
-  .btn:active:not(:disabled) { transform: scale(0.98); }
-  .btn:disabled, .btn-off { @apply cursor-not-allowed; }
+  .btn:active:not(:disabled, [aria-disabled]) { transform: scale(0.98); }
+  .btn:is(:disabled, [aria-disabled]), .btn-off { @apply cursor-not-allowed; }
   .btn-primary { @apply bg-deep text-white; }
   .btn-primary:disabled { @apply bg-sunken text-muted; }
   .btn-secondary { @apply border border-edge bg-white text-ink; }
   .btn-secondary:disabled, .btn-off { @apply border-line text-muted; }
   .btn-quiet { @apply text-muted; }
-  .band .btn-primary { @apply bg-marker px-6 text-ink; }
-  .band .btn-primary:disabled { @apply border border-deep-line bg-transparent text-on-deep; }
-  .band .btn-secondary { @apply border-on-deep bg-transparent text-white; }
-  .band .btn-secondary:disabled { @apply border-deep-line text-on-deep; }
-  .band .btn-quiet { @apply text-on-deep; }
+  .band .btn-primary { @apply min-h-12 px-7; background: var(--act); color: var(--on-act); }
+  .band .btn-primary:is(:disabled, [aria-disabled]) { @apply border border-rule bg-transparent text-quiet; }
+  .band .btn-secondary { @apply border-current bg-transparent text-inherit; }
+  .band .btn-secondary:disabled { @apply border-rule text-quiet; }
+  .band .btn-quiet { @apply text-quiet; }
   @media (hover: hover) {
     .btn-primary:hover:not(:disabled) { @apply bg-teal-deep; }
     .btn-secondary:hover:not(:disabled, .btn-off) { @apply border-ink bg-canvas; }
     .btn-quiet:hover:not(:disabled) { @apply bg-sunken text-ink; }
-    .band .btn-primary:hover:not(:disabled) { @apply bg-marker-tint; }
-    .band :is(.btn-secondary, .btn-quiet):hover:not(:disabled) { @apply border-white bg-deep-raised text-white; }
+    .band .btn-primary:hover:not(:disabled, [aria-disabled]) { background: color-mix(in srgb, var(--act) 82%, var(--on-act)); }
+    .band :is(.btn-secondary, .btn-quiet):hover:not(:disabled) { @apply border-current bg-lift text-inherit; }
   }
   .btn:focus-within:has(input:focus-visible) { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
   .link { @apply font-semibold text-teal-deep underline decoration-teal/40 underline-offset-4 hover:decoration-teal-deep; }
-  .nav-link { @apply flex min-h-16 items-center border-y-3 border-transparent font-medium text-on-deep hover:text-white; }
+  .nav-link { @apply flex min-h-16 items-center border-y-3 border-transparent font-medium text-quiet hover:text-white; }
   .nav-link[aria-current] { @apply text-white; }
   .nav-link[aria-current="page"] { @apply border-b-white; }
   .notice { @apply flex gap-2 rounded-control px-3 py-2; }
@@ -116,7 +148,7 @@
 
   /* Tabs that stand on a heavy rule, like dividers in a register. */
   .tabs { @apply flex max-w-full flex-wrap; }
-  .tab { @apply flex min-h-11 cursor-pointer items-center gap-1.5 rounded-t-control px-3.5 font-semibold whitespace-nowrap text-muted -outline-offset-2!; }
+  .tab { @apply flex min-h-11 cursor-pointer items-center gap-1.5 rounded-t-control px-2.5 font-semibold sm:px-3.5 whitespace-nowrap text-muted -outline-offset-2!; }
   .tab:hover { @apply bg-canvas text-ink; }
   .tab[aria-pressed="true"] { @apply bg-deep text-white; }
   .tab[aria-pressed="true"]:focus-visible { outline-color: var(--color-marker); }
@@ -128,14 +160,10 @@
   .strip .tone-ok { @apply font-medium text-ink; }
   .strip .tone-ok app-icon { @apply text-teal; }
   .tone-wait { @apply rounded-control bg-marker-tint px-1.5 text-ink; }
-  :is(.ref, .strip, .next) .tone-wait { @apply bg-transparent px-0; }
-  .todo > span { @apply bg-marker-tint box-decoration-clone px-1; }
   .tone-bad { @apply text-red; }
   .tone-quiet { @apply text-muted; }
-  .band .tone-ok { color: #86dccd; }
-  .band .tone-wait { @apply bg-marker; }
-  .band .tone-bad { color: #ffb9bf; }
-  .band .tone-quiet { @apply text-on-deep; }
+  /* The field already has the colour, so a status on it is only a word and its icon. */
+  .band .tone { @apply bg-transparent px-0 text-inherit; }
 
   /* 16px on phones, so iOS doesn't zoom the page when a field gets focus. */
   .field { @apply block min-h-11 w-full rounded-control border border-edge bg-white px-3 text-base text-ink sm:text-sm sm:pointer-fine:min-h-10; transition: border-color 120ms ease; }
@@ -148,28 +176,35 @@
   .field:hover { @apply border-ink; }
   .field[aria-invalid="true"] { @apply border-red; }
 
-  /* The question is the page, so it is written at the size of a heading. */
+  /* The question is the page, so it is written at the size of a title. */
   .question {
-    @apply block w-full resize-none border-0 border-b-2 border-on-deep bg-transparent pt-1 pb-3 text-2xl leading-tight font-semibold tracking-tight text-white outline-none placeholder:text-on-deep sm:text-4xl lg:text-5xl;
-    caret-color: var(--color-marker);
+    @apply block w-full resize-none border-0 border-b-3 border-quiet bg-transparent pt-1 pb-4 text-inherit outline-none placeholder:text-quiet;
+    font-size: clamp(1.75rem, 1.4rem + 1.6vw, 3rem); line-height: 1.04; font-stretch: 77%; font-weight: 800; letter-spacing: -0.02em;
+    caret-color: var(--act);
     field-sizing: content;
     transition: border-color 120ms ease;
   }
+  .question::placeholder { font-weight: 500; }
+  /* Once it is asked, the answer is the page. */
+  .asked .question { max-height: 4lh; font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem); line-height: 1.15; }
   .question:hover { @apply border-white; }
-  .question:focus { @apply border-marker; box-shadow: 0 3px 0 var(--color-marker); }
+  .question:focus { border-color: var(--act); box-shadow: 0 3px 0 var(--act); }
   @supports not (field-sizing: content) { .question { min-height: 3lh; } }
 
-  /* One line per batch on laptops, under one set of column titles. On anything narrower each file says its own name. */
-  .row-grid { @apply gap-x-6 gap-y-3 py-5; grid-template: "ref" "strip" "next" / minmax(0, 1fr); }
-  .ref { grid-area: ref; } .strip { grid-area: strip; } .next { grid-area: next; }
-  .files { @apply grid gap-x-6 gap-y-1.5 sm:grid-cols-3; }
-  @media (width >= 40rem) { .row-grid { grid-template: "ref next" "strip strip" / minmax(0, 1fr) auto; } }
-  @media (width >= 64rem) { .row-grid { @apply gap-x-8 py-4; grid-template: "ref strip next" / 9rem minmax(0, 1fr) 16rem; } }
+  /* One batch per row: how far it is, which one it is, its files, and what is next. */
+  .row-grid { @apply gap-x-4 gap-y-1.5 py-5 sm:gap-y-3; grid-template: "gate ref" "gate strip" "gate next" / 3.5rem minmax(0, 1fr); }
+  .row-grid > app-gate { grid-area: gate; @apply max-xl:mt-1 max-xl:self-start; } .ref { grid-area: ref; } .strip { grid-area: strip; } .next { grid-area: next; }
+  :is(.ref, .strip, .next, .file-row) .tone-wait { @apply bg-transparent px-0; }
+  .files { @apply grid gap-x-8 gap-y-2 sm:grid-cols-3; }
+  .files-done { @apply max-sm:flex max-sm:flex-wrap max-sm:gap-x-4 max-sm:gap-y-0; }
+  @media (width >= 40rem) { .row-grid { grid-template: "gate ref next" "gate strip strip" / 3.5rem minmax(0, 1fr) auto; } }
+  @media (width >= 80rem) { .row-grid { @apply items-center gap-x-8; grid-template: "gate ref strip next" / 4rem 9.5rem minmax(0, 1fr) 17rem; } }
   li.row-grid::before { @apply absolute inset-y-0 -inset-x-3 -z-10 bg-canvas opacity-0 sm:-inset-x-4; content: ""; transition: opacity 120ms ease; }
   @media (hover: hover) { li.row-grid:hover::before { opacity: 1; } }
 
   /* The three files of a batch, in the order they depend on each other: down on phones, across on laptops. */
-  .chain { @apply grid max-lg:divide-y max-lg:divide-line lg:grid-cols-3 lg:gap-x-10; }
+  .chain { @apply grid max-lg:divide-y max-lg:divide-line lg:gap-x-12; }
+  @media (width >= 64rem) { .chain { grid-template-columns: var(--shares, repeat(3, minmax(0, 1fr))); } }
   .file-row {
     @apply relative h-full content-start gap-x-3 gap-y-3 py-5 sm:gap-x-4 lg:py-0;
     grid-template: "rail name choice" "rail body body" / 1.5rem minmax(0, 1fr) auto;
@@ -185,23 +220,108 @@
   progress.upload::-webkit-progress-value { background: var(--color-teal); }
   progress.upload::-moz-progress-bar { background: var(--color-teal); }
 
+  /* Five steps, five strokes: solid is done, an outline is where it is now, pale is still to come. The fifth crosses the rest. */
+  .gate { overflow: visible; }
+  .gate path { fill: color-mix(in srgb, currentColor 15%, var(--field)); transition: fill 300ms ease; }
+  .gate .done { fill: currentColor; }
+  .gate .now { fill: var(--field); stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+  .gate .now.you { fill: var(--color-marker); }
+  .gate .now.stopped { fill: var(--color-red-tint); stroke: var(--color-red); }
+  .gate .last { fill: var(--color-teal); }
+  .band .gate .now { stroke-width: clamp(2px, 0.3vw, 4px); }
+  .band .gate .now.stopped { fill: var(--field); stroke: currentColor; }
+  .band .gate .last { fill: var(--color-marker); }
+  .gate-drawn path { animation: rise 420ms calc(var(--i) * 70ms) var(--ease-out) backwards; }
+  .gate-drawn .last { animation-name: draw; }
+  .place { grid-template: "about gate" "body body" / minmax(0, 1fr) 5rem; }
+  @media (width >= 64rem) { .place { grid-template: "about gate" auto "body gate" 1fr / minmax(0, 1fr) clamp(18rem, 27vw, 27rem); } }
+
+  /* Every row as a mark. A row set aside drops out of the line, and a removed copy is cut short, so shape and place tell them apart as well as colour. */
+  .tally path { fill: none; stroke: currentColor; stroke-width: 0.36; }
+  .tally .aside { stroke: var(--color-red); }
+  .tally .copy { stroke: var(--color-edge); }
+  .tally-drawn { animation: draw 900ms var(--ease-out) backwards; }
+  .key { @apply flex items-center gap-2; }
+  .key::before { @apply block h-4 w-0.75 bg-current; content: ""; }
+  .key.aside::before { @apply translate-y-1 bg-red; }
+  .key.copy::before { @apply mt-1 h-2 bg-edge; }
+  .band .tally .copy { stroke: var(--quiet); }
+  .band .key.copy::before { background: var(--quiet); }
+
+  /* What needs a person, on the field above the full list. */
+  .queue { @apply border-t-2 border-current; }
+  .queue li { @apply border-b border-rule; }
+  .queue :is(a, button) { @apply w-full cursor-pointer; }
+  .queue a { @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-0.5 py-3.5 sm:grid-cols-[2fr_3fr_auto_auto]; }
+  .queue app-icon { @apply max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1; }
+
+  /* The numbers an answer turns on, marked by hand. */
+  mark { @apply bg-transparent px-[0.1em] text-inherit; background-image: linear-gradient(transparent 17%, var(--color-marker) 17% 88%, transparent 88%); }
+
   .skeleton { @apply inline-block rounded-control bg-line; animation: breathe 1.4s ease-in-out infinite alternate; }
+  /* Rows that are still to come. */
+  .skeleton.marks { @apply rounded-none; mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 11px); }
   .spin { animation: spin 0.7s linear infinite; }
+  /* The mark, written the way a hand writes a tick: down the short stroke, up the long one. Each round starts whole, is wiped and is written again.
+     Loading starts it at the wiped point (the negative delay), and the header's waits, so that a quick page never shows it. */
+  .mark { @apply block shrink-0; }
+  .mark svg { @apply size-full; }
+  .mark-tile { @apply size-14 rounded-control bg-deep p-1.5 text-white; }
+  .mark .pen > * { clip-path: inset(0); }
+  .mark .ghost { opacity: 0.22; }
+  .drawing .pen > * { animation: write-down 1.9s ease-in-out -0.72s infinite; }
+  .drawing .pen > :last-child { animation-name: write-up; }
+  .wordmark .pen > * { animation-delay: 250ms; }
+  .wordmark .ghost { animation: show 0s 250ms backwards; }
+
+  .turning.band { @apply min-h-[calc(100dvh-15rem)]; transition: background-color 260ms ease; } /* only on the way in: the answer fades in on plain white */
+
+  /* What is done for a question. Strokes as in the gate: solid is done, yellow is where it is now, pale is still to come. */
+  .stages { @apply mt-8 grid gap-y-6 sm:mt-10 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-10 xl:grid-cols-4; }
+  .stages li { @apply relative grid content-start grid-cols-[minmax(0,1fr)_auto] gap-x-4 pl-6 xl:min-h-32; }
+  .stages li::before { @apply absolute inset-y-0 left-0 w-1.5; background: color-mix(in srgb, currentColor 18%, var(--field)); content: ""; }
+  .stages .done::before { background: currentColor; }
+  .stages .active::before { @apply bg-marker; }
+  .stages .failed::before { @apply bg-red; }
+  .band .stages .failed::before { @apply bg-white; }
+  .stage-name { @apply text-lg font-semibold; }
+  .stage-word { @apply text-xs/6 font-semibold text-quiet; }
+  .stage-about { @apply col-span-2 mt-1 text-xs text-quiet; }
+  .waiting .stage-name { @apply font-medium text-quiet; }
+  .band .active .stage-word { @apply text-marker; }
+  .failed .stage-word { @apply text-red; }
+  .band .failed .stage-word { @apply text-white; }
+  .setback { @apply mt-1.5 flex gap-1.5 text-ink; }
+  .band .setback { @apply text-white; }
+
+  .result { @apply max-h-[36rem] max-w-full overflow-auto border-t-2 border-b border-ink border-b-line sm:w-fit; }
+  .result table { @apply w-full border-separate border-spacing-0 text-left tabular-nums; }
+  .result th { @apply sticky top-0 z-1 border-b border-line bg-white py-2 align-bottom text-xs font-semibold text-muted; }
+  .result td { @apply border-b border-line py-2 align-top; }
+  .result tr:last-child td { @apply border-0; }
+  .result :is(th, td) { @apply pr-5 last:pr-0 sm:pr-10; }
+  .result .number { @apply text-right; }
+  .result td.number { @apply whitespace-nowrap; } /* a heading may wrap, so that the last column isn't pushed out of sight */
+  /* The colour of the chart, as part of the text: a separate box could be left alone on a line. */
+  .result .drawn { padding-left: 1rem; background: linear-gradient(var(--color-teal), var(--color-teal)) 0 50% / 0.625rem 0.625rem no-repeat; }
+  .result :is(th, td):first-child { @apply left-0 bg-white max-sm:sticky max-sm:max-w-[45vw]; }
+  .result th:first-child { @apply z-2; }
+  .arrive { animation: show 220ms ease-out; }
+
   /* The loading screen in index.html. Text waits a moment, so a quick start doesn't flash it. */
-  .boot-line { @apply h-0.5 bg-marker; transform-origin: left; animation: sweep 1.4s var(--ease-out) infinite; }
   .boot-busy { animation: show 200ms 400ms backwards; }
   .boot-slow { animation: show 200ms 8s backwards; }
-  .boot-failed, [data-failed] :is(.boot-busy, .boot-line) { display: none; }
+  .boot-failed, [data-failed] .boot-busy { display: none; }
   [data-failed] .boot-failed { display: block; }
   [data-failed] .boot-retry { animation: none; }
 
   dialog.sheet {
-    @apply m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-sheet sm:p-8;
+    @apply m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel bg-white p-6 text-ink shadow-sheet sm:p-9;
     opacity: 0;
     transform: translateY(0.5rem);
     transition: opacity 160ms ease, transform 200ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
   }
-  dialog.sheet::backdrop { background: rgb(5 28 33 / 0.6); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
+  dialog.sheet::backdrop { background: rgb(5 28 33 / 0.9); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
   dialog.sheet[open], dialog.sheet[open]::backdrop { opacity: 1; transform: none; }
   @starting-style {
     dialog.sheet[open] { opacity: 0; transform: translateY(0.5rem); }
@@ -213,16 +333,20 @@
   }
 }
 
-/* Between pages the deep field changes height instead of blinking. */
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; animation-timing-function: var(--ease-out); }
+/* Between pages the field changes height and colour instead of blinking, and the gate of the batch that was opened grows into place. */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 260ms; animation-timing-function: var(--ease-out); }
 ::view-transition-old(band), ::view-transition-new(band) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
 
 @keyframes show { from { opacity: 0; visibility: hidden; } }
-@keyframes sweep { from { transform: scaleX(0); } 70%, to { transform: none; } to { opacity: 0; } }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes rise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes write-down { from, 10% { clip-path: inset(0); } 28% { clip-path: inset(100% 0 0 0); } 28.01%, 38% { clip-path: inset(0 0 100% 0); } 54%, to { clip-path: inset(0 0 0% 0); } }
+@keyframes write-up { from, 22% { clip-path: inset(0); } 38% { clip-path: inset(0 0 100% 0); } 38.01%, 52% { clip-path: inset(100% 0 0 0); } 78%, to { clip-path: inset(0% 0 0 0); } }
 @keyframes breathe { to { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton, .boot-line, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .turning.band { transition: none; }
+  .skeleton, .drawing .pen > *, .arrive, .tally-drawn, .gate-drawn path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }

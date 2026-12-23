@@ -1,41 +1,49 @@
-<section class="review section" aria-labelledby="review">
-  <div class="section-head">
-    <h2 #heading id="review" tabindex="-1" class="outline-none">Review</h2>
-    <!-- The page title already shows these two. -->
-    <span role="status" [class.sr-only]="['ready_for_review', 'loaded'].includes(state())">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
+<section class="review pt-10 sm:pt-16" aria-labelledby="review">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <h2 #heading id="review" tabindex="-1" class="display text-4xl leading-none! outline-none sm:text-5xl">What happened to every row</h2>
+    <!-- The page title already shows it. -->
+    <span role="status" class="sr-only">@if (review()) { <app-status-chip [value]="state()" /> } @else if (!loadError()) { <span class="sr-only">Loading review…</span> }</span>
   </div>
 
-  <!-- The whole idea of Verity as an account: what came in equals what happened to it. The caption says the same sum in words. -->
-  <div class="relative overflow-x-auto"><table class="ledger"><caption class="sr-only">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</caption>
-    <thead><tr><td></td>@for (d of ledger(); track d.name) { <th scope="col" class="capitalize">{{ d.name }}</th> }@if (ledger().length > 1) { <th scope="col">All</th> }</tr></thead>
-    <tbody>
-      @for (line of lines; track line.key) {
-        <tr><th scope="row">{{ line.label }}</th>@for (d of ledger(); track d.name) { <td>{{ line.less && d[line.key] ? '−' : '' }}{{ num(d[line.key]) }}</td> }@if (ledger().length > 1) { <td><span [class.sr-only]="line.key === 'clean'">{{ line.less && report().totals[line.key] ? '−' : '' }}{{ num(report().totals[line.key]) }}</span></td> }</tr>
+  <!-- The whole idea of Verity as an account: what came in, less what was held back, is what can be loaded. Under each file its rows are drawn, all at one scale. The caption says the same sum in words. -->
+  <p class="mt-2 text-muted" aria-hidden="true">{{ each() === 1 ? 'One mark for each row' : 'One mark for about ' + num(each()) + ' rows' }}</p>
+  <div class="relative overflow-x-auto"><table role="table" class="ledger" [class.long]="report().totals.received >= 100000"><caption class="sr-only">{{ num(report().totals.received) }} rows received = {{ num(report().totals.clean) }} clean + {{ num(report().totals.set_aside) }} set aside + {{ num(report().totals.duplicates) }} exact {{ report().totals.duplicates === 1 ? 'copy' : 'copies' }} removed</caption>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">File</th>@for (line of lines; track line.key) { <th role="columnheader" scope="col"><span class="key {{ line.look }}">{{ line.label }}</span></th> }</tr></thead>
+    <tbody role="rowgroup">
+      @for (d of ledger(); track d.name) {
+        <tr role="row"><th role="rowheader" scope="row" class="capitalize">{{ d.name }}</th>@for (line of lines; track line.key) { <td role="cell" [class.text-red]="line.key === 'set_aside' && d.set_aside">{{ line.less && d[line.key] ? '−' : '' }}{{ num(d[line.key]) }}</td> }</tr>
+        <tr class="drawn" aria-hidden="true"><td colspan="5"><app-tally class="tally-drawn h-9 sm:h-13" [clean]="d.clean" [aside]="d.set_aside" [copies]="d.duplicates" [each]="each()" [columns]="columns()" /></td></tr>
       }
     </tbody>
+    @if (ledger().length > 1) { <tfoot role="rowgroup"><tr role="row"><th role="rowheader" scope="row">All files</th>@for (line of lines; track line.key) { <td role="cell"><span [class.sr-only]="line.key === 'clean'">{{ line.less && report().totals[line.key] ? '−' : '' }}{{ num(report().totals[line.key]) }}</span></td> }</tr></tfoot> }
   </table></div>
-  <p class="total" aria-hidden="true"><span>{{ ledger().length > 1 ? 'All clean rows' : 'Clean rows' }}</span><b class="display">{{ num(report().totals.clean) }}</b></p>
+  <div class="total">
+    <p class="max-w-[44ch] text-muted max-lg:order-last">{{ changed() }} All {{ num(report().checks.passed) }} quality checks passed. Rows set aside keep their original values and are never loaded.</p>
+    <p aria-hidden="true"><span class="text-xl font-bold sm:text-2xl">Clean rows</span><b class="display" [style.--chars]="num(report().totals.clean).length">{{ num(report().totals.clean) }}</b></p>
+  </div>
   <!-- Always here, so screen readers hear each change while a load runs. -->
   <div aria-live="polite">@if (review() && !toDecide()) { <div class="mt-6"><ng-container [ngTemplateOutlet]="verdict" /></div> }</div>
-  <p class="mt-6 max-w-[75ch] text-muted">{{ changed() }} All {{ num(report().checks.passed) }} quality checks passed. Rows set aside keep their original values and are never loaded.</p>
 
-  <div class="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-    @for (d of ledger(); track d.name) {
-      @if (d.why.length) {
-        <div class="border-t border-line pt-3"><h3><span class="capitalize">{{ d.name }}</span> set aside</h3>
-          <ul class="mt-1 text-muted">@for (w of d.why; track w.text) { <li>{{ num(w.count) }}: {{ w.text }}</li> }</ul></div>
+  @if (reasons()) {
+    <h3 class="display mt-16 text-3xl leading-none! sm:text-4xl">Why rows were set aside</h3>
+    <div class="mt-4 grid gap-x-12 gap-y-8 lg:grid-cols-3">
+      @for (d of ledger(); track d.name) {
+        @if (d.why.length) {
+          <div class="border-t-2 border-ink pt-3"><h4 class="font-semibold capitalize">{{ d.name }}</h4>
+            <ul class="mt-2 space-y-2.5">@for (w of d.why; track w.text) { <li class="why" [style.--share]="w.count / reasons()"><b>{{ num(w.count) }}</b><span class="sr-only">: </span><span>{{ w.text }}</span></li> }</ul></div>
+        }
       }
-    }
-    @if (report().suspicious.length) {
-      <div class="border-t border-line pt-3"><h3>Unusual, but left as they are</h3>
-        <ul class="mt-1 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul></div>
-    }
-  </div>
+    </div>
+  }
+  @if (report().suspicious.length) {
+    <div class="mt-10 border-t border-line pt-3"><h3>Unusual, but left as they are</h3>
+      <ul class="mt-1 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul></div>
+  }
 
   @if (review(); as v) {
-    <div class="mt-14">
+    <div class="mt-16">
       <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b-2 border-ink">
-        <h3 class="pb-2 text-xl tracking-tight">Every row, before and after</h3>
+        <h3 class="display pb-3 text-3xl leading-none! sm:text-4xl">Before and after</h3>
         <div role="group" aria-label="Show rows from" class="tabs">
           @for (d of included(); track d) {
             <button class="tab capitalize" [attr.aria-pressed]="shown() === d" (click)="open(d)">{{ d }}</button>
@@ -43,15 +51,15 @@
         </div>
       </div>
       @if (filters().length) {
-        <div role="group" aria-label="Show only" class="mt-4 flex flex-wrap gap-x-1 gap-y-1.5">
+        <div role="group" aria-label="Show only" class="mt-4 flex flex-wrap gap-x-1 gap-y-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:whitespace-nowrap">
           @for (f of filters(); track f.label) {
-            <button class="kind" [attr.aria-pressed]="kind() === f.kind" (click)="open(shown()!, f.kind)">{{ f.label }} <span class="font-normal tabular-nums">{{ num(f.count) }}</span></button>
+            <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-3 font-semibold text-muted -outline-offset-2! hover:bg-canvas hover:text-ink aria-pressed:bg-sunken aria-pressed:text-ink aria-pressed:inset-ring aria-pressed:inset-ring-ink pointer-fine:min-h-9" [attr.aria-pressed]="kind() === f.kind" (click)="open(shown()!, f.kind)">{{ f.label }} <span class="font-normal tabular-nums">{{ num(f.count) }}</span></button>
           }
         </div>
       }
       @if (rows(); as r) {
         <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <p class="text-muted"><span role="status">{{ range() }}</span>. Row 1 is the first one after the header.<span class="xl:hidden"> Scroll sideways to see every column and the reasons.</span></p>
+          <p class="text-muted"><span role="status">{{ range() }}</span>. Row 1 is the first one after the header.<span class="max-sm:hidden xl:hidden"> Scroll sideways to see every column and the reasons.</span></p>
           @if (pages() > 1) {
             <div role="group" aria-label="Pages" class="flex gap-1.5">
               <button class="btn btn-secondary" [class.btn-off]="r.page === 1" [attr.aria-disabled]="r.page === 1" (click)="open(shown()!, kind(), r.page - 1)">Previous</button>
@@ -61,12 +69,13 @@
         </div>
         @if (r.rows.length) {
           <div class="rows" role="region" tabindex="0" aria-label="Rows">
-            <table><thead><tr><th scope="col">Row</th><th scope="col">Result</th>@for (c of r.columns; track c) { <th scope="col">{{ c }}</th> }<th scope="col">Why</th></tr></thead>
-              <tbody>@for (x of r.rows; track x.row) {
-                <tr><td>{{ x.row }}</td><td><span class="tag {{ x.kind }}">{{ labels[x.kind] }}</span></td>
-                  @for (c of r.columns; track c) { <td [class]="c === x.column ? 'bg-red-tint font-medium text-red' : ''">
+            <!-- The roles are written out, because on a phone these are not laid out as a table. -->
+            <table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Row</th><th role="columnheader" scope="col">Result</th>@for (c of r.columns; track c) { <th role="columnheader" scope="col">{{ c }}</th> }<th role="columnheader" scope="col">Why</th></tr></thead>
+              <tbody role="rowgroup">@for (x of r.rows; track x.row) {
+                <tr role="row"><td role="cell">{{ x.row }}</td><td role="cell"><span class="tag {{ x.kind }}">{{ labels[x.kind] }}</span></td>
+                  @for (c of r.columns; track c) { <td role="cell" [attr.data-column]="c" [class]="c === x.column ? 'bg-red-tint font-medium text-red' : ''">
                     @if (x.after && x.after[$index] !== x.before[$index]) { <span class="sr-only">Original: </span><del>{{ x.before[$index] }}</del><span class="sr-only"> Prepared: </span><ins>{{ x.after[$index] }}</ins> } @else { {{ x.before[$index] || '(blank)' }} }</td> }
-                  <td class="text-muted">{{ whyRow(x) }}</td></tr> }</tbody></table>
+                  <td role="cell" class="reason text-muted">{{ whyRow(x) }}</td></tr> }</tbody></table>
           </div>
         }
       } @else if (rowsError()) { <p class="mt-3" role="alert">{{ rowsError() }} <button class="link cursor-pointer" (click)="open(shown()!, kind())">Try again</button></p>
@@ -74,7 +83,10 @@
       } @else { <p class="mt-4 text-muted">Choose a file to see all of its rows, with original values beside the prepared ones and the reason for each change.</p> }
     </div>
 
-    <details class="mt-10 border-t border-line"><summary>Cleaning rules ({{ rules().length }}, plan version {{ report().provenance.planVersion }})</summary>
+    <!-- Stays at the bottom of the window until everything it is about has been on screen. What follows is for the record. -->
+    @if (toDecide()) { <div class="decision band {{ state() === 'load_failed' ? 'is-stopped' : 'is-you' }} mt-10 py-3.5 sm:py-4"><ng-container [ngTemplateOutlet]="verdict" /></div> }
+
+    <details class="mt-14 border-t border-line"><summary>Cleaning rules ({{ rules().length }}, plan version {{ report().provenance.planVersion }})</summary>
       <ul class="space-y-2 pb-4">@for (r of rules(); track r.id) {
         <li><span class="font-medium"><span class="capitalize">{{ r.dataset }}</span>, {{ title(r) + ' ' }}</span><span class="tag ml-1 {{ r.severity }}">{{ r.severity }} severity</span>
           <span class="block text-muted first-letter:uppercase">{{ explain(r) }}</span></li>
@@ -90,16 +102,16 @@
             @for (l of r.loads; track l.createdAt) { <li>Load requested {{ l.createdAt | date: 'd MMM y, HH:mm' }}: {{ l.status }}{{ l.message ? '. ' + l.message : '' }}</li> }
           </ul></li> }</ul></details>
 
-    <!-- Stays at the bottom of the window while any part of the review is on screen, so the decision is always in reach. -->
-    @if (toDecide()) { <div class="decision band my-10 rounded-panel px-5 py-3 sm:px-6 sm:py-4"><ng-container [ngTemplateOutlet]="verdict" /></div> }
   } @else if (loadError()) {
     <p class="mt-8" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
   }
 </section>
 
 <app-dialog #approving heading="Approve and load this result?">
-  <ul class="mt-3 list-disc space-y-1 pl-5 marker:text-muted">
-    <li>{{ toLoad() }} will be loaded. The {{ num(report().totals.set_aside) }} rows set aside won’t.</li>
+  <div aria-hidden="true"><p class="mb-3 text-muted">Will be loaded:</p>
+  <dl class="grid grid-cols-3 gap-x-4">@for (d of ledger(); track d.name) { <div class="border-t-2 border-ink pt-2"><dt class="capitalize">{{ d.name }}</dt><dd class="display text-4xl leading-none! sm:text-5xl">{{ num(d.clean) }}</dd></div> }</dl></div>
+  <ul class="mt-6 list-disc space-y-1 pl-5 marker:text-muted">
+    <li><span class="sr-only">{{ toLoad() }} will be loaded. </span>The {{ num(report().totals.set_aside) }} rows set aside won’t.</li>
     <li>A row that’s already loaded is never overwritten. If one has different details, nothing is loaded.</li>
     <li>Your decision is recorded and can’t be changed. A loaded batch can’t be revised.</li>
   </ul>
@@ -122,14 +134,14 @@
   </div>
 </app-dialog>
 
-<!-- Green while there is something to decide. After that it is part of the record, signed off under the total. -->
+<!-- On a field of its own while there is something to decide. After that it is part of the record, signed off under the total. -->
 <ng-template #verdict>
   <div role="alert">@if (error()) { <p class="notice mb-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
   <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
     <div class="min-w-0 grow basis-80 wrap-anywhere" [class.max-sm:sr-only]="toDecide() && state() === 'ready_for_review'">
       @switch (state()) {
         @case ('ready_for_review') {
-          @if (toDecide()) { <p>Approve to load the clean rows, or reject and say what’s wrong.</p> }
+          @if (toDecide()) { <p class="text-lg font-semibold">Approve to load the clean rows, or reject and say what’s wrong.</p> }
           @else { <p>Your account isn’t on the list of people who can approve or reject results.</p> }
         }
         @case ('result_rejected') { <p class="text-lg"><span class="font-semibold">You rejected this result</span> on {{ run()!.decidedAt | date: 'd MMM y, HH:mm' }}: “{{ run()!.comment }}”</p>
@@ -138,7 +150,7 @@
           <p class="text-muted">Nothing is loaded yet.</p> }
         @case ('loading') { <p class="text-lg font-semibold">Loading {{ toLoad() }}.</p><p class="text-muted">Either every row is saved or none is.</p> }
         @case ('loaded') { <p class="flex items-center gap-2 text-lg font-semibold"><app-icon name="valid" class="size-6! text-teal" />Loaded {{ load()!.finishedAt | date: 'd MMM y, HH:mm' }}.</p><p class="text-muted">Added {{ added().join(', ') }}.</p> }
-        @case ('load_failed') { <p class="text-lg font-semibold" role="alert">{{ load()!.message }}</p><p [class]="toDecide() ? 'text-on-deep' : 'text-muted'">Your approval still stands. Try again, or choose Revise batch to correct the files.</p> }
+        @case ('load_failed') { <!-- On screen it is at the top of the page. --><p class="text-lg font-semibold" [class.sr-only]="toDecide()" role="alert">{{ load()!.message }}</p><p [class]="toDecide() ? 'text-lg font-semibold' : 'text-muted'">Your approval still stands. Try again, or choose Revise batch to correct the files.</p> }
       }
     </div>
     @if (toDecide()) {

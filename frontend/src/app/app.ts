@@ -13,7 +13,7 @@ import { Brand } from './ui/brand';
 })
 export class App {
   private readonly auth = inject(Auth);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   protected readonly signedIn = signal(false);
   protected readonly email = signal<string | undefined>(undefined);

@@ -31,10 +31,12 @@ describe('BatchesPage', () => {
   }
 
   it('says where a finished batch is: review, decision and load', async () => {
-    const stages = ['ready_for_review', 'approved', 'rejected', 'loading', 'load_failed', 'profiling'];
-    const { rows } = await show([...stages.map((stage, i) => ({ ...summary(`${i}0000000`, 'ready_for_processing', ['valid', null, null]), stage })), summary('60000000', 'loaded', ['valid', null, null])]);
-    const words = [/Awaiting review.*Review the result/, /Approved/, /Rejected.*View files/, /Loading.*View files/, /Loading failed/, /Finished/, /Loaded/];
+    const stages = ['ready_for_review', 'approved', 'rejected', 'loading', 'load_failed', 'profiling', 'blocked'];
+    const { page, rows } = await show([...stages.map((stage, i) => ({ ...summary(`${i}0000000`, 'ready_for_processing', ['valid', null, null]), stage })), summary('70000000', 'loaded', ['valid', null, null])]);
+    const words = [/Awaiting review.*Review the result/, /Approved/, /Rejected.*View files/, /Loading.*View files/, /Loading failed.*Try the load again/, /Finished/, /Stopped.*See why it stopped/, /Loaded/];
     words.forEach((word, i) => expect(rows()[i]).toMatch(word));
+    expect(page.querySelector('h1')!.textContent).toContain('3 batches need attention');
+    expect(page.querySelector('.queue')!.textContent).toMatch(/Review the result.*00000000/s);
   });
 
   it('says what each batch needs next from the list alone', async () => {

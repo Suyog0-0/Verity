@@ -1,9 +1,10 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { Dialog } from '../ui/dialog';
 import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, Report, Rule } from './batch-api';
 import { Kind, Review, ReviewApi, ReviewRows } from './review-api';
+import { marksFor, rowsPerMark, Tally } from '../ui/tally';
 import { StatusChip } from './status-chip';
 
 const REFRESH_MS = 4000;
@@ -20,7 +21,7 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip],
+  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip, Tally],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
@@ -34,6 +35,10 @@ export class ReviewPanel implements OnInit {
   readonly early = input<Promise<Review | null>>();
   /** Once every row is in, so the page around this can show that the batch is complete. */
   readonly loaded = output();
+  /** Every change of the decision or its load, for the title of the page around this. */
+  readonly stage = output<string>();
+  /** What came of it, in a sentence for the top of that page. */
+  readonly outcome = output<string>();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -49,7 +54,7 @@ export class ReviewPanel implements OnInit {
   protected readonly counts = signal<Partial<Record<Dataset, ReviewRows['counts']>>>({});
   protected readonly countFailed = signal(false);
   /** The report as an account: what arrived, less what was held back, is what can be loaded. */
-  protected readonly lines = [{ key: 'received', label: 'Received', less: false }, { key: 'set_aside', label: 'Set aside', less: true }, { key: 'duplicates', label: 'Exact copies removed', less: true }, { key: 'clean', label: 'Clean', less: false }] as const;
+  protected readonly lines = [{ key: 'received', label: 'Received', less: false, look: '' }, { key: 'set_aside', label: 'Set aside', less: true, look: 'aside' }, { key: 'duplicates', label: 'Copies removed', less: true, look: 'copy' }, { key: 'clean', label: 'Clean', less: false, look: 'clean' }] as const;
   protected readonly labels = Object.fromEntries(KINDS) as Record<Kind, string>;
   private readonly first: Partial<Record<Dataset, Promise<ReviewRows>>> = {};
   private turn = 0;
@@ -72,6 +77,12 @@ export class ReviewPanel implements OnInit {
     const t = this.report().datasets[name];
     return t ? [{ name, ...t, why: Object.entries(t.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count]) => ({ count, text: this.why(reason) })) }] : [];
   }));
+  /** One line of marks per file, so the lines compare like bars. As many as stay clear at this width. shortcut: read once, listen for changes if people rotate mid-review. */
+  private readonly most = innerWidth < 640 ? 60 : innerWidth < 1200 ? 100 : 200;
+  protected readonly each = computed(() => rowsPerMark(Math.max(...this.ledger().map((d) => d.received)), this.most));
+  protected readonly columns = computed(() => Math.max(this.most / 2, ...this.ledger().map((d) => [d.clean, d.set_aside, d.duplicates].reduce((sum, n) => sum + marksFor(n, this.each()), 0))));
+  /** The most common reason, which the others are measured against. */
+  protected readonly reasons = computed(() => Math.max(0, ...this.ledger().flatMap((d) => d.why.map((w) => w.count))));
   protected readonly included = computed(() => this.ledger().map((d) => d.name));
   protected readonly toLoad = computed(() => listOf(this.ledger().map((d) => `${num(d.clean)} ${d.name}`)));
   /** Counted by comparing the files, because the rules' own counts leave out removed spaces. */
@@ -100,11 +111,27 @@ export class ReviewPanel implements OnInit {
       { name: `Checks, version ${p.checksVersion}`, hash: p.checksSha256 }];
   });
 
+  private readonly summary = computed(() => {
+    const { received, clean, set_aside, duplicates } = this.report().totals;
+    switch (this.state()) {
+      case 'ready_for_review': return clean === received ? `All ${num(received)} rows are clean.` : `${num(clean)} of ${num(received)} rows are clean. Set aside: ${num(set_aside)}. Exact copies removed: ${num(duplicates)}.`;
+      case 'result_rejected': return `You rejected this result: “${this.run()!.comment}”`;
+      case 'load_failed': return this.load()!.message ?? '';
+      case 'loaded': return `All ${num(clean)} clean rows are loaded`;
+      default: return 'Approved. Either every row is loaded or none is.';
+    }
+  });
+
   /** Something here waits for this person, so the decision stays in reach. */
   protected readonly toDecide = computed(() => !!this.review()?.canDecide && ['ready_for_review', 'load_failed'].includes(this.state()));
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    effect(() => {
+      if (!this.review()) return;
+      this.stage.emit(this.state() === 'result_rejected' ? 'rejected' : this.state());
+      this.outcome.emit(this.summary());
+    });
   }
 
   ngOnInit() {

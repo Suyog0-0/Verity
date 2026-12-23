@@ -10,23 +10,24 @@
   </head>
   <body>
     <!-- Shown until the first page is ready. app/boot.ts removes it. It works without any script, in case the scripts are what fails. -->
-    <div id="boot" class="fixed inset-0 z-30 flex flex-col bg-white">
-      <header class="band border-b border-deep-line">
+    <div id="boot" class="band fixed inset-0 z-30 flex flex-col">
+      <header class="border-b border-rule">
         <div class="wrap flex min-h-16 items-center">
-          <p class="display flex items-center gap-2 text-lg">
-            <svg viewBox="0 0 24 24" class="size-6 shrink-0" aria-hidden="true"><path d="M2.46 8.34L5.54 6.66l4.63 8.51-.34 6.66z" fill="currentColor" /><path d="M10.17 15.17L18.56 3l2.88 2L9.83 21.83z" class="fill-marker" /></svg>Verity
+          <p class="wordmark flex items-center gap-2 text-lg">
+            <svg viewBox="0 0 24 24" class="size-6 shrink-0" aria-hidden="true"><path id="mark-1" d="M2.46 8.34L5.54 6.66l4.63 8.51-.34 6.66z" fill="currentColor" /><path id="mark-2" d="M10.17 15.17L18.56 3l2.88 2L9.83 21.83z" class="fill-marker" /></svg>Verity
           </p>
         </div>
       </header>
-      <div class="boot-line" aria-hidden="true"></div>
       <div class="wrap flex grow flex-col items-center justify-center gap-6 pb-16 text-center">
         <div class="boot-busy" role="status">
+          <!-- Drawn from the two shapes above, so there is one copy here. Moves like app-mark in ui/brand.ts. -->
+          <svg viewBox="0 0 24 24" class="mark drawing mx-auto mb-5 size-24" aria-hidden="true"><g class="ghost"><use href="#mark-1" /><use href="#mark-2" /></g><g class="pen"><use href="#mark-1" /><use href="#mark-2" /></g></svg>
           <p class="text-lg font-semibold">Loading Verity…</p>
-          <p class="boot-slow mt-2 max-w-[44ch] text-muted">This is taking longer than usual. The server sleeps when nobody uses it, and waking it can take a minute.</p>
+          <p class="boot-slow mt-2 max-w-[44ch] text-quiet">This is taking longer than usual. The server sleeps when nobody uses it, and waking it can take a minute.</p>
         </div>
         <div class="boot-failed" role="alert">
           <p class="text-lg font-semibold">Verity didn’t load.</p>
-          <p class="mt-2 max-w-[44ch] text-muted">Check your connection, then try again.</p>
+          <p class="mt-2 max-w-[44ch] text-quiet">Check your connection, then try again.</p>
         </div>
         <!-- A form without an action opens the current address again, wherever that is. -->
         <form class="boot-slow boot-retry"><button class="btn btn-secondary">Try again</button></form>
