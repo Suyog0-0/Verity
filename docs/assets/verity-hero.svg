@@ -2,7 +2,7 @@
 <title id="t">Verity</title>
 <desc id="d">Verity turns messy insurance data into information you can trust. A messy file with an impossible date, a negative amount, an oddly spelled region and an empty value becomes an approved, checked file.</desc>
 <rect x="1" y="1" width="958" height="358" rx="18" fill="#0b3a42" stroke="#0b3a42" stroke-width="2"/>
-<path d="M58 82l19 35" stroke="#fff" stroke-width="11" stroke-linecap="square" fill="none"/><path d="M77 117l32-46" stroke="#4fb9b3" stroke-width="11" stroke-linecap="square" fill="none"/>
+<g transform="translate(55 63) scale(2.7)"><path d="M2.46 8.34L5.54 6.66l4.63 8.51-.34 6.66z" fill="#fff"/><path d="M10.17 15.17L18.56 3l2.88 2L9.83 21.83z" fill="#ffd54a"/></g>
 <text x="134" y="121" font-size="68" fill="#fff" font-weight="700" text-anchor="start" letter-spacing="-1.5">Verity</text>
 <text x="50" y="196" font-size="30" fill="#e6edf5" font-weight="500" text-anchor="start">Turn messy insurance data</text>
 <text x="50" y="236" font-size="30" fill="#e6edf5" font-weight="500" text-anchor="start">into information you can trust.</text>

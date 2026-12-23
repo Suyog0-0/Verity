@@ -10,7 +10,7 @@ Verity's promise is that every row is accounted for. So the interface borrows fr
 - **White is the record.** Entries are separated by ruled lines, not boxed in cards.
 - **An account ends the way accounts do.** The review adds up to one large total with a single line above it and a double line below it.
 - **Corrections stay visible.** The old value is struck through, and the new one is highlighted beside it.
-- **The V is a tick.** The same tick marks a valid file.
+- **The V is a tick.** One logo, in one size and one set of colours, always on the deep field: `app-brand`. The same tick marks a valid file.
 
 ## Rules
 

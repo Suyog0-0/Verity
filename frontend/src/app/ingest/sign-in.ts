@@ -3,11 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Icon } from '../ui/icon';
-import { Mark } from '../ui/mark';
+import { Brand } from '../ui/brand';
 import { DATASET_INFO, DATASETS } from './batch-api';
 
 @Component({
-  imports: [FormsModule, Icon, Mark],
+  imports: [FormsModule, Icon, Brand],
   templateUrl: './sign-in.html',
 })
 export class SignIn {

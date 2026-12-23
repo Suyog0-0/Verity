@@ -4,10 +4,10 @@ import { NavigationEnd, NavigationError, Router, RouterLink, RouterOutlet } from
 import { filter } from 'rxjs';
 import { bootDone, bootFailed } from './boot';
 import { Auth } from './core/auth';
-import { Mark } from './ui/mark';
+import { Brand } from './ui/brand';
 
 @Component({
-  imports: [Mark, RouterLink, RouterOutlet],
+  imports: [Brand, RouterLink, RouterOutlet],
   selector: 'app-root',
   templateUrl: './app.html',
 })

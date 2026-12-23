@@ -211,12 +211,6 @@
   @media (width < 40rem) {
     dialog.sheet { @apply mb-0 w-full max-w-none rounded-b-none px-5 pt-6; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
   }
-
-  /* The tick of the V: teal on white, marker on the deep field. */
-  .mark-tick { fill: var(--color-teal); }
-  .band .mark-tick { fill: var(--color-marker); }
-  .mark-draw path { animation: down 320ms var(--ease-out) backwards; }
-  .mark-draw path + path { animation-name: up; animation-duration: 480ms; animation-delay: 240ms; }
 }
 
 /* Between pages the deep field changes height instead of blinking. */
@@ -226,11 +220,9 @@
 @keyframes show { from { opacity: 0; visibility: hidden; } }
 @keyframes sweep { from { transform: scaleX(0); } 70%, to { transform: none; } to { opacity: 0; } }
 @keyframes breathe { to { opacity: 0.45; } }
-@keyframes down { from { clip-path: inset(0 0 100% 0); } }
-@keyframes up { from { clip-path: inset(100% 0 0 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton, .boot-line, .mark-draw path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .skeleton, .boot-line, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }

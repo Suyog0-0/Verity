@@ -2,13 +2,12 @@
   <a class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ink"
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
   <header class="band border-b border-deep-line">
-    <div class="wrap flex min-h-16 items-center gap-6 sm:gap-10">
-      <a routerLink="/" class="display flex min-h-11 min-w-11 items-center gap-2 text-lg max-sm:-mx-3 max-sm:justify-center">
-        <app-mark class="size-6" /><span class="max-sm:sr-only">Verity</span></a>
+    <div class="wrap flex min-h-16 items-center gap-4 sm:gap-10">
+      <a routerLink="/" class="flex min-h-11 items-center"><app-brand /></a>
       <nav aria-label="Main" class="min-w-0">
         <ul class="flex items-center gap-5 sm:gap-7">
           <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>
-            @if (batch()) { <span class="text-on-deep max-[24.5rem]:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-[24.5rem]:hidden" aria-current="page">{{ batch() }}</span> }</li>
+            @if (batch()) { <span class="text-on-deep max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</li>
           <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="asking() ? 'page' : null">Ask</a></li>
         </ul>
       </nav>
