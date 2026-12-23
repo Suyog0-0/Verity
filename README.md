@@ -4,315 +4,264 @@
 
 <br>
 
-[![Live site](https://img.shields.io/badge/live-verity--suyog.vercel.app-0d7470?style=for-the-badge)](https://verity-suyog.vercel.app)
+**Verity checks and cleans insurance files, shows you what happened to every row,<br>and answers your questions about the data you approved.**
 
-![Angular 22](https://img.shields.io/badge/Angular-22-0b3a42?style=flat-square&logo=angular&logoColor=white) ![.NET 10](https://img.shields.io/badge/.NET-10-0b3a42?style=flat-square&logo=dotnet&logoColor=white) ![Python 3.12](https://img.shields.io/badge/Python-3.12-0b3a42?style=flat-square&logo=python&logoColor=white) ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-0b3a42?style=flat-square&logo=postgresql&logoColor=white) ![PySpark 4.1](https://img.shields.io/badge/PySpark-4.1-0b3a42?style=flat-square&logo=apachespark&logoColor=white)
+### [Open Verity →](https://verity-suyog.vercel.app)
 
-[Features](#features) · [Architecture](#architecture) · [Run it locally](#run-it-locally) · [Deployment](#deployment) · [Roadmap](#roadmap)
+[What you can do](#what-you-can-do) · [Getting started](#getting-started) · [User guide](#user-guide) · [Better questions](#asking-better-questions) · [Help](#help)
 
 </div>
 
-## Verity is live
+<br>
 
-| Part | Address | Hosted on |
-|---|---|---|
-| Web app | **[verity-suyog.vercel.app](https://verity-suyog.vercel.app)** | Vercel, Hobby plan |
-| API | [verity-api-suyog.onrender.com](https://verity-api-suyog.onrender.com/health) | Render, Free plan, Frankfurt |
-| Database, sign-in and private file storage | Not public | Supabase |
+<img src="docs/assets/verity-batches.webp" width="100%" alt="The Batches page. Five sets of files are listed, each with its date, its customer, policy and claim files, its status and the next step.">
+
+<p align="center"><sub>The Batches page: every set of files, where it stands, and what comes next.</sub></p>
+
+## What you can do
+
+**Bring your files together.** Upload customer, policy and claim files as one set, called a *batch*. Verity checks each file as it arrives.
+
+**See what happened to every row.** Verity cleans a copy and never changes your uploads. Rows it can't fix safely are set aside with a reason, not deleted.
+
+**Decide what counts.** Nothing is used for answers until a person has reviewed and approved it.
+
+**Ask in plain English.** Type a question and get a short answer with a table and, where it helps, a chart.
+
+## Getting started
+
+1. Open **[verity-suyog.vercel.app](https://verity-suyog.vercel.app)** in your browser, on a computer or a phone.
+2. Sign in with the email and password of the account your administrator created for you.
+3. You arrive at **Batches**. Select a batch to see its files and results.
+4. Select **Ask** at the top to ask a question about the data that has been loaded.
 
 > [!NOTE]
-> **The first request can be slow.** The free API goes to sleep when nobody uses it and needs a moment to wake up.
->
-> **You need an account to go past the sign-in page.** Public registration is closed.
+> You need an account, and you can't create one yourself. The first visit after a quiet period can take about a minute, because Verity has to wake up.
 
 > [!IMPORTANT]
-> **The Python workers aren't hosted.** You can upload and review on the live site, but cleaning files, loading approved rows and sending emails happen only when someone starts a worker by hand.
+> Verity is a learning project and all of its data is invented. Please don't upload real personal or insurance data.
 
-## Overview
+---
 
-Insurance files arrive with impossible dates, five spellings of the same region, and claims for policies that don't exist. Verity takes three related CSV files (customers, policies and claims), cleans a copy, and shows a person exactly what changed. Nothing reaches the analytics tables until that person approves it.
+## User guide
 
-| Principle | In practice |
+[1. Sign in](#1-sign-in) · [2. Find a batch](#2-find-a-batch) · [3. Review a batch](#3-review-a-batch) · [4. Add your own files](#4-add-your-own-files) · [5. Ask a question](#5-ask-a-question) · [6. Read charts and tables](#6-read-charts-and-tables)
+
+### 1. Sign in
+
+1. Enter your **Email** and **Password**. The eye button shows what you typed.
+2. Select **Sign in**.
+
+You see only your own batches and data. When you're finished, select **Sign out** at the top right.
+
+### 2. Find a batch
+
+The large heading on **Batches** tells you whether anything needs your attention. If something does, it's listed right below. Your batches follow, newest first.
+
+- **Narrow the list** with **All**, **Needs attention**, **Collecting**, **Ready to finish** or **Finished**.
+- **Search** by file name or by the first characters of the batch reference, such as `e8c5830d`.
+- **Open a batch** by selecting its row.
+
+The small tally mark on each row fills up as the batch moves through five steps: **Upload, Finish, Prepare, Review, Load**. The words on the right give the exact status:
+
+| Status | What it means |
 |---|---|
-| **AI proposes** | A model may suggest what an unknown spelling means. It never sees whole rows and never writes the cleaning code. |
-| **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
-| **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
+| **Collecting files** | Files are still missing. |
+| **Waiting for a file** | A file is fine, but another file it depends on isn't there yet. |
+| **File rejected** | A file has a problem. Open the batch to see why. |
+| **Ready to finish** | Every file is valid. You can finish the batch. |
+| **Finished** | The files are locked. Verity prepares a cleaned copy next. |
+| **Awaiting review** | The cleaned copy is ready for a decision. |
+| **Approved** | Someone approved it. Its rows aren't loaded yet. |
+| **Loaded** | The clean rows are in use, and you can ask about them. |
+| **Rejected** | A reviewer turned the result down. It won't be loaded. |
+| **Stopped**, **Failed** or **Loading failed** | Something went wrong. Open the batch to see what. |
 
-All data in this project is invented.
+### 3. Review a batch
 
-## Screenshots
+Open a batch that has been prepared and scroll to **What happened to every row**.
 
-**Ask.** A question in plain English, answered from the approved data.
+<img src="docs/assets/verity-review-summary.webp" width="100%" alt="What happened to every row. Of 17,631 rows received, 472 were set aside and 70 copies removed, which leaves 17,089 clean rows. Small marks draw the rows of each file.">
 
-<img src="docs/assets/verity-app-ask.jpg" width="100%" alt="The Ask page: the question What share of claims is rejected in each region, the answer in one sentence, a table and a bar chart of five regions.">
+Read each line from left to right: rows **received**, minus rows **set aside**, minus exact **copies removed**, equals **clean** rows. The marks below draw the same numbers. Only clean rows are ever loaded.
 
-**Review.** What arrived, what was set aside, and what is left to approve.
+Below that, **Why rows were set aside** counts the reasons, such as a missing value or an impossible one.
 
-<img src="docs/assets/verity-app-review.jpg" width="100%" alt="The page of a loaded batch: for customers, policies and claims, the rows received, set aside and removed as copies, down to 17,089 clean rows.">
+**To check individual rows:**
 
-**Batches.** Each batch shows its files, its state and the next step.
+1. Go to **Before and after** and choose **Customers**, **Policies** or **Claims**.
+2. Choose what to show: **All**, **Unchanged**, **Changed**, **Set aside** or **Copy removed**.
+3. Compare the values. The original is crossed out and the new value is highlighted. The **Why** column explains the change.
+4. Use **Previous** and **Next** to turn the pages.
 
-<img src="docs/assets/verity-app-batches.jpg" width="100%" alt="The batch list with five batches: loaded, stopped, awaiting review, rejected and ready to finish.">
+<img src="docs/assets/verity-review-rows.webp" width="100%" alt="Before and after, showing changed claims. Dates such as Aug 16, 2022 are crossed out beside the new form 2022-08-16, with the reason at the end of each row.">
 
-**Preparation.** The steps behind each result are recorded.
+**To make the decision:** if your account is allowed to approve results, **Approve** and **Reject** appear at the bottom while a batch awaits review.
 
-<img src="docs/assets/verity-app-preparation.jpg" width="100%" alt="The preparation section: six completed steps, 31 frozen rules and 60 passed checks.">
-
-<sub>Captured from the live site on 23 December 2026. The data is invented, and the account's email address is hidden.</sub>
-
-## Features
-
-| Area | What works today |
-|---|---|
-| **Uploads** | Batches of up to three CSV files, 50 MB each. Files go straight to private storage and are checked for size, fingerprint and columns. |
-| **Batches** | Files are locked when a batch is finished. Changing one means opening a new revision. |
-| **Preparation** | Finds problems, freezes a versioned set of rules, cleans a copy in a sandbox and checks every row. |
-| **Set-aside rows** | Rows that can't be fixed safely keep their original values and a reason. They are never loaded or silently deleted. |
-| **Review** | Every row before and after, filters by result, the rules, file fingerprints and history. |
-| **Loading** | An approved result is loaded completely or not at all, and existing records are never overwritten. |
-| **Email notices** | Queued in the database, so none are lost while the email worker is off. |
-
-You can ask questions about the approved data in plain English on the live site. See [how it works](docs/learn/phase-6.md).
-
-## Architecture
-
-```mermaid
-flowchart TB
-    U([You]) --> W
-
-    subgraph live["Live"]
-        W["Web app<br/>Angular on Vercel"]
-        A["API<br/>ASP.NET Core on Render"]
-        subgraph supa["Supabase"]
-            I["Sign-in"]
-            D[("PostgreSQL")]
-            S[("Private files")]
-        end
-    end
-
-    subgraph manual["Started by hand on a computer"]
-        P["Prepare worker"]
-        X["Docker sandbox<br/>no network"]
-        L["Load worker"]
-        N["Email worker"]
-    end
-
-    W -->|sign in| I
-    W -->|requests with a token| A
-    W -->|upload with a short-lived link| S
-    A --> D
-    A --> S
-    P --> X
-    supa <--> manual
-```
-
-The web app never talks to the database directly. The API and the workers each have their own limited database login, and row-level security keeps every user's data separate.
-
-## How a batch moves through Verity
-
-```mermaid
-flowchart TB
-    A["Upload customers, policies and claims"] --> B["Finish the batch<br/>files are locked"]
-    B --> C["Measure the data and find problems"]
-    C --> D["Freeze the cleaning rules"]
-    D --> E["Clean a copy in the sandbox"]
-    E --> F{"Do all checks pass?"}
-    F -->|"no, up to two repairs"| D
-    F -->|"still no"| X["Stop and report"]
-    F -->|yes| G{"Human review"}
-    G -->|reject| R["Stop, with a comment"]
-    G -->|approve| H["Load the clean rows"]
-
-    classDef person fill:#e2f3f0,stroke:#0d7470,color:#10272d
-    class A,B,G person
-```
-
-The shaded steps are done by a person in the web app. The prepare and load workers do the rest.
-
-<details>
-<summary><b>What the AI model can and can't see</b></summary>
-
-<br>
-
-A model is asked only about spellings and date formats that Verity doesn't already know.
-
-| Sent | Never sent |
-|---|---|
-| Dataset and column names, and the allowed values | Rows |
-| Unknown short spellings that occur at least twice, with counts | Customer, policy or claim ids |
-| Date shapes, with counts | Real dates, ages, premiums or amounts |
-
-If no model answers, the run stops. It doesn't continue with guesses. A date that could mean two different days is set aside, whatever the model suggests.
-
-</details>
-
-<details>
-<summary><b>What seals the sandbox</b></summary>
-
-<br>
-
-Each cleaning job runs in a new container that is thrown away afterwards. It has no network, no passwords, a read-only system, an ordinary user without special rights, and limits on memory, processors, output and time. Only a short list of known cleaning operations is accepted.
-
-</details>
-
-## Technology
-
-| Layer | Built with |
-|---|---|
-| Web app | Angular 22, TypeScript, Tailwind CSS 4 |
-| API | ASP.NET Core on .NET 10, Npgsql |
-| Data | Supabase: PostgreSQL 17, Auth and S3-compatible storage |
-| Workers | Python 3.12, LangGraph, Pydantic |
-| Cleaning and checks | PySpark 4.1, Great Expectations 1.25, Docker |
-| AI models | Gemini, or a local model through Ollama |
-| Tests | xUnit, pytest, Vitest |
-
-## Run it locally
-
-You need macOS or Linux, [Docker Desktop](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) 24.15 or later, [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.405, [uv](https://docs.astral.sh/uv/), and a free [Supabase](https://supabase.com) project of your own. Preparing files also needs a free [Gemini API key](https://aistudio.google.com/apikey) or a local [Ollama](https://ollama.com) model.
-
-### 1. Get the code
-
-```bash
-git clone https://github.com/Suyog0-0/Verity.git && cd Verity
-```
-
-```bash
-npm ci && npm ci --prefix frontend
-```
-
-### 2. Add your settings
-
-```bash
-cp .env.example .env && chmod 600 .env
-```
-
-Open `.env` and fill in your own values. The guide explains [where to find each one](docs/learn/phase-0.md#setting-up-env).
-
-<details>
-<summary><b>What each setting is for</b></summary>
-
-<br>
-
-| Setting | Used for | Secret? |
-|---|---|---|
-| `SUPABASE_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_JWKS_URL` | Finding your project and checking sign-ins | No |
-| `SUPABASE_PUBLISHABLE_KEY` | Signing in from the web app | No |
-| `DATABASE_URL` | Setup scripts only | **Yes** |
-| `VERITY_API_DB`, `VERITY_WORKER_DB`, `VERITY_READER_DB` | Limited database logins, filled in by step 3 | **Yes** |
-| `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
-| `GEMINI_API_KEY` | Gemini | **Yes** |
-| `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Which models to try, and where Ollama runs | No |
-| `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | **Yes**, the password |
-| `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | **Yes**, the seed |
-
-Never commit `.env`. Git already ignores it.
-
-</details>
-
-### 3. Prepare your database
-
-Sign in, choose your project, then create the tables and security rules:
-
-```bash
-npx supabase login
-```
-
-```bash
-npx supabase link
-```
-
-```bash
-npx supabase db push
-```
-
-Create the limited database logins. They are saved straight into `.env`:
-
-```bash
-uv run --project worker python scripts/provision_db_roles.py
-```
-
-In the Supabase dashboard, add yourself under **Authentication → Users** and turn off **Allow new users to sign up**. Then allow your account to approve results:
-
-```bash
-uv run --project worker python scripts/approvers.py add you@example.com
-```
-
-### 4. Start the app
-
-Run each command in its own terminal, from the main folder:
-
-```bash
-cd backend && dotnet run --project Verity.Api
-```
-
-```bash
-cd frontend && npx ng serve
-```
-
-Open <http://localhost:4200> and sign in.
-
-### 5. Run the workers when you need them
-
-Build the sandbox once:
-
-```bash
-docker build -t verity-sandbox:phase0 worker/sandbox
-```
-
-Then run these from the `worker` folder. Replace `BATCH_ID` with the full reference shown on the batch page.
-
-| Job | Command |
-|---|---|
-| Prepare one finished batch | `uv run python -m verity_worker.prepare --batch BATCH_ID` |
-| Load one approved batch | `uv run python -m verity_worker.load --batch BATCH_ID` |
-| Send waiting emails | `uv run python -m verity_worker.notify` |
+- **Approve**, then **Approve and load**, accepts the clean rows. You can add a note.
+- **Reject** turns the result down. You have to say what's wrong with it.
 
 > [!WARNING]
-> The email worker sends **real emails** to `NOTIFY_EMAIL_TO`, including any that are already waiting.
+> A decision can't be changed afterwards, and a loaded batch can't be revised. Check the rows first.
 
-To make invented files to upload, follow the [data guide](docs/learn/phase-1.md).
+### 4. Add your own files
 
-## Testing
+1. On **Batches**, select **New batch**.
+2. Tick the files it will contain, then select **Create batch**. Policies need customers, and claims need policies, either in the same batch or loaded earlier.
+3. For each file, select **Choose a CSV file**. Each one can be up to 50 MB, and the page lists the columns it needs.
+4. If a file is rejected, read the reason, correct the file and upload it again.
+5. When every file is valid, select **Finish batch**, check the summary and select **Finish and lock files**.
 
-These need no credentials and never touch your Supabase project. The worker tests also need Java 21.
+To change files after that, open the batch and select **Revise batch**. This works until the batch is loaded.
 
-| Command | Checks |
+> [!NOTE]
+> Cleaning and loading don't start by themselves yet. Someone who runs Verity has to start them, so a batch can stay at **Finished** or **Approved** for a while.
+
+### 5. Ask a question
+
+1. Select **Ask** at the top.
+2. Type your question, or select one under **Try one of these**.
+3. Press **Enter** or select **Ask**.
+
+While you wait, the page shows the step Verity is really on. It isn't a timed animation.
+
+| Step | What's happening |
 |---|---|
-| `scripts/test_db.sh` | API and workers, against a temporary database in Docker |
-| `cd frontend && npx ng test --watch=false` | Web app |
-| `uv run --project worker pytest data_gen` | Invented data |
-| `scripts/secret_scan.sh` | That no passwords or keys would be published |
+| **Write the query** | An AI model turns your question into a database search. It never sees your data. |
+| **Check the query** | Verity makes sure the search can only read, never change anything. |
+| **Check the plan** | Verity checks how much data the search would read. |
+| **Run the query** | The search runs on your approved data. |
 
-## Deployment
+Most answers take a few seconds. Select **Stop** if you change your mind.
 
-The [design notes](docs/design.md) explain how the app looks and why. The [deployment guide](docs/deployment.md) covers the hosting setup, how to publish a new version, the settings each host needs and the known limits.
+<img src="docs/assets/verity-ask-answer.webp" width="100%" alt="An answer to the question What share of claims is rejected in each region. The sentence names East as highest at 17.19% and West as lowest at 13.83%, above a bar chart and a table of five regions.">
 
-## Current limits
+The answer has these parts:
 
-- **Workers are manual.** A finished or approved batch waits until someone runs the matching worker.
-- **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
-- **Loading can't be undone from the app.** Approval is the last checkpoint.
-- **Three file types only.** Customers, policies and claims, with fixed columns.
-- **Built for invented data.** Don't upload real personal or insurance data.
+- **The headline** gives the result in one sentence, with the key numbers highlighted.
+- **The text below it** says how your question was understood. Read it to make sure Verity answered what you meant.
+- **The chart and table** hold the details.
+- **Ask next** suggests related questions.
 
-## Roadmap
+### 6. Read charts and tables
 
-| Phase | Status |
+- **Bars compare groups**, such as regions. The longest bar is the highest value and has the darkest colour.
+- **Lines show change over time**, such as claims per month. The highest and lowest points carry their numbers.
+- **For one exact value**, point at the chart or tap it. On a keyboard, move to the chart and use the arrow keys.
+- **The chart and the table show the same numbers.** The small coloured square in the table marks the column that is drawn. Other columns add detail.
+- **No chart?** One result, or a list that wouldn't make a useful picture, is shown without one.
+- **On a phone**, the table sits below the chart. If it's wider than your screen, swipe it sideways.
+
+<div align="center">
+<br>
+<img src="docs/assets/verity-phone-batch.webp" width="38%" alt="A loaded batch on a phone, with the count of rows received, set aside, removed and clean.">
+&nbsp;&nbsp;&nbsp;
+<img src="docs/assets/verity-phone-ask.webp" width="38%" alt="The same Ask answer on a phone, with the bar chart below the sentence.">
+<br>
+<sub>A batch and an answer on a phone.</sub>
+</div>
+
+---
+
+## Asking better questions
+
+These are the examples Verity offers on the **Ask** page:
+
+- *What is the average claim amount by age group?*
+- *How many claims were made each month in 2025?*
+- *Which policy type has the highest total premium?*
+- *What share of claims is rejected in each region?*
+
+**A good question says three things:** what to measure, how to group it, and which period or status you mean.
+
+| Instead of | Try |
 |---|---|
-| [0. Foundation](docs/learn/phase-0.md) | Done |
-| [1. Invented data](docs/learn/phase-1.md) | Done |
-| [2. AI model connection](docs/learn/phase-2.md) | Done |
-| [3. Uploads and batches](docs/learn/phase-3.md) | Done |
-| [4. Data preparation](docs/learn/phase-4.md) | Done |
-| [5. Human review and loading](docs/learn/phase-5.md) | Done |
-| [6. Ask questions in plain English](docs/learn/phase-6.md) | Done |
-| 7. Deployment and finishing touches | Site and API are live, workers aren't hosted |
+| Tell me about claims | How many claims are pending? |
+| Which region is worst? | Which region has the highest share of rejected claims? |
+| Show recent claims | How many claims were made each month in 2025? |
 
-Each finished phase links to notes written for beginners.
+Verity answers only from loaded customers, policies and claims. It can't predict the future or explain why something happened. If the data can't answer, it says so instead of guessing.
 
-## About this project
+## Help
 
-Verity is a learning project, built one phase at a time. It isn't an official Verisk product and has no connection with Verisk.
+<details>
+<summary><b>I can't sign in</b></summary>
+<br>
 
-Bug reports are welcome as [issues](https://github.com/Suyog0-0/Verity/issues). Please never include real personal data or passwords. Code contributions aren't open yet, and the project doesn't have a licence yet.
+Check your email and password for typing mistakes. After too many attempts, wait a minute before you try again. There is no sign-up or password reset on the page, so ask your administrator if you need an account or a new password.
+
+</details>
+
+<details>
+<summary><b>The page is slow or says Verity isn't responding</b></summary>
+<br>
+
+Verity rests when nobody is using it. Wait about a minute, then try again. If that doesn't help, check your internet connection.
+
+</details>
+
+<details>
+<summary><b>I don't see any batches</b></summary>
+<br>
+
+You see only batches made with your own account, so a new account starts empty. If you expected some, select **All** and clear the search box.
+
+</details>
+
+<details>
+<summary><b>My batch isn't moving</b></summary>
+<br>
+
+**Finished** and **Approved** batches wait until someone starts the next step. Your files are safe. If a file is missing or was rejected, the batch page says what to do.
+
+</details>
+
+<details>
+<summary><b>I can't approve a result</b></summary>
+<br>
+
+Only people on the approval list can approve or reject. If the page says your account isn't on it, ask your administrator.
+
+</details>
+
+<details>
+<summary><b>Ask is taking a long time</b></summary>
+<br>
+
+A busy AI model can need half a minute, and Verity may try another one. Keep the page open, or select **Stop** and ask again.
+
+</details>
+
+<details>
+<summary><b>I got "No answer this time"</b></summary>
+<br>
+
+Read the message, then select **Try again**. If it happens again, ask something simpler and name what you want counted or averaged, and by what. You can ask up to 20 questions a minute.
+
+</details>
+
+<details>
+<summary><b>It says "Not in the data"</b></summary>
+<br>
+
+The loaded data doesn't hold what you asked for. Ask about customers, policies or claims, and make sure the batch you have in mind is **Loaded**.
+
+</details>
+
+<details>
+<summary><b>The answer isn't what I meant</b></summary>
+<br>
+
+Read the text below the headline to see how your question was understood. Then ask again, with the exact group, status or period you want.
+
+</details>
+
+Still stuck, or found a mistake? [Open an issue](https://github.com/Suyog0-0/Verity/issues). Issues are public, so never include passwords or personal data.
+
+## About Verity
+
+Verity is a learning project. It isn't an official Verisk product and has no connection with Verisk. Code contributions aren't open yet, and the project doesn't have a licence yet.
+
+**For developers:** the [developer guide](docs/development.md) covers the architecture, local setup and tests. See also the [deployment guide](docs/deployment.md) and the [design notes](docs/design.md).
+
+<sub>Screenshots taken on the live site on 23 December 2026. The data is invented, and the account's email address is hidden.</sub>

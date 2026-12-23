@@ -161,7 +161,7 @@ So the API and the email program also check the database server's **certificate*
 
 ## Try it
 
-You need a login first: in the Supabase dashboard, go to **Authentication → Users → Add user**. Start the API and the frontend (see the README), open http://localhost:4200, and upload the files from `data/`. To see a rejection, copy one, delete a column, and upload the copy.
+You need a login first: in the Supabase dashboard, go to **Authentication → Users → Add user**. Start the API and the frontend (see the [developer guide](../development.md#run-it-locally)), open http://localhost:4200, and upload the files from `data/`. To see a rejection, copy one, delete a column, and upload the copy.
 
 Leave the email program off if you don't want real emails. They'll wait in the table.
 
