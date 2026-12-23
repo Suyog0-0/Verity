@@ -134,7 +134,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 - On the MacBook, a killed prepare worker was started again by Docker and finished its batch on the second try. The test moved the 20-minute wait forward by hand. A stop in the middle of a job took about two seconds, and the other two workers carried on. All three came back after the database cut them off.
 - From inside each worker, the live database's host, Gmail and the internet couldn't be reached.
 - After a stop, no container and no network was left, and the test data was still there at the next start.
-- The waiting states were photographed twice while they were improved, and checked at eight widths, by keyboard and with reduced motion. This work isn’t on the live site yet.
+- The waiting states were photographed twice while they were improved, and checked at eight widths, by keyboard and with reduced motion. It has been on the live site since the evening of 23 December 2026 (`16e96e8`). Renewing a session, the list, a loaded batch with its rows and the Ask page were looked at there, without asking a question.
 - After the release on 23 December 2026, sign-in, batches, review and Ask were checked on the live site. One question met an overloaded model, and the next model answered it.
 - The live site and API answered again during this closeout, and the API refused requests without a token.
 

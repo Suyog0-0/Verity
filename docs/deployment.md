@@ -240,6 +240,6 @@ The workers' login allows 5 connections. Each worker holds one all the time, the
 
 - Render's free plan sleeps after 15 minutes without visitors. The next request waits about a minute.
 - All free services in one Render workspace share 750 running hours a month.
-- After a new website version, a tab still open on the old one may ask for a script that's gone. The site answers with a page instead of an error 404, so that link does nothing until the page is refreshed.
+- After a new website version, a tab still open on the old one may ask for a script that's gone. Verity then loads the page again from the server, and it opens. Tabs opened before 23 December 2026, 22:00 in Nepal, need a refresh once.
 - At its first database connection the log says `libgssapi_krb5.so.2` is missing. That's harmless: it's for Kerberos sign-in, which Verity doesn't use.
 - There is one Supabase project, so development and the live site work on the same data.
