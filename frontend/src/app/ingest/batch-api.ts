@@ -90,7 +90,7 @@ export interface Rule {
   /** 'approved': a person approved these spellings in advance, for this exact file only. */
   origin?: 'system' | 'model' | 'approved';
 }
-export interface Ledger {
+interface Ledger {
   received: number;
   clean: number;
   set_aside: number;

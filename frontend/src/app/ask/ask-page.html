@@ -64,7 +64,9 @@
 
       @if (a.chart) {
         <div class="mt-9 grid gap-x-16 gap-y-9 sm:mt-10" [class.lg:grid-cols-[minmax(0,1fr)_fit-content(50%)]]="a.columns.length < 6">
-          <app-answer-chart class="block min-w-0" [answer]="a" />
+          @defer (on immediate) { <app-answer-chart class="block min-w-0" [answer]="a" /> }
+          @placeholder { <div class="min-h-64"></div> }
+          @error { <p class="text-muted">The chart couldn’t be loaded. The table has all its numbers.</p> }
           <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" />
         </div>
       } @else {

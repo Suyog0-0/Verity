@@ -101,6 +101,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Ask | Real progress step by step, new charts, one number format for sentence, chart and table | `17f8951`, `acad089`, `d00a6e2` |
 | Workers | One shared loop, a clean stop, a sign of life, the image and the Compose file | `c775490` |
 | Workers on a computer | One script, a closed test setup and a guard for the live data | The commit that adds `scripts/workers.sh` |
+| Last clean-up | The Ask page loads its chart code only after a question is asked, so opening it needs 131 KB of code instead of 311 KB. Two unused or barely used packages went, the worker image is 55 MB smaller, and the email worker refuses arguments it doesn't know | The commit that adds `docs/technical-debt.md` |
 | Documentation | README for users, developer guide, and this set of guides | `e4ca242`, `092c849`, and the closeout |
 
 ### Decisions worth knowing
@@ -153,4 +154,4 @@ Verity can be opened by anyone with an account, at [verity-suyog.vercel.app](htt
 
 ## Related
 
-[Phase summary](phase-summary.md) · [Deployment guide](../deployment.md) · [Design notes](../design.md) · [User manual](user-manual/README.md) · Previous: [Phase 6](phase-6.md)
+[Phase summary](phase-summary.md) · [Deployment guide](../deployment.md) · [Design notes](../design.md) · [Technical debt](../technical-debt.md) · [User manual](user-manual/README.md) · Previous: [Phase 6](phase-6.md)

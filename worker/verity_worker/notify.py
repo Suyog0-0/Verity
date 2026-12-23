@@ -124,13 +124,15 @@ def drain(conn: psycopg.Connection, sender: str, deliver=send) -> int:
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if sys.argv[1:] not in ([], ["--once"]):  # never guess: anything else, such as --batch, would send every waiting email
+        sys.exit(__doc__)
     load_dotenv()
     missing = [k for k in ("VERITY_WORKER_DB", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD") if not os.environ.get(k)]
     if missing:
         sys.exit(f"Not set: {', '.join(missing)}. See .env.example.")
     refuse_hosted({k: os.environ[k] for k in ("VERITY_WORKER_DB", "SMTP_HOST")})
     url, sender = os.environ["VERITY_WORKER_DB"], os.environ["SMTP_USER"]
-    if "--once" in sys.argv:
+    if sys.argv[1:]:
         with connect(url) as conn:
             print(f"{drain(conn, sender)} email(s) sent")
         return 0

@@ -15,10 +15,10 @@ const REASONS: Record<string, string> = {
 };
 const KINDS: [kind: Kind | null, label: string][] = [[null, 'All'], ['unchanged', 'Unchanged'], ['changed', 'Changed'], ['set_aside', 'Set aside'], ['duplicate', 'Copy removed']];
 
-/** The checked result, the decision on it, and the load that follows an approval. */
 /** What a value written in this date format looks like, so two date rules on one column aren't mixed up. */
 const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}').replace(/DD|MM/g, '\\d{1,2}').replace('Mon', '[A-Za-z]{3}')}$`);
 
+/** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
   selector: 'app-review',
   imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip, Tally],

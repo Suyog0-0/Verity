@@ -172,7 +172,7 @@ WORKER_ALLOW_HOSTED=yes uv run python -m verity_worker.prepare --batch BATCH_ID
 `verity_worker.load --batch BATCH_ID` works the same way after an approval. The setting has no effect inside `.env`, so it can't stay on by accident.
 
 > [!WARNING]
-> `verity_worker.notify` has no `--batch`. With this setting it sends **real emails**, including all that are already waiting.
+> `verity_worker.notify` has no `--batch`, and refuses to start with one. With this setting it sends **real emails**, including all that are already waiting.
 
 To make invented files to upload, follow the [data guide](learn/phase-1.md).
 

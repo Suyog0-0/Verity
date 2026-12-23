@@ -239,6 +239,7 @@ timeline
 - A screen for emails that couldn't be sent.
 - The demo script from the original brief.
 - Tests that run by themselves on GitHub.
+- The items in the list of [technical debt](../technical-debt.md). None of them blocks closing the project.
 
 **Two small mismatches in the code.** They don't change what Verity does.
 
@@ -249,21 +250,23 @@ timeline
 
 ## Verification record
 
-**Latest results, 23 December 2026, from the final audit**
+**Latest results, 23 December 2026, from the final audit and the clean-up after it**
 
 | Check | Result |
 |---|---|
 | API and database tests, on a temporary database | 210 of 210 passed |
-| Worker tests | 253 of 253 passed |
+| Worker tests | 256 of 256 passed |
 | Tests with the real sandbox and Spark | 16 of 16 passed |
 | The three workers in Docker Desktop on a MacBook Air M2, with test data | Passed, including a killed worker, a stop in the middle of a job, lost connections and cleaning up |
 | Reaching the live database's host, Gmail or the internet from a worker | Not possible, as intended |
-| Website tests | 72 of 72 passed |
-| 24 pages and states of the website, each at 320, 375, 768, 1024, 1280 and 1440 pixels, with invented data | Nothing cut off or wider than the screen, and no unexpected browser errors |
+| Website tests | 73 of 73 passed |
+| 24 pages and states of the website, each at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 pixels, with invented data | Nothing cut off or wider than the screen, and no unexpected browser errors |
+| Opening the Ask page on a slow phone connection, simulated | Ready in 2.0 seconds, before the clean-up 3.0 |
+| The main database queries with 10,000 invented batches | Each under 4 milliseconds |
 | Invented data tests | 10 of 10 passed |
 | Production builds of the website and the API | Both succeeded |
 | Search for passwords and keys in the repository | Nothing found |
-| Known weaknesses in the website's and the API's packages | None reported |
+| Known weaknesses in the packages of the website, the API and the workers | None reported |
 | Live website and API | Both answered. The API refused requests without a token |
 | API page against the source code | Every address is listed, and every error code exists |
 

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { concat, from, map, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
@@ -18,7 +18,7 @@ describe('AskPage', () => {
   const show = (ask: (q: string) => Promise<AskAnswer>) => follow((q) => from(ask(q)).pipe(map((a) => ({ answer: a }))));
   async function follow(ask: (q: string) => Observable<AskEvent>) {
     const api = vi.fn(ask);
-    TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask: api } }] });
+    TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask: api } }], deferBlockBehavior: DeferBlockBehavior.Manual });
     const fixture = TestBed.createComponent(AskPage);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
@@ -30,7 +30,7 @@ describe('AskPage', () => {
       [...page.querySelectorAll('button')].find((b) => b.textContent!.includes(label))!.click();
       await settle();
     };
-    return { api, page, press, settle, text: () => page.textContent!.replace(/\s+/g, ' ') };
+    return { api, fixture, page, press, settle, text: () => page.textContent!.replace(/\s+/g, ' ') };
   }
 
   it('asks an example, shows the answer, its table, query and model, then a follow-up', async () => {
@@ -130,6 +130,15 @@ describe('AskPage', () => {
     await press('Try again');
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('keeps the table when the chart cannot be loaded', async () => {
+    const { fixture, page, press, text } = await show(async () => answer({ chart: 'bar' }));
+    await press('average claim');
+    const [chart] = await fixture.getDeferBlocks();
+    await chart.render(DeferBlockState.Error);
+    expect(text()).toContain('The chart couldn’t be loaded.');
+    expect(page.querySelectorAll('td').length).toBe(4);
   });
 
   it('warns when the result was cut short', async () => {

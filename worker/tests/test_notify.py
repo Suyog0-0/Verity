@@ -156,6 +156,14 @@ def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch
     assert sent == [f"<{before}@verity>", f"<{during}@verity>"]
 
 
+@pytest.mark.parametrize("args", [["--batch", str(ROW["id"])], ["--help"], ["--once", "--batch"]])
+def test_an_unknown_argument_sends_nothing(args, monkeypatch):
+    monkeypatch.setattr(notify, "load_dotenv", lambda: pytest.fail("it went on"))
+    monkeypatch.setattr(notify.sys, "argv", ["notify", *args])
+    with pytest.raises(SystemExit, match="--once"):
+        notify.main()
+
+
 def test_email_has_both_formats_and_only_metadata():
     msg = notify.build_email(ROW, "verity@example.com")
     text, html = (msg.get_body((kind,)).get_content() for kind in ("plain", "html"))

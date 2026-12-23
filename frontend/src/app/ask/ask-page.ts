@@ -100,6 +100,7 @@ export class AskPage {
     this.error.set('');
     this.answer.set(null);
     this.steps.set([]);
+    void import('./answer-chart').catch(() => {}); // most of this page's code: fetched while the model works, so opening the page doesn't wait for it
     this.asking = this.api.ask(question).subscribe({
       next: (e) => ('step' in e ? this.steps.update((steps) => [...steps, e.step]) : this.answer.set(e.answer)),
       error: (e) => {

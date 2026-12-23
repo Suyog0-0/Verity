@@ -57,7 +57,7 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         var columns = Datasets.All.FirstOrDefault(d => d.Name == dataset)?.Columns ?? throw ApiException.NotFound();
         var json = await db.RunAsync(user, async c => (await c.QueryAsync("select app.review_files(id)::text from app.runs where id = $1 and batch_id = $2",
             r => r.IsDBNull(0) ? null : r.GetString(0), ct, runId, batchId)).FirstOrDefault(), ct) ?? throw ApiException.NotFound();
-        var files = JsonDocument.Parse(json).RootElement;
+        var files = JsonElement.Parse(json);
         string Path(string list, string key, string value) => files.GetProperty(list).EnumerateArray()
             .FirstOrDefault(f => f.GetProperty(key).GetString() == value) is { ValueKind: JsonValueKind.Object } file ? file.GetProperty("path").GetString()! : throw ApiException.NotFound();
         async Task<Stream> Open(string path) => await store.OpenAsync(path, ct)

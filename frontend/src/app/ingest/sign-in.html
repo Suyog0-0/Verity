@@ -11,19 +11,19 @@
     </div>
   </section>
 
-  <form class="mx-auto flex w-full max-w-md flex-col px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10" novalidate (ngSubmit)="submit()">
+  <form class="mx-auto flex w-full max-w-md flex-col px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10" novalidate (submit)="$event.preventDefault(); submit()">
     <h1 class="text-5xl!">Sign in</h1>
     <p class="mt-2 text-muted">Use the account your administrator created for you.</p>
 
     <label class="mt-8 block font-semibold" for="email">Email</label>
     <input #emailBox id="email" class="field mt-1.5" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false"
-           [(ngModel)]="email" (ngModelChange)="emailError.set('')" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
+           (input)="emailError.set('')" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
     <p id="email-error" class="mt-1.5 text-xs text-red empty:hidden">{{ emailError() }}</p>
 
     <label class="mt-5 block font-semibold" for="password">Password</label>
     <div class="relative mt-1.5">
       <input #passwordBox id="password" class="field pr-12" [type]="visible() ? 'text' : 'password'" name="password" autocomplete="current-password"
-             [(ngModel)]="password" (ngModelChange)="passwordError.set('')" [attr.aria-invalid]="!!passwordError()" aria-describedby="password-error" />
+             (input)="passwordError.set('')" [attr.aria-invalid]="!!passwordError()" aria-describedby="password-error" />
       <button type="button" class="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-control text-muted hover:text-ink"
               [attr.aria-label]="visible() ? 'Hide password' : 'Show password'" (click)="visible.set(!visible())">
         <app-icon [name]="visible() ? 'eyeOff' : 'eye'" />
