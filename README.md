@@ -44,7 +44,7 @@ All data in this project is invented.
 
 **Ask.** A question in plain English, answered from the approved data.
 
-<img src="docs/assets/verity-app-ask.jpg" width="100%" alt="The Ask page: the question What is the average claim amount by age group, the answer in one sentence, a table and a bar chart of six age groups.">
+<img src="docs/assets/verity-app-ask.jpg" width="100%" alt="The Ask page: the question What share of claims is rejected in each region, the answer in one sentence, a table and a bar chart of five regions.">
 
 **Review.** What arrived, what was set aside, and what is left to approve.
 
