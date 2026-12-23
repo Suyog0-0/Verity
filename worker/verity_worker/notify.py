@@ -23,7 +23,7 @@ from html import escape
 import psycopg
 from dotenv import load_dotenv
 
-from .service import connect, serve, stopping
+from .service import connect, refuse_hosted, serve, stopping
 
 log = logging.getLogger("verity.notify")
 SMTP_TIMEOUT_S = 30
@@ -128,6 +128,7 @@ def main() -> int:
     missing = [k for k in ("VERITY_WORKER_DB", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD") if not os.environ.get(k)]
     if missing:
         sys.exit(f"Not set: {', '.join(missing)}. See .env.example.")
+    refuse_hosted({k: os.environ[k] for k in ("VERITY_WORKER_DB", "SMTP_HOST")})
     url, sender = os.environ["VERITY_WORKER_DB"], os.environ["SMTP_USER"]
     if "--once" in sys.argv:
         with connect(url) as conn:

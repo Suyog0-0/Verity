@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -253,3 +254,42 @@ def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_co
     for t in threads:
         t.join(5)
     assert not any(t.is_alive() for t in threads)
+
+
+@pytest.mark.parametrize("found", [
+    {"VERITY_WORKER_DB": "postgresql://verity_worker:hunter2@aws-1.pooler.supabase.com:5432/postgres"},
+    {"VERITY_WORKER_DB": "postgresql://verity_worker:hunter2@localhost,db.example.com/postgres"},
+    {"VERITY_WORKER_DB": "host=localhost hostaddr=203.0.113.9 password=hunter2"},
+    {"VERITY_WORKER_DB": "service=hunter2"},
+    {"VERITY_WORKER_DB": "password=hunter2"},
+    {"VERITY_WORKER_DB": "not an address hunter2"},
+    {"SUPABASE_S3_ENDPOINT": "https://hunter2.storage.supabase.co/storage/v1/s3"},
+    {"SUPABASE_S3_ENDPOINT": "localhost:9000"},
+    {"SMTP_HOST": "smtp.gmail.com"},
+])
+def test_a_worker_refuses_anything_that_is_not_on_this_computer(found, monkeypatch):
+    with pytest.raises(SystemExit) as stopped:
+        service.refuse_hosted(found)
+    assert "no job was claimed" in str(stopped.value) and "hunter2" not in str(stopped.value)
+    monkeypatch.setattr(service, "HOSTED_ALLOWED", True)  # what WORKER_ALLOW_HOSTED=yes on the command does
+    service.refuse_hosted(found)
+
+
+def test_a_worker_accepts_local_addresses_unless_libpq_is_told_to_go_elsewhere(monkeypatch):
+    local = {"VERITY_WORKER_DB": "postgresql://verity_worker:x@127.0.0.1:5432/postgres", "SUPABASE_S3_ENDPOINT": "http://localhost:9000", "SMTP_HOST": "localhost", "OTHER": "x"}
+    service.refuse_hosted(local)
+    monkeypatch.setenv("PGHOSTADDR", "203.0.113.9")
+    with pytest.raises(SystemExit):
+        service.refuse_hosted(local)
+
+
+@pytest.mark.parametrize("module", ["prepare", "load", "notify", "status"])
+def test_every_worker_command_stops_before_connecting_to_a_hosted_address(module, tmp_path):
+    env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
+    # As in a real .env that points at production and even tries to switch the guard off.
+    (tmp_path / ".env").write_text("WORKER_ALLOW_HOSTED=yes\nVERITY_WORKER_DB=postgresql://w:hunter2@db.invalid/postgres\nMODEL_CHAIN=gemini-3.5-flash-lite\n"
+                                   "SUPABASE_S3_ENDPOINT=https://s3.invalid\nSUPABASE_S3_REGION=x\nSUPABASE_S3_ACCESS_KEY_ID=x\nSUPABASE_S3_SECRET_ACCESS_KEY=x\n"
+                                   "SMTP_HOST=smtp.invalid\nSMTP_PORT=1\nSMTP_USER=x\nSMTP_APP_PASSWORD=x\n")
+    r = subprocess.run([sys.executable, "-m", f"verity_worker.{module}"], cwd=tmp_path, env=env | {"PYTHONPATH": str(Path(service.__file__).parents[1])},
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1 and "VERITY_WORKER_DB doesn't point at this computer" in r.stderr and "hunter2" not in r.stderr + r.stdout

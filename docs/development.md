@@ -99,27 +99,79 @@ cd frontend && npx ng serve
 
 Open <http://localhost:4200> and sign in.
 
-### 5. Run the workers when you need them
+### 5. Run the workers on your computer
 
-Build the sandbox once:
+One script runs all three workers in Docker, with a test database, test storage and a mailbox that sends nothing. They are off until you start them, and they cost nothing.
 
-```bash
-docker build -t verity-sandbox:phase0 worker/sandbox
+| To | Run |
+|---|---|
+| Start all three | `./scripts/workers.sh start` |
+| See what runs, waits and fails | `./scripts/workers.sh status` |
+| Send one made-up batch through all three | `./scripts/workers.sh try` |
+| Follow the logs | `./scripts/workers.sh logs prepare` |
+| Restart | `./scripts/workers.sh restart` |
+| Stop. The test data is kept | `./scripts/workers.sh stop` |
+| Stop and delete the test data | `./scripts/workers.sh reset` |
+
+`start`, `stop`, `restart` and `logs` also take the name of one worker: `prepare`, `load` or `email`. The others carry on.
+
+```mermaid
+flowchart LR
+    Y(["You"]) -->|"workers.sh"| K
+    P["Live database, storage,<br/>Gmail, internet"] x-. "can't be reached" .-x K
+    subgraph mac["Your computer, in Docker Desktop"]
+        subgraph closed["Network without a way out"]
+            K["prepare, load, email"]
+            D[("Test database")]
+            S["Test storage<br/>and mailbox"]
+        end
+        X["Sandbox<br/>no network, one at a time"]
+    end
+    K <--> D
+    K <--> S
+    K -->|"prepare starts it"| X
 ```
 
-Then run these from the `worker` folder. Replace `BATCH_ID` with the full reference shown on the batch page.
+*The workers on your computer. Nothing in this picture touches the live project.*
 
-| Job | Command |
-|---|---|
-| Prepare one finished batch | `uv run python -m verity_worker.prepare --batch BATCH_ID` |
-| Load one approved batch | `uv run python -m verity_worker.load --batch BATCH_ID` |
-| Send waiting emails | `uv run python -m verity_worker.notify` |
-| See what is waiting | `uv run python -m verity_worker.status` |
+**What you need**
+
+- Docker Desktop, running, with 8 GB of memory (**Settings → Resources**). This was tested on a MacBook Air M2 with 16 GB.
+- At least 2 GB of free disk space, or 6 GB before the very first start, which also builds the sandbox image and takes several minutes. The script checks this.
+- [uv](https://docs.astral.sh/uv/), only for `try`.
+
+| Part | Limit | Highest measured, with a small batch |
+|---|---|---|
+| prepare, load, email | 768 MB each | 94, 92 and 31 MB |
+| Sandbox, one at a time | 2 GB | 759 MB |
+| Test database | 1 GB | 81 MB |
+| Test storage and mailbox | 256 MB | 40 MB |
+| **Together** | **5.5 GB** | **About 1.1 GB** |
+
+**Good to know**
+
+- **They only see test data.** A batch you finish on the website stays in the live database, and these workers don't touch it.
+- They don't start with macOS or Docker Desktop. After a crash, Docker starts a worker again.
+- A worker you stop puts its batch back at once. If one is killed, its batch waits up to 20 minutes for the next try.
+- When the computer sleeps or Docker Desktop closes, the work pauses. The jobs wait in the test database.
+- Prepare can't reach a model from here. A batch with spellings it doesn't know ends as blocked, with the code `models_unavailable`. To clean your own files with a model, use [`--local`](learn/phase-4.md#try-it), which needs no database.
+- The status lists recent problems with a short code. It never shows rows or passwords.
+- After you pull a new database migration, run `reset` once, then `start`.
+
+#### Workers and the live data
+
+Your `.env` holds the address of your Supabase project. A worker started by hand would read it and begin with everything that waits there. So every worker refuses to start, before it takes a job, unless its database, storage and mail server are on your computer.
+
+To work on one batch of your real project, allow it for that one command. Run this from the `worker` folder, with the full reference shown on the batch page:
+
+```bash
+WORKER_ALLOW_HOSTED=yes uv run python -m verity_worker.prepare --batch BATCH_ID
+```
+
+`verity_worker.load --batch BATCH_ID` works the same way after an approval. The setting has no effect inside `.env`, so it can't stay on by accident.
 
 > [!WARNING]
-> The email worker sends **real emails** to `NOTIFY_EMAIL_TO`, including any that are already waiting.
-
-A worker that stays running, and the status command, need the `20261223200000_worker_status.sql` migration. The `--batch` and `--once` options don't.
+> `verity_worker.notify` has no `--batch`. With this setting it sends **real emails**, including all that are already waiting.
 
 To make invented files to upload, follow the [data guide](learn/phase-1.md).
 
@@ -136,7 +188,7 @@ These need no credentials and never touch your Supabase project. The worker test
 
 ## Current limits
 
-- **Workers are manual.** A finished or approved batch waits until someone runs the matching worker. [Hosting them](deployment.md#workers) is ready but not live.
+- **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims, with fixed columns.

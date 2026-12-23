@@ -1,0 +1,54 @@
+# Added to compose.yaml by ./scripts/workers.sh: the workers on your own computer, with a test database, storage and mailbox.
+# The workers' only network has no way out, so they can't reach production, the internet or a real mail server.
+x-local: &local
+  restart: on-failure   # after a crash, but not when the computer or Docker Desktop starts
+  networks: [inside]
+
+services:
+  prepare: *local
+  load: *local
+  email:
+    <<: *local
+    volumes: [stand-ins:/stand-ins:ro]
+    environment: {SSL_CERT_FILE: /stand-ins/cert.pem}
+
+  verity-local-db:
+    image: supabase/postgres:17.12.0.006   # the same as in scripts/test_db.sh
+    environment: {POSTGRES_PASSWORD: test-only}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [inside, this-computer]
+    ports: ["127.0.0.1::5432"]
+    mem_limit: 1g
+
+  # Runs once at the start: the workers aren't root, so their two folders have to belong to their own user.
+  folders:
+    image: verity-worker
+    user: "0:0"
+    network_mode: none
+    command: [chown, "10001:10001", /work, /stand-ins]
+    volumes: [work:/work, stand-ins:/stand-ins]
+
+  # File storage and a mailbox that keeps every email instead of sending it.
+  verity-local-stand-ins:
+    image: verity-worker
+    init: true
+    depends_on: {folders: {condition: service_completed_successfully}}
+    command: [python, /stand_ins.py]
+    volumes: [./stand_ins.py:/stand_ins.py:ro, stand-ins:/stand-ins]
+    networks: [inside, this-computer]
+    ports: ["127.0.0.1::9000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    healthcheck: {test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 9000)); socket.create_connection(('127.0.0.1', 2525))"], interval: 2s, retries: 15}
+
+networks:
+  inside: {internal: true}
+  this-computer:
+
+volumes:
+  db:
+  stand-ins:
+  work:

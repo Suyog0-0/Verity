@@ -25,7 +25,7 @@ flowchart TB
     M --> N["Sentence, chart and table"]
 ```
 
-*A person's way through the app. Preparing and loading are done by the workers, which someone has to start.*
+*A person's way through the app. Preparing and loading are done by the workers, which the owner [has to start](../../development.md#5-run-the-workers-on-your-computer).*
 
 | Address | Page | Needs sign-in |
 |---|---|---|

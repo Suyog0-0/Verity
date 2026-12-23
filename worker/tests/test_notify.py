@@ -123,7 +123,7 @@ def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch
     real_drain, real_connect = notify.drain, service.connect
     monkeypatch.setattr(notify, "load_dotenv", lambda: None)
     monkeypatch.setattr(notify, "drain", lambda conn, sender: real_drain(conn, sender, lambda m: sent.append(m["Message-ID"])))
-    for name, value in {"VERITY_WORKER_DB": url("verity_worker"), "SMTP_HOST": "x", "SMTP_PORT": "1", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"}.items():
+    for name, value in {"VERITY_WORKER_DB": url("verity_worker"), "SMTP_HOST": "localhost", "SMTP_PORT": "1", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(notify.sys, "argv", ["notify"])
 

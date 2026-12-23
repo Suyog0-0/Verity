@@ -193,22 +193,22 @@ timeline
 
 ### Phase 7 — Deployment and finishing touches
 
-**In simple words:** We put Verity on the internet, made it easier to use, faster and safer, and wrote its guides. Cleaning, loading and emails still have to be started by hand.
+**In simple words:** We put Verity on the internet, made it easier to use, faster and safer, and wrote its guides. The workers that clean, load and send emails run on our own computer with test data, because we chose not to pay for hosting.
 
 **Technical explanation**
 
 - **Purpose:** put Verity online and finish it.
 - **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review and speed work.
-- **Priority:** hosting the prepare, load and email workers on one small server. Built and tested locally, waiting for approval to go live.
+- **Workers:** one script runs prepare, load and email in Docker on the owner's computer, with test data and no way to reach the live project. Hosting them is on hold, to spend nothing.
 - **Integrations:** Vercel and Render.
 - **Database changes:** one table and two functions for the workers' sign of life, not applied to the live database yet.
 - **Design decisions:** progress is only shown when it really happens. The API is released before the website.
-- **Validation:** all automated tests, checks on the live site after the release, and a rehearsal of the worker containers on a computer.
-- **Outcome:** website and API are live. Switching on the hosted workers and the demo script from the brief are open.
+- **Validation:** all automated tests, checks on the live site after the release, and the worker containers on a MacBook with crashes, stops and lost connections.
+- **Outcome:** website and API are live. The workers run on a computer. The demo script from the brief is open.
 
-**Key deliverables:** Hosting setup, `worker/compose.yaml`, the current design, README, developer guide, user manual and this documentation
+**Key deliverables:** Hosting setup, `scripts/workers.sh`, the current design, README, developer guide, user manual and this documentation
 
-**Status:** Partially completed. The website and API are live. Hosting the workers, the top priority, is built and tested locally and waits for approval to go live. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
+**Status:** Partially completed. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
 
 **Read more:** [Phase 7](phase-7.md) · [Deployment](../deployment.md) · [Design notes](../design.md)
 
@@ -230,11 +230,11 @@ timeline
 | AI helps but doesn't decide | Yes. It suggests meanings and writes queries, and both are checked |
 | One human approval | Yes. The database refuses to load anything without it |
 | Approved data is easy to question | Yes |
-| Runs online at no cost | Partly. The workers run on a person's computer. Hosting them will cost about €4.49 a month |
+| Runs online at no cost | Yes for the website and the API. The workers run at no cost on a computer instead, with test data |
 
 **What is still open**
 
-- **First:** switching on the hosted prepare, load and email workers. They are [ready](../deployment.md#workers) and need approval.
+- Workers for the live data. Hosting them is [on hold by choice](../deployment.md#workers), and comes back only if the owner asks for it.
 - The live activity feed for a running preparation. The page shows a status list instead.
 - A screen for emails that couldn't be sent.
 - The demo script from the original brief.
@@ -250,13 +250,15 @@ timeline
 
 ## Verification record
 
-**Latest results, 23 December 2026, with the worker hosting included**
+**Latest results, 23 December 2026, with the workers on a computer included**
 
 | Check | Result |
 |---|---|
 | API and database tests, on a temporary database | 210 of 210 passed |
-| Worker tests, including the real sandbox | 253 of 253 passed |
-| Rehearsal of the three worker containers, with a temporary database, storage and inbox | Passed, including a killed worker, a stop in the middle of a job and lost connections |
+| Worker tests | 251 of 251 passed |
+| Sandbox tests, run earlier that day. The sandbox code hasn't changed since | 16 of 16 passed |
+| The three workers in Docker Desktop on a MacBook Air M2, with test data | Passed, including a killed worker, a stop in the middle of a job, lost connections and cleaning up |
+| Reaching the live database's host, Gmail or the internet from a worker | Not possible, as intended |
 | Website tests | 72 of 72 passed |
 | Invented data tests | 10 of 10 passed |
 | Production builds of the website and the API | Both succeeded |
@@ -277,7 +279,8 @@ timeline
 
 **Not performed**
 
-- Running the hosted workers on a real server or against the live database. That waits for approval.
+- Running the workers on a server or against the live database. The owner hasn't approved either.
+- Restarting Docker Desktop or the MacBook to see that no worker starts by itself.
 - Uploading, preparing, approving or loading on the live site during this closeout, because that would change real records.
 - New questions to Gemini, to spare its free limit.
 - An upload on the live site under the current content security policy.
@@ -286,7 +289,7 @@ timeline
 
 **Known limitations**
 
-- The workers have to be started by hand until their server is approved.
+- No worker watches the live site. The workers run on a computer, with test data.
 - The API sleeps when idle, and the next request waits about a minute.
 - Ask depends on free Gemini models, which are sometimes busy.
 - A loaded batch can't be undone in the app.

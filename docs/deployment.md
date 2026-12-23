@@ -5,13 +5,14 @@
 | Website (Angular, static files) | Vercel Hobby, project `verity-suyog` | https://verity-suyog.vercel.app |
 | API (.NET 10, in a container) | Render Free, Frankfurt, service `verity-api-suyog` | https://verity-api-suyog.onrender.com |
 | Database, sign-in, file storage | The existing Supabase project | Not copied or replaced |
-| Python workers | **Not hosted yet** | Run by hand on your own computer. [Ready for a small server](#workers) |
+| Python workers | **Not hosted, by choice** | On your own computer, [with test data](development.md#5-run-the-workers-on-your-computer). [Hosting is on hold](#workers) |
 
 ```mermaid
 flowchart LR
     subgraph local["Your computer"]
         R["Repository"]
-        K["Workers<br/>started by hand"]
+        K["Workers"]
+        T[("Test database,<br/>storage and mailbox")]
     end
     B(["Browser"])
     V["Vercel<br/>website files"]
@@ -34,11 +35,10 @@ flowchart LR
     N --> PG
     N --> ST
     N --> G
-    K --> PG
-    K --> ST
+    K <--> T
 ```
 
-*Where each part runs, and how a new version gets there. This page is about operating the hosts. The [architecture](learn/technical/architecture.md) explains what each part does.*
+*Where each part runs, and how a new version gets there. The workers use test data and have no link to the live project. This page is about operating the hosts. The [architecture](learn/technical/architecture.md) explains what each part does.*
 
 ## Releasing a new version
 
@@ -101,7 +101,9 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 ## Workers
 
-> **State on 23 December 2026:** built, tested and ready to deploy, but **not deployed**. No server exists, and the live database doesn't have the workers' migration yet. Until then, someone starts the workers by hand.
+> **On hold since 23 December 2026.** The owner decided against any extra hosting for now, paid or free. The workers run [on your own computer](development.md#5-run-the-workers-on-your-computer), which costs nothing. No server exists, and the live database doesn't have the workers' migration.
+>
+> The rest of this section is the finished plan for a server, kept for the day the owner asks for it. **Don't follow it before that.**
 
 Three programs do the background work: **prepare** cleans finished batches, **load** saves approved ones, and **email** sends the waiting notices. They run as three containers from one image, on one small Linux server.
 
@@ -124,7 +126,7 @@ flowchart LR
     P -->|"starts"| X
 ```
 
-*The planned worker server. It only makes outgoing connections, and nothing on the internet needs to reach it. Each worker can also ping a monitor, which warns you when the pings stop.*
+*The worker server as planned, not built. It only makes outgoing connections, and nothing on the internet needs to reach it. Each worker can also ping a monitor, which warns you when the pings stop.*
 
 ### Why a server and not Render
 
@@ -134,7 +136,7 @@ Prices were read from the providers' own pages on 23 December 2026, without tax.
 
 | Option | Reliability | Work to run it | Cost a month |
 |---|---|---|---|
-| **OVHcloud VPS-1**, 2 vCores, 4 GB, 40 GB (recommended) | Always on, sandbox unchanged | One server to update | **€4.49**, or €3.81 when a year is paid ahead |
+| **OVHcloud VPS-1**, 2 vCores, 4 GB, 40 GB (best fit) | Always on, sandbox unchanged | One server to update | **€4.49**, or €3.81 when a year is paid ahead |
 | Hetzner CX23 or CAX11, 4 GB | The same | The same | Marked "not available" that day |
 | Render, one worker with 2 GB | Always on, but without the sandbox | Least | $25 |
 | Render, prepare with 2 GB, load and email with 512 MB each | The same, and failures stay apart | Least | $39 |
@@ -170,6 +172,7 @@ Create the settings file, `worker/.env`, so that only you can read it. Put each 
 | `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | prepare, load | A new key pair for this server, so it can be withdrawn alone |
 | `GEMINI_API_KEY`, `MODEL_CHAIN` | prepare | As for [Ask](#settings-for-ask). Leave out any `ollama:` model |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_APP_PASSWORD` | email | As in your own `.env` |
+| `WORKER_ALLOW_HOSTED` | All | `yes`. Without it, a worker refuses the live database, storage and mail server |
 | `WORKER_PING_URL` | All, optional | The monitor's address, see [below](#is-it-working) |
 
 Each container receives only the settings in its own rows. Build the two images:
@@ -227,7 +230,7 @@ To stop everything at once:
 docker compose --profile "*" stop
 ```
 
-To go back, check out the earlier commit, build and start again. The migration can stay: the website and the API don't use it. After stopping the workers, Verity is as it is today, and any worker can be [started by hand](development.md#5-run-the-workers-when-you-need-them). Data that was already loaded or emails that were already sent stay.
+To go back, check out the earlier commit, build and start again. The migration can stay: the website and the API don't use it. After stopping the workers, Verity is as it is today, and any worker can be [started for one batch](development.md#workers-and-the-live-data). Data that was already loaded or emails that were already sent stay.
 
 ### Database connections
 

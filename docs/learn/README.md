@@ -46,5 +46,5 @@ The [original brief](../../Verity_prompt.md) shows what was planned at the start
 | Page | For |
 |---|---|
 | [Developer guide](../development.md) | Running Verity on your own computer, tests |
-| [Deployment guide](../deployment.md) | Hosting, releases, settings, health checks, and the server for the workers |
+| [Deployment guide](../deployment.md) | Hosting, releases, settings, health checks, and the plan for a worker server, which is on hold |
 | [Design notes](../design.md) | How the app looks, and why |

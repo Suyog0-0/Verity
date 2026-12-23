@@ -125,7 +125,7 @@ Every row in `analytics` has an `owner_id`, and it's part of every key. Two user
 ## Run it
 
 ```
-cd worker && uv run python -m verity_worker.load
+cd worker && WORKER_ALLOW_HOSTED=yes uv run python -m verity_worker.load --batch BATCH_ID
 ```
 
 | Command | Loads | Stops |
@@ -133,6 +133,8 @@ cd worker && uv run python -m verity_worker.load
 | `python -m verity_worker.load` | Every approved batch, now and later | When you stop it |
 | `python -m verity_worker.load --once` | Every approved batch that's waiting now | When none are left |
 | `python -m verity_worker.load --batch BATCH_ID` | Only the batch you name | After one attempt at it |
+
+Against a Supabase project, each of these needs `WORKER_ALLOW_HOSTED=yes` in front. See [Workers and the live data](../development.md#workers-and-the-live-data).
 
 The database must have the Phase 5 migration first. Without it, the batch list and the review can't be read.
 

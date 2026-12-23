@@ -24,7 +24,7 @@ from dotenv import dotenv_values, find_dotenv
 from psycopg.types.json import Jsonb
 
 from ..llm import ModelService
-from ..service import connect, serve, stopping
+from ..service import connect, refuse_hosted, serve, stopping
 from .engine import LostClaim, Run, prepare
 from .sandbox import Sandbox
 
@@ -40,6 +40,7 @@ def settings(names: tuple[str, ...]) -> dict[str, str]:
     found = {n: os.environ.get(n) or file.get(n) or "" for n in names}
     if missing := [n for n in names if not found[n] and n not in ("GEMINI_API_KEY", "OLLAMA_BASE_URL")]:
         sys.exit(f"Not set: {', '.join(missing)}. See .env.example.")
+    refuse_hosted(found)
     return found
 
 

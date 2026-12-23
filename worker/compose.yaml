@@ -1,4 +1,5 @@
-# The three workers on one small Linux server. Setup, activation and checks are in docs/deployment.md#workers.
+# The three workers. On your own computer use ./scripts/workers.sh, which adds compose.local.yaml (docs/development.md).
+# On its own this file is for one small Linux server, which is on hold: docs/deployment.md#workers.
 #
 # Nothing starts by default. COMPOSE_PROFILES in worker/.env says which workers may run, for example
 #   COMPOSE_PROFILES=email          or          COMPOSE_PROFILES=prepare,load,email
@@ -26,6 +27,7 @@ x-worker: &worker
 x-database: &database
   VERITY_WORKER_DB: ${VERITY_WORKER_DB:?set it in worker/.env}
   WORKER_PING_URL: ${WORKER_PING_URL:-}
+  WORKER_ALLOW_HOSTED: ${WORKER_ALLOW_HOSTED:-}  # without "yes" a worker refuses any database, storage or mail server that isn't local
 x-storage: &storage
   SUPABASE_S3_ENDPOINT: ${SUPABASE_S3_ENDPOINT:-}
   SUPABASE_S3_REGION: ${SUPABASE_S3_REGION:-}

@@ -20,12 +20,13 @@ flowchart TB
         D[("PostgreSQL 17")]
     end
 
-    K["Python workers<br/>started by hand"]
-    D <--> K
-    S <--> K
+    K["Python workers<br/>on the owner's computer"]
+    T[("Test database,<br/>storage and mailbox")]
+    K <--> T
+    D <-.->|"only one approved command at a time"| K
 ```
 
-*Every part of Verity and what it connects to. The website never talks to the database.*
+*Every part of Verity and what it connects to. The website never talks to the database. The workers normally use test data, and reach Supabase only when the owner allows it for one command.*
 
 ### The workers
 
@@ -41,9 +42,9 @@ flowchart TB
     N --> M["Gmail"]
 ```
 
-*What each worker waits for and what it uses. Today they run on a person's computer. The setup for a server is ready but not deployed.*
+*What each worker waits for and what it uses. On your computer, test storage and a test mailbox take the place of Supabase and Gmail, and prepare can't ask a model.*
 
-On the server, each worker is a container of its own from one shared image. Only the prepare worker may start sandbox containers. The [deployment guide](../../deployment.md#workers) has a diagram, the reasons and the steps.
+Each worker is a container of its own from one shared image, on the owner's computer. Only the prepare worker may start sandbox containers. The [developer guide](../../development.md#5-run-the-workers-on-your-computer) has the commands and a diagram of this setup. Hosting them on a server is [on hold](../../deployment.md#workers).
 
 ## Parts and responsibilities
 
@@ -58,7 +59,7 @@ On the server, each worker is a container of its own from one shared image. Only
 | Load worker | Python, psycopg | Loading one approved result, all or nothing | `worker/verity_worker/load.py` |
 | Email worker | Python, SMTP | Sending the notices waiting in the outbox | `worker/verity_worker/notify.py` |
 | What all three share | Python, psycopg | Waking up, showing a sign of life, stopping cleanly | `worker/verity_worker/service.py` |
-| Worker hosting | Docker Compose | Starting the workers, each only when it is named | `worker/compose.yaml`, `worker/Dockerfile` |
+| Running the workers | Docker Compose | Starting, stopping and checking them on a computer, with test data | `scripts/workers.sh`, `worker/compose.yaml`, `worker/compose.local.yaml` |
 
 ### Inside the API
 
@@ -121,7 +122,8 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 
 - Only the website's exact address may call the API from another site.
 - Uploaded text is data. It is never run or followed as an instruction.
-- On a server, each worker gets only its own settings, and runs without special rights on a read-only file system. The prepare worker can control Docker, so that server must do nothing else.
+- A worker refuses a database, storage or mail server that isn't on the same computer, unless `WORKER_ALLOW_HOSTED=yes` is set for that command.
+- Each worker gets only its own settings, and runs without special rights on a read-only file system. The prepare worker can control Docker, so a server for it must do nothing else.
 - Cleaning runs in a container without network, passwords or a writable system. The checks run in a second container that the cleaning code can't reach.
 - AI-written SQL passes several independent layers, described in [How Ask works](ask.md#what-keeps-it-safe).
 - Connections to the database check the server's certificate (`verify-full`).

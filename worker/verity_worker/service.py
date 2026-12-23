@@ -6,17 +6,49 @@ import logging
 import os
 import signal
 import socket
+import sys
 import threading
 import time
 import urllib.request
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
 log = logging.getLogger("verity.service")
 CHECK_S = 60  # the longest sleep: a sign of life is due, and a wake-up call that got lost is made good
 stopping = threading.Event()  # set by SIGTERM, which is how Docker asks a container to stop
+
+# Read once, before any .env file is: production has to be asked for on the command itself and can't stay switched on by accident.
+HOSTED_ALLOWED = os.environ.get("WORKER_ALLOW_HOSTED") == "yes"
+# The last two are the containers in worker/compose.local.yaml.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "verity-local-db", "verity-local-stand-ins"}
+
+
+def refuse_hosted(found: dict[str, str]) -> None:
+    """Stop before any job is claimed unless the database, the storage and the mail server are all on this computer."""
+    if HOSTED_ALLOWED:
+        return
+    for name, value in found.items():
+        try:
+            if name == "VERITY_WORKER_DB":
+                info = conninfo_to_dict(value)
+                # Each of these can send the connection somewhere other than the host in the address.
+                elsewhere = "hostaddr" in info or "service" in info or os.environ.keys() & {"PGHOSTADDR", "PGSERVICE"}
+                hosts = [] if elsewhere else str(info.get("host", "")).split(",")
+            elif name == "SUPABASE_S3_ENDPOINT":
+                hosts = [urlsplit(value).hostname]
+            elif name == "SMTP_HOST":
+                hosts = [value]
+            else:
+                continue
+        except (psycopg.ProgrammingError, ValueError):
+            hosts = []
+        if not hosts or not LOCAL_HOSTS.issuperset(hosts):  # never the value itself: it holds a password
+            sys.exit(f"{name} doesn't point at this computer, so nothing was started and no job was claimed. "
+                     "For local work use ./scripts/workers.sh. See docs/development.md, \"Run the workers on your computer\".")
 
 
 class Stopping(Exception):

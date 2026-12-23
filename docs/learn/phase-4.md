@@ -278,7 +278,7 @@ The checks prove that the result follows the rules. They can't prove that the ru
 | The model suggests meanings and doesn't write PySpark | Easier to check, repeatable, and small enough for a local model |
 | Two repairs, not three | The Phase 4 limit |
 | Results are CSV files in the existing private bucket | No new storage to secure |
-| The worker runs on your computer | Hosting it was left for [Phase 7](phase-7.md) and hasn't been done |
+| The worker runs on your computer | Hosting it was left for [Phase 7](phase-7.md), where it was put on hold |
 
 ## Try it
 
@@ -297,8 +297,10 @@ This handles finished batches, once the Phase 4 migrations are on your database.
 | `python -m verity_worker.prepare --batch BATCH_ID` | Only the batch you name | After one attempt at it |
 
 ```bash
-cd worker && uv run python -m verity_worker.prepare --batch BATCH_ID
+cd worker && WORKER_ALLOW_HOSTED=yes uv run python -m verity_worker.prepare --batch BATCH_ID
 ```
+
+Against a Supabase project, each of these needs `WORKER_ALLOW_HOSTED=yes` in front. See [Workers and the live data](../development.md#workers-and-the-live-data).
 
 `--once` means "one round", not "one batch". Use `--batch` when no other batch may be touched.
 

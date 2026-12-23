@@ -1,25 +1,27 @@
 # Phase 7: Deployment and finishing touches
 
-> **In simple words:** We put Verity on the internet, made it easier to use, faster and safer, and wrote its guides. Cleaning, loading and emails still have to be started by hand.
+> **In simple words:** We put Verity on the internet, made it easier to use, faster and safer, and wrote its guides. The workers that clean, load and send emails run on our own computer with test data, because we chose not to pay for hosting.
 
 | | |
 |---|---|
-| **Status** | Partially completed. The website and API are live. Hosting the workers, the top priority, is built and tested locally and waits for approval to go live |
+| **Status** | Partially completed. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice |
 | **Built** | 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md) |
-| **Priority** | [Run the three workers without a person](#priority-hosting-the-workers) |
+| **Workers** | [On your own computer, at no cost](#the-workers-on-your-own-computer) |
 
 ## Goals and requirements
 
 **Goals**
 
 - Put Verity online at no cost.
-- Run the prepare, load and email workers without a person.
+- Make the prepare, load and email workers easy to run and safe to leave alone.
 - Give it a design of its own that a person understands without training.
 - Find and close security gaps, and shorten waiting times.
 - Finish the README, the guides and the project documentation.
 
 **Requirements**
 
+- No extra hosting, paid or free, for the workers.
+- The workers on a computer must not touch the live data.
 - No secret in the repository, a log or the browser.
 - Every release needs the owner's approval. A push deploys no new code.
 - Progress on screen must be real, never a timed animation.
@@ -29,15 +31,15 @@
 
 | Topic | In this phase |
 |---|---|
-| Design decisions | Website and API on separate free hosts. One Supabase project for development and the live site. The workers get one small server, because the sandbox needs Docker |
+| Design decisions | Website and API on separate free hosts. One Supabase project for development and the live site. The workers run in Docker on the owner's computer, apart from the live project |
 | APIs and integrations | Vercel and Render. [`POST /api/ask/stream`](technical/api.md#ask) for live progress |
 | Database changes | One table and two functions that show whether the workers are alive. Not applied to the live database yet |
 
 The [deployment guide](../deployment.md) has a diagram of the hosts and the steps for a release.
 
-## Priority: hosting the workers
+## The workers on your own computer
 
-**Why they are needed.** Cleaning takes a minute or more and needs a sandbox, loading must never stop halfway, and an email can fail and need another try. None of that fits into a web request, so three programs do it in the background. As long as someone must start them, a finished batch just waits.
+**Why they are needed.** Cleaning takes a minute or more and needs a sandbox, loading must never stop halfway, and an email can fail and need another try. None of that fits into a web request, so three programs do it in the background.
 
 | Worker | What it does | Starts when |
 |---|---|---|
@@ -45,28 +47,32 @@ The [deployment guide](../deployment.md) has a diagram of the hosts and the step
 | Load | Saves the clean rows of an approved batch | An approver approves |
 | Email | Sends the waiting notices | A notice is queued |
 
+**Why there is no hosting.** A server would cost money every month, and the owner decided on 23 December 2026 to spend nothing for now. The [plan for a server](../deployment.md#workers) is kept, and is only used if the owner asks for it.
+
 ### Where it stands
 
-| | Prepare | Load | Email |
-|---|---|---|---|
-| Implemented | Yes | Yes | Yes |
-| Tested locally | Yes | Yes | Yes, to a test inbox |
-| Ready to deploy | Yes | Yes | Yes |
-| Deployed | **No** | **No** | **No** |
-| Verified in production | **No** | **No** | **No** |
-
-Going live needs the owner's approval, because it starts a monthly cost and works on real records.
+| | State |
+|---|---|
+| The three workers | Completed |
+| Running them on a computer | Completed. Checked on a MacBook Air M2 with 16 GB on 23 December 2026 |
+| Docker Desktop on macOS | Verified, including the sandbox, stopping and cleaning up |
+| Hosting them | On hold, by choice |
+| Working on the live data | **Not approved.** No worker runs against it |
+| Proof from the live system | **None.** Nothing was deployed |
 
 ### How it works
 
+[Run the workers on your computer](../development.md#5-run-the-workers-on-your-computer) has every command, the memory they need and a diagram.
+
 | Question | Answer |
 |---|---|
-| Where will they run? | In three containers on one small Linux server, about €4.49 a month. [Why not Render](../deployment.md#why-a-server-and-not-render) |
-| How do they start? | Docker starts them with the server and again after a crash. None starts until it is named in the settings |
+| How do they start? | Only with `./scripts/workers.sh start`. Not with macOS or Docker Desktop |
+| What do they work on? | A test database, test storage and a mailbox that sends nothing, all in Docker |
+| What protects the live data? | Three things. The script uses fixed test addresses. The workers' network has no way out. And every worker refuses an address that isn't on the computer, unless one command allows it |
 | How do they find work? | The jobs stay in PostgreSQL, which wakes the worker. It also looks once a minute. [How a worker takes a job](technical/workflows.md#how-a-worker-takes-a-job) |
 | What if something fails? | Passing problems are tried again with growing pauses, three times for a batch and five for an email. Others end at once with a reason |
-| What if the server restarts? | A worker that is asked to stop puts its job back. If it is killed, its claim runs out within 20 minutes and the job is taken again. Nothing is loaded twice |
-| How do we know they are alive? | Each reports to the database every minute, and can ping a monitor that sends a warning when the pings stop. [Is it working](../deployment.md#is-it-working) |
+| What if a worker stops? | If it is asked to stop, it puts its job back. If it is killed, Docker starts it again, and the job is taken again once its claim runs out, within 20 minutes. Nothing is loaded twice |
+| How do we know they are alive? | Each reports to the test database every minute. `./scripts/workers.sh status` shows that, the queue, the current job and recent problems |
 
 ### What had to change
 
@@ -78,6 +84,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | A killed worker left copies of the files on the disk | They are removed at the next start |
 | A lost wake-up call could leave a job waiting without end | It is found within a minute |
 | Nobody could see whether a worker was alive or what was waiting | A sign of life and one status command |
+| A worker started by hand read the live address from `.env` and would have begun with everything that waits there | It refuses, unless that one command allows it |
 | On Linux, the worker couldn't delete the folders the sandbox wrote | Both run as the same user |
 | Loading kept a whole file's rows in memory | Rows are read one by one. A 50 MB file needs about 400 MB |
 
@@ -92,7 +99,8 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Reliability | Fewer database connections for each copy of the API, so two copies fit during a release | `22355bb` |
 | First impression | A loading screen that works before any script, and one logo everywhere | `d989853`, `e624afd` |
 | Ask | Real progress step by step, new charts, one number format for sentence, chart and table | `17f8951`, `acad089`, `d00a6e2` |
-| Worker hosting | One shared loop, a clean stop, a sign of life, the image and the Compose file | The commit that adds `worker/compose.yaml` |
+| Workers | One shared loop, a clean stop, a sign of life, the image and the Compose file | `c775490` |
+| Workers on a computer | One script, a closed test setup and a guard for the live data | The commit that adds `scripts/workers.sh` |
 | Documentation | README for users, developer guide, and this set of guides | `e4ca242`, `092c849`, and the closeout |
 
 ### Decisions worth knowing
@@ -113,24 +121,29 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Design polish and error handling | Done |
 | Final README with screenshots | Done |
 | A demo script | Not done. There is none in the repository |
-| Running the workers without a person | Built and tested, not live. A server replaced the brief's idea of GitHub Actions |
+| Running the workers without a person | On a computer with test data. Hosting is on hold, so nothing works on live batches by itself |
 | Dark mode | Not built. The current design uses fields of colour with one meaning each |
 
 ## Testing and validation
 
 - The automated tests of all parts were extended with each change. The latest results are in the [verification record](phase-summary.md#verification-record).
 - The workers have tests for waking up, stopping in the middle of each kind of job, being killed, and all three carrying one batch from finished to loaded with five connections open.
-- The real containers were rehearsed on a computer, with a temporary database, storage and inbox. One batch went from finished to loaded. A killed prepare worker was started again by Docker and finished the batch on its second try, a stop took about a second, and every worker reconnected after the database cut it off. Each email went out once.
+- `./scripts/workers.sh try` sends a made-up batch through the real containers. It checks the cleaned counts, that nothing loads before approval, that every row is loaded once, and that each email arrives once in the test mailbox.
+- On the MacBook, a killed prepare worker was started again by Docker and finished its batch on the second try. The test moved the 20-minute wait forward by hand. A stop in the middle of a job took about two seconds, and the other two workers carried on. All three came back after the database cut them off.
+- From inside each worker, the live database's host, Gmail and the internet couldn't be reached.
+- After a stop, no container and no network was left, and the test data was still there at the next start.
 - After the release on 23 December 2026, sign-in, batches, review and Ask were checked on the live site. One question met an overloaded model, and the next model answered it.
 - The live site and API answered again during this closeout, and the API refused requests without a token.
 
 ## Outcome
 
-Verity can be opened by anyone with an account, at [verity-suyog.vercel.app](https://verity-suyog.vercel.app). Uploading, finishing, reviewing, approving and asking work there. Preparing, loading and emails wait for a person to start them, until the workers' server is approved.
+Verity can be opened by anyone with an account, at [verity-suyog.vercel.app](https://verity-suyog.vercel.app). Uploading, finishing, reviewing, approving and asking work there. The workers are finished and run on a computer with test data. Batches on the live site are prepared and loaded only when the owner runs a worker for them.
 
 ## Known limitations
 
-- The workers aren't hosted yet. All that is missing is approval, a server and [switching them on](../deployment.md#switch-the-workers-on).
+- No worker watches the live site, so a batch finished there waits. That is a choice, not a fault.
+- The workers run only while the computer is awake and Docker Desktop is open.
+- On the computer, prepare can't ask a model, so a batch with unknown spellings ends as blocked.
 - All three workers share one database login, so each could call the others' functions.
 - The API sleeps after 15 minutes without visitors, and the next request waits about a minute.
 - Development and the live site share one database.
