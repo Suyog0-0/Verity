@@ -6,8 +6,9 @@ import { SignIn } from './sign-in';
 
 describe('SignIn', () => {
   it('explains empty fields without calling the server, then shows a refused sign-in', async () => {
+    const prepare = vi.fn();
     const signIn = vi.fn(async () => 'That email and password don’t match an account.');
-    TestBed.configureTestingModule({ imports: [SignIn], providers: [provideRouter([]), { provide: Auth, useValue: { signIn } }] });
+    TestBed.configureTestingModule({ imports: [SignIn], providers: [provideRouter([]), { provide: Auth, useValue: { signIn, prepare } }] });
     const fixture = TestBed.createComponent(SignIn);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
@@ -15,6 +16,7 @@ describe('SignIn', () => {
       page.querySelector('form')!.dispatchEvent(new Event('submit'));
       await fixture.whenStable();
     };
+    expect(prepare).toHaveBeenCalledOnce(); // before the button is pressed
     const type = (id: string, value: string) => {
       const box = page.querySelector<HTMLInputElement>(id)!;
       box.value = value;

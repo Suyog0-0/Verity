@@ -15,7 +15,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 {
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
 
-    private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt);
+    private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt, string? Stage);
     private sealed record FileRow(Guid BatchId, string Dataset, string Status, int Revision, bool Recent, FileSummary File);
     private sealed record PendingUpload(Guid Id, string Dataset, int Revision, string ObjectPath, string Sha256, long SizeBytes, string Status);
 
@@ -25,20 +25,14 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     public Task<BatchSummary[]> ListAsync(Guid user, CancellationToken ct) => db.RunAsync(user, async c =>
     {
         string[] loaded = [];
-        var stages = new Dictionary<Guid, string?>();
         var batches = await c.QueryAsync(
-            """
-            select id, status, revision, expected_datasets, created_at, sealed_at,
-                   array(select distinct unnest(l.expected_datasets) from app.batches l where l.status = 'loaded'),
-                   (select coalesce((select case l.status when 'queued' then 'approved' when 'failed' then 'load_failed' else l.status end
-                                       from app.loads l where l.review_id = v.id order by l.created_at desc limit 1), v.decision, r.status)
-                      from app.runs r left join app.reviews v on v.run_id = r.id where r.batch_id = b.id and r.revision = b.revision)
+            $"""
+            select {BatchColumns}, array(select distinct unnest(l.expected_datasets) from app.batches l where l.status = 'loaded')
               from app.batches b order by created_at desc limit 50
             """,
             r =>
             {
-                loaded = r.GetFieldValue<string[]>(6);
-                stages[r.GetGuid(0)] = NullableText(r, 7);
+                loaded = r.GetFieldValue<string[]>(7);
                 return ReadBatch(r);
             }, ct);
         // The newest file per batch, dataset and status: never more rows than that, however many were uploaded.
@@ -59,7 +53,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
             return new BatchSummary(b.Id, StatusOf(b, datasets), b.Revision, b.Expected, b.CreatedAt, b.SealedAt,
                 [.. datasets.Select(d => d.State != "valid" && files[b.Id].Any(f => f.Dataset == d.Dataset && f.Status == "receiving" && f.Recent)
                     ? d with { State = "uploading", File = File(d.Dataset, "receiving") }
-                    : d with { File = File(d.Dataset, d.State) })], b.Status == "ready_for_processing" ? stages[b.Id] : null);
+                    : d with { File = File(d.Dataset, d.State) })], b.Stage);
         }).ToArray();
     }, ct);
 
@@ -165,7 +159,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         if (batch.Status != "ready_for_processing")
             throw ApiException.Conflict("not_sealed", batch.Status == "loaded" ? "This batch is already loaded." : "This batch is already open for uploads.");
 
-        batch = batch with { Status = "collecting", Revision = revision + 1, SealedAt = null };
+        batch = batch with { Status = "collecting", Revision = revision + 1, SealedAt = null, Stage = null };
         await c.ExecuteAsync("update app.batches set status = 'collecting', revision = $2, sealed_at = null, updated_at = now() where id = $1", ct, batchId, batch.Revision);
         await c.ExecuteAsync("update app.uploads set status = 'superseded' where batch_id = $1 and status = 'receiving'", ct, batchId);
         await EventAsync(c, user, batch, null, "batch_revised", $"batch_revised:{batchId}:{batch.Revision}", new { }, ct);
@@ -340,8 +334,17 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 
     // ---------- SQL helpers ----------
 
+    /// <summary>For <see cref="ReadBatch"/>, from app.batches b. The last one is how far a finished batch is, so the list and the batch page can't disagree.</summary>
+    private const string BatchColumns =
+        """
+        id, status, revision, expected_datasets, created_at, sealed_at, case when status = 'ready_for_processing' then
+          (select coalesce((select case l.status when 'queued' then 'approved' when 'failed' then 'load_failed' else l.status end
+                              from app.loads l where l.review_id = v.id order by l.created_at desc limit 1), v.decision, r.status)
+             from app.runs r left join app.reviews v on v.run_id = r.id where r.batch_id = b.id and r.revision = b.revision) end
+        """;
+
     private static async Task<BatchRow> BatchAsync(NpgsqlConnection c, Guid id, bool forUpdate, CancellationToken ct) => (await c.QueryAsync(
-        "select id, status, revision, expected_datasets, created_at, sealed_at from app.batches where id = $1" + (forUpdate ? " for update" : ""),
+        $"select {BatchColumns} from app.batches b where id = $1" + (forUpdate ? " for update" : ""),
         ReadBatch, ct, id))
         .FirstOrDefault() ?? throw ApiException.NotFound();
 
@@ -360,7 +363,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         ct, user, batch.Id, new NpgsqlParameter { Value = (object?)uploadId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid }, batch.Revision, type, dedupeKey, Json(payload));
 
     private static BatchRow ReadBatch(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5));
+        new(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5), NullableText(r, 6));
 
     /// <summary>
     /// The one place that decides a dataset's state, so the list and the batch page can't disagree. An accepted file
@@ -401,7 +404,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         var states = StatesOf(batch, uploads.Select(u => (u.Dataset, u.Status, u.Revision)).ToArray(), loaded);
         var datasets = states.Select(d => new DatasetView(d.Dataset, d.Expected, d.State, d.WaitingFor,
             uploads.FirstOrDefault(u => u.Dataset == d.Dataset && u.Status == "valid"))).ToArray();
-        return new BatchView(batch.Id, StatusOf(batch, states), batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads);
+        return new BatchView(batch.Id, StatusOf(batch, states), batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads, batch.Stage);
     }
 
     private static NpgsqlParameter Json(object value) => new() { Value = JsonSerializer.Serialize(value, JsonSerializerOptions.Web), NpgsqlDbType = NpgsqlDbType.Jsonb };

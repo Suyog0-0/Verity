@@ -15,7 +15,7 @@
 </div>
 
 @if (open() && !sending() && (!data().expected || removable())) {
-  <button class="link -mt-2.5 min-h-11 cursor-pointer self-start [grid-area:choice] aria-disabled:cursor-not-allowed" [attr.aria-disabled]="busy()" (click)="busy() || include.emit(!data().expected)">
+  <button class="link -mt-2.5 min-h-11 cursor-pointer self-start [grid-area:choice] aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:no-underline" [attr.aria-disabled]="busy()" (click)="busy() || include.emit(!data().expected)">
     {{ data().expected ? 'Leave out' : 'Add' }}<span class="sr-only"> ({{ data().dataset }})</span>
   </button>
 }

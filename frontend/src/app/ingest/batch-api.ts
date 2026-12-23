@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { catchError, firstValueFrom, lastValueFrom, of, tap, throwError } from 'rxjs';
+import { DestroyRef, inject, Injectable } from '@angular/core';
+import { catchError, firstValueFrom, lastValueFrom, Observable, of, tap, throwError } from 'rxjs';
+import { userId } from '../core/auth';
 
 export const DATASETS = ['customers', 'policies', 'claims'] as const;
 export type Dataset = (typeof DATASETS)[number];
@@ -43,6 +44,8 @@ export interface Batch {
   sealedAt: string | null;
   datasets: DatasetState[];
   uploads: Upload[];
+  /** As in the list. */
+  stage?: string | null;
 }
 export interface BatchSummary {
   id: string;
@@ -128,6 +131,14 @@ export function whatIsNeeded(batch: { datasets: DatasetSummary[] }): string {
   return parents.length ? `Add ${listOf(parents)} to this batch` : '';
 }
 
+/** Reads something for a page or a part of it. Once that is gone the request is stopped, and nothing that waited for it goes on. */
+export const read = <T>(answer: Observable<T>, reader: DestroyRef) => new Promise<T>((done, fail) => {
+  const reading = answer.subscribe({ next: done, error: fail });
+  reading.add(reader.onDestroy(() => reading.unsubscribe()));
+});
+/** Shown beside what was there before, while the checks go on. */
+export const OUTDATED = 'The last check failed, so this may be out of date. Verity checks again every few seconds.';
+
 interface Ticket {
   uploadId: string;
   uploadUrl: string | null;
@@ -143,16 +154,28 @@ export const fileSize = (bytes: number) =>
 export class BatchApi {
   private readonly http = inject(HttpClient);
 
-  list = () => firstValueFrom(this.http.get<BatchSummary[]>('/api/batches'));
-  get = (id: string) => firstValueFrom(this.http.get<Batch>(`/api/batches/${id}`));
-  preparation = (id: string) => firstValueFrom(this.http.get<Preparation>(`/api/batches/${id}/preparation`));
-  save = (id: string, expectedDatasets: Dataset[]) => firstValueFrom(this.http.put<Batch>(`/api/batches/${id}`, { expectedDatasets }));
-  seal = (b: Batch) => firstValueFrom(this.http.post<Batch>(`/api/batches/${b.id}/seal`, { revision: b.revision }));
-  revise = (b: Batch) => firstValueFrom(this.http.post<Batch>(`/api/batches/${b.id}/revise`, { revision: b.revision }));
+  private last?: { user: string; batches: BatchSummary[] };
+  /** The list as it was read last, to show at once while a new one is on its way. Only this person's, and never from before a change made here. */
+  get kept() { return this.last?.user === userId() ? this.last?.batches : undefined; }
+  changed = () => (this.last = undefined);
+
+  list = async (reader: DestroyRef) => {
+    const user = userId();
+    const batches = await read(this.http.get<BatchSummary[]>('/api/batches'), reader);
+    this.last = user ? { user, batches } : undefined;
+    return batches;
+  };
+  get = (id: string, reader: DestroyRef) => read(this.http.get<Batch>(`/api/batches/${id}`), reader);
+  preparation = (id: string, reader: DestroyRef) => read(this.http.get<Preparation>(`/api/batches/${id}/preparation`), reader);
+  save = (id: string, expectedDatasets: Dataset[]) => this.change(this.http.put<Batch>(`/api/batches/${id}`, { expectedDatasets }));
+  seal = (b: Batch) => this.change(this.http.post<Batch>(`/api/batches/${b.id}/seal`, { revision: b.revision }));
+  revise = (b: Batch) => this.change(this.http.post<Batch>(`/api/batches/${b.id}/revise`, { revision: b.revision }));
+  private change = (answer: Observable<Batch>) => firstValueFrom(answer).finally(this.changed);
 
   /** Fingerprint the file, get a one-file URL, send the bytes straight to Storage, then ask the API to check them. */
   async upload(batchId: string, dataset: Dataset, file: File, step: (s: UploadStep) => void): Promise<Batch> {
     step({ name: 'preparing' });
+    this.changed();
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
     const sha256 = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
     const url = `/api/batches/${batchId}/uploads`;
@@ -174,7 +197,7 @@ export class BatchApi {
       );
     }
     step({ name: 'validating' });
-    return firstValueFrom(this.http.post<Batch>(`${url}/${ticket.uploadId}/complete`, null));
+    return this.change(this.http.post<Batch>(`${url}/${ticket.uploadId}/complete`, null));
   }
 }
 
@@ -185,5 +208,5 @@ export function messageFrom(error: unknown): string {
   if (typeof error.error?.detail === 'string') return error.error.detail;
   if (error.status === 404 && error.url?.includes('/api/')) return 'That address doesn’t lead to anything. Go back to your batches.'; // an id that isn't one: refused before the API's own message
   if (error.url && !error.url.includes('/api/')) return 'The file didn’t reach storage. Check your connection and choose it again.';
-  return 'Verity isn’t responding. Check your connection and try again.';
+  return navigator.onLine ? 'Verity isn’t responding. Check your connection and try again.' : 'You’re offline. Connect to the internet and try again.';
 }

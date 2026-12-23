@@ -97,4 +97,26 @@ describe('PreparationPanel', () => {
     (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
     await answer(run({}));
   });
+
+  it('keeps asking after a check that failed, and says that it may be out of date', async () => {
+    await answer(run({ status: 'profiling', steps: DONE.slice(0, 2) }));
+    await vi.advanceTimersByTimeAsync(4000);
+    http.expectOne(URL).flush(null, { status: 503, statusText: 'x' });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(text()).toContain('may be out of date');
+    expect(stages()[1]).toContain('In progress'); // the last thing that is known
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(run({ status: 'executing', steps: DONE.slice(0, 5) }));
+    expect(text()).not.toContain('may be out of date');
+  });
+
+  it('never asks again once the page is left, even when an answer was on its way', async () => {
+    await answer(run({ status: 'profiling', steps: DONE.slice(0, 2) }));
+    await vi.advanceTimersByTimeAsync(4000);
+    const asked = http.expectOne(URL);
+    fixture.destroy();
+    expect(asked.cancelled).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000); // afterEach fails if it asked again
+  });
 });

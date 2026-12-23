@@ -48,4 +48,5 @@ The [original brief](../../Verity_prompt.md) shows what was planned at the start
 | [Developer guide](../development.md) | Running Verity on your own computer, tests |
 | [Deployment guide](../deployment.md) | Hosting, releases, settings, health checks, and the plan for a worker server, which is on hold |
 | [Design notes](../design.md) | How the app looks, and why |
+| [Waiting](../loading.md) | Every loading state, its message, and what happens when it fails |
 | [Technical debt](../technical-debt.md) | What could be better in the code, and when it is worth doing |

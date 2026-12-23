@@ -21,7 +21,8 @@ describe('BatchPage', () => {
   let fixture: ComponentFixture<BatchPage>;
   let http: HttpTestingController;
   const page = () => fixture.nativeElement as HTMLElement;
-  const button = (label: string) => [...page().querySelectorAll('button')].find((b) => b.textContent!.trim() === label);
+  const words = (b: Element) => [...b.querySelectorAll('app-doing > :not(.invisible)')].map((l) => l.textContent).join('') || b.textContent!; // a button at work shows other words
+  const button = (label: string) => [...page().querySelectorAll('button')].find((b) => words(b).trim() === label);
   const settle = async () => {
     await new Promise((done) => setTimeout(done, 5));
     await fixture.whenStable();
@@ -73,6 +74,23 @@ describe('BatchPage', () => {
     expect(page().querySelector('#finish-why')!.textContent).toContain('A check failed.');
   });
 
+  it('says at once how far a batch is, when the batch says so itself', async () => {
+    await show(batch({ status: 'ready_for_processing', stage: 'ready_for_review', sealedAt: '2026-12-22T11:00:00Z', datasets: [valid('customers'), valid('policies'), valid('claims')] }));
+    expect(page().querySelector('h1')!.textContent).toBe('Review the result');
+    expect(page().querySelector('.is-you')).not.toBeNull();
+    expect(page().querySelector('#finish-why .skeleton')).not.toBeNull(); // what came of it is still on its way
+    http.expectOne(`/api/batches/${ID}/preparation`).flush(null, { status: 503, statusText: 'x' });
+    await settle();
+    expect(page().querySelector('#finish-why .skeleton')).toBeNull(); // nothing is on its way any more
+  });
+
+  it('stops asking when the page is left', async () => {
+    await show(batch({ status: 'ready_for_processing', sealedAt: '2026-12-22T11:00:00Z', datasets: [valid('customers'), valid('policies'), valid('claims')] }));
+    const preparation = http.expectOne(`/api/batches/${ID}/preparation`);
+    fixture.destroy();
+    expect(preparation.cancelled).toBe(true);
+  });
+
   it('names missing files and keeps Finish batch disabled', async () => {
     await show(batch({ status: 'waiting_for_dependencies', datasets: [dataset('customers'), valid('policies', ['customers']), dataset('claims', { expected: false })] }));
     expect(page().querySelector('h1')!.textContent).toBe('Upload customers');
@@ -105,6 +123,8 @@ describe('BatchPage', () => {
     button('Finish and lock files')!.click();
     const seal = http.expectOne(`/api/batches/${ID}/seal`);
     expect(seal.request.body).toEqual({ revision: 1 });
+    await settle();
+    expect(button('Locking files…')!.disabled).toBe(true);
     seal.flush(batch({ status: 'ready_for_processing', sealedAt: '2026-12-22T11:00:00Z', datasets: files }));
     await settle();
     expect(page().textContent).toContain('Files are locked');

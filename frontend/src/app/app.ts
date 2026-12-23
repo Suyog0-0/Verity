@@ -4,10 +4,13 @@ import { NavigationEnd, NavigationError, Router, RouterLink, RouterOutlet } from
 import { filter } from 'rxjs';
 import { bootDone, bootFailed } from './boot';
 import { Auth } from './core/auth';
+import { lateNote } from './core/late';
 import { Brand } from './ui/brand';
+import { Doing } from './ui/doing';
+import { Icon } from './ui/icon';
 
 @Component({
-  imports: [Brand, RouterLink, RouterOutlet],
+  imports: [Brand, Doing, Icon, RouterLink, RouterOutlet],
   selector: 'app-root',
   templateUrl: './app.html',
 })
@@ -20,6 +23,8 @@ export class App {
   /** The short reference of the batch on screen, for the breadcrumb. */
   protected readonly batch = signal('');
   protected readonly asking = signal(false);
+  protected readonly leaving = signal(false);
+  protected readonly lateNote = lateNote;
 
   constructor() {
     const injector = inject(Injector);
@@ -37,7 +42,10 @@ export class App {
   }
 
   protected async signOut() {
+    if (this.leaving()) return;
+    this.leaving.set(true);
     await this.auth.signOut();
     await this.router.navigateByUrl('/sign-in');
+    this.leaving.set(false);
   }
 }

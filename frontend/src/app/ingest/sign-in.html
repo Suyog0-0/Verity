@@ -33,11 +33,12 @@
 
     <!-- Stays focusable while signing in, so keyboard focus isn't lost if the sign-in fails. -->
     <button class="btn btn-primary mt-8 min-h-12! w-full" [attr.aria-disabled]="busy()">
-      @if (busy()) { <app-icon name="busy" />Signing in… } @else { Sign in }
+      <app-doing [busy]="busy()" now="Signing in…">Sign in</app-doing>
     </button>
     <!-- Under the button and always this tall, so a message never moves the form. -->
     <div role="alert" class="mt-4 min-h-12">
       @if (error()) { <p class="flex gap-2" [class]="ended() ? 'text-muted' : 'text-red'"><app-icon [name]="ended() ? 'clock' : 'alert'" class="mt-0.5" /><span>{{ error() }}</span></p> }
+      @else if (busy()) { <p class="boot-slow text-muted">This is taking longer than usual. The server sleeps when nobody uses it, and waking it can take a minute.</p> }
     </div>
   </form>
   </div>

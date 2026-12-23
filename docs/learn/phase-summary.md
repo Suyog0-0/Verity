@@ -198,7 +198,7 @@ timeline
 **Technical explanation**
 
 - **Purpose:** put Verity online and finish it.
-- **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review and speed work.
+- **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review, speed work and [clear waiting states](../loading.md).
 - **Workers:** one script runs prepare, load and email in Docker on the owner's computer, with test data and no way to reach the live project. Hosting them is on hold, to spend nothing.
 - **Integrations:** Vercel and Render.
 - **Database changes:** one table and two functions for the workers' sign of life, not applied to the live database yet.
@@ -250,7 +250,7 @@ timeline
 
 ## Verification record
 
-**Latest results, 23 December 2026, from the final audit and the clean-up after it**
+**Latest results, 23 December 2026, from the final audit, the clean-up after it and the work on waiting**
 
 | Check | Result |
 |---|---|
@@ -259,9 +259,10 @@ timeline
 | Tests with the real sandbox and Spark | 16 of 16 passed |
 | The three workers in Docker Desktop on a MacBook Air M2, with test data | Passed, including a killed worker, a stop in the middle of a job, lost connections and cleaning up |
 | Reaching the live database's host, Gmail or the internet from a worker | Not possible, as intended |
-| Website tests | 73 of 73 passed |
+| Website tests | 86 of 86 passed |
 | 24 pages and states of the website, each at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 pixels, with invented data | Nothing cut off or wider than the screen, and no unexpected browser errors |
-| Opening the Ask page on a slow phone connection, simulated | Ready in 2.0 seconds, before the clean-up 3.0 |
+| 24 waiting and failing states of the website, 12 of them at all eight widths | Nothing covered, cut off or wider than the screen after two fixes |
+| Opening the Ask page on a slow phone connection, simulated | Ready in 1.5 seconds, before the clean-up 3.0. [More measurements](../loading.md#measured) |
 | The main database queries with 10,000 invented batches | Each under 4 milliseconds |
 | Invented data tests | 10 of 10 passed |
 | Production builds of the website and the API | Both succeeded |

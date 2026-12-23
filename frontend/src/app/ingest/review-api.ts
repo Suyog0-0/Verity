@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Dataset } from './batch-api';
+import { BatchApi, Dataset, read } from './batch-api';
 
 export interface ReviewRun {
   id: string;
@@ -42,11 +42,12 @@ export interface ReviewRows {
 @Injectable({ providedIn: 'root' })
 export class ReviewApi {
   private readonly http = inject(HttpClient);
+  private readonly batches = inject(BatchApi);
 
-  get = (id: string) => firstValueFrom(this.http.get<Review>(`/api/batches/${id}/review`));
-  rows = (id: string, runId: string, dataset: Dataset, show: Kind | null, page: number) =>
-    firstValueFrom(this.http.get<ReviewRows>(`/api/batches/${id}/review/${runId}/${dataset}`, { params: { ...(show && { show }), ...(page > 1 && { page }) } }));
+  get = (id: string, reader: DestroyRef) => read(this.http.get<Review>(`/api/batches/${id}/review`), reader);
+  rows = (id: string, runId: string, dataset: Dataset, show: Kind | null, page: number, reader: DestroyRef) =>
+    read(this.http.get<ReviewRows>(`/api/batches/${id}/review/${runId}/${dataset}`, { params: { ...(show && { show }), ...(page > 1 && { page }) } }), reader);
   decide = (id: string, run: ReviewRun, decision: 'approved' | 'rejected', comment: string) =>
-    firstValueFrom(this.http.post<Review>(`/api/batches/${id}/review`, { revision: run.revision, runId: run.id, decision, comment }));
-  retryLoad = (id: string, revision: number) => firstValueFrom(this.http.post<Review>(`/api/batches/${id}/load/retry`, { revision }));
+    firstValueFrom(this.http.post<Review>(`/api/batches/${id}/review`, { revision: run.revision, runId: run.id, decision, comment })).finally(this.batches.changed);
+  retryLoad = (id: string, revision: number) => firstValueFrom(this.http.post<Review>(`/api/batches/${id}/load/retry`, { revision })).finally(this.batches.changed);
 }

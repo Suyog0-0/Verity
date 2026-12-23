@@ -1,29 +1,39 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, ElementRef, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, input, linkedSignal, OnInit, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Dialog } from '../ui/dialog';
+import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
-import { Batch, BatchApi, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
+import { Batch, BatchApi, BatchSummary, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
 import { Gate, placeOf, STEPS } from './gate';
-import { PreparationPanel } from './preparation-panel';
+import { Ahead, PreparationPanel } from './preparation-panel';
+import { ReviewApi } from './review-api';
 import { StatusChip, statusOf } from './status-chip';
 
 const FIRST_UPLOADS = 5;
 
 @Component({
-  imports: [DatasetRow, DatePipe, Dialog, Gate, Icon, PreparationPanel, RouterLink, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Doing, Gate, Icon, PreparationPanel, RouterLink, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
   host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },
 })
 export class BatchPage implements OnInit {
   private readonly api = inject(BatchApi);
+  private readonly reviews = inject(ReviewApi);
+  private readonly gone = inject(DestroyRef);
   readonly id = input.required<string>(); // from the route
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   protected readonly batch = signal<Batch | null>(null);
   protected readonly error = signal('');
-  protected readonly busy = signal(false);
+  /** What is being done right now, or ''. */
+  protected readonly doing = signal<'' | 'load' | 'seal' | 'revise' | 'include'>('');
+  protected readonly busy = computed(() => !!this.doing());
+  /** What the list said about this batch, until the batch itself is here. */
+  protected known?: BatchSummary;
+  /** Asked for together with a batch that is known to be finished, because its page needs them next. */
+  protected ahead?: Ahead;
   protected readonly copied = signal(false);
   protected readonly allUploads = signal(false);
   protected readonly steps = signal<Partial<Record<Dataset, Sending>>>({});
@@ -31,15 +41,18 @@ export class BatchPage implements OnInit {
   protected readonly notes = signal<Partial<Record<Dataset, string>>>({});
   protected readonly size = fileSize;
   protected readonly list = listOf;
-  /** From the preparation or its review, once they have loaded. */
-  protected readonly stage = signal<string | null>(null);
-  /** What came of it, in a sentence. */
-  protected readonly outcome = signal('');
+  /** From the batch, then from the preparation or its review, which keep it up to date. */
+  protected readonly stage = linkedSignal(() => this.batch()?.stage ?? null);
+  /** What came of it, in a sentence. Null until the preparation is here. */
+  protected readonly outcome = signal<string | null>(null);
   protected readonly status = computed(() => this.uploading() ? 'uploading' : this.stage() === 'loaded' ? 'loaded' : shownStatus({ ...this.batch()!, stage: this.stage() }));
 
   /** How far the batch is and whose turn it is, which is also the colour of the field. */
   protected readonly place = computed(() => placeOf(this.status()));
   protected readonly life = STEPS;
+  protected readonly placeOf = placeOf;
+  protected readonly shownStatus = shownStatus;
+  protected readonly isFinished = isFinished;
 
   protected readonly open = computed(() => !this.batch()?.sealedAt);
   protected readonly finished = computed(() => !!this.batch() && isFinished(this.batch()!.status));
@@ -64,33 +77,37 @@ export class BatchPage implements OnInit {
   protected readonly uploads = computed(() => this.batch()?.uploads.slice(0, this.allUploads() ? undefined : FIRST_UPLOADS) ?? []);
 
   ngOnInit() {
+    const id = this.id();
+    this.known = this.api.kept?.find((b) => b.id === id);
+    if (this.known && isFinished(this.known.status)) this.ahead = { run: this.api.preparation(id, this.gone).catch(() => null), review: this.reviews.get(id, this.gone).catch(() => null) };
     void this.load();
   }
 
-  protected load = () => this.run(() => this.api.get(this.id()));
-  protected seal = () => this.lock(() => this.api.seal(this.batch()!));
-  protected revise = () => this.lock(() => this.api.revise(this.batch()!));
+  protected load = () => this.run('load', () => this.api.get(this.id(), this.gone));
+  protected seal = () => this.lock('seal', () => this.api.seal(this.batch()!));
+  protected revise = () => this.lock('revise', () => this.api.revise(this.batch()!));
   protected include = (dataset: Dataset, included: boolean) => {
     const names = this.batch()!.datasets.filter((d) => (d.dataset === dataset ? included : d.expected)).map((d) => d.dataset);
-    return this.run(() => this.api.save(this.id(), names));
+    return this.run('include', () => this.api.save(this.id(), names));
   };
 
   /** The button that was pressed is replaced, so keyboard focus moves to the panel that says what happened. */
-  private async lock(action: () => Promise<Batch>) {
-    await this.run(action);
-    if (!this.error()) { this.stage.set(null); this.outcome.set(''); } // they were about the revision before
+  private async lock(name: 'seal' | 'revise', action: () => Promise<Batch>) {
+    this.ahead = undefined;
+    await this.run(name, action);
+    if (!this.error()) this.outcome.set(null); // it was about the revision before
     this.panel()?.nativeElement.focus();
   }
 
-  private async run(action: () => Promise<Batch>) {
-    this.busy.set(true);
+  private async run(name: 'load' | 'seal' | 'revise' | 'include', action: () => Promise<Batch>) {
+    this.doing.set(name);
     this.error.set('');
     try {
       this.batch.set(await action());
     } catch (e) {
       this.error.set(messageFrom(e));
     } finally {
-      this.busy.set(false);
+      this.doing.set('');
     }
   }
 

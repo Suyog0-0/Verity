@@ -26,27 +26,30 @@
             @if (needed()) { @if (validCount() < expected().length) { {{ validCount() }} of {{ expected().length }} files valid. You can finish the batch once every file is. } @else { Every file is valid, but nothing can be finished without {{ list(waiting()) }}. } }
             @else { Every file is valid. Finishing locks these files as one set. You’ll see a summary first. }
           } @else {
-            @if (status() === 'loaded') { {{ outcome() || 'Its rows are loaded' }}, so this batch is complete and can’t be changed. } @else { {{ outcome() || 'Verity prepares copies of the files, so your uploads never change.' }} }
+            @if (status() === 'loaded') { {{ outcome() || 'Its rows are loaded' }}, so this batch is complete and can’t be changed. }
+            @else if (outcome() === null && b.stage) { <span class="skeleton h-6 w-96 max-w-full bg-lift align-top"></span> }
+            @else { {{ outcome() || 'Verity prepares copies of the files, so your uploads never change.' }} }
           }
         </p>
         <div class="mt-6 flex flex-wrap gap-3 sm:mt-7">
           @if (open()) {
             @if (wanted(); as d) { <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="pick(d)"><app-icon name="upload" />Choose the {{ d }} file</button> }
-            <button class="btn btn-primary max-sm:w-full" aria-describedby="finish-why" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="finishing.open()">@if (needed()) { <app-icon name="lock" /> }Finish batch</button>
+            <button class="btn btn-primary max-sm:w-full" aria-describedby="finish-why" [disabled]="busy() || uploading() || b.status !== 'ready_to_seal'" (click)="finishing.open()"><app-doing [busy]="doing() === 'seal'" now="Locking files…">@if (needed()) { <app-icon name="lock" /> }Finish batch</app-doing></button>
           } @else if (b.status !== 'loaded') {
             <!-- The way on when nothing else is left to do. Otherwise it stays in the background. -->
-            <button class="btn min-h-12 {{ ['stopped', 'closed'].includes(place()[1]) && status() !== 'load_failed' ? 'btn-primary max-sm:w-full' : 'btn-quiet -mx-4 underline decoration-1 underline-offset-4' }}" [disabled]="busy()" (click)="revising.open()">Revise batch</button>
+            <button class="btn min-h-12 {{ ['stopped', 'closed'].includes(place()[1]) && status() !== 'load_failed' ? 'btn-primary max-sm:w-full' : 'btn-quiet -mx-4 underline decoration-1 underline-offset-4' }}" [disabled]="busy()" (click)="revising.open()"><app-doing class="justify-items-start" [busy]="doing() === 'revise'" now="Reopening…">Revise batch</app-doing></button>
           } @else {
             <a class="btn btn-primary max-sm:w-full" routerLink="/ask">Ask about your data</a>
           }
         </div>
+        <p class="sr-only" role="status">{{ doing() === 'seal' ? 'Locking the files…' : doing() === 'revise' ? 'Reopening the batch…' : '' }}</p>
         <div role="alert">@if (error()) { <p class="notice mt-5 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
       </div>
     </div>
   </section>
 
   <div class="wrap pb-20">
-  @if (finished()) { <app-preparation [batch]="b.id" (stage)="stage.set($event)" (outcome)="outcome.set($event)" (loaded)="load()" /> }
+  @if (finished()) { <app-preparation [batch]="b.id" [ahead]="ahead" (stage)="stage.set($event)" (outcome)="outcome.set($event)" (loaded)="load()" /> }
 
   <details [class.fold]="finished()" [open]="!finished()">
   <summary class="section-head" [hidden]="!finished()"><h2>Files in this batch</h2></summary>
@@ -120,14 +123,17 @@
     <button class="btn btn-secondary mt-6" [disabled]="busy()" (click)="load()">Try again</button>
   </div></section>
 } @else {
-  <div role="status"><span class="sr-only">Loading batch…</span>
-    <div class="band band-page"><div class="wrap band-body place grid gap-x-6 gap-y-4 lg:gap-x-20">
-      <span class="skeleton block h-6 w-72 max-w-full bg-lift [grid-area:about]"></span>
-      <div class="[grid-area:gate] lg:self-end"><app-gate class="[view-transition-name:gate]" status="" /><span class="mt-4 block h-6 max-lg:hidden"></span></div>
+  <!-- What the list already said is shown at once, so the field and the gate don't change when the batch arrives. -->
+  @let status = known ? shownStatus(known) : '';
+  <div role="status"><span class="sr-only">Loading the batch…</span>
+    <div class="band band-page {{ known ? 'is-' + placeOf(status)[1] : '' }}"><div class="wrap band-body place grid gap-x-6 gap-y-4 lg:gap-x-20">
+      <div class="flex min-h-11 flex-wrap content-start items-center gap-x-5 text-quiet max-sm:text-xs sm:pointer-fine:min-h-7 [grid-area:about]"><p class="font-semibold">Batch <span class="font-mono font-medium">{{ id().slice(0, 8) }}</span></p><span class="skeleton h-5 w-56 max-w-full bg-lift"></span></div>
+      <div class="[grid-area:gate] lg:self-end"><app-gate class="[view-transition-name:gate]" [status]="status" /><span class="mt-4 block h-6 max-lg:hidden"></span></div>
       <div class="[grid-area:body]"><span class="skeleton block h-13 w-full max-w-[34rem] bg-lift sm:h-24"></span><span class="skeleton mt-7 block h-6 w-96 max-w-full bg-lift"></span><span class="skeleton mt-7 block h-12 w-40 bg-lift"></span></div>
     </div></div>
-    <div class="wrap chain mt-5 lg:mt-14">
+    @if (known && isFinished(known.status)) { <div class="wrap min-h-dvh space-y-3 pt-10 sm:pt-16"><span class="skeleton block h-9 w-80 max-w-full"></span><span class="skeleton block h-5 max-w-40"></span><span class="skeleton marks mt-8 block h-13"></span><span class="skeleton marks mt-8 block h-13"></span><span class="skeleton marks mt-8 block h-13"></span></div> }
+    @else { <div class="wrap chain mt-5 lg:mt-14">
       @for (i of [1, 2, 3]; track i) { <div class="file-row grid"><span class="skeleton size-6 rounded-full [grid-area:rail]"></span><span class="skeleton h-6 max-w-32 [grid-area:name]"></span><span class="skeleton h-24 [grid-area:body]"></span></div> }
-    </div>
+    </div> }
   </div>
 }

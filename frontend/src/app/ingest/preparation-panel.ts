@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
 import { Icon, IconName } from '../ui/icon';
-import { BatchApi, messageFrom, num, Preparation } from './batch-api';
+import { BatchApi, messageFrom, num, OUTDATED, Preparation } from './batch-api';
 import { Review, ReviewApi } from './review-api';
 import { ReviewPanel } from './review-panel';
 import { StatusChip } from './status-chip';
@@ -21,6 +21,9 @@ const MARKS: Record<Mark, [icon: IconName, tone: string, word: string]> = {
   done: ['valid', 'text-teal', 'Done'], now: ['busy', 'text-ink', 'In progress'], stopped: ['alert', 'text-red', 'Stopped here'], later: ['empty', 'text-edge', 'Not started'],
 };
 
+/** What was already asked for, or null where that failed. */
+export interface Ahead { run: Promise<Preparation | null>; review: Promise<Review | null> }
+
 /** Shows only what the database recorded. There is no percentage, because nobody knows one. */
 @Component({
   selector: 'app-preparation',
@@ -30,7 +33,9 @@ const MARKS: Record<Mark, [icon: IconName, tone: string, word: string]> = {
 export class PreparationPanel implements OnInit {
   private readonly api = inject(BatchApi);
   private readonly reviews = inject(ReviewApi);
+  private readonly gone = inject(DestroyRef);
   readonly batch = input.required<string>();
+  readonly ahead = input<Ahead>();
   readonly loaded = output();
   /** The batch itself doesn't say how far it is, so this tells the page around it. */
   readonly stage = output<string>();
@@ -39,6 +44,7 @@ export class PreparationPanel implements OnInit {
   protected readonly run = signal<Preparation | null>(null);
   protected readonly error = signal('');
   protected readonly marks = MARKS;
+  protected readonly outdated = OUTDATED;
   private timer?: ReturnType<typeof setTimeout>;
   /** Asked for together with the preparation, because a finished one is followed by its review. */
   protected early?: Promise<Review | null>;
@@ -59,13 +65,13 @@ export class PreparationPanel implements OnInit {
   protected readonly repairs = computed(() => this.run()!.steps.filter((s) => s.attempt === this.run()!.attempt && s.status === 'repairing').length);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    this.gone.onDestroy(() => clearTimeout(this.timer));
     // With a result, the review knows more: it may already be decided or loaded.
     effect(() => { const run = this.run(); if (run && !run.report) { this.stage.emit(run.status); this.outcome.emit(run.outcomeMessage ?? ''); } });
   }
 
   ngOnInit() {
-    this.early = this.reviews.get(this.batch()).catch(() => null);
+    this.early = this.ahead()?.review ?? this.reviews.get(this.batch(), this.gone).catch(() => null);
     void this.refresh();
   }
 
@@ -74,11 +80,11 @@ export class PreparationPanel implements OnInit {
     clearTimeout(this.timer);
     if (!document.hidden) {
       try {
-        this.run.set(await this.api.preparation(this.batch()));
+        this.run.set((!this.run() && !this.error() && (await this.ahead()?.run)) || (await this.api.preparation(this.batch(), this.gone)));
         this.error.set('');
       } catch (e) {
         this.error.set(messageFrom(e));
-        return;
+        if (!this.run()) return this.outcome.emit('');
       }
     }
     if (!this.final()) this.timer = setTimeout(() => void this.refresh(), REFRESH_MS);

@@ -1,8 +1,9 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { Dialog } from '../ui/dialog';
+import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
-import { Dataset, DATASETS, listOf, messageFrom, num, Report, Rule } from './batch-api';
+import { Dataset, DATASETS, listOf, messageFrom, num, OUTDATED, Report, Rule } from './batch-api';
 import { Kind, Review, ReviewApi, ReviewRows } from './review-api';
 import { marksFor, rowsPerMark, Tally } from '../ui/tally';
 import { StatusChip } from './status-chip';
@@ -21,12 +22,13 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 /** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Dialog, Icon, NgTemplateOutlet, StatusChip, Tally],
+  imports: [DatePipe, Dialog, Doing, Icon, NgTemplateOutlet, StatusChip, Tally],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
 export class ReviewPanel implements OnInit {
   private readonly api = inject(ReviewApi);
+  private readonly gone = inject(DestroyRef);
   readonly batch = input.required<string>();
   readonly report = input.required<Report>();
   /** Every rule of the final frozen plan. */
@@ -45,7 +47,12 @@ export class ReviewPanel implements OnInit {
   protected readonly review = signal<Review | null>(null);
   protected readonly loadError = signal('');
   protected readonly error = signal('');
-  protected readonly busy = signal(false);
+  /** Which button is at work, or ''. */
+  protected readonly doing = signal<'' | 'approved' | 'rejected' | 'retry'>('');
+  protected readonly busy = computed(() => !!this.doing());
+  /** The next page of rows is on its way. The one before stays until it's here. */
+  protected readonly turning = signal(false);
+  protected readonly outdated = OUTDATED;
   protected readonly comment = signal('');
   protected readonly shown = signal<Dataset | null>(null);
   protected readonly rows = signal<ReviewRows | null>(null);
@@ -126,7 +133,7 @@ export class ReviewPanel implements OnInit {
   protected readonly toDecide = computed(() => !!this.review()?.canDecide && ['ready_for_review', 'load_failed'].includes(this.state()));
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    this.gone.onDestroy(() => clearTimeout(this.timer));
     effect(() => {
       if (!this.review()) return;
       this.stage.emit(this.state() === 'result_rejected' ? 'rejected' : this.state());
@@ -141,15 +148,16 @@ export class ReviewPanel implements OnInit {
   /** Asks again only while a load is on its way, and only while the page is being looked at. */
   protected async refresh() {
     clearTimeout(this.timer);
+    if (this.gone.destroyed) return;
     if (!document.hidden) {
       try {
         const early = this.review() ? null : this.early();
         const review = early && (await early);
-        this.show(review?.runs.some((r) => r.current && r.finishedAt) ? review : await this.api.get(this.batch()));
+        this.show(review?.runs.some((r) => r.current && r.finishedAt) ? review : await this.api.get(this.batch(), this.gone));
         this.loadError.set('');
       } catch (e) {
         this.loadError.set(messageFrom(e));
-        return;
+        if (!this.review()) return this.outcome.emit('');
       }
     }
     if (['queued', 'loading'].includes(this.load()?.status ?? '')) this.timer = setTimeout(() => void this.refresh(), REFRESH_MS);
@@ -163,12 +171,12 @@ export class ReviewPanel implements OnInit {
     if (this.run() && !this.shown() && this.included().length) void this.open(this.included()[0]);
   }
 
-  protected decide = (decision: 'approved' | 'rejected') => this.send(() => this.api.decide(this.batch(), this.run()!, decision, this.comment()));
-  protected retry = () => this.send(() => this.api.retryLoad(this.batch(), this.run()!.revision));
+  protected decide = (decision: 'approved' | 'rejected') => this.send(decision, () => this.api.decide(this.batch(), this.run()!, decision, this.comment()));
+  protected retry = () => this.send('retry', () => this.api.retryLoad(this.batch(), this.run()!.revision));
 
   /** The buttons that were pressed are replaced, so keyboard focus moves to the heading. */
-  private async send(action: () => Promise<Review>) {
-    this.busy.set(true);
+  private async send(name: 'approved' | 'rejected' | 'retry', action: () => Promise<Review>) {
+    this.doing.set(name);
     this.error.set('');
     try {
       this.show(await action());
@@ -176,7 +184,7 @@ export class ReviewPanel implements OnInit {
     } catch (e) {
       this.error.set(messageFrom(e));
     } finally {
-      this.busy.set(false);
+      this.doing.set('');
       this.heading().nativeElement.focus();
     }
   }
@@ -187,7 +195,7 @@ export class ReviewPanel implements OnInit {
   }
 
   private async fetch(dataset: Dataset, show: Kind | null, page: number): Promise<ReviewRows> {
-    const rows = await this.api.rows(this.batch(), this.run()!.id, dataset, show, page);
+    const rows = await this.api.rows(this.batch(), this.run()!.id, dataset, show, page, this.gone);
     this.counts.update((c) => ({ ...c, [dataset]: rows.counts }));
     return rows;
   }
@@ -200,6 +208,7 @@ export class ReviewPanel implements OnInit {
     this.shown.set(dataset);
     this.kind.set(show);
     this.rowsError.set('');
+    this.turning.set(true);
     try {
       const rows = await (show || page > 1 ? this.fetch(dataset, show, page) : this.firstPage(dataset));
       if (turn === this.turn) this.rows.set(rows);
@@ -208,6 +217,7 @@ export class ReviewPanel implements OnInit {
       this.rows.set(null);
       this.rowsError.set(messageFrom(e));
     }
+    if (turn === this.turn) this.turning.set(false);
   }
 
   protected title = (r: Rule) => r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;

@@ -2,7 +2,7 @@
 
 @if (!run() && !error()) {
   <!-- As tall as the window, so nothing on screen jumps when the review arrives above the rest. -->
-  <div class="section min-h-dvh space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Loading preparation status…</span><span class="skeleton block h-7 max-w-40"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
+  <div class="section min-h-dvh space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading how far the preparation is…</span><span class="skeleton block h-7 max-w-40"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
 } @else {
 <!-- Once there is a result, how it was made is a detail. -->
 <details [class]="run()?.report ? 'fold' : 'section'" [open]="!run()?.report">
@@ -12,6 +12,7 @@
   </summary>
 
   @if (run(); as r) {
+    <div role="status">@if (error()) { <p class="notice mt-2 bg-marker-tint"><app-icon name="clock" />{{ outdated }}</p> }</div>
     @if (r.status === 'queued') {
       <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
     } @else if (r.outcomeMessage) {

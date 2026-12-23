@@ -1,3 +1,6 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DestroyRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -84,5 +87,49 @@ describe('BatchesPage', () => {
     const { page } = await show([]);
     expect(page.textContent).toContain('Create your first batch');
     expect(page.querySelector('input[type=search]')).toBeNull();
+  });
+
+  it('shows the last list at once, keeps it when a new one can’t be read, and says so', async () => {
+    let fail = (_: unknown) => {};
+    TestBed.configureTestingModule({ imports: [BatchesPage], providers: [provideRouter([]), { provide: BatchApi, useValue: { kept: [summary('a0000000')], list: () => new Promise((_, no) => (fail = no)) } }] });
+    const fixture = TestBed.createComponent(BatchesPage);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('li.row-grid')!.textContent).toContain('a0000000');
+    expect(page.textContent).toContain('Checking for changes…');
+    fail(new Error('down'));
+    await new Promise((done) => setTimeout(done, 5));
+    fixture.detectChanges();
+    expect(page.querySelector('.notice[role=alert]')!.textContent).toContain('This list may be out of date.');
+    expect(page.textContent).not.toContain('Checking for changes…');
+    expect(page.querySelector('li.row-grid')).not.toBeNull();
+  });
+
+  it('keeps a list only for the person it belongs to, and only until something is changed', async () => {
+    const session = (id: string) => localStorage.setItem('verity-auth', JSON.stringify({ access_token: 't', expires_at: Date.now() / 1000 + 3600, user: { id } }));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const [api, http] = [TestBed.inject(BatchApi), TestBed.inject(HttpTestingController)];
+    const read = async () => {
+      const list = api.list(TestBed.inject(DestroyRef));
+      http.expectOne('/api/batches').flush([summary('a0000000')]);
+      await list;
+    };
+    session('ana');
+    expect(api.kept).toBeUndefined();
+    await read();
+    expect(api.kept?.length).toBe(1);
+    session('ben');
+    expect(api.kept).toBeUndefined();
+    localStorage.clear(); // signed out
+    expect(api.kept).toBeUndefined();
+    await read(); // while the session is being renewed, nobody knows whose list it is
+    expect(api.kept).toBeUndefined();
+    session('ana');
+    await read();
+    const saved = api.save('b', ['customers']);
+    http.expectOne('/api/batches/b').flush({});
+    await saved;
+    expect(api.kept).toBeUndefined();
+    localStorage.clear();
   });
 });

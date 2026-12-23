@@ -27,7 +27,8 @@ describe('ReviewPanel', () => {
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => page().textContent!.replace(/\s+/g, ' ');
   const chip = () => page().querySelector('app-status-chip')!.textContent!.trim();
-  const button = (name: string) => [...page().querySelectorAll('button')].find((b) => b.textContent!.trim() === name);
+  const words = (b: Element) => [...b.querySelectorAll('app-doing > :not(.invisible)')].map((l) => l.textContent).join('') || b.textContent!; // a button at work shows other words
+  const button = (name: string) => [...page().querySelectorAll('button')].find((b) => words(b).trim() === name);
   const settle = async () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
@@ -95,6 +96,7 @@ describe('ReviewPanel', () => {
     http.expectNone({ method: 'POST' });
     await type('approve-note', 'Looks right');
     await click('Approve and load');
+    expect(button('Saving…')!.disabled).toBe(true);
     expect(await answer(approved(load({})), URL, 'POST')).toEqual({ revision: 3, runId: 'r1', decision: 'approved', comment: 'Looks right' });
     await answer(approved(load({})));
     expect(chip()).toBe('Approved');
@@ -179,8 +181,11 @@ describe('ReviewPanel', () => {
     await click('Previous'); // there is none, so afterEach fails if it asked
     await click('Next');
     expect(table().length).toBe(6);
+    expect(text()).toContain('Getting these rows…');
+    expect(page().querySelector('.rows')!.getAttribute('aria-busy')).toBe('true');
     await answer({ ...ROWS, page: 2 }, `${rowsUrl}?page=2`);
     expect(text()).toContain('Rows 51 to 100 of 120');
+    expect(page().querySelector('.rows')!.getAttribute('aria-busy')).toBe('false');
     await click('Unchanged 85');
     await answer({ ...ROWS, total: 85, rows: [ROWS.rows[1]] }, `${rowsUrl}?show=unchanged`);
     expect(button('Unchanged 85')!.getAttribute('aria-pressed')).toBe('true');
@@ -266,5 +271,17 @@ describe('ReviewPanel', () => {
     await answer(ROWS, rowsUrl);
     expect(table().length).toBe(6);
     expect(text()).toContain('7 values in 5 rows');
+  });
+
+  it('keeps following a load after a check that failed, and says that it may be out of date', async () => {
+    await start(approved(load({ status: 'loading', attempt: 1 })));
+    await vi.advanceTimersByTimeAsync(4000);
+    http.expectOne(URL).flush(null, { status: 503, statusText: 'x' });
+    await settle();
+    expect(text()).toContain('may be out of date');
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(approved(load({ status: 'loaded', attempt: 1, finishedAt: '2026-12-22T10:05:00Z', counts: {} })));
+    expect(chip()).toBe('Loaded');
+    expect(text()).not.toContain('may be out of date');
   });
 });

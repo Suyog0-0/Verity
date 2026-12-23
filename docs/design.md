@@ -15,7 +15,7 @@ Verity's promise is that every row is accounted for, and its work is a handover:
 - **Corrections and answers are marked by hand.** An old value is struck through with the new one highlighted beside it, and the numbers an answer turns on are highlighted in its sentence.
 - **The V is a tick.** One logo, in one size and one set of colours, always on deep green: `app-brand`.
 - **Verity working is the V being written.** While something runs, the logo's own two strokes are drawn, short one first (`app-mark`). When it's over, the stroke being drawn is finished and what stands there is the logo itself. On Ask it is drawn on the green field, and the field turns white with the answer.
-- **Progress is only what happened.** The four stages of a question (`.stages`) move when the API says so. There is no percentage and no guessed step. A stage that never began says "Not reached".
+- **Progress is only what happened.** The four stages of a question (`.stages`) move when the API says so. There is no percentage and no guessed step. A stage that never began says "Not reached". [Every waiting state](loading.md) has its own page.
 
 ## Rules
 

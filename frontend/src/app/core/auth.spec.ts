@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Component } from '@angular/core';
 import { vi } from 'vitest';
 import { apiOrigin, Auth, authInterceptor, signedIn, signedOut } from './auth';
+import { lateNote, lateNotice } from './late';
 
 describe('authInterceptor', () => {
   it('sends the token to the Verity API and never to storage', async () => {
@@ -116,5 +117,65 @@ describe('an API that never answers', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }));
     vi.useRealTimers();
+  });
+});
+
+describe('a stored session', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+  const open = (seconds: number) => {
+    localStorage.setItem('verity-auth', JSON.stringify({ access_token: 'stored', expires_at: Date.now() / 1000 + seconds, user: { id: 'u', email: 'ana@example.com' } }));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { auth: TestBed.inject(Auth), http: TestBed.inject(HttpTestingController) };
+  };
+
+  it('is used as it is while it lasts, without asking the server first', async () => {
+    const { auth, http } = open(600);
+    expect([await auth.token(), await auth.email()]).toEqual(['stored', 'ana@example.com']);
+    http.expectNone('/api/config');
+  });
+  it('is renewed first when it is about to end', () => {
+    const { auth, http } = open(60);
+    void auth.token().catch(() => {});
+    http.expectOne('/api/config');
+  });
+  it('ends in this browser even when the server can’t be reached', async () => {
+    vi.useFakeTimers();
+    const { auth, http } = open(600);
+    const out = auth.signOut();
+    http.expectOne('/api/config'); // never answered
+    await vi.advanceTimersByTimeAsync(5_000);
+    await out;
+    expect(localStorage.getItem('verity-auth')).toBeNull();
+  });
+});
+
+describe('a request that is never answered', () => {
+  afterEach(() => vi.useRealTimers());
+  it('is given up when it only reads, and is explained after a while', async () => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([lateNotice, apiOrigin])), provideHttpClientTesting()] });
+    const [http, backend, failed] = [TestBed.inject(HttpClient), TestBed.inject(HttpTestingController), vi.fn()];
+    http.get('/api/batches').subscribe({ error: failed });
+    const change = http.post('/api/batches/b/seal', {}).subscribe({ error: failed });
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(lateNote()).toBe('');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(lateNote()).toContain('The server sleeps when nobody uses it');
+    backend.expectOne('/api/batches');
+    await vi.advanceTimersByTimeAsync(150_000);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 0 })); // the change may still arrive
+    change.unsubscribe();
+    expect(lateNote()).toBe('');
+    // Once the server has answered, it isn't asleep.
+    http.get('/api/batches').subscribe();
+    backend.expectOne((r) => r.method === 'GET').flush([]);
+    const slow = http.get('/api/batches/b').subscribe();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(lateNote()).toContain('still waiting for its server');
+    slow.unsubscribe();
+    expect(lateNote()).toBe('');
   });
 });

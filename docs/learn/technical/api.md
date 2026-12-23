@@ -30,7 +30,7 @@ Every address the API offers. When you run it on your own computer, Swagger at `
 | Method and path | Purpose | Request | Answer |
 |---|---|---|---|
 | `GET /api/batches` | The 50 newest batches | | 200, list with files, status and stage |
-| `GET /api/batches/{id}` | One batch with all its uploads | | 200 batch |
+| `GET /api/batches/{id}` | One batch with all its uploads | | 200 batch, with its status and stage |
 | `PUT /api/batches/{id}` | Create a batch under an id the browser chose, or change its files while it's open | `{ expectedDatasets }` | 200 batch |
 | `POST /api/batches/{id}/uploads` | Start an upload | `{ dataset, fileName, sizeBytes, sha256 }` | 200 `{ uploadId, uploadUrl, contentType, expiresAt }`. `uploadUrl` is null if that exact file was already accepted |
 | `POST /api/batches/{id}/uploads/{uploadId}/complete` | Check the file that was sent | | 200 batch. A bad file is a normal answer with status `invalid` and a reason |

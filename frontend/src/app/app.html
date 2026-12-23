@@ -12,8 +12,14 @@
         </ul>
       </nav>
       <span class="ml-auto hidden max-w-64 truncate text-quiet md:block">{{ email() }}</span>
-      <button class="btn btn-quiet -mr-4 px-4 max-md:ml-auto" (click)="signOut()">Sign out</button>
+      <button class="btn btn-quiet -mr-4 px-4 max-md:ml-auto" [attr.aria-disabled]="leaving() || null" (click)="signOut()"><app-doing [busy]="leaving()" now="">Sign out</app-doing></button>
+      <!-- A phone has no room for more words beside the links. -->
+      <span class="sr-only" role="status">{{ leaving() ? 'Signing out…' : '' }}</span>
     </div>
   </header>
 }
+<!-- Above the bar that review decisions are made on, and over the page, so nothing moves. -->
+<div role="status" class="fixed bottom-24 left-4 z-20 max-w-[min(26rem,calc(100vw-2rem))] sm:left-8 lg:left-14">
+  @if (lateNote()) { <p class="arrive flex gap-2.5 rounded-panel border border-line bg-white p-4 text-ink shadow-sheet"><app-icon name="clock" class="mt-0.5 text-teal" />{{ lateNote() }}</p> }
+</div>
 <main #main id="main" tabindex="-1" class="outline-none"><router-outlet /></main>

@@ -10,8 +10,9 @@
                 [value]="question()" (input)="question.set(box.value)" (keydown.enter)="enter($event)"></textarea>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-3 {{ asked ? 'max-sm:mt-5' : 'mt-5' }}">
         <button class="btn btn-primary max-sm:w-full" [disabled]="!busy() && question().trim().length < 3" [attr.aria-disabled]="busy() || null">
-          Ask</button>
-        <p class="text-xs text-quiet {{ asked ? 'hidden' : 'max-sm:hidden' }}">Enter to ask, Shift + Enter for a new line</p>
+          <app-doing [busy]="busy()" now="Asking…">Ask</app-doing></button>
+        @if (stopped() && !asked) { <p class="arrive text-quiet" aria-hidden="true">Stopped. Your question is still here.</p> }
+        @else { <p class="text-xs text-quiet {{ asked ? 'hidden' : 'max-sm:hidden' }}">Enter to ask, Shift + Enter for a new line</p> }
       </div>
     </form>
     @if (!asked) { <div class="mt-14 sm:mt-24"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
@@ -26,7 +27,8 @@
     <!-- One place for the mark from the first step to the answer, so it finishes where it was drawn. -->
     <div class="flex min-h-14 items-center gap-4 pt-8 sm:pt-10">
       <app-mark class="mark-tile" [busy]="busy()" />
-      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? 'Working out the answer' : error() ? 'No answer this time' : answer()!.answered ? 'Answer' : 'Not in the data' }}</p>
+      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? 'No answer this time' : answer()!.answered ? 'Answer' : 'Not in the data' }}
+        @if (busy()) { <span class="block min-h-6 text-sm font-normal tracking-normal text-quiet tabular-nums [font-stretch:100%]">{{ seconds() > 2 ? seconds() + ' seconds so far' : '' }}</span> }</p>
       @if (busy()) { <button type="button" class="btn btn-secondary ml-auto" (click)="stop()">Stop</button> }
     </div>
   }
@@ -48,11 +50,11 @@
           <div class="stage-about">
             @if (s.model) { <span class="font-mono">{{ s.model }}</span><br /> }{{ s.about }}
             @if (s.stage === 'model') { @for (text of setbacks(); track text) { <p class="setback"><app-icon name="alert" class="mt-px" />{{ text }}</p> } }
+            @if (s.state === 'active' && long()) { <p class="setback arrive"><app-icon name="clock" class="mt-px" />{{ long() }}</p> }
           </div>
         </li>
       }
     </ol>
-    @if (busy()) { <p class="boot-slow mt-8 text-quiet">This is taking longer than usual. A busy model can need half a minute.</p> }
   }
 
   @if (answer(); as a) {
@@ -65,7 +67,7 @@
       @if (a.chart) {
         <div class="mt-9 grid gap-x-16 gap-y-9 sm:mt-10" [class.lg:grid-cols-[minmax(0,1fr)_fit-content(50%)]]="a.columns.length < 6">
           @defer (on immediate) { <app-answer-chart class="block min-w-0" [answer]="a" /> }
-          @placeholder { <div class="min-h-64"></div> }
+          @placeholder { <div><p class="font-semibold">Drawing the chart…</p><div class="skeleton mt-4 block" [style.height.px]="a.chart === 'line' ? 300 : a.rows.length * 46"></div></div> }
           @error { <p class="text-muted">The chart couldn’t be loaded. The table has all its numbers.</p> }
           <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" />
         </div>

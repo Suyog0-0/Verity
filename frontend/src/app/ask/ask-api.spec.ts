@@ -49,6 +49,20 @@ describe('AskApi', () => {
     const { request, error } = open();
     request.flush(step('model', 'active'));
     expect(error()!.status).toBe(0);
+    expect(error()!.error.detail).toContain('The connection was lost');
+  });
+
+  it('gives up once the server must have ended the question long ago', async () => {
+    vi.useFakeTimers();
+    const { request, arrive, error } = open();
+    await vi.advanceTimersByTimeAsync(100_000); // waking the server
+    arrive(step('model', 'active'));
+    await vi.advanceTimersByTimeAsync(160_000);
+    expect(error()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(error()!.error.detail).toContain('The connection was lost');
+    expect(request.cancelled).toBe(true);
+    vi.useRealTimers();
   });
 
   it('closes the connection when nobody waits any more', () => {

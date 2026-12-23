@@ -1,12 +1,13 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Dialog } from '../ui/dialog';
+import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { BatchApi, Dataset, DATASET_INFO, DATASETS, listOf, messageFrom } from './batch-api';
 
 @Component({
   selector: 'app-new-batch',
-  imports: [Dialog, Icon],
+  imports: [Dialog, Doing, Icon],
   template: `
     <app-dialog heading="New batch">
       <p class="mt-1.5 text-muted">A batch is one set of files that belong together. You upload them, check them, then finish them as a set.</p>
@@ -34,7 +35,7 @@ import { BatchApi, Dataset, DATASET_INFO, DATASETS, listOf, messageFrom } from '
       <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button class="btn btn-secondary" (click)="dialog().close()">Cancel</button>
         <button class="btn btn-primary" [disabled]="busy() || !chosen().length" (click)="create()">
-          @if (busy()) { <app-icon name="busy" />Creating… } @else { Create batch }
+          <app-doing [busy]="busy()" now="Creating…">Create batch</app-doing>
         </button>
       </div>
     </app-dialog>

@@ -102,6 +102,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Workers | One shared loop, a clean stop, a sign of life, the image and the Compose file | `c775490` |
 | Workers on a computer | One script, a closed test setup and a guard for the live data | The commit that adds `scripts/workers.sh` |
 | Last clean-up | The Ask page loads its chart code only after a question is asked, so opening it needs 131 KB of code instead of 311 KB. Two unused or barely used packages went, the worker image is 55 MB smaller, and the email worker refuses arguments it doesn't know | The commit that adds `docs/technical-debt.md` |
+| Waiting | Pages open without asking the server first, the last list is shown at once, buttons say what they do, Ask names what is going on, and a failed check no longer ends the updates. See [every waiting state](../loading.md) | The commit that adds `docs/loading.md` |
 | Documentation | README for users, developer guide, and this set of guides | `e4ca242`, `092c849`, and the closeout |
 
 ### Decisions worth knowing
@@ -133,6 +134,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 - On the MacBook, a killed prepare worker was started again by Docker and finished its batch on the second try. The test moved the 20-minute wait forward by hand. A stop in the middle of a job took about two seconds, and the other two workers carried on. All three came back after the database cut them off.
 - From inside each worker, the live database's host, Gmail and the internet couldn't be reached.
 - After a stop, no container and no network was left, and the test data was still there at the next start.
+- The waiting states were photographed twice while they were improved, and checked at eight widths, by keyboard and with reduced motion. This work isn’t on the live site yet.
 - After the release on 23 December 2026, sign-in, batches, review and Ask were checked on the live site. One question met an overloaded model, and the next model answered it.
 - The live site and API answered again during this closeout, and the API refused requests without a token.
 

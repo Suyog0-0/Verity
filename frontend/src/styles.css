@@ -126,8 +126,8 @@
   .btn-secondary { @apply border border-edge bg-white text-ink; }
   .btn-secondary:disabled, .btn-off { @apply border-line text-muted; }
   .btn-quiet { @apply text-muted; }
-  .band .btn-primary { @apply min-h-12 px-7; background: var(--act); color: var(--on-act); }
-  .band .btn-primary:is(:disabled, [aria-disabled]) { @apply border border-rule bg-transparent text-quiet; }
+  .band .btn-primary { @apply min-h-12 border border-transparent px-7; background: var(--act); color: var(--on-act); }
+  .band .btn-primary:is(:disabled, [aria-disabled]) { @apply border-rule bg-transparent text-quiet; }
   .band .btn-secondary { @apply border-current bg-transparent text-inherit; }
   .band .btn-secondary:disabled { @apply border-rule text-quiet; }
   .band .btn-quiet { @apply text-quiet; }
@@ -258,7 +258,8 @@
   /* The numbers an answer turns on, marked by hand. */
   mark { @apply bg-transparent px-[0.1em] text-inherit; background-image: linear-gradient(transparent 17%, var(--color-marker) 17% 88%, transparent 88%); }
 
-  .skeleton { @apply inline-block rounded-control bg-line; animation: breathe 1.4s ease-in-out infinite alternate; }
+  /* Its place is there at once, but it only shows if the wait is long enough to notice. */
+  .skeleton { @apply inline-block rounded-control bg-line; animation: breathe 1.4s ease-in-out infinite alternate, show 150ms 150ms backwards; }
   /* Rows that are still to come. */
   .skeleton.marks { @apply rounded-none; mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 11px); }
   .spin { animation: spin 0.7s linear infinite; }

@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../ui/icon';
 import { BatchApi, BatchSummary, Dataset, DATASET_INFO, DATASETS, DatasetSummary, fileSize, FileState, fileState, isFinished, listOf, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
@@ -7,6 +7,7 @@ import { Gate } from './gate';
 import { NewBatch } from './new-batch';
 import { StatusChip, statusOf } from './status-chip';
 
+const PLACES = 'verity-places';
 type Group = 'attention' | 'open' | 'ready' | 'finished';
 interface Row extends BatchSummary {
   group: Group;
@@ -41,8 +42,12 @@ function detail(d: DatasetSummary): string {
 })
 export class BatchesPage {
   private readonly api = inject(BatchApi);
-  private readonly batches = signal<BatchSummary[] | null>(null);
+  private readonly gone = inject(DestroyRef);
+  private readonly batches = signal<BatchSummary[] | null>(this.api.kept ?? null);
+  /** How many needed attention last time, so that their place is kept and nothing jumps when the list arrives. Only the number is stored. */
+  protected readonly places = Array.from({ length: Math.min(5, Number(localStorage.getItem(PLACES) ?? 2)) });
   protected readonly loadError = signal('');
+  protected readonly checking = signal(false);
   protected readonly show = signal<Group | 'all'>('all');
   protected readonly query = signal('');
   protected readonly oldestFirst = signal(false);
@@ -85,11 +90,14 @@ export class BatchesPage {
 
   protected async load() {
     this.loadError.set('');
+    this.checking.set(true);
     try {
-      this.batches.set(await this.api.list());
+      this.batches.set(await this.api.list(this.gone));
+      localStorage.setItem(PLACES, `${this.urgent().length + (this.attention().length > this.urgent().length ? 1 : 0)}`);
     } catch (e) {
       this.loadError.set(messageFrom(e));
     }
+    this.checking.set(false);
   }
 
   protected clear() {

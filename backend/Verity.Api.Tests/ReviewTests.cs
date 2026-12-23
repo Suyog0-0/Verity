@@ -17,7 +17,12 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         public Task<HttpResponseMessage> Decide(string? decision, string? comment = null, int revision = 1, Guid? run = null) =>
             Http.PostAsJsonAsync(Url, new { revision, runId = run ?? Run, decision, comment }, Ct);
         public async Task<ReviewView> Get() => (await Http.GetFromJsonAsync<ReviewView>(Url, Ct))!;
-        public async Task<string?> Stage() => (await Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct))!.Single().Stage;
+        public async Task<string?> Stage()
+        {
+            var stage = (await Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct))!.Single().Stage;
+            Assert.Equal(stage, (await Http.GetFromJsonAsync<BatchView>($"/api/batches/{Batch}", Ct))!.Stage); // the list and the batch page never disagree
+            return stage;
+        }
     }
 
     /// <summary>What the preparation worker leaves behind: a checked result with its files in Storage.</summary>

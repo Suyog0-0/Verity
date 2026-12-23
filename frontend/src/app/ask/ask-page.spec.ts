@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
-import { concat, from, map, NEVER, Observable, of, throwError } from 'rxjs';
+import { concat, from, map, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
 import { AskPage } from './ask-page';
@@ -145,5 +145,44 @@ describe('AskPage', () => {
     const { press, text } = await show(async () => answer({ truncated: true }));
     await press('average claim');
     expect(text()).toContain('Only the first 2 rows');
+  });
+
+  describe('while it takes long', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('names what is going on, counts real seconds, and explains a long wait only by what is known', async () => {
+      const cleared = vi.spyOn(globalThis, 'clearInterval');
+      const events = new Subject<AskEvent>();
+      TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask: () => events } }], deferBlockBehavior: DeferBlockBehavior.Manual });
+      const fixture = TestBed.createComponent(AskPage);
+      const page = fixture.nativeElement as HTMLElement;
+      const pass = async (seconds: number) => {
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+        fixture.detectChanges();
+        return page.querySelector('.turning')!.textContent!.replace(/\s+/g, ' ');
+      };
+      const tell = (...all: AskEvent[]) => { all.forEach((e) => events.next(e)); return pass(0); };
+      fixture.detectChanges();
+      [...page.querySelectorAll('button')].find((b) => b.textContent!.includes('average claim'))!.click();
+      expect(await pass(0)).toContain('Sending your question');
+      expect(await pass(9)).toContain('9 seconds so far');
+      expect(await pass(0)).not.toContain('busy model'); // no model has been asked yet
+      expect(await tell(step('model', 'active', 'gemini-a'))).toContain('Writing the query');
+      expect(await pass(0)).toContain('A busy model can need half a minute');
+      expect(await tell(step('model', 'failed', 'gemini-a', 'was overloaded'), step('model', 'active', 'gemini-b'))).toContain('Asking another model');
+      expect(await pass(44)).not.toContain('may be lost');
+      expect(await pass(1)).toContain('the connection may be lost');
+      expect(await tell(step('model', 'done', 'gemini-b'), step('check', 'active'), step('check', 'failed'), step('model', 'active', 'gemini-b'))).toContain('Writing the query again');
+      expect(await tell(step('model', 'done', 'gemini-b'), step('check', 'active'), step('check', 'done'), step('plan', 'active'), step('plan', 'done'), step('run', 'active'))).toContain('Reading your data');
+      expect(await pass(1)).not.toContain('longer than usual');
+      [...page.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Stop')!.click();
+      await pass(0);
+      expect(page.textContent).toContain('Stopped. Your question is still here.');
+      expect(events.observed).toBe(false);
+      const timers = vi.getTimerCount();
+      fixture.destroy();
+      expect([vi.getTimerCount(), cleared.mock.calls.length > 0]).toEqual([timers, true]); // the clock had stopped already
+    });
   });
 });

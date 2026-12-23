@@ -1,6 +1,10 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, concatMap, defer, Observable } from 'rxjs';
+import { catchError, concatMap, defer, Observable, throwError, timeout } from 'rxjs';
+
+const CUT = { detail: 'The connection was lost before the answer arrived. Check it, then ask again.' };
+/** The server ends every question after 150 seconds, so a longer silence means that nobody is there any more. */
+const SILENCE_MS = 165_000;
 
 /** How a column's numbers are written is decided once, by the API, so the headline, chart and table can't disagree. */
 export interface AskColumn { name: string; type: 'number' | 'date' | 'text'; decimals: number; unit: '%' | '' }
@@ -51,8 +55,9 @@ export class AskApi {
           const text = ended ? e.body : e.type === HttpEventType.DownloadProgress ? e.partialText : '';
           const events = (text ?? '').split('\n\n').slice(0, -1); // the last one may still be on its way
           for (; seen < events.length; seen++) yield read(events[seen]);
-          if (ended && !events.at(-1)?.startsWith('event: answer')) throw new HttpErrorResponse({ status: 0, url: e.url ?? undefined }); // cut off on the way
+          if (ended && !events.at(-1)?.startsWith('event: answer')) throw new HttpErrorResponse({ status: 0, url: e.url ?? undefined, error: CUT });
         }),
+        timeout({ each: SILENCE_MS, with: () => throwError(() => new HttpErrorResponse({ status: 0, error: CUT })) }),
       );
     });
 }
