@@ -50,7 +50,7 @@ The row-level security rule on each table calls `analytics.current_tenant()`, wh
 2. **Protocol.** The query is sent in a way that lets Postgres refuse more than one statement.
 3. **Plan.** `EXPLAIN` must show only the three tables, and a cost below a limit.
 4. **Rights.** The login can't read any table, only the views.
-5. **Limits.** 5 seconds, 1,000 rows, 1 million characters of result, 4 MB of working memory, 3 connections, 20 questions a minute per person.
+5. **Limits.** 5 seconds, 1,000 rows, 1 million characters of result, 4 MB of working memory, 2 connections, 20 questions a minute per person.
 
 The tests also send hostile SQL straight to layers 2 to 5, skipping the checker, to prove that they hold without it.
 

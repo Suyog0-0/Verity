@@ -16,6 +16,7 @@ public sealed record AskRows(IReadOnlyList<AskColumn> Columns, IReadOnlyList<obj
 /// </summary>
 public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
 {
+    public const int MaxConnections = 2; // the login allows 5, and two copies of the API run during a deploy
     public const int MaxRows = 1000;
     public const int MaxCharacters = 1_000_000; // of one answer: far above 1,000 ordinary rows, far below what the server can hold
     // shortcut: a fixed planner cost, far above any sensible question on ~20,000 rows. Raise it when the data grows about tenfold.
@@ -24,7 +25,7 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
 
     // Lazy: without VERITY_READER_DB the rest of the API still works.
     private readonly Lazy<NpgsqlDataSource> _source = new(() =>
-        NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(config.Required("VERITY_READER_DB")) { MaxPoolSize = 3 }));
+        NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(config.Required("VERITY_READER_DB")) { MaxPoolSize = MaxConnections }));
 
     public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct)
     {

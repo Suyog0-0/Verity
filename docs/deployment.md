@@ -42,6 +42,7 @@ Vercel isn't connected to GitHub, so a push doesn't deploy. `vercel link` connec
 
 - In `VERITY_API_DB`, the certificate path must be `/app/prod-ca-2021.crt`. If `/health` works but every batch request gives a 500, and the log says "Format of the initialization string", the value was pasted wrongly: clear the box and paste it again.
 - The storage key pair is Render's own, so it can be withdrawn without affecting development. The database login is the same limited `verity_api` login that development uses.
+- Each running copy of the API opens at most 5 connections as `verity_api` (limit 15) and 2 as `verity_reader` (limit 5). A deploy runs two copies for a minute or so, so don't raise either number without counting both. The code sets them, not the connection string.
 - Only the exact address in `FRONTEND_ORIGIN` may call the API from another site. If the website moves, change it there. If the API moves, change `API_ORIGIN` and deploy the website again.
 
 ### Settings for Ask

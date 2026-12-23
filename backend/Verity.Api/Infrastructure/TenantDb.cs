@@ -8,6 +8,8 @@ namespace Verity.Api.Infrastructure;
 /// </summary>
 public sealed class TenantDb(NpgsqlDataSource source)
 {
+    public const int MaxConnections = 5; // the login allows 15: two copies of the API during a deploy, plus one on a laptop
+
     public async Task<T> RunAsync<T>(Guid userId, Func<NpgsqlConnection, Task<T>> work, CancellationToken ct)
     {
         await using var connection = await source.OpenConnectionAsync(ct);

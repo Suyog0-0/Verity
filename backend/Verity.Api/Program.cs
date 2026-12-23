@@ -20,7 +20,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Conf
     .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(1))));
 builder.Services.AddSingleton(TimeProvider.System);
 // The database allows verity_api 15 connections. Beyond 10 a request waits for a free one instead of failing; 5 stay free for a deployment's overlap.
-builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(builder.Configuration.Required("VERITY_API_DB")) { MaxPoolSize = 10 }));
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(builder.Configuration.Required("VERITY_API_DB")) { MaxPoolSize = TenantDb.MaxConnections }));
 builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();

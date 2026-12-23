@@ -32,6 +32,12 @@ public class DatabaseSecurityTests
         await DeniedAsync("verity_api", "update app.batches set status = 'loaded', sealed_at = now()", owner); // Phase 5's job
     }
 
+    [Theory]
+    [InlineData("verity_api", TenantDb.MaxConnections, 3)]
+    [InlineData("verity_reader", AskDb.MaxConnections, 2)]
+    public async Task Copies_of_the_API_fit_in_the_connection_limit(string role, int each, int copies) =>
+        Assert.InRange(each * copies, 1, await ApiFixture.ScalarAsync<int>("select rolconnlimit from pg_roles where rolname = $1", role));
+
     [Fact]
     public async Task Revision_can_never_go_back()
     {
