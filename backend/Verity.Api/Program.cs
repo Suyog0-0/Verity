@@ -19,7 +19,7 @@ builder.Services.AddRequestTimeouts(o => o.DefaultPolicy = new() { Timeout = Tim
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration["FRONTEND_ORIGIN"] is { Length: > 0 } site ? [site] : [])
     .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type").SetPreflightMaxAge(TimeSpan.FromHours(1))));
 builder.Services.AddSingleton(TimeProvider.System);
-// The database allows verity_api 15 connections. Beyond 10 a request waits for a free one instead of failing; 5 stay free for a deployment's overlap.
+// The database allows verity_api 15 connections. Beyond TenantDb.MaxConnections a request waits for a free one instead of failing, so two copies fit during a deployment.
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(builder.Configuration.Required("VERITY_API_DB")) { MaxPoolSize = TenantDb.MaxConnections }));
 builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();

@@ -2,7 +2,7 @@
 from importlib.metadata import version
 import sys
 
-PACKAGES = ("langgraph", "pyspark", "great-expectations", "google-genai", "pydantic")
+PACKAGES = ("langgraph", "google-genai", "pydantic", "psycopg")  # only what the worker image holds: Spark and Great Expectations live in the sandbox
 
 
 def main() -> int:

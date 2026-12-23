@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from test_prepare_engine import FakeSandbox, Folder, Provider, reply, verdict
 from verity_worker import load, notify, service, status
 from verity_worker.llm import ModelService
 from verity_worker.prepare import __main__ as prepare
+from verity_worker.prepare.sandbox import Sandbox
 
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
 CHANNELS = {"prepare": ("verity_prepare", "next_run_at"), "load": ("verity_load", "next_load_at"), "email": ("verity_outbox", "next_outbox_at")}
@@ -293,3 +295,20 @@ def test_every_worker_command_stops_before_connecting_to_a_hosted_address(module
     r = subprocess.run([sys.executable, "-m", f"verity_worker.{module}"], cwd=tmp_path, env=env | {"PYTHONPATH": str(Path(service.__file__).parents[1])},
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "VERITY_WORKER_DB doesn't point at this computer" in r.stderr and "hunter2" not in r.stderr + r.stdout
+
+
+def test_the_version_command_names_only_packages_the_worker_image_has(capsys):
+    from verity_worker import __main__ as versions
+    project = tomllib.loads((Path(service.__file__).parents[1] / "pyproject.toml").read_text())["project"]
+    assert versions.main() == 0 and "langgraph" in capsys.readouterr().out
+    assert all(any(d.startswith(name) for d in project["dependencies"]) for name in versions.PACKAGES)
+
+
+def test_a_sandbox_names_its_owner_and_the_worker_clears_only_its_own(monkeypatch):
+    """Starting the local worker once removed the sandbox of a job run by hand on the same computer."""
+    asked = []
+    monkeypatch.setattr(service.socket, "gethostname", lambda: "this-host")
+    monkeypatch.setattr(Sandbox, "_docker", staticmethod(lambda *args: asked.append(args) or "exited 0 false"))
+    Sandbox().run("/code/x.py", {}, {})
+    assert "verity.sandbox=this-host" in next(a for a in asked if a[0] == "run")
+    assert "label=verity.sandbox=$$HOSTNAME " in (Path(service.__file__).parents[1] / "compose.yaml").read_text()

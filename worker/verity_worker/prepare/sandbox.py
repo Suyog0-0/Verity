@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import time
 import uuid
@@ -52,7 +53,7 @@ class Sandbox:
         mounts = [f"{host}:{inside}:{mode}" for group, mode in ((read_only, "ro"), (writable, "rw")) for host, inside in group.items()]
         started = time.monotonic()
         try:
-            self._docker("run", "-d", "--name", name, "--label", "verity.sandbox", *ISOLATION, *(x for m in mounts for x in ("-v", m)), self.image, "python", script)
+            self._docker("run", "-d", "--name", name, "--label", f"verity.sandbox={socket.gethostname()}", *ISOLATION, *(x for m in mounts for x in ("-v", m)), self.image, "python", script)
             while True:
                 state = self._docker("inspect", "--format", "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", name).split()
                 seconds = round(time.monotonic() - started, 1)

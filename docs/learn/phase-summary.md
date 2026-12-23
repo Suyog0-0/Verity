@@ -240,29 +240,30 @@ timeline
 - The demo script from the original brief.
 - Tests that run by themselves on GitHub.
 
-**Three outdated comments in the code.** They were found while writing these pages. They don't change what Verity does, and code was not part of this work.
+**Two small mismatches in the code.** They don't change what Verity does.
 
-| Where | It says | The code does |
+| Where | It says | What happens |
 |---|---|---|
-| `backend/Verity.Api/Program.cs` | Requests wait beyond 10 connections | The limit is 5 |
 | `supabase/migrations/20261222230000_ask.sql` | The API uses 3 reader connections | It uses 2. An applied migration is never edited |
-| `backend/Verity.Api/Infrastructure/ModelService.cs` | A local model may take 180 seconds | The whole question ends after 150 |
+| `backend/Verity.Api/Infrastructure/ModelService.cs` | A local model may take 180 seconds | The whole question ends after 150. This matters only in development, because the live API has no local model |
 
 ## Verification record
 
-**Latest results, 23 December 2026, with the workers on a computer included**
+**Latest results, 23 December 2026, from the final audit**
 
 | Check | Result |
 |---|---|
 | API and database tests, on a temporary database | 210 of 210 passed |
-| Worker tests | 251 of 251 passed |
-| Sandbox tests, run earlier that day. The sandbox code hasn't changed since | 16 of 16 passed |
+| Worker tests | 253 of 253 passed |
+| Tests with the real sandbox and Spark | 16 of 16 passed |
 | The three workers in Docker Desktop on a MacBook Air M2, with test data | Passed, including a killed worker, a stop in the middle of a job, lost connections and cleaning up |
 | Reaching the live database's host, Gmail or the internet from a worker | Not possible, as intended |
 | Website tests | 72 of 72 passed |
+| 24 pages and states of the website, each at 320, 375, 768, 1024, 1280 and 1440 pixels, with invented data | Nothing cut off or wider than the screen, and no unexpected browser errors |
 | Invented data tests | 10 of 10 passed |
 | Production builds of the website and the API | Both succeeded |
 | Search for passwords and keys in the repository | Nothing found |
+| Known weaknesses in the website's and the API's packages | None reported |
 | Live website and API | Both answered. The API refused requests without a token |
 | API page against the source code | Every address is listed, and every error code exists |
 
@@ -280,7 +281,8 @@ timeline
 **Not performed**
 
 - Running the workers on a server or against the live database. The owner hasn't approved either.
-- Restarting Docker Desktop or the MacBook to see that no worker starts by itself.
+- Restarting Docker Desktop or the MacBook while the workers run. Docker's documentation says that their setting, `on-failure`, doesn't start them again.
+- Preparing a file with the local Ollama model. The try ran out of memory, see the [developer guide](../development.md#5-run-the-workers-on-your-computer).
 - Uploading, preparing, approving or loading on the live site during this closeout, because that would change real records.
 - New questions to Gemini, to spare its free limit.
 - An upload on the live site under the current content security policy.

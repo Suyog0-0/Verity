@@ -39,11 +39,11 @@ services:
     <<: *worker
     profiles: [prepare]
     hostname: verity-prepare
-    # First clear what a killed worker left behind: its sandbox containers and its copies of the files.
+    # First clear what a killed worker left behind: its own sandbox containers, never those of a job run by hand, and its copies of the files.
     command:
       - sh
       - -c
-      - docker ps -aq --filter label=verity.sandbox | xargs -r docker rm -f; rm -rf "$$TMPDIR"/verity-*; exec python -m verity_worker.prepare
+      - docker ps -aq --filter label=verity.sandbox=$$HOSTNAME | xargs -r docker rm -f; rm -rf "$$TMPDIR"/verity-*; exec python -m verity_worker.prepare
     group_add: ["${DOCKER_GID:?set it in worker/.env}"]
     volumes:
       # Whoever can use this socket controls the server. That is why the server does nothing else and only this worker gets it.
