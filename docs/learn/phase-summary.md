@@ -199,15 +199,16 @@ timeline
 
 - **Purpose:** put Verity online and finish it.
 - **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review and speed work.
+- **Priority:** hosting the prepare, load and email workers on one small server. Built and tested locally, waiting for approval to go live.
 - **Integrations:** Vercel and Render.
-- **Database changes:** none.
+- **Database changes:** one table and two functions for the workers' sign of life, not applied to the live database yet.
 - **Design decisions:** progress is only shown when it really happens. The API is released before the website.
-- **Validation:** all automated tests, and checks on the live site after the release.
-- **Outcome:** website and API are live. Hosting the workers and the demo script from the brief are open.
+- **Validation:** all automated tests, checks on the live site after the release, and a rehearsal of the worker containers on a computer.
+- **Outcome:** website and API are live. Switching on the hosted workers and the demo script from the brief are open.
 
-**Key deliverables:** Hosting setup, the current design, README, developer guide, user manual and this documentation
+**Key deliverables:** Hosting setup, `worker/compose.yaml`, the current design, README, developer guide, user manual and this documentation
 
-**Status:** Partially completed. The website and API are live, the workers aren't hosted. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
+**Status:** Partially completed. The website and API are live. Hosting the workers, the top priority, is built and tested locally and waits for approval to go live. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
 
 **Read more:** [Phase 7](phase-7.md) · [Deployment](../deployment.md) · [Design notes](../design.md)
 
@@ -229,11 +230,11 @@ timeline
 | AI helps but doesn't decide | Yes. It suggests meanings and writes queries, and both are checked |
 | One human approval | Yes. The database refuses to load anything without it |
 | Approved data is easy to question | Yes |
-| Runs online at no cost | Partly. The workers run on a person's computer |
+| Runs online at no cost | Partly. The workers run on a person's computer. Hosting them will cost about €4.49 a month |
 
 **What is still open**
 
-- Hosting the prepare, load and email workers.
+- **First:** switching on the hosted prepare, load and email workers. They are [ready](../deployment.md#workers) and need approval.
 - The live activity feed for a running preparation. The page shows a status list instead.
 - A screen for emails that couldn't be sent.
 - The demo script from the original brief.
@@ -249,12 +250,13 @@ timeline
 
 ## Verification record
 
-**Repeated during this closeout, 23 December 2026**
+**Latest results, 23 December 2026, with the worker hosting included**
 
 | Check | Result |
 |---|---|
 | API and database tests, on a temporary database | 210 of 210 passed |
-| Worker tests, including the real sandbox | 243 of 243 passed |
+| Worker tests, including the real sandbox | 253 of 253 passed |
+| Rehearsal of the three worker containers, with a temporary database, storage and inbox | Passed, including a killed worker, a stop in the middle of a job and lost connections |
 | Website tests | 72 of 72 passed |
 | Invented data tests | 10 of 10 passed |
 | Production builds of the website and the API | Both succeeded |
@@ -275,6 +277,7 @@ timeline
 
 **Not performed**
 
+- Running the hosted workers on a real server or against the live database. That waits for approval.
 - Uploading, preparing, approving or loading on the live site during this closeout, because that would change real records.
 - New questions to Gemini, to spare its free limit.
 - An upload on the live site under the current content security policy.
@@ -283,7 +286,7 @@ timeline
 
 **Known limitations**
 
-- The workers have to be started by hand.
+- The workers have to be started by hand until their server is approved.
 - The API sleeps when idle, and the next request waits about a minute.
 - Ask depends on free Gemini models, which are sometimes busy.
 - A loaded batch can't be undone in the app.

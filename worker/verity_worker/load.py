@@ -16,15 +16,16 @@ import logging
 import re
 import sys
 import uuid
+from collections.abc import Iterator
 from datetime import date
 from itertools import batched
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from .notify import connect
-from .prepare.__main__ import SERVER_SETTINGS, S3Files, serve, settings
+from .prepare.__main__ import SERVER_SETTINGS, S3Files, settings
 from .prepare.plan import CHECKS
+from .service import connect, go_on, serve, stopping
 
 log = logging.getLogger("verity.load")
 ROWS_PER_CALL = 5000
@@ -48,22 +49,20 @@ def valid(value: str, spec: dict) -> bool:
     return bool(re.fullmatch(pattern, value)) and (kind == "id" or spec["min"] <= float(value) <= spec.get("max", float("inf")))
 
 
-def rows_of(dataset: str, body: bytes) -> list[dict]:
-    """Every row, or Refused. Messages name the column and row but never quote a value."""
+def rows_of(dataset: str, body: bytes) -> Iterator[dict]:
+    """Row by row, so a large file doesn't fill the memory, or Refused. Messages name the column and row but never quote a value."""
     columns = CHECKS["datasets"][dataset]["columns"]
     try:
         reader = csv.reader(io.StringIO(body.decode("utf-8"), newline=""), strict=True)
         if next(reader, None) != [*columns, "source_row"]:
             raise Refused(f"The {dataset} file doesn't have the expected columns.")
-        rows = []
         for n, values in enumerate(reader, 1):
             row = dict(zip([*columns, "source_row"], values))
             bad = "number of values" if len(values) != len(columns) + 1 else next(
                 (c for c, spec in columns.items() if not valid(row[c], spec)), "" if re.fullmatch("[1-9][0-9]{0,8}", row["source_row"]) else "source_row")
             if bad:
                 raise Refused(f"Row {n} of the {dataset} file has an unexpected {bad}.")
-            rows.append(row)
-        return rows
+            yield row
     except (UnicodeDecodeError, csv.Error) as exc:
         raise Refused(f"The {dataset} file isn't valid CSV.") from exc
 
@@ -83,6 +82,7 @@ def load_claimed(conn: psycopg.Connection, row: dict, files) -> str:
                 raise Refused("A stored file is not the one that was approved.")
             dataset = file["name"].removesuffix(".clean.csv")
             for some in batched(rows_of(dataset, body), ROWS_PER_CALL):
+                go_on()
                 if (answer := call("stage_rows", dataset, Jsonb(some))) != "ok":
                     return answer  # another worker has it, or the batch was revised
         status = call("load_batch")
@@ -100,7 +100,7 @@ def load_claimed(conn: psycopg.Connection, row: dict, files) -> str:
 
 def drain(conn: psycopg.Connection, files) -> int:
     done = 0
-    while row := conn.execute("select * from worker_api.claim_load()").fetchone():
+    while not stopping.is_set() and (row := conn.execute("select * from worker_api.claim_load()").fetchone()):
         load_claimed(conn, row, files)
         done += 1
     return done
@@ -120,7 +120,8 @@ def main() -> int:
     files = S3Files(env)
     try:
         if not args:
-            serve(env["VERITY_WORKER_DB"], "verity_load", "next_load_at", lambda conn: drain(conn, files))
+            serve("load", env["VERITY_WORKER_DB"], "verity_load", "next_load_at", lambda conn: drain(conn, files))
+            return 0
         with connect(env["VERITY_WORKER_DB"]) as conn:
             if not batch:
                 print(f"{drain(conn, files)} load(s) finished")

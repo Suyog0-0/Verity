@@ -5,7 +5,7 @@
 | Website (Angular, static files) | Vercel Hobby, project `verity-suyog` | https://verity-suyog.vercel.app |
 | API (.NET 10, in a container) | Render Free, Frankfurt, service `verity-api-suyog` | https://verity-api-suyog.onrender.com |
 | Database, sign-in, file storage | The existing Supabase project | Not copied or replaced |
-| Python workers | **Not hosted** | Run by hand on your own computer |
+| Python workers | **Not hosted yet** | Run by hand on your own computer. [Ready for a small server](#workers) |
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ Every release needs the owner's approval. Pushing code to GitHub doesn't deploy 
 1. Run the [tests](development.md#testing), and start from a clean checkout, because the website is built from the files on your computer.
 2. If there is a new migration, back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
 3. Deploy the [API](#api) in Render, then open `/health`.
-4. Deploy the [website](#website) with Vercel.
+4. Deploy the [website](#website) with Vercel, then the [workers](#new-version-stopping-and-going-back) once they are hosted.
 5. Sign in, open a batch and look at some rows. That checks sign-in, the database and the storage. Ask one question if Ask changed.
 
 To go back, return the website to its earlier version first, then the API. This has never been practised.
@@ -101,9 +101,137 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 ## Workers
 
-Preparing files, loading approved results and sending emails need the Python workers, and none of them is hosted or scheduled. On the live site you can upload, finish a batch and approve a result, but the work then waits until someone runs the matching worker.
+> **State on 23 December 2026:** built, tested and ready to deploy, but **not deployed**. No server exists, and the live database doesn't have the workers' migration yet. Until then, someone starts the workers by hand.
 
-The plan is to run them on GitHub Actions later. That needs its own approval, its own secrets, and a decision about the local model, which GitHub's machines won't have.
+Three programs do the background work: **prepare** cleans finished batches, **load** saves approved ones, and **email** sends the waiting notices. They run as three containers from one image, on one small Linux server.
+
+```mermaid
+flowchart LR
+    PG[("PostgreSQL<br/>jobs")]
+    subgraph server["One small Linux server"]
+        N["email"]
+        L["load"]
+        P["prepare"]
+        X["Sandbox containers<br/>no network, 2 GB each"]
+    end
+    PG <--> N
+    PG <--> L
+    PG <--> P
+    N --> M["Gmail"]
+    L --> ST[("Private storage")]
+    P --> ST
+    P --> G["Gemini"]
+    P -->|"starts"| X
+```
+
+*The planned worker server. It only makes outgoing connections, and nothing on the internet needs to reach it. Each worker can also ping a monitor, which warns you when the pings stop.*
+
+### Why a server and not Render
+
+The prepare worker starts a new locked-down Docker container for each step. That keeps cleaning away from the network and from every password. A Render service is itself a container and can't start others, so the sandbox would have to go. A small server runs it unchanged.
+
+Prices were read from the providers' own pages on 23 December 2026, without tax.
+
+| Option | Reliability | Work to run it | Cost a month |
+|---|---|---|---|
+| **OVHcloud VPS-1**, 2 vCores, 4 GB, 40 GB (recommended) | Always on, sandbox unchanged | One server to update | **€4.49**, or €3.81 when a year is paid ahead |
+| Hetzner CX23 or CAX11, 4 GB | The same | The same | Marked "not available" that day |
+| Render, one worker with 2 GB | Always on, but without the sandbox | Least | $25 |
+| Render, prepare with 2 GB, load and email with 512 MB each | The same, and failures stay apart | Least | $39 |
+| Oracle Always Free, 2 cores, 12 GB | Oracle may take back a server that is mostly idle, as this one would be | One server to update | $0 |
+| GitHub Actions on a schedule | Starts late at busy times, and public logs | Little | $0 |
+
+Separate containers on one server give what separate services would: one worker can crash, restart or be switched off without the others. Separate servers would only add cost.
+
+### Set up the server once
+
+Choose Debian or Ubuntu and [install Docker](https://docs.docker.com/engine/install/). Allow only SSH in the firewall, sign in with a key, and turn on automatic security updates. Use the server for nothing else: the prepare worker may control Docker, which amounts to controlling the server.
+
+```bash
+sudo install -d -o 10001 -g 10001 -m 700 /var/lib/verity-work
+```
+
+```bash
+git clone https://github.com/Suyog0-0/Verity.git && cd Verity/worker
+```
+
+Create the settings file, `worker/.env`, so that only you can read it. Put each value in single quotes.
+
+```bash
+(umask 077 && touch .env) && nano .env
+```
+
+| Variable | Used by | Value |
+|---|---|---|
+| `COMPOSE_PROFILES` | Docker | Which workers may run. **Leave it out at first**: then nothing starts |
+| `DOCKER_GID` | Docker | The number that `getent group docker` shows |
+| `VERITY_WORKER_DB` | All | The value from your own `.env`, with the certificate path changed to `/app/prod-ca-2021.crt` |
+| `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | prepare, load | As in `render.yaml` |
+| `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | prepare, load | A new key pair for this server, so it can be withdrawn alone |
+| `GEMINI_API_KEY`, `MODEL_CHAIN` | prepare | As for [Ask](#settings-for-ask). Leave out any `ollama:` model |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_APP_PASSWORD` | email | As in your own `.env` |
+| `WORKER_PING_URL` | All, optional | The monitor's address, see [below](#is-it-working) |
+
+Each container receives only the settings in its own rows. Build the two images:
+
+```bash
+docker compose build sandbox prepare
+```
+
+### Switch the workers on
+
+> [!WARNING]
+> A worker starts with everything that is already waiting. On 23 December 2026 that was **17 emails**, **one approved batch** that would be loaded for good, and **one finished batch** that would be prepared. Decide about each of them first.
+
+1. Back up the database and apply `20261223200000_worker_status.sql`. It adds one table and two functions, and changes nothing that exists.
+2. Look at the queue. This changes nothing:
+
+   ```bash
+   docker compose run --rm prepare python -m verity_worker.status
+   ```
+
+3. Decide about the waiting work. A batch that shouldn't go on can be revised in the app. Old emails can only be stopped in the database.
+4. Add `COMPOSE_PROFILES=prepare` to `worker/.env` and start it:
+
+   ```bash
+   docker compose up -d
+   ```
+
+5. Finish a small test batch and wait for **Awaiting review**. Then change the line to `prepare,load`, start again, approve the test batch and check that it loads. Add `email` last.
+6. Restart the server once, and check that the workers come back without help.
+
+### Is it working
+
+`verity_worker.status` (step 2) shows for each worker when it was last seen and how many jobs wait, are being worked on, were done or failed. It ends with an error if a worker has been silent for five minutes.
+
+| Look at | It tells you |
+|---|---|
+| `docker compose ps` | Whether the containers run, and since when |
+| `docker compose logs --since 1h prepare` | Each job by its id, its steps and the kind of any error. Never rows, addresses or passwords |
+| The monitor | That a worker, the database connection or the whole server is gone |
+| Verity's own emails | That a batch couldn't be prepared or loaded |
+
+The status command only helps someone who looks. For a warning, make three checks named `verity-prepare`, `verity-load` and `verity-email` at a monitor that waits for pings, such as [Healthchecks.io](https://healthchecks.io), whose free plan is enough. Set `WORKER_PING_URL` to `https://hc-ping.com/` and your ping key. Allow 60 minutes of silence for `verity-prepare`, because it doesn't ping in the middle of a batch, and 15 for the others.
+
+### New version, stopping and going back
+
+Update from the `worker` folder. A worker that is stopped finishes its email, or puts its batch back in the queue, where it waits a minute.
+
+```bash
+git pull && docker compose build sandbox prepare && docker compose up -d
+```
+
+To stop everything at once:
+
+```bash
+docker compose --profile "*" stop
+```
+
+To go back, check out the earlier commit, build and start again. The migration can stay: the website and the API don't use it. After stopping the workers, Verity is as it is today, and any worker can be [started by hand](development.md#5-run-the-workers-when-you-need-them). Data that was already loaded or emails that were already sent stay.
+
+### Database connections
+
+The workers' login allows 5 connections. Each worker holds one all the time, the status command needs a fourth for a moment, and one is left for a worker started by hand. The API's logins have their own limits, so the workers can't take its connections. The whole database allows 60.
 
 ## Known limits
 

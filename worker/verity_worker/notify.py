@@ -4,8 +4,8 @@
     python -m verity_worker.notify --once   send what's due now, then stop
 
 The outbox row is the durable record. NOTIFY is only a wake-up call, so if this program is stopped or a
-wake-up is lost, the email waits in the table and goes out next time. Nothing here polls: between emails it
-sleeps until Postgres wakes it, or until the next retry is due.
+wake-up is lost, the email waits in the table. Between emails it sleeps until Postgres wakes it or a retry is
+due, and looks once a minute in case a wake-up was lost.
 
 Delivery is at least once. If Gmail accepts an email and we crash before recording that, it is sent again.
 """
@@ -16,14 +16,14 @@ import os
 import smtplib
 import ssl
 import sys
-import time
 from datetime import datetime
 from email.message import EmailMessage
 from html import escape
 
 import psycopg
 from dotenv import load_dotenv
-from psycopg.rows import dict_row
+
+from .service import connect, serve, stopping
 
 log = logging.getLogger("verity.notify")
 SMTP_TIMEOUT_S = 30
@@ -109,7 +109,7 @@ def safe_error(exc: Exception) -> str:
 def drain(conn: psycopg.Connection, sender: str, deliver=send) -> int:
     """Send everything due. Each claim is committed before sending, so no transaction is open during SMTP."""
     sent = 0
-    while rows := conn.execute("select * from worker_api.claim_outbox()").fetchall():
+    while not stopping.is_set() and (rows := conn.execute("select * from worker_api.claim_outbox()").fetchall()):
         for row in rows:
             error = None
             try:
@@ -120,21 +120,6 @@ def drain(conn: psycopg.Connection, sender: str, deliver=send) -> int:
             sent += status == "sent"
             log.info("email %s attempt %s: %s%s", row["id"], row["attempts"], status, f" ({error})" if error else "")
     return sent
-
-
-def connect(url: str) -> psycopg.Connection:
-    # autocommit: every statement is its own transaction, which claim-then-send relies on
-    return psycopg.connect(url, autocommit=True, row_factory=dict_row, connect_timeout=15,
-                           keepalives_idle=30, keepalives_interval=10, keepalives_count=3)
-
-
-def listen(conn: psycopg.Connection, sender: str, deliver=send) -> None:
-    conn.execute("listen verity_outbox")  # before the first drain, so nothing slips in between
-    while True:
-        drain(conn, sender, deliver)
-        wait = conn.execute("select extract(epoch from worker_api.next_outbox_at() - now())::float8 as s").fetchone()["s"]
-        for _ in conn.notifies(timeout=None if wait is None else max(wait, 1), stop_after=1):
-            pass
 
 
 def main() -> int:
@@ -148,19 +133,11 @@ def main() -> int:
         with connect(url) as conn:
             print(f"{drain(conn, sender)} email(s) sent")
         return 0
-    delay = 1
-    while True:
-        started = time.monotonic()
-        try:
-            with connect(url) as conn:
-                log.info("waiting for emails")
-                listen(conn, sender)
-        except psycopg.OperationalError as exc:
-            delay = 1 if time.monotonic() - started > 300 else min(delay * 2, 300)  # growing pause, at most 5 minutes
-            log.warning("database connection lost (%s); reconnecting in %ss", type(exc).__name__, delay)
-            time.sleep(delay)
-        except KeyboardInterrupt:
-            return 0
+    try:
+        serve("email", url, "verity_outbox", "next_outbox_at", lambda conn: drain(conn, sender))
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 if __name__ == "__main__":

@@ -366,9 +366,9 @@ def test_approving_wakes_the_worker(admin, worker, store):
     ("C00001", "X1"), ("34", "121"), ("34", "3.5"), ("female", "Female"), ("2020-01-15", "2020-02-30"), ("2020-01-15", "today"), (",1\n", ",0\n"), (",1\n", "\n"), ("34", '"34'), ("34", ""), ("34", "٣٤")])
 def test_a_row_outside_the_contract_is_refused_without_quoting_it(find, put):
     with pytest.raises(load.Refused) as error:
-        load.rows_of("customers", CUSTOMERS.replace(find, put, 1).encode())
+        list(load.rows_of("customers", CUSTOMERS.replace(find, put, 1).encode()))
     assert not put.strip() or put.strip(' ,\n"') not in str(error.value) or put == ",0\n"
-    assert load.rows_of("customers", CUSTOMERS.encode())[1]["source_row"] == "3"
+    assert list(load.rows_of("customers", CUSTOMERS.encode()))[1]["source_row"] == "3"
 
 
 @pytest.mark.parametrize("status, says", [("loaded", "2 (1 were already loaded)"), ("failed", "It clashed.")])

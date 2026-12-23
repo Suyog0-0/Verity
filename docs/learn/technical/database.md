@@ -118,7 +118,7 @@ erDiagram
 
 All these tables are in `app`, except `load_log`, which is in `analytics`. Every one of them except `staging` has an `owner_id`.
 
-Two tables stand alone. `app.approvers` lists who may decide. `app.ask_context` holds one user id during a question and never keeps it, because that transaction is rolled back.
+Three tables stand alone. `app.approvers` lists who may decide. `app.workers` holds one line for each worker with the time it was last seen. `app.ask_context` holds one user id during a question and never keeps it, because that transaction is rolled back.
 
 ## Approved data
 
@@ -176,6 +176,7 @@ The owner is part of every key and every link here. Two people can both have a c
 | `app.approvers` | Who may approve | Review |
 | `app.reviews` | The decision and what it was made on | Review |
 | `app.loads`, `app.staging` | Each load, and rows waiting to be loaded | Loading |
+| `app.workers` | When each worker started and was last seen. Not in the live database yet | Worker monitoring |
 | `analytics.customers`, `policies`, `claims` | Approved rows | Ask |
 | `analytics.load_log` | One line for each loaded batch | Loading |
 
@@ -220,6 +221,7 @@ Primary keys and unique rules add their own indexes.
 | `worker_api.claim_…`, `finish_…`, `next_…_at` | Workers | Take a piece of work, end it, say when the next is due |
 | `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step |
 | `worker_api.stage_rows`, `load_batch` | Load worker | Send rows, then load them in one transaction |
+| `worker_api.report_alive`, `overview` | Workers | Save a sign of life, count the jobs that wait, run, failed or are done |
 | `ask.set_tenant`, `analytics.current_tenant` | Ask | Fix whose data one question may read |
 
 Claims last 20 minutes for a run or a load and 10 minutes for an email. A run or load is tried three times at most, an email five times.
@@ -236,6 +238,7 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261222190000_batch_scoped_claim.sql` | Preparing exactly one batch | [4](../phase-4.md) |
 | `20261222210000_review_and_load.sql` | Approvers, reviews, loads, `analytics` | [5](../phase-5.md) |
 | `20261222230000_ask.sql` | Views, the tenant function, the read-only login | [6](../phase-6.md) |
+| `20261223200000_worker_status.sql` | The workers' sign of life and the overview. **Not applied to the live database yet** | [7](../phase-7.md) |
 
 A file that has been applied is never edited. A change gets a new file.
 

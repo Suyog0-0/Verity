@@ -85,8 +85,8 @@ public class DatabaseSecurityTests
     public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
     {
         const string tables = "select count(*) from pg_class where relnamespace in ('app'::regnamespace, 'analytics'::regnamespace) and relkind = 'r'";
-        Assert.Equal(15L, await ApiFixture.ScalarAsync<long>(tables));
-        Assert.Equal(15L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
+        Assert.Equal(16L, await ApiFixture.ScalarAsync<long>(tables));
+        Assert.Equal(16L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
             """
             select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace, 'ask'::regnamespace, 'analytics'::regnamespace)

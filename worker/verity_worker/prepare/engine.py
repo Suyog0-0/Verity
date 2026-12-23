@@ -23,6 +23,7 @@ from typing import Protocol, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from ..llm import AllModelsUnavailable, ModelService
+from ..service import Stopping, go_on
 from . import plan as plans
 from .sandbox import JOBS, Sandbox
 
@@ -217,6 +218,7 @@ class Preparation:
         return self.sandbox.run(f"/code/{script}", {**read_only, self.code: "/code"}, {writable: "/result" if writable == self.result else "/out"}, self.beat)
 
     def beat(self) -> None:
+        go_on()
         if time.monotonic() - self.last_beat >= HEARTBEAT_S:
             self.records.heartbeat()
             self.last_beat = time.monotonic()
@@ -263,6 +265,8 @@ def prepare(run: Run, records: Records, files: Files, models: ModelService, sand
             return str(exc)
         except Stop as stop:
             return records.finish(stop.status, stop.code, stop.message, stop.result)
+        except Stopping:
+            return records.finish("queued", "worker_stopping", "The preparation worker was restarted, so this run starts again.", None)
         except Exception as exc:  # our bug, or Docker, Storage or the network. The text may hold data, so only its type is kept.
             log.error("run %s hit %s", run.run_id, type(exc).__name__)
             return records.finish("queued", "worker_error", f"The preparation worker had a problem ({type(exc).__name__}).", None)

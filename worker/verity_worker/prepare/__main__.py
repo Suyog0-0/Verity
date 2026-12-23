@@ -5,7 +5,7 @@
     python -m verity_worker.prepare --batch BATCH_ID    prepare that one batch or nothing at all, then stop
     python -m verity_worker.prepare --local IN OUT      prepare a folder of CSVs without any database or Storage
 
-Nothing here polls: between runs it sleeps until Postgres wakes it, or until a retry is due.
+Between runs it sleeps until Postgres wakes it or a retry is due, and looks once a minute in case a wake-up was lost.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import logging
 import os
 import shutil
 import sys
-import time
 import uuid
 from datetime import date
 from pathlib import Path
@@ -25,7 +24,7 @@ from dotenv import dotenv_values, find_dotenv
 from psycopg.types.json import Jsonb
 
 from ..llm import ModelService
-from ..notify import connect
+from ..service import connect, serve, stopping
 from .engine import LostClaim, Run, prepare
 from .sandbox import Sandbox
 
@@ -107,7 +106,7 @@ def prepare_claimed(conn: psycopg.Connection, row: dict, files_for, models: Mode
 def drain(conn: psycopg.Connection, files_for, models: ModelService, sandbox: Sandbox) -> int:
     """Prepare every batch that is due, one at a time."""
     done = 0
-    while row := conn.execute("select * from worker_api.claim_run()").fetchone():
+    while not stopping.is_set() and (row := conn.execute("select * from worker_api.claim_run()").fetchone()):
         prepare_claimed(conn, row, files_for, models, sandbox)
         done += 1
     return done
@@ -117,26 +116,6 @@ def prepare_batch(conn: psycopg.Connection, batch: uuid.UUID, files_for, models:
     """One attempt at this batch only. None = the database had nothing to hand over for it, and no other batch is tried."""
     row = conn.execute("select * from worker_api.claim_batch_run(%s)", (batch,)).fetchone()
     return prepare_claimed(conn, row, files_for, models, sandbox) if row else None
-
-
-def serve(url: str, channel: str, next_at: str, work) -> None:
-    """Run work(conn) now, whenever Postgres notifies the channel, and whenever a retry is due."""
-    delay = 1
-    while True:
-        started = time.monotonic()
-        try:
-            with connect(url) as conn:
-                conn.execute(f"listen {channel}")  # before the first look, so nothing slips in between
-                log.info("waiting for work")
-                while True:
-                    work(conn)
-                    wait = conn.execute(f"select extract(epoch from worker_api.{next_at}() - now())::float8 as s").fetchone()["s"]
-                    for _ in conn.notifies(timeout=None if wait is None else max(wait, 1), stop_after=1):
-                        pass
-        except psycopg.OperationalError as exc:
-            delay = 1 if time.monotonic() - started > 300 else min(delay * 2, 300)
-            log.warning("database connection lost (%s); reconnecting in %ss", type(exc).__name__, delay)
-            time.sleep(delay)
 
 
 class LocalRun:
@@ -203,7 +182,7 @@ def main() -> int:
             with connect(env["VERITY_WORKER_DB"]) as conn:
                 print(f"{drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox)} run(s) finished")
         else:
-            serve(env["VERITY_WORKER_DB"], "verity_prepare", "next_run_at", lambda conn: drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox))
+            serve("prepare", env["VERITY_WORKER_DB"], "verity_prepare", "next_run_at", lambda conn: drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox))
     except KeyboardInterrupt:
         return 1 if batch else 0
     return 0

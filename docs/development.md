@@ -114,9 +114,12 @@ Then run these from the `worker` folder. Replace `BATCH_ID` with the full refere
 | Prepare one finished batch | `uv run python -m verity_worker.prepare --batch BATCH_ID` |
 | Load one approved batch | `uv run python -m verity_worker.load --batch BATCH_ID` |
 | Send waiting emails | `uv run python -m verity_worker.notify` |
+| See what is waiting | `uv run python -m verity_worker.status` |
 
 > [!WARNING]
 > The email worker sends **real emails** to `NOTIFY_EMAIL_TO`, including any that are already waiting.
+
+A worker that stays running, and the status command, need the `20261223200000_worker_status.sql` migration. The `--batch` and `--once` options don't.
 
 To make invented files to upload, follow the [data guide](learn/phase-1.md).
 
@@ -133,7 +136,7 @@ These need no credentials and never touch your Supabase project. The worker test
 
 ## Current limits
 
-- **Workers are manual.** A finished or approved batch waits until someone runs the matching worker.
+- **Workers are manual.** A finished or approved batch waits until someone runs the matching worker. [Hosting them](deployment.md#workers) is ready but not live.
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims, with fixed columns.

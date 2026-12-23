@@ -12,7 +12,7 @@ import uuid
 import psycopg
 import pytest
 
-from verity_worker import notify
+from verity_worker import notify, service
 
 DB = os.environ.get("VERITY_TEST_DB")
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
@@ -117,32 +117,12 @@ def test_two_workers_never_claim_the_same_email(admin, worker):
 
 
 @needs_db
-def test_postgres_wakes_the_listener(admin):
-    """No polling: the listener is asleep with nothing queued, and a committed row wakes it."""
-    delivered, conn = threading.Event(), notify.connect(url("verity_worker"))
-
-    def run():
-        try:
-            notify.listen(conn, "v@example.com", lambda _msg: delivered.set())
-        except psycopg.Error:
-            pass  # the test ends it by terminating its connection
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    assert not delivered.wait(0.5)
-    queue(admin)
-    assert delivered.wait(5)
-    admin.execute("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'verity_worker' and query ilike '%outbox%'")
-    thread.join(5)
-
-
-@needs_db
 def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch):
     """No notification is ever replayed. Reading the table at every start and reconnect is what recovers them."""
     before, during, sent, connects = queue(admin), None, [], []
-    real_listen, real_connect = notify.listen, notify.connect
+    real_drain, real_connect = notify.drain, service.connect
     monkeypatch.setattr(notify, "load_dotenv", lambda: None)
-    monkeypatch.setattr(notify, "listen", lambda conn, sender: real_listen(conn, sender, lambda m: sent.append(m["Message-ID"])))
+    monkeypatch.setattr(notify, "drain", lambda conn, sender: real_drain(conn, sender, lambda m: sent.append(m["Message-ID"])))
     for name, value in {"VERITY_WORKER_DB": url("verity_worker"), "SMTP_HOST": "x", "SMTP_PORT": "1", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(notify.sys, "argv", ["notify"])
@@ -156,7 +136,7 @@ def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch
             raise KeyboardInterrupt  # ends main()
         return real_connect(db)
 
-    monkeypatch.setattr(notify, "connect", connect)
+    monkeypatch.setattr(service, "connect", connect)
     thread = threading.Thread(target=notify.main, daemon=True)
     thread.start()
 

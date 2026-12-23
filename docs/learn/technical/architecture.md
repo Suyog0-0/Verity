@@ -41,7 +41,9 @@ flowchart TB
     N --> M["Gmail"]
 ```
 
-*What each worker waits for and what it uses. They run on a person's computer and aren't hosted.*
+*What each worker waits for and what it uses. Today they run on a person's computer. The setup for a server is ready but not deployed.*
+
+On the server, each worker is a container of its own from one shared image. Only the prepare worker may start sandbox containers. The [deployment guide](../../deployment.md#workers) has a diagram, the reasons and the steps.
 
 ## Parts and responsibilities
 
@@ -55,6 +57,8 @@ flowchart TB
 | Sandbox | Docker, PySpark 4.1, Great Expectations 1.25 | Running cleaning and checks without network or passwords | `worker/sandbox/` |
 | Load worker | Python, psycopg | Loading one approved result, all or nothing | `worker/verity_worker/load.py` |
 | Email worker | Python, SMTP | Sending the notices waiting in the outbox | `worker/verity_worker/notify.py` |
+| What all three share | Python, psycopg | Waking up, showing a sign of life, stopping cleanly | `worker/verity_worker/service.py` |
+| Worker hosting | Docker Compose | Starting the workers, each only when it is named | `worker/compose.yaml`, `worker/Dockerfile` |
 
 ### Inside the API
 
@@ -88,7 +92,7 @@ There is no sign-up page: the administrator creates accounts. Approving results 
 | `verity_reader` | Ask, inside the API | Read three views of one user's approved data | 5 |
 | `verity_worker` | All three workers | Call the functions in `worker_api`. It can't read any table | 5 |
 
-The API opens at most 5 and 2 of these for each running copy, because a deployment runs two copies for a short time.
+The API opens at most 5 and 2 of these for each running copy, because a deployment runs two copies for a short time. Each running worker holds one.
 
 ## Where AI is used
 
@@ -109,7 +113,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 |---|---|---|
 | Website | API | HTTPS and JSON. Ask's progress arrives as server-sent events |
 | Website | Storage | `PUT` with a signed link that is valid for 10 minutes and one file |
-| Database | Workers | `NOTIFY` as a wake-up call. The saved row is the truth, so a missed call loses nothing |
+| Database | Workers | `NOTIFY` as a wake-up call. The saved row is the truth, and each worker also looks once a minute, so a missed call loses nothing |
 | Workers | Database | Functions that hand out a claim with a secret token and a time limit |
 | Batch page | API | Asks again every 4 seconds, only while work is running and the page is visible |
 
@@ -117,6 +121,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 
 - Only the website's exact address may call the API from another site.
 - Uploaded text is data. It is never run or followed as an instruction.
+- On a server, each worker gets only its own settings, and runs without special rights on a read-only file system. The prepare worker can control Docker, so that server must do nothing else.
 - Cleaning runs in a container without network, passwords or a writable system. The checks run in a second container that the cleaning code can't reach.
 - AI-written SQL passes several independent layers, described in [How Ask works](ask.md#what-keeps-it-safe).
 - Connections to the database check the server's certificate (`verify-full`).

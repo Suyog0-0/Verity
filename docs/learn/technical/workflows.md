@@ -81,6 +81,38 @@ The worker claims the batch for 20 minutes at a time and extends the claim while
 
 A listed approver sees every row before and after. The decision is stored with the fingerprints of what was decided on, and the load compares them again. Loading is one transaction, so either every clean row is saved or none is. Details are in [Phase 5](../phase-5.md).
 
+### How a worker takes a job
+
+All three workers follow the same pattern. The jobs are rows in the database, so there is no separate queue.
+
+```mermaid
+flowchart TB
+    S["Worker starts"] --> A["Report a sign of life"]
+    A --> B{"Is a job due?"}
+    B -->|no| W["Sleep until woken,<br/>at most a minute"]
+    W --> A
+    B -->|"yes, claim it"| C["Do the work"]
+    C -->|"done, or can't work"| D["Save the result"]
+    C -->|"a passing problem,<br/>or asked to stop"| E["Back in the queue"]
+    C -->|"worker is killed"| F["The claim runs out"]
+    D --> B
+    E --> B
+    F --> B
+```
+
+*The loop of a running worker. After its last try, a job that goes back in the queue ends as failed instead.*
+
+| | Prepare | Load | Email |
+|---|---|---|---|
+| Two workers can't take the same job | Row lock and a secret token | The same | The same |
+| Claim runs out after | 20 minutes, extended while it works | 20 minutes, extended while it works | 10 minutes |
+| Tries | 3 | 3 | 5 |
+| Pause before the next try | 1, then 5 minutes | 1, then 5 minutes | 1, 5, 30, then 120 minutes |
+| Asked to stop in the middle | Removes the sandbox and puts the batch back | Loads nothing and puts the batch back | Finishes the emails it holds, at most five |
+| Doing it twice | One result for each revision | The database refuses a second load | Possible only if the worker dies between sending and saving. Both emails then have the same `Message-ID` |
+
+A stop uses up one try. Problems that trying again can't solve, such as a changed file or a refused row, end the job at once with a reason.
+
 ## Where the data goes
 
 ```mermaid
