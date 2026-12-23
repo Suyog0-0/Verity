@@ -113,6 +113,8 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
         public void Unanswerable(string reason) => Raw(Draft(false, reason, ""));
         public void Raw(string text) => _replies.Enqueue((HttpStatusCode.OK, text));
         public void Fail(HttpStatusCode status) => _replies.Enqueue((status, ""));
+        public void Hang() => _replies.Enqueue((HttpStatusCode.RequestTimeout, "")); // no reply until the caller gives up
+        public TaskCompletionSource GivenUp { get; } = new();
         public void Clear() => _replies.Clear();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -121,6 +123,11 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
             var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement;
             Prompts.Add(body.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
             Assert.True(_replies.TryDequeue(out var reply), "The model was called more often than the test expects.");
+            if (reply.Status == HttpStatusCode.RequestTimeout)
+            {
+                await using var _ = ct.Register(() => GivenUp.TrySetResult());
+                await Task.Delay(Timeout.Infinite, ct);
+            }
             return new(reply.Status) { Content = JsonContent.Create(new { candidates = new[] { new { content = new { parts = new[] { new { text = reply.Text } } } } } }) };
         }
         protected override void Dispose(bool disposing) { } // shared by every client in the test

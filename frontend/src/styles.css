@@ -10,12 +10,27 @@
   --font-sans: "Mona Sans Variable", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --text-xs: 0.875rem;
+  /* The type scale. Every size on every page is one of these; docs/design.md says what each is for. */
+  --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
-  --text-sm: 1rem;
+  --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5rem;
-  --text-title: clamp(3.25rem, 1.75rem + 5.75vw, 7rem);
-  --text-title--line-height: 0.88;
+  --text-base: 1rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: clamp(1.5rem, 1.35rem + 0.6vw, 1.875rem);
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 2.125rem;
+  --text-5xl--line-height: 1.05;
+  --text-answer: clamp(1.625rem, 1.3rem + 1.3vw, 2.5rem);
+  --text-answer--line-height: 1.08;
+  --text-figure: clamp(2.5rem, 2rem + 2vw, 3.75rem);
+  --text-figure--line-height: 1;
+  --text-title: clamp(2.5rem, 1.9rem + 2.4vw, 4.25rem);
+  --text-title--line-height: 0.92;
 
   --color-deep: #08343a;
   --color-ink: #0c2327;
@@ -54,6 +69,7 @@
 :root { --field: var(--color-white); --quiet: var(--color-muted); --rule: var(--color-line); --lift: var(--color-canvas); }
   html { color-scheme: light; accent-color: var(--color-teal); scrollbar-gutter: stable; }
   body { @apply bg-white text-ink font-sans text-sm antialiased; }
+  body:has(.turning.band) { @apply bg-deep; } /* the field reaches the foot of any screen */
   h1, h2, h3 { @apply font-semibold; text-wrap: balance; }
   p { text-wrap: pretty; }
   /* Narrow and heavy, so that letters stand like the strokes of the tally, and a long title still fits. */
@@ -103,15 +119,15 @@
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold whitespace-nowrap select-none sm:pointer-fine:min-h-10;
     transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
   }
-  .btn:active:not(:disabled) { transform: scale(0.98); }
-  .btn:disabled, .btn-off { @apply cursor-not-allowed; }
+  .btn:active:not(:disabled, [aria-disabled]) { transform: scale(0.98); }
+  .btn:is(:disabled, [aria-disabled]), .btn-off { @apply cursor-not-allowed; }
   .btn-primary { @apply bg-deep text-white; }
   .btn-primary:disabled { @apply bg-sunken text-muted; }
   .btn-secondary { @apply border border-edge bg-white text-ink; }
   .btn-secondary:disabled, .btn-off { @apply border-line text-muted; }
   .btn-quiet { @apply text-muted; }
   .band .btn-primary { @apply min-h-12 px-7; background: var(--act); color: var(--on-act); }
-  .band .btn-primary:disabled { @apply border border-rule bg-transparent text-quiet; }
+  .band .btn-primary:is(:disabled, [aria-disabled]) { @apply border border-rule bg-transparent text-quiet; }
   .band .btn-secondary { @apply border-current bg-transparent text-inherit; }
   .band .btn-secondary:disabled { @apply border-rule text-quiet; }
   .band .btn-quiet { @apply text-quiet; }
@@ -119,7 +135,7 @@
     .btn-primary:hover:not(:disabled) { @apply bg-teal-deep; }
     .btn-secondary:hover:not(:disabled, .btn-off) { @apply border-ink bg-canvas; }
     .btn-quiet:hover:not(:disabled) { @apply bg-sunken text-ink; }
-    .band .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--act) 82%, var(--on-act)); }
+    .band .btn-primary:hover:not(:disabled, [aria-disabled]) { background: color-mix(in srgb, var(--act) 82%, var(--on-act)); }
     .band :is(.btn-secondary, .btn-quiet):hover:not(:disabled) { @apply border-current bg-lift text-inherit; }
   }
   .btn:focus-within:has(input:focus-visible) { outline: 2px solid var(--color-teal-deep); outline-offset: 2px; }
@@ -163,14 +179,14 @@
   /* The question is the page, so it is written at the size of a title. */
   .question {
     @apply block w-full resize-none border-0 border-b-3 border-quiet bg-transparent pt-1 pb-4 text-inherit outline-none placeholder:text-quiet;
-    font-size: clamp(2.5rem, 1.5rem + 2.9vw, 5.25rem); line-height: 0.98; font-stretch: 77%; font-weight: 800; letter-spacing: -0.02em;
+    font-size: clamp(1.75rem, 1.4rem + 1.6vw, 3rem); line-height: 1.04; font-stretch: 77%; font-weight: 800; letter-spacing: -0.02em;
     caret-color: var(--act);
     field-sizing: content;
     transition: border-color 120ms ease;
   }
   .question::placeholder { font-weight: 500; }
   /* Once it is asked, the answer is the page. */
-  .asked .question { font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.75rem); }
+  .asked .question { max-height: 4lh; font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem); line-height: 1.15; }
   .question:hover { @apply border-white; }
   .question:focus { border-color: var(--act); box-shadow: 0 3px 0 var(--act); }
   @supports not (field-sizing: content) { .question { min-height: 3lh; } }
@@ -246,11 +262,54 @@
   /* Rows that are still to come. */
   .skeleton.marks { @apply rounded-none; mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 11px); }
   .spin { animation: spin 0.7s linear infinite; }
+  /* The mark, written the way a hand writes a tick: down the short stroke, up the long one. Each round starts whole, is wiped and is written again.
+     Loading starts it at the wiped point (the negative delay), and the header's waits, so that a quick page never shows it. */
+  .mark { @apply block shrink-0; }
+  .mark svg { @apply size-full; }
+  .mark-tile { @apply size-14 rounded-control bg-deep p-1.5 text-white; }
+  .mark .pen > * { clip-path: inset(0); }
+  .mark .ghost { opacity: 0.22; }
+  .drawing .pen > * { animation: write-down 1.9s ease-in-out -0.72s infinite; }
+  .drawing .pen > :last-child { animation-name: write-up; }
+  .wordmark .pen > * { animation-delay: 250ms; }
+  .wordmark .ghost { animation: show 0s 250ms backwards; }
+
+  .turning.band { @apply min-h-[calc(100dvh-15rem)]; transition: background-color 260ms ease; } /* only on the way in: the answer fades in on plain white */
+
+  /* What is done for a question. Strokes as in the gate: solid is done, yellow is where it is now, pale is still to come. */
+  .stages { @apply mt-8 grid gap-y-6 sm:mt-10 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-10 xl:grid-cols-4; }
+  .stages li { @apply relative grid content-start grid-cols-[minmax(0,1fr)_auto] gap-x-4 pl-6 xl:min-h-32; }
+  .stages li::before { @apply absolute inset-y-0 left-0 w-1.5; background: color-mix(in srgb, currentColor 18%, var(--field)); content: ""; }
+  .stages .done::before { background: currentColor; }
+  .stages .active::before { @apply bg-marker; }
+  .stages .failed::before { @apply bg-red; }
+  .band .stages .failed::before { @apply bg-white; }
+  .stage-name { @apply text-lg font-semibold; }
+  .stage-word { @apply text-xs/6 font-semibold text-quiet; }
+  .stage-about { @apply col-span-2 mt-1 text-xs text-quiet; }
+  .waiting .stage-name { @apply font-medium text-quiet; }
+  .band .active .stage-word { @apply text-marker; }
+  .failed .stage-word { @apply text-red; }
+  .band .failed .stage-word { @apply text-white; }
+  .setback { @apply mt-1.5 flex gap-1.5 text-ink; }
+  .band .setback { @apply text-white; }
+
+  .result { @apply max-h-[36rem] max-w-full overflow-auto border-t-2 border-b border-ink border-b-line sm:w-fit; }
+  .result table { @apply w-full border-separate border-spacing-0 text-left tabular-nums; }
+  .result th { @apply sticky top-0 z-1 border-b border-line bg-white py-2 align-bottom text-xs font-semibold text-muted; }
+  .result td { @apply border-b border-line py-2 align-top; }
+  .result tr:last-child td { @apply border-0; }
+  .result :is(th, td) { @apply pr-6 last:pr-0 sm:pr-10; }
+  .result .number { @apply text-right whitespace-nowrap; }
+  .result th.number { @apply max-sm:whitespace-normal; }
+  .result :is(th, td):first-child { @apply left-0 bg-white max-sm:sticky max-sm:max-w-[45vw]; }
+  .result th:first-child { @apply z-2; }
+  .arrive { animation: show 220ms ease-out; }
+
   /* The loading screen in index.html. Text waits a moment, so a quick start doesn't flash it. */
-  .boot-line { @apply h-0.5 bg-marker; transform-origin: left; animation: sweep 1.4s var(--ease-out) infinite; }
   .boot-busy { animation: show 200ms 400ms backwards; }
   .boot-slow { animation: show 200ms 8s backwards; }
-  .boot-failed, [data-failed] :is(.boot-busy, .boot-line) { display: none; }
+  .boot-failed, [data-failed] .boot-busy { display: none; }
   [data-failed] .boot-failed { display: block; }
   [data-failed] .boot-retry { animation: none; }
 
@@ -277,13 +336,15 @@
 ::view-transition-old(band), ::view-transition-new(band) { height: 100%; object-fit: none; object-position: left top; overflow: clip; }
 
 @keyframes show { from { opacity: 0; visibility: hidden; } }
-@keyframes sweep { from { transform: scaleX(0); } 70%, to { transform: none; } to { opacity: 0; } }
 @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes rise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes write-down { from, 10% { clip-path: inset(0); } 28% { clip-path: inset(100% 0 0 0); } 28.01%, 38% { clip-path: inset(0 0 100% 0); } 54%, to { clip-path: inset(0 0 0% 0); } }
+@keyframes write-up { from, 22% { clip-path: inset(0); } 38% { clip-path: inset(0 0 100% 0); } 38.01%, 52% { clip-path: inset(100% 0 0 0); } 78%, to { clip-path: inset(0% 0 0 0); } }
 @keyframes breathe { to { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, dialog.sheet { transform: none !important; }
-  .skeleton, .boot-line, .tally-drawn, .gate-drawn path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .turning.band { transition: none; }
+  .skeleton, .drawing .pen > *, .arrive, .tally-drawn, .gate-drawn path, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .spin { animation-duration: 2s; }
 }

@@ -30,8 +30,8 @@ th { font-weight: 600; }
 .total { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-top: 2rem; }
 .total > :last-child { display: grid; justify-items: end; gap: 0.75rem; margin-left: auto; border-bottom: 9px double var(--color-ink); padding-bottom: 1rem; }
 /* On a phone the number is as wide as the page, however long it is. */
-.total b { font-size: min(17rem, 19vw); line-height: 0.8; letter-spacing: -0.03em; padding-bottom: 0.13em; }
-@media (width < 40rem) { .total > :last-child { width: 100%; } .total b { font-size: min(9rem, 88vw / (var(--chars) * 0.39)); } }
+.total b { font-size: min(7rem, 19vw); line-height: 0.8; letter-spacing: -0.03em; padding-bottom: 0.13em; }
+@media (width < 40rem) { .total > :last-child { width: 100%; } .total b { font-size: min(5.5rem, 88vw / (var(--chars) * 0.39)); } }
 
 /* Why rows were set aside: how many, and a line as long as its share. */
 .why { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: baseline; padding-bottom: 0.5rem; background: linear-gradient(var(--color-red), var(--color-red)) 0 100% / calc(var(--share) * 100%) 3px no-repeat; }

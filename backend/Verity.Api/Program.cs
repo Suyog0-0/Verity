@@ -61,14 +61,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallbac
 {
     // Refusals keep their message. Anything unexpected is logged in full and answered with a plain 500 or 503.
     var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-    var (status, code, message) = error switch
-    {
-        ApiException e => (e.Status, e.Code, e.Message),
-        BadHttpRequestException e => (e.StatusCode, "bad_request", "The request isn't valid."),
-        NpgsqlException or Amazon.Runtime.AmazonClientException or HttpRequestException =>
-            (503, "service_unavailable", "The database or file storage isn't responding. Try again in a minute."),
-        _ => (500, "internal_error", "Something went wrong on our side."),
-    };
+    var (status, code, message) = Refusal.For(error);
     await Results.Problem(message, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
 }});
 app.UseStatusCodePages();

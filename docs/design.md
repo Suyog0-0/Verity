@@ -14,6 +14,8 @@ Verity's promise is that every row is accounted for, and its work is a handover:
 - **An account ends the way accounts do.** The review adds up to one very large total over a double line.
 - **Corrections and answers are marked by hand.** An old value is struck through with the new one highlighted beside it, and the numbers an answer turns on are highlighted in its sentence.
 - **The V is a tick.** One logo, in one size and one set of colours, always on deep green: `app-brand`.
+- **Verity working is the V being written.** While something runs, the logo's own two strokes are drawn, short one first (`app-mark`). When it's over, the stroke being drawn is finished and what stands there is the logo itself. On Ask it is drawn on the green field, and the field turns white with the answer.
+- **Progress is only what happened.** The four stages of a question (`.stages`) move when the API says so. There is no percentage and no guessed step. A stage that never began says "Not reached".
 
 ## Rules
 
@@ -24,11 +26,13 @@ Verity's promise is that every row is accounted for, and its work is a handover:
 | Teal on white | Checked, or a link. |
 | Red on white | Refused, failed or set aside. Always with a word, a shape or an icon, never colour alone. |
 | Type | Mona Sans. Narrow and heavy for titles, totals and questions, so letters stand like strokes. Normal width for text. Wide only in the logo. IBM Plex Mono for references, column names and code. |
-| Numbers | Tabular figures, right-aligned in tables. |
+| Type sizes | Only the steps in `styles.css`: 13 px for labels and notes, 15 for text, 16 to 19 for names, 22 to 34 for headings, up to 40 for an answer, 60 for a single number and 68 for a page title. |
+| Numbers | Tabular figures, right-aligned in tables. The API sets how many decimals a column gets, so the sentence, the chart and the table write the same number the same way. |
+| Charts | One series, so the title names it and there is no legend. Bars carry their name and value above them; a line names its highest and lowest point. A teal square marks the drawn column in the table. Reachable with the arrow keys. |
 | Corners and shadows | 2 px corners. Only dialogs have a shadow. |
 | Buttons | One solid button per field, for what the title asks. Other ways on are outlined or underlined. |
 | Details | Whatever isn't needed for the next decision (rules, fingerprints, finished files, history) starts closed, after the decision. |
-| Motion | It explains something or it isn't there: the gate growing from its row, its strokes being drawn, the tally filling. Each runs once, in under a second. Controls take under 300 ms. With reduced motion, movement is off. |
+| Motion | It explains something or it isn't there: the gate growing from its row, its strokes being drawn, the tally filling. Each runs once, in under a second. Only the V repeats, for as long as the work really takes. Controls take under 300 ms. With reduced motion, movement is off. |
 | Phones | Buttons are at least 44 px tall. Rows of data become short notes, with what changed first. Other wide tables scroll inside their own box. |
 
 No gradients as decoration, glass, glows, pills or grids of identical cards.

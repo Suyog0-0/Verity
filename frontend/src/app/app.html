@@ -3,7 +3,7 @@
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
   <header class="band border-b border-rule">
     <div class="wrap flex min-h-16 items-center gap-4 sm:gap-10">
-      <a routerLink="/" class="flex min-h-11 items-center"><app-brand /></a>
+      <a routerLink="/" class="flex min-h-11 items-center"><app-brand [busy]="!!router.currentNavigation()" /></a>
       <nav aria-label="Main" class="min-w-0">
         <ul class="flex items-center gap-5 sm:gap-7">
           <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>

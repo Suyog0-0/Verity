@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Verity.Api.Application;
 using Verity.Api.Domain;
 
 namespace Verity.Api.Infrastructure;
@@ -32,7 +33,7 @@ public sealed class ModelService(HttpClient http, IConfiguration config, ILogger
         public string Detail { get; } = detail;
     }
 
-    public async Task<(AskDraft Draft, string Model)> DraftAsync(string prompt, CancellationToken ct)
+    public async Task<(AskDraft Draft, string Model)> DraftAsync(string prompt, CancellationToken ct, Action<AskStep>? tell = null)
     {
         var keyRejected = false;
         foreach (var entry in config.Required("MODEL_CHAIN").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -41,17 +42,34 @@ public sealed class ModelService(HttpClient http, IConfiguration config, ILogger
             var model = local ? entry["ollama:".Length..] : entry;
             if (!local && keyRejected) continue;
             var current = prompt;
+            var ready = config[local ? "OLLAMA_BASE_URL" : "GEMINI_API_KEY"] is { Length: > 0 }; // one that isn't set up is never called, so it's never shown
+            void Tell(string state, string? note = null)
+            {
+                if (ready) tell?.Invoke(new("model", state, model, local ? "Ollama" : "Gemini", note));
+            }
             for (var call = 0; call < 2; call++)
             {
                 try
                 {
+                    Tell("active");
                     var draft = Parse(local ? await OllamaAsync(model, current, ct) : await GeminiAsync(model, current, ct));
                     log.LogInformation("Ask model call ok: {Model}", entry);
+                    Tell("done");
                     return (draft, model);
                 }
                 catch (ModelException e)
                 {
                     log.LogWarning("Ask model call failed: {Model} {Kind}", entry, e.Kind); // never the prompt, the reply or the key
+                    Tell("failed", e.Kind switch
+                    {
+                        "rate_limited" => "had reached its limit",
+                        "http_503" => "was overloaded",
+                        "timeout" => "took too long to reply",
+                        "network" => "couldn’t be reached",
+                        "invalid_reply" => "sent a reply Verity couldn’t use",
+                        "authentication" or "model_not_found" => "wasn’t available",
+                        _ => "couldn’t reply",
+                    });
                     keyRejected |= e.Kind == "authentication" && !local;
                     if (e.Kind != "invalid_reply") break;
                     current = $"{prompt}\n\nYour previous reply was rejected ({e.Detail}). Reply again with only a JSON object that matches the schema exactly.";

@@ -1,18 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { concat, from, map, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AskAnswer, AskApi } from './ask-api';
+import { AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
 import { AskPage } from './ask-page';
 
+const column = (name: string, type: 'number' | 'text', decimals = 0, unit: '%' | '' = '') => ({ name, type, decimals, unit });
+const step = (stage: AskStep['stage'], state: AskStep['state'], model: string | null = null, note: string | null = null): AskEvent => ({ step: { stage, state, model, provider: model && 'Gemini', note } });
 const answer = (change: Partial<AskAnswer> = {}): AskAnswer => ({
   question: 'Claims by region?', answered: true, headline: 'Claims is highest for North, at 1,200, and lowest for South, at 7.', explanation: 'Counts the claims.',
-  keyNumbers: [{ label: 'Highest claims', value: 1200, of: 'North' }, { label: 'Lowest claims', value: 7, of: 'South' }], chart: null,
-  columns: [{ name: 'claim_year', type: 'number' }, { name: 'total_claims', type: 'number' }], rows: [[2025, 1200], [2024, null]],
+  keyNumbers: [{ label: 'Highest claims', value: 1200, of: 'North', text: '1,200' }, { label: 'Lowest claims', value: 7, of: 'South', text: '7' }], chart: null,
+  columns: [column('claim_year', 'number'), column('total_claims', 'number')], rows: [[2025, 1200], [2024, null]],
   truncated: false, sql: 'select 1', followUps: ['How many are paid?'], model: 'gemini-test', ...change,
 });
 
 describe('AskPage', () => {
-  async function show(ask: (q: string) => Promise<AskAnswer>) {
+  const show = (ask: (q: string) => Promise<AskAnswer>) => follow((q) => from(ask(q)).pipe(map((a) => ({ answer: a }))));
+  async function follow(ask: (q: string) => Observable<AskEvent>) {
     const api = vi.fn(ask);
     TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask: api } }] });
     const fixture = TestBed.createComponent(AskPage);
@@ -50,13 +54,14 @@ describe('AskPage', () => {
   });
 
   it('shows a single name, which the headline cannot say, but not a single number twice', async () => {
-    const results = [answer({ headline: '1 row', keyNumbers: [], columns: [{ name: 'region', type: 'text' }], rows: [['North']] }),
-      answer({ headline: 'Claims: 42', keyNumbers: [{ label: 'Claims', value: 42, of: null }], columns: [{ name: 'claims', type: 'number' }], rows: [[42]] })];
+    const results = [answer({ headline: '1 row', keyNumbers: [], columns: [column('region', 'text')], rows: [['North']] }),
+      answer({ headline: 'Claims: 42', keyNumbers: [{ label: 'Claims', value: 42, of: null, text: '42' }], columns: [column('claims', 'number')], rows: [[42]] })];
     const { page, press } = await show(async () => results.shift()!);
     await press('average claim amount by age group');
-    expect(page.querySelector('td')!.textContent!.trim()).toBe('North');
+    expect(page.querySelector('dd')!.textContent!.trim()).toBe('North');
     await press('How many are paid?');
-    expect(page.querySelector('td')).toBeNull();
+    expect(page.querySelector('td, dd')).toBeNull();
+    expect(page.querySelector('h2')!.textContent).toBe('Claims: 42');
   });
 
   it('sends on Enter once, and says that it is working', async () => {
@@ -78,6 +83,31 @@ describe('AskPage', () => {
     finish(answer());
     await settle();
     expect(text()).not.toContain('Working out the answer');
+  });
+
+  const stages = (page: HTMLElement) => [...page.querySelectorAll('.stage-word')].map((w) => w.textContent!.trim());
+
+  it('shows only what the API reported, with the model that is really asked', async () => {
+    const { page, press, text } = await follow(() => concat(of(step('model', 'active', 'gemini-a'), step('model', 'failed', 'gemini-a', 'was overloaded'), step('model', 'active', 'gemini-b')), NEVER));
+    await press('average claim');
+    expect(stages(page)).toEqual(['Now', 'Waiting', 'Waiting', 'Waiting']);
+    expect(text()).toContain('gemini-b (Gemini)');
+    expect(page.querySelector('.setback')!.textContent).toBe('gemini-a was overloaded.');
+    expect(page.querySelector('[role=status]')!.textContent).toContain('gemini-a was overloaded. Asking gemini-b.');
+    await press('Stop');
+    expect(text()).toContain('Try one of these');
+    expect(page.querySelector('.stages')).toBeNull();
+    expect(page.querySelector('textarea')!.value).toContain('average claim'); // nothing has to be typed again
+    expect(document.activeElement === page.querySelector('textarea') || !page.isConnected).toBe(true);
+  });
+
+  it('starts the stages over when a query is refused, and leaves none running after a failure', async () => {
+    const steps = [step('model', 'done', 'gemini-a'), step('check', 'active'), step('check', 'done'), step('plan', 'active'), step('plan', 'failed'), step('model', 'active', 'gemini-a')];
+    const { page, press, text } = await follow(() => concat(of(...steps), throwError(() => new HttpErrorResponse({ status: 504, error: { detail: 'That took too long.' } }))));
+    await press('average claim');
+    expect(stages(page)).toEqual(['Failed', 'Not reached', 'Not reached', 'Not reached']);
+    expect(text()).toContain('The database refused a query before running it.');
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('That took too long.');
   });
 
   it('says when the data cannot answer, without a table or a query', async () => {

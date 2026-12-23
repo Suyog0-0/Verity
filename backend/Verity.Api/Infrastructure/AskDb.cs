@@ -6,8 +6,8 @@ using Verity.Api.Application;
 
 namespace Verity.Api.Infrastructure;
 
-/// <summary>A result column. <c>Type</c> is "number", "date" or "text".</summary>
-public sealed record AskColumn(string Name, string Type);
+/// <summary>A result column. <c>Type</c> is "number", "date" or "text". Decimals and unit say how its numbers are written.</summary>
+public sealed record AskColumn(string Name, string Type, int Decimals = 0, string Unit = "");
 public sealed record AskRows(IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated);
 
 /// <summary>
@@ -27,8 +27,10 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
     private readonly Lazy<NpgsqlDataSource> _source = new(() =>
         NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(config.Required("VERITY_READER_DB")) { MaxPoolSize = MaxConnections }));
 
-    public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct)
+    /// <summary><c>begin</c> hears "plan" and "run" as each one starts.</summary>
+    public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct, Action<string>? begin = null)
     {
+        begin?.Invoke("plan");
         await using var connection = await _source.Value.OpenConnectionAsync(ct);
         await connection.ExecuteAsync("begin read write", ct);
         try
@@ -41,6 +43,7 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
                 // The $1 matters: with a parameter Npgsql sends the text as it is, and Postgres refuses more than one statement.
                 var limited = $"select * from (\n{checkedSql}\n) q limit $1";
                 CheckPlan((await connection.QueryAsync($"explain (verbose, format json) {limited}", r => r.GetString(0), ct, MaxRows + 1L))[0]);
+                begin?.Invoke("run");
                 return await ReadAsync(connection, limited, ct);
             }
             catch (PostgresException e) when (Reason(e) is { } reason)
