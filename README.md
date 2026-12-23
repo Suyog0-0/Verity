@@ -4,7 +4,7 @@
 
 <br>
 
-**Verity cleans up insurance files, shows you what changed,<br>and answers your questions about them.**
+**Verity cleans up insurance files, shows you what changed, and answers your questions about them.**
 
 ### [Open Verity →](https://verity-suyog.vercel.app)
 
