@@ -10,14 +10,13 @@ import { AskAnswer, AskApi, AskStep, columnName, drawnColumn, shown } from './as
 
 /** What the API does for a question, in this order. It reports each one, and nothing is shown as started or done until it has. */
 const STAGES = [
-  { stage: 'model', label: 'Write the query', about: 'An AI model turns the question into one database query. It never sees your data.' },
-  { stage: 'check', label: 'Check the query', about: 'Verity refuses anything but a single query that only reads.' },
+  { stage: 'read', label: 'Understand the question', about: 'Verity’s own fixed rules read it. No AI is used, and it isn’t sent to anyone else.' },
+  { stage: 'check', label: 'Prepare a safe query', about: 'Only fields that exist, and only reading. What you typed never becomes part of the query’s code.' },
   { stage: 'plan', label: 'Check the plan', about: 'The database says what it would read, and how much, before it reads anything.' },
   { stage: 'run', label: 'Run the query', about: 'It reads your approved rows only. The numbers are worked out from what comes back.' },
 ] as const;
-const REFUSED = { model: '', check: 'The check refused a query.', plan: 'The database refused a query before running it.', run: 'A query failed while it ran.' };
-/** The title while it works: the last thing the API said it began. Checking the query and its plan take a moment together, so they share one. */
-const NOW = { model: 'Writing the query', check: 'Checking the query', plan: 'Checking the query', run: 'Reading your data' };
+/** The title while it works: the last thing the API said it began. */
+const NOW = { read: 'Understanding the question', check: 'Preparing a safe query', plan: 'Checking the plan', run: 'Running the query' };
 const WORDS = { waiting: 'Waiting', active: 'Now', done: 'Done', failed: 'Failed' };
 
 @Component({
@@ -39,8 +38,8 @@ export class AskPage {
   protected readonly question = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  /** The API kept the question from the AI model, so asking the same again can't help. */
-  protected readonly unsent = signal(false);
+  /** It seemed to hold an id, a contact detail or an exact day, so asking the same again can't help. */
+  protected readonly refused = signal(false);
   protected readonly answer = signal<AskAnswer | null>(null);
   protected readonly steps = signal<AskStep[]>([]);
   protected readonly stopped = signal(false);
@@ -52,41 +51,25 @@ export class AskPage {
   protected readonly shown = shown;
   protected readonly range = /(\d+-\d[\d-]*)/; // 2025-10 and 30-39 stay on one line
 
-  /** Every stage as it stands now. A model that is asked again starts them over. */
+  /** Every stage as it stands now. */
   protected readonly stages = computed(() => {
-    const now = new Map<string, AskStep>();
-    for (const step of this.steps()) {
-      if (step.stage === 'model') now.clear();
-      now.set(step.stage, step);
-    }
+    const now = new Map(this.steps().map((step) => [step.stage, step.state]));
     return STAGES.map((s) => {
-      const step = now.get(s.stage);
+      const last = now.get(s.stage);
       // Without an answer nothing is still going on, whatever the last event was.
-      const state = step?.state === 'active' && !this.busy() ? 'failed' : (step?.state ?? 'waiting');
-      return { ...s, state, word: state === 'waiting' && !this.busy() ? 'Not reached' : WORDS[state], model: step?.model ? `${step.model} (${step.provider})` : '' };
+      const state = last === 'active' && !this.busy() ? 'failed' : (last ?? 'waiting');
+      return { ...s, state, word: state === 'waiting' && !this.busy() ? 'Not reached' : WORDS[state] };
     });
   });
-  /** What went wrong on the way, each thing once. */
-  protected readonly setbacks = computed(() => [...new Set(this.steps().filter((s) => s.state === 'failed').map((s) => REFUSED[s.stage] || `${s.model} ${s.note}.`))]);
   protected readonly now = computed(() => {
-    const begun = this.steps().filter((s) => s.state === 'active');
-    const last = begun.at(-1);
-    const models = begun.filter((s) => s.stage === 'model');
-    return !last ? 'Sending your question' : last.stage !== 'model' || models.length === 1 ? NOW[last.stage]
-      : models.at(-2)!.model === last.model ? 'Writing the query again' : 'Asking another model';
+    const last = this.steps().filter((s) => s.state === 'active').at(-1);
+    return last ? NOW[last.stage] : 'Sending your question';
   });
-  /** A long wait, explained by what is really going on. Before the first step the note of the app's shell says why. */
-  protected readonly long = computed(() => {
-    const last = this.steps().at(-1);
-    return !last || this.seconds() < 8 ? ''
-      : this.seconds() - this.heard() >= 45 ? 'Nothing new has arrived for a while, so the connection may be lost. You can stop and ask again.'
-      : last.stage === 'model' && last.state === 'active' ? 'This is taking longer than usual. A busy model can need half a minute. If it doesn’t answer, Verity asks the next one on its list.' : '';
-  });
-  /** For screen readers: which model is asked, and the answer. The other stages take a moment, and would only talk over each other. */
-  protected readonly said = computed(() => {
-    const model = this.steps().filter((s) => s.stage === 'model' && s.state === 'active').at(-1)?.model;
-    return this.busy() ? `Working out the answer. ${this.setbacks().at(-1) ?? ''} ${model ? `Asking ${model}.` : ''} ${this.long()}` : this.stopped() ? 'Stopped. Your question is still here.' : (this.answer()?.headline ?? '');
-  });
+  /** Before the first step the note of the app's shell says why it takes long. */
+  protected readonly long = computed(() => this.steps().length && this.seconds() - this.heard() >= 45 ? 'Nothing new has arrived for a while, so the connection may be lost. You can stop and ask again.' : '');
+  /** For screen readers: that it works, and then the answer. The stages take a moment, and would only talk over each other. */
+  protected readonly said = computed(() => this.busy() ? `Working out the answer. ${this.long()}` : this.stopped() ? 'Stopped. Your question is still here.'
+    : this.answer()?.unclear ? `${this.answer()!.headline} ${this.answer()!.followUps.length} ${this.answer()!.followUps.length === 1 ? 'choice follows' : 'choices follow'}.` : (this.answer()?.headline ?? ''));
 
   /** One number on its own is shown as a figure under its name. */
   protected readonly figure = computed(() => {
@@ -132,7 +115,7 @@ export class AskPage {
     this.heard.set(0);
     const began = Date.now();
     this.clock = setInterval(() => this.seconds.set(Math.floor((Date.now() - began) / 1000)), 1000);
-    void import('./answer-chart').catch(() => {}); // most of this page's code: fetched while the model works, so opening the page doesn't wait for it
+    void import('./answer-chart').catch(() => {}); // most of this page's code: fetched while the API works, so opening the page doesn't wait for it
     this.asking = this.api.ask(question).subscribe({
       next: (e) => {
         this.heard.set(this.seconds());
@@ -141,7 +124,7 @@ export class AskPage {
       },
       error: (e) => {
         this.error.set(messageFrom(e));
-        this.unsent.set(e?.error?.code === 'question_not_sent');
+        this.refused.set(e?.error?.code === 'question_refused');
         this.finish();
       },
       complete: () => this.finish(),

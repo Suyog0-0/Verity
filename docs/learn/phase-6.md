@@ -7,6 +7,8 @@
 | **Status** | Completed |
 | **Built** | 22 December 2026, commits `955a4b1` to `63704f8`. Fully live since 23 December 2026 |
 
+> **Changed on 24 December 2026 (phase 0C), not released yet.** The code no longer asks an AI model. Fixed rules read the question, and trusted code writes the SQL: see [How Ask works](technical/ask.md). The rest of this page describes the version from 22 December, which is still live. Whose data is read (section 2) and the layers around the SQL (section 3) are the same in both.
+
 ## Goals and requirements
 
 **Goals**
@@ -39,8 +41,8 @@ A person types a question. An AI model writes one SQL query, Verity checks it, a
 | Views, roles and the tenant function | `supabase/migrations/20261222230000_ask.sql` |
 | The SQL checker | `backend/Verity.Api/Application/SqlCheck.cs` |
 | Running a query safely | `backend/Verity.Api/Infrastructure/AskDb.cs` |
-| Calling the models | `backend/Verity.Api/Infrastructure/ModelService.cs` |
-| Prompt, retries, headline, chart choice | `backend/Verity.Api/Application/AskService.cs` |
+| Calling the models | `ModelService.cs`, removed in phase 0C |
+| Order of steps, headline, chart choice | `backend/Verity.Api/Application/AskService.cs` |
 | The screen | `frontend/src/app/ask/` |
 | Tests | `SqlCheckTests.cs`, `AskTests.cs`, `ask-page.spec.ts`, `ask-api.spec.ts` |
 
@@ -110,8 +112,6 @@ The same review found that a query could join a text to itself until the answer 
 **What this can't promise:** the query is safe, but it may still not mean what you meant. That's why the screen shows it under **The query that was run**.
 
 ## 5. Which model answers
-
-Before any of this, the API checks the question itself. [What may be sent](technical/ask.md#what-may-be-sent) explains how.
 
 The same `MODEL_CHAIN` as the worker, with the same rules: one call each, one corrective call if the reply doesn't match the schema, then the next model. The prompt holds the question, the view columns and, after a refusal, the refused query and the reason. It never holds rows from your data.
 
@@ -186,7 +186,16 @@ Ask is live and answers from the approved data only.
 
 - Live progress (`/api/ask/stream`), new charts and one number format for each column came in [Phase 7](phase-7.md), commits `17f8951` and `acad089`.
 - A security review on 22 December closed gaps in the checker (section 3).
-- Since 24 December 2026 the code checks every question against a word list before a model sees it. See [What may be sent](technical/ask.md#what-may-be-sent).
+- On 24 December 2026 a word list was added in front of the model (phase 0B). On the same day the model was taken out of Ask altogether (phase 0C). What that changed:
+
+| | Before | Now |
+|---|---|---|
+| Reads the question | An AI model outside Verity | `AskReader`, fixed rules in the API |
+| Writes the SQL | The model | `AskSql`, with every value as a parameter |
+| A question with several meanings | The model picked one | Verity asks which one |
+| An unknown word | The model guessed, or the word list refused it | Refused with its position |
+| Range of questions | Wide | Narrower: 102 of 150 everyday test questions are answered, 10 are asked back and 38 are declined |
+| Depends on | Free limits of outside models | Nothing outside Verity |
 
 ## Related
 

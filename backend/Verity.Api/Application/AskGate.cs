@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 namespace Verity.Api.Application;
 
 /// <summary>
-/// Decides whether a question may leave for an AI model. It allows what it knows and refuses everything else, because a list
-/// of bad patterns always misses one. A refused question is never sent, changed, stored or logged.
+/// Two checks on a question. <see cref="Sensitive"/> finds ids, contact details and exact days; Ask makes it first. <see cref="Problem"/>
+/// adds a list of allowed words and decides whether a question may leave for an AI model. Ask sends nothing anywhere, so nothing
+/// needs that answer today. It stays, with its tests, as the least that any later use of an outside model has to pass.
 ///
 /// It can't recognise every person: a word on the list can also be a name, such as West or June, and a rare combination of
 /// ordinary words can point to somebody. It lowers what can reach a model; it doesn't make a question anonymous.
@@ -105,43 +106,57 @@ public static partial class AskGate
     private static readonly FrozenSet<string> Comparing = Set("over under above below than least most exactly equal equals to between and of worth");
 
     private const string Not = "This question wasn’t sent to an AI model. ";
-    private const string Date = Not + "It seems to name an exact day. Use a month or a year instead, such as March 2025.";
-    private const string Identifier = Not + "It holds something that looks like an id, a contact detail, a long number or an unusual symbol. Ask about a group instead, such as a region, an age group or a policy type.";
+    private const string Date = "It seems to name an exact day. Use a month or a year instead, such as March 2025.";
+    private const string Identifier = "It holds something that looks like an id, a contact detail, a long number or an unusual symbol. Ask about a group instead, such as a region, an age group or a policy type.";
     private const string MonthOrName = Not + "A month on its own can also be a name. Add the year, such as June 2025.";
 
-    /// <summary>Null: the question may be sent. Otherwise what to tell the person, without repeating anything they wrote.</summary>
-    public static string? Problem(string question)
+    /// <summary>Null: no id, contact detail, long number or exact day was found. Otherwise what to tell the person, without repeating anything they wrote.</summary>
+    public static string? Sensitive(string question)
     {
-        var text = question.Replace('’', '\'').Replace('‘', '\'').Replace('–', '-').Replace('—', '-');
+        var text = Plain(question);
         if (WrittenDate.IsMatch(text) || SpokenDate.IsMatch(Filler.Replace(text, " "))) return Date;
-        var tokens = Token.Matches(text);
-        if (tokens.Sum(t => t.Length) != text.Length) return Identifier; // something no token covers, such as @, # or C00042
-        var parts = tokens.Where(t => !string.IsNullOrWhiteSpace(t.Value)).ToList();
+        if (Token.Matches(text).Sum(t => t.Length) != text.Length) return Identifier; // something no token covers, such as @, # or C00042
+        var parts = Parts(text);
         if (parts.Count(t => char.IsAsciiDigit(t.Value[0])) > 4) return Identifier; // a long number in pieces, whatever is between them
         var about = ""; // the last word that can say what a number is
         for (var i = 0; i < parts.Count; i++)
         {
             var (token, before, after) = (parts[i].Value, i > 0 ? parts[i - 1].Value : ".", i + 1 < parts.Count ? parts[i + 1].Value : "");
-            if (char.IsAsciiDigit(token[0]))
-            {
-                var next = after == "," && i + 2 < parts.Count ? parts[i + 2].Value : after;
-                if (next != "" && char.IsAsciiDigit(next[0]) && Year.IsMatch(token) != Year.IsMatch(next)) return Date; // in pieces: 2025-03, 14
-                if (after != "" && char.IsAsciiDigit(after[0])) return Identifier; // a phone number in pieces
-                var year = Year.IsMatch(token);
-                if (Things.Contains(about) && !(year && about.EndsWith('s'))) return Identifier; // customer 42, customer_id = 42
-                if (!year && !token.Contains(',') && token.Split('.', '-').Any(n => n.Length > 3) && !Comparing.Contains(before)) return Identifier;
-            }
-            else if (char.IsAsciiLetter(token[0]))
-            {
-                var word = token.EndsWith("'s", StringComparison.OrdinalIgnoreCase) && !Words.Contains(token) ? token[..^2] : token;
-                var capital = token.Any(char.IsAsciiLetterUpper);
-                if (!Words.Contains(word) || capital && !Capitals.Contains(word) && (word.Equals("will", StringComparison.OrdinalIgnoreCase) || before is not ("." or "?" or "!"))) return Unknown(text, parts[i].Index);
-                if (NamedMonths.Contains(word) && (capital || word != "may") && !BeforeMonth.Contains(before) && !Year.IsMatch(after)) return MonthOrName;
-                if (word.ToLowerInvariant() is not ("is" or "was" or "the")) about = word;
-            }
+            if (char.IsAsciiLetter(token[0]) && token.ToLowerInvariant() is not ("is" or "was" or "the")) about = token;
+            if (!char.IsAsciiDigit(token[0])) continue;
+            var next = after == "," && i + 2 < parts.Count ? parts[i + 2].Value : after;
+            if (next != "" && char.IsAsciiDigit(next[0]) && Year.IsMatch(token) != Year.IsMatch(next)) return Date; // in pieces: 2025-03, 14
+            if (after != "" && char.IsAsciiDigit(after[0])) return Identifier; // a phone number in pieces
+            var year = Year.IsMatch(token);
+            if (Things.Contains(about) && !(year && about.EndsWith('s'))) return Identifier; // customer 42, customer_id = 42
+            if (!year && !token.Contains(',') && token.Split('.', '-').Any(n => n.Length > 3) && !Comparing.Contains(before)) return Identifier;
         }
         return null;
     }
+
+    /// <summary>Null: the question may be sent to a model. Otherwise what to tell the person, without repeating anything they wrote.</summary>
+    public static string? Problem(string question)
+    {
+        if (Sensitive(question) is { } found) return Not + found;
+        var text = Plain(question);
+        var parts = Parts(text);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (token, before, after) = (parts[i].Value, i > 0 ? parts[i - 1].Value : ".", i + 1 < parts.Count ? parts[i + 1].Value : "");
+            if (!char.IsAsciiLetter(token[0])) continue;
+            var word = token.EndsWith("'s", StringComparison.OrdinalIgnoreCase) && !Words.Contains(token) ? token[..^2] : token;
+            var capital = token.Any(char.IsAsciiLetterUpper);
+            if (!Words.Contains(word) || capital && !Capitals.Contains(word) && (word.Equals("will", StringComparison.OrdinalIgnoreCase) || before is not ("." or "?" or "!"))) return Unknown(text, parts[i].Index);
+            if (NamedMonths.Contains(word) && (capital || word != "may") && !BeforeMonth.Contains(before) && !Year.IsMatch(after)) return MonthOrName;
+        }
+        return null;
+    }
+
+    /// <summary>An ordinary word from the list, so a message may repeat it. Any other word could be a name.</summary>
+    public static bool Knows(string word) => Words.Contains(word);
+
+    private static string Plain(string question) => question.Replace('’', '\'').Replace('‘', '\'').Replace('–', '-').Replace('—', '-');
+    private static List<Match> Parts(string text) => Token.Matches(text).Where(t => !string.IsNullOrWhiteSpace(t.Value)).ToList();
 
     private static string Unknown(string text, int at) =>
         $"{Not}Word {text[..at].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length + 1} isn’t one Verity can check, so it could be a name. Use simple words for customers, policies and claims, and ask about a group instead of a person.";

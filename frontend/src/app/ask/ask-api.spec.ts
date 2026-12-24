@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AskApi, shown } from './ask-api';
 
 const event = (type: string, data: unknown) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-const step = (stage: string, state: string) => event('step', { stage, state, model: null, provider: null, note: null });
+const step = (stage: string, state: string) => event('step', { stage, state });
 
 describe('AskApi', () => {
   function open() {
@@ -19,24 +19,24 @@ describe('AskApi', () => {
 
   it('passes on each step once, however the text is cut on the way', () => {
     const { seen, request, arrive } = open();
-    const all = step('model', 'active') + step('model', 'done') + event('answer', { headline: 'Claims: 20\n\nevent: step' });
+    const all = step('read', 'active') + step('read', 'done') + event('answer', { headline: 'Claims: 20\n\nevent: step' });
     for (let end = 0; end <= all.length; end += 7) arrive(all.slice(0, end));
-    expect(seen).toEqual(['model active', 'model done']);
+    expect(seen).toEqual(['read active', 'read done']);
     request.flush(all);
-    expect(seen).toEqual(['model active', 'model done', 'answer Claims: 20\n\nevent: step']);
+    expect(seen).toEqual(['read active', 'read done', 'answer Claims: 20\n\nevent: step']);
   });
 
   it('works when a proxy holds everything back until the end', () => {
     const { seen, request } = open();
-    request.flush(step('model', 'active') + event('answer', { headline: 'Claims: 20' }));
-    expect(seen).toEqual(['model active', 'answer Claims: 20']);
+    request.flush(step('read', 'active') + event('answer', { headline: 'Claims: 20' }));
+    expect(seen).toEqual(['read active', 'answer Claims: 20']);
   });
 
   it('keeps the steps that came with a refusal, and its message', () => {
     const { seen, arrive, error } = open();
-    arrive(step('model', 'active') + step('model', 'failed') + event('problem', { status: 503, code: 'models_unavailable', detail: 'No AI model is available right now.' }));
-    expect(seen).toEqual(['model active', 'model failed']);
-    expect([error()!.status, error()!.error.detail]).toEqual([503, 'No AI model is available right now.']);
+    arrive(step('read', 'active') + step('read', 'failed') + event('problem', { status: 422, code: 'no_valid_query', detail: 'The database refused that query.' }));
+    expect(seen).toEqual(['read active', 'read failed']);
+    expect([error()!.status, error()!.error.detail]).toEqual([422, 'The database refused that query.']);
   });
 
   it('reads a refusal from before the stream began', () => {
@@ -47,7 +47,7 @@ describe('AskApi', () => {
 
   it('counts a stream without an answer as a lost connection', () => {
     const { request, error } = open();
-    request.flush(step('model', 'active'));
+    request.flush(step('read', 'active'));
     expect(error()!.status).toBe(0);
     expect(error()!.error.detail).toContain('The connection was lost');
   });
@@ -56,7 +56,7 @@ describe('AskApi', () => {
     vi.useFakeTimers();
     const { request, arrive, error } = open();
     await vi.advanceTimersByTimeAsync(100_000); // waking the server
-    arrive(step('model', 'active'));
+    arrive(step('read', 'active'));
     await vi.advanceTimersByTimeAsync(160_000);
     expect(error()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(6_000);

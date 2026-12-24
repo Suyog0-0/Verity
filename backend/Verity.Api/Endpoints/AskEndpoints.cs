@@ -35,7 +35,7 @@ public static class AskEndpoints
         return app;
     }
 
-    /// <summary>The steps live only in this request: nothing is stored, and nobody else can read them. When the browser leaves, the token stops the model call and the query.</summary>
+    /// <summary>The steps live only in this request: nothing is stored, and nobody else can read them. When the browser leaves, the token stops the query.</summary>
     private static async IAsyncEnumerable<SseItem<object>> FollowAsync(AskService service, Guid user, string? question, ILogger log, [EnumeratorCancellation] CancellationToken ct)
     {
         var steps = Channel.CreateUnbounded<AskStep>();

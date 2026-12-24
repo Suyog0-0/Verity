@@ -154,11 +154,4 @@ public class SqlCheckTests
         Assert.Equal("No loaded data matches that question.", AskService.Describe(Result(["average"], ["number"])).Headline);
         Assert.Equal("The first 2 rows", AskService.Describe(Result(["id", "amount"], ["text", "number"], ["a", 1.0], ["b", 2.0]) with { Truncated = true }).Headline);
     }
-
-    [Fact]
-    public void Text_with_a_number_the_model_cannot_know_is_dropped()
-    {
-        Assert.Equal("Claims from 2025, averaged.", AskService.Honest(" Claims from 2025, averaged. ", "Average claim in 2025?", "select 1"));
-        Assert.Equal("", AskService.Honest("The average is 4,310.22.", "Average claim in 2025?", "select 1"));
-    }
 }

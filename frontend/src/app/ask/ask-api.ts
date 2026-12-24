@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, concatMap, defer, Observable, throwError, timeout } from 'rxjs';
 
 const CUT = { detail: 'The connection was lost before the answer arrived. Check it, then ask again.' };
-/** The server ends every question after 150 seconds, so a longer silence means that nobody is there any more. */
+/** The server can need two minutes to wake up and ends every question after 30 seconds, so a longer silence means that nobody is there. */
 const SILENCE_MS = 165_000;
 
 /** How a column's numbers are written is decided once, by the API, so the headline, chart and table can't disagree. */
@@ -11,8 +11,10 @@ export interface AskColumn { name: string; type: 'number' | 'date' | 'text'; dec
 
 export interface AskAnswer {
   question: string;
-  /** False when the data can't answer: then only headline, followUps and model are filled. */
+  /** False when no query was run: then only headline and followUps are filled. */
   answered: boolean;
+  /** The question had several meanings, and followUps are those meanings. */
+  unclear: boolean;
   headline: string;
   explanation: string;
   keyNumbers: { label: string; value: number; of: string | null; text: string }[];
@@ -23,16 +25,12 @@ export interface AskAnswer {
   truncated: boolean;
   sql: string | null;
   followUps: string[];
-  model: string;
 }
 
 /** Something the API really did, sent as it happened. */
 export interface AskStep {
-  stage: 'model' | 'check' | 'plan' | 'run';
+  stage: 'read' | 'check' | 'plan' | 'run';
   state: 'active' | 'done' | 'failed';
-  model: string | null;
-  provider: string | null;
-  note: string | null;
 }
 export type AskEvent = { step: AskStep } | { answer: AskAnswer };
 

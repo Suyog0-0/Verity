@@ -6,12 +6,12 @@ import { AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
 import { AskPage } from './ask-page';
 
 const column = (name: string, type: 'number' | 'text', decimals = 0, unit: '%' | '' = '') => ({ name, type, decimals, unit });
-const step = (stage: AskStep['stage'], state: AskStep['state'], model: string | null = null, note: string | null = null): AskEvent => ({ step: { stage, state, model, provider: model && 'Gemini', note } });
+const step = (stage: AskStep['stage'], state: AskStep['state']): AskEvent => ({ step: { stage, state } });
 const answer = (change: Partial<AskAnswer> = {}): AskAnswer => ({
-  question: 'Claims by region?', answered: true, headline: 'Claims is highest for North, at 1,200, and lowest for South, at 7.', explanation: 'Counts the claims.',
+  question: 'Claims by region?', answered: true, unclear: false, headline: 'Claims is highest for North, at 1,200, and lowest for South, at 7.', explanation: 'Counts the claims.',
   keyNumbers: [{ label: 'Highest claims', value: 1200, of: 'North', text: '1,200' }, { label: 'Lowest claims', value: 7, of: 'South', text: '7' }], chart: null,
   columns: [column('claim_year', 'number'), column('total_claims', 'number')], rows: [[2025, 1200], [2024, null]],
-  truncated: false, sql: 'select 1', followUps: ['How many are paid?'], model: 'gemini-test', ...change,
+  truncated: false, sql: 'select 1', followUps: ['How many are paid?'], ...change,
 });
 
 describe('AskPage', () => {
@@ -33,14 +33,14 @@ describe('AskPage', () => {
     return { api, fixture, page, press, settle, text: () => page.textContent!.replace(/\s+/g, ' ') };
   }
 
-  it('asks an example, shows the answer, its table, query and model, then a follow-up', async () => {
+  it('asks an example, shows the answer, its table and query, then a follow-up', async () => {
     const { api, page, press, text } = await show(async () => answer());
     await press('average claim amount by age group');
     expect(api).toHaveBeenCalledWith('What is the average claim amount by age group?');
     expect(page.querySelector('h2')!.textContent).toContain('highest for North, at 1,200');
     expect([...page.querySelectorAll('td')].map((c) => c.textContent)).toEqual(['2025', '1,200', '2024', '–']);
     expect(page.querySelector('details')!.open).toBe(false);
-    expect(text()).toContain('gemini-test');
+    expect(text()).toContain('No AI model was used.');
     expect(text()).not.toContain('Try one of these');
     await press('How many are paid?');
     expect(api).toHaveBeenLastCalledWith('How many are paid?');
@@ -87,13 +87,11 @@ describe('AskPage', () => {
 
   const stages = (page: HTMLElement) => [...page.querySelectorAll('.stage-word')].map((w) => w.textContent!.trim());
 
-  it('shows only what the API reported, with the model that is really asked', async () => {
-    const { page, press, text } = await follow(() => concat(of(step('model', 'active', 'gemini-a'), step('model', 'failed', 'gemini-a', 'was overloaded'), step('model', 'active', 'gemini-b')), NEVER));
+  it('shows only what the API reported, and can be stopped', async () => {
+    const { page, press, text } = await follow(() => concat(of(step('read', 'active'), step('read', 'done'), step('check', 'active')), NEVER));
     await press('average claim');
-    expect(stages(page)).toEqual(['Now', 'Waiting', 'Waiting', 'Waiting']);
-    expect(text()).toContain('gemini-b (Gemini)');
-    expect(page.querySelector('.setback')!.textContent).toBe('gemini-a was overloaded.');
-    expect(page.querySelector('[role=status]')!.textContent).toContain('gemini-a was overloaded. Asking gemini-b.');
+    expect(stages(page)).toEqual(['Done', 'Now', 'Waiting', 'Waiting']);
+    expect(text()).toContain('Preparing a safe query');
     await press('Stop');
     expect(text()).toContain('Try one of these');
     expect(page.querySelector('.stages')).toBeNull();
@@ -101,13 +99,28 @@ describe('AskPage', () => {
     expect(document.activeElement === page.querySelector('textarea') || !page.isConnected).toBe(true);
   });
 
-  it('starts the stages over when a query is refused, and leaves none running after a failure', async () => {
-    const steps = [step('model', 'done', 'gemini-a'), step('check', 'active'), step('check', 'done'), step('plan', 'active'), step('plan', 'failed'), step('model', 'active', 'gemini-a')];
-    const { page, press, text } = await follow(() => concat(of(...steps), throwError(() => new HttpErrorResponse({ status: 504, error: { detail: 'That took too long.' } }))));
+  it('leaves no stage running after a failure', async () => {
+    const steps = [step('read', 'active'), step('read', 'done'), step('check', 'active'), step('check', 'done'), step('plan', 'active')];
+    const { page, press } = await follow(() => concat(of(...steps), throwError(() => new HttpErrorResponse({ status: 504, error: { detail: 'That took too long.' } }))));
     await press('average claim');
-    expect(stages(page)).toEqual(['Failed', 'Not reached', 'Not reached', 'Not reached']);
-    expect(text()).toContain('The database refused a query before running it.');
+    expect(stages(page)).toEqual(['Done', 'Done', 'Failed', 'Not reached']);
     expect(page.querySelector('[role=alert]')!.textContent).toContain('That took too long.');
+  });
+
+  it('asks which meaning is right, as buttons the keyboard reaches, and asks the chosen one', async () => {
+    const choices = ['Average premium with start date in 2024', 'Average premium with end date in 2024'];
+    const results = [answer({ answered: false, unclear: true, headline: 'Which do you mean?', explanation: '', keyNumbers: [], columns: [], rows: [], sql: null, followUps: choices }), answer()];
+    const { api, page, press, text } = await show(async () => results.shift()!);
+    await press('average claim');
+    expect(text()).toContain('Choose a meaning');
+    expect(text()).toContain('No query was run.');
+    expect(page.querySelector('table, details')).toBeNull();
+    expect(page.querySelector('[role=status]')!.textContent).toContain('2 choices follow');
+    expect([...page.querySelectorAll('li button')].map((b) => b.textContent!.trim())).toEqual(choices);
+    await press(choices[1]);
+    expect(api).toHaveBeenLastCalledWith(choices[1]);
+    expect(document.activeElement).toBe(page.querySelector('textarea')); // the chosen button is gone
+    expect(text()).not.toContain('Choose a meaning');
   });
 
   it('says when the data cannot answer, without a table or a query', async () => {
@@ -121,25 +134,25 @@ describe('AskPage', () => {
   it('shows the API’s own message on failure and can try again', async () => {
     let fail = true;
     const { page, press, api } = await show(async () => {
-      if (fail) throw new HttpErrorResponse({ status: 503, url: '/api/ask', error: { detail: 'No AI model is available right now.' } });
+      if (fail) throw new HttpErrorResponse({ status: 503, url: '/api/ask', error: { detail: 'The database can’t be reached.' } });
       return answer();
     });
     await press('average claim');
-    expect(page.querySelector('[role=alert]')!.textContent).toContain('No AI model is available right now.');
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('The database can’t be reached.');
     fail = false;
     await press('Try again');
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
-  it('says that a refused question was not sent, and offers to change it instead of asking again', async () => {
+  it('says why a question is refused, and offers to change it instead of asking again', async () => {
     const { page, press, api, text } = await show(async () => {
-      throw new HttpErrorResponse({ status: 400, url: '/api/ask', error: { code: 'question_not_sent', detail: 'This question wasn’t sent to an AI model. Word 3 isn’t one Verity can check.' } });
+      throw new HttpErrorResponse({ status: 400, url: '/api/ask', error: { code: 'question_refused', detail: 'It seems to name an exact day.' } });
     });
-    expect(text()).toContain('leave out names, ids and exact days');
+    expect(text()).toContain('It isn’t sent to an AI model.');
     await press('average claim');
-    expect(page.querySelector('[role=alert]')!.textContent).toContain('Question not sent');
-    expect(text()).toContain('Word 3 isn’t one Verity can check.');
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('Please change the question');
+    expect(text()).toContain('It seems to name an exact day.');
     expect(text()).not.toContain('Try again');
     expect(page.querySelector('.stages')).toBeNull();
     await press('Change the question');
@@ -182,15 +195,10 @@ describe('AskPage', () => {
       [...page.querySelectorAll('button')].find((b) => b.textContent!.includes('average claim'))!.click();
       expect(await pass(0)).toContain('Sending your question');
       expect(await pass(9)).toContain('9 seconds so far');
-      expect(await pass(0)).not.toContain('busy model'); // no model has been asked yet
-      expect(await tell(step('model', 'active', 'gemini-a'))).toContain('Writing the query');
-      expect(await pass(0)).toContain('A busy model can need half a minute');
-      expect(await tell(step('model', 'failed', 'gemini-a', 'was overloaded'), step('model', 'active', 'gemini-b'))).toContain('Asking another model');
+      expect(await tell(step('read', 'active'))).toContain('Understanding the question');
+      expect(await tell(step('read', 'done'), step('check', 'active'), step('check', 'done'), step('plan', 'active'), step('plan', 'done'), step('run', 'active'))).toContain('Running the query');
       expect(await pass(44)).not.toContain('may be lost');
       expect(await pass(1)).toContain('the connection may be lost');
-      expect(await tell(step('model', 'done', 'gemini-b'), step('check', 'active'), step('check', 'failed'), step('model', 'active', 'gemini-b'))).toContain('Writing the query again');
-      expect(await tell(step('model', 'done', 'gemini-b'), step('check', 'active'), step('check', 'done'), step('plan', 'active'), step('plan', 'done'), step('run', 'active'))).toContain('Reading your data');
-      expect(await pass(1)).not.toContain('longer than usual');
       [...page.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Stop')!.click();
       await pass(0);
       expect(page.textContent).toContain('Stopped. Your question is still here.');

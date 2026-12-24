@@ -67,16 +67,17 @@ An answer holds:
 
 | Field | Meaning |
 |---|---|
-| `question`, `answered` | The question, and whether the data could answer it |
+| `question`, `answered`, `unclear` | The question, whether a query answered it, and whether it had several meanings |
 | `headline`, `keyNumbers`, `chart` | Worked out by the API from the rows. `chart` is `line`, `bar` or null |
 | `columns`, `rows`, `truncated` | The result, at most 1,000 rows, and how each column's numbers are written |
-| `explanation`, `followUps`, `sql`, `model` | From the model: how it understood the question, more questions, the query, and which model it was |
+| `explanation`, `sql` | How the question was read, and the query with its values |
+| `followUps` | More questions. With `unclear`, the meanings to choose from |
 
 The stream sends these events:
 
 | Event | Data |
 |---|---|
-| `step` | `{ stage, state, model, provider, note }`. Stage is `model`, `check`, `plan` or `run`. State is `active`, `done` or `failed` |
+| `step` | `{ stage, state }`. Stage is `read`, `check`, `plan` or `run`. State is `active`, `done` or `failed` |
 | `answer` | The answer above. Ends the stream |
 | `problem` | `{ status, code, detail }`. Ends the stream |
 
@@ -87,18 +88,18 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 | Status | Codes | Meaning |
 |---|---|---|
 | 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question` | The request itself is wrong |
-| 400 | `question_not_sent` | The question may hold something personal, so no AI model got it |
+| 400 | `question_refused` | The question seems to hold an id, a contact detail or an exact day |
 | 401 | | No token, or it has expired |
 | 403 | `not_approver` | The account may not decide |
 | 404 | `not_found` | It doesn't exist or belongs to someone else |
 | 409 | `missing_files`, `missing_dependencies`, `dataset_not_expected`, `file_not_arrived`, `upload_superseded` | The batch's files aren't ready for this |
 | 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `not_failed`, `not_dead` | Something changed first, or the step doesn't fit the current state |
 | 409 | `result_missing`, `result_inconsistent` | A prepared file is missing or can't be accounted for |
-| 422 | `no_valid_query` | No query passed the checks after three retries |
+| 422 | `no_valid_query` | The database refused or stopped the query |
 | 429 | `too_many_questions` | More than 20 questions in a minute |
 | 500 | `internal_error` | A fault in Verity |
-| 503 | `service_unavailable`, `models_unavailable` | The database, the storage or every model can't be reached |
-| 504 | `ask_timeout` | The question took longer than 150 seconds |
+| 503 | `service_unavailable` | The database or the storage can't be reached |
+| 504 | `ask_timeout` | The question took longer than 30 seconds |
 
 ## Services the API calls
 
@@ -107,7 +108,8 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 | Supabase Auth | The public keys that check a token's signature |
 | PostgreSQL | All records, through two limited logins |
 | Supabase Storage | Signing upload links, reading files to check and review them |
-| Gemini | Writing the query for Ask |
+
+It calls no AI model. The live API still does until the next release: see [How Ask works](ask.md).
 
 ## Related
 

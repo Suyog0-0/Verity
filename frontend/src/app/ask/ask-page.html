@@ -3,7 +3,7 @@
   <div class="wrap band-body">
     <h1 class="text-2xl! tracking-normal" [class.sr-only]="asked">Ask</h1>
     <p class="mt-1 max-w-[60ch] text-quiet" [class.hidden]="asked">Ask about your approved customers, policies and claims. Every number comes from that data.
-      Your question goes to an outside AI model, Google Gemini, so leave out names, ids and exact days. Verity refuses what it can’t check, but it can’t recognise every name.</p>
+      Verity reads your question with its own rules. It isn’t sent to an AI model. If it could mean two things, Verity asks. Leave out names, ids and exact days: answers are about groups.</p>
 
     <form [class]="asked ? 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-x-8' : 'mt-8 sm:mt-14'" (submit)="$event.preventDefault(); ask()">
       <label class="font-semibold sm:col-span-2" for="question">Your question</label>
@@ -28,7 +28,7 @@
     <!-- One place for the mark from the first step to the answer, so it finishes where it was drawn. -->
     <div class="flex min-h-14 items-center gap-4 pt-8 sm:pt-10">
       <app-mark class="mark-tile" [busy]="busy()" />
-      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? (unsent() ? 'Question not sent' : 'No answer this time') : answer()!.answered ? 'Answer' : 'Not in the data' }}
+      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? (refused() ? 'Please change the question' : 'No answer this time') : answer()!.answered ? 'Answer' : answer()!.unclear ? 'Which do you mean?' : 'No answer to that' }}
         @if (busy()) { <span class="block min-h-6 text-sm font-normal tracking-normal text-quiet tabular-nums [font-stretch:100%]">{{ seconds() > 2 ? seconds() + ' seconds so far' : '' }}</span> }</p>
       @if (busy()) { <button type="button" class="btn btn-secondary ml-auto" (click)="stop()">Stop</button> }
     </div>
@@ -36,9 +36,9 @@
 
   @if (error()) {
     <section class="mt-6" role="alert">
-      <h2 class="sr-only">{{ unsent() ? 'Question not sent' : 'No answer this time' }}</h2>
+      <h2 class="sr-only">{{ refused() ? 'Please change the question' : 'No answer this time' }}</h2>
       <p class="max-w-[65ch]">{{ error() }}</p>
-      @if (unsent()) { <button type="button" class="btn btn-secondary mt-4" (click)="box.focus()">Change the question</button> }
+      @if (refused()) { <button type="button" class="btn btn-secondary mt-4" (click)="box.focus()">Change the question</button> }
       @else { <button type="button" class="btn btn-secondary mt-4" (click)="choose(question())">Try again</button> }
     </section>
   }
@@ -50,8 +50,7 @@
           <span class="stage-name">{{ s.label }}</span>
           <span class="stage-word">{{ s.word }}</span>
           <div class="stage-about">
-            @if (s.model) { <span class="font-mono">{{ s.model }}</span><br /> }{{ s.about }}
-            @if (s.stage === 'model') { @for (text of setbacks(); track text) { <p class="setback"><app-icon name="alert" class="mt-px" />{{ text }}</p> } }
+            {{ s.about }}
             @if (s.state === 'active' && long()) { <p class="setback arrive"><app-icon name="clock" class="mt-px" />{{ long() }}</p> }
           </div>
         </li>
@@ -64,7 +63,7 @@
       @if (a.question !== question().trim()) { <p class="mb-2 text-muted wrap-anywhere">{{ a.question }}</p> }
       @if (figure(); as f) { <h2 id="headline"><span class="block text-muted">{{ f.label }}<span class="sr-only">: </span></span><mark class="display mt-1 inline-block text-figure tabular-nums">{{ f.text }}</mark></h2> }
       @else { <h2 id="headline" class="display max-w-[46ch] text-answer wrap-anywhere">@for (part of headline(); track $index) {@if ($odd) {<mark>{{ part }}</mark>} @else {<ng-container>@for (bit of part.split(range); track $index) {<span [class.whitespace-nowrap]="$odd">{{ bit }}</span>}</ng-container>}}</h2> }
-      <p class="mt-4 max-w-[65ch] text-muted">{{ a.answered ? a.explanation : 'Verity answers only from the loaded customers, policies and claims, and doesn’t guess.' }}</p>
+      <p class="mt-4 max-w-[65ch] text-muted">{{ a.answered ? a.explanation : a.unclear ? 'No query was run. Choose one below, or change the question.' : 'No query was run. Verity answers only from the loaded customers, policies and claims, and doesn’t guess.' }}</p>
 
       @if (a.chart) {
         <div class="mt-9 grid gap-x-16 gap-y-9 sm:mt-10" [class.lg:grid-cols-[minmax(0,1fr)_fit-content(50%)]]="a.columns.length < 6">
@@ -91,7 +90,7 @@
             <pre class="mt-2 overflow-x-auto rounded-control bg-canvas p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0">{{ a.sql }}</pre>
           </details>
         }
-        <p class="text-xs text-muted">{{ a.answered ? 'Query written by' : 'Read by' }} <span class="font-mono">{{ a.model }}</span>.@if (a.answered) { The model never saw the results. }@if (setbacks().length) { On the way: {{ setbacks().join(' ') }} }</p>
+        <p class="text-xs text-muted">{{ a.answered ? 'Worked out by Verity’s own rules and your database.' : 'Read by Verity’s own rules.' }} No AI model was used.</p>
       </footer>
     </article>
     @if (a.followUps.length) { <div class="section"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
@@ -120,7 +119,7 @@
 
 <ng-template #suggestions>
   <section aria-labelledby="suggestions">
-    <h2 id="suggestions" class="text-base">{{ answer() ? 'Ask next' : 'Try one of these' }}</h2>
+    <h2 id="suggestions" class="text-base">{{ !answer() ? 'Try one of these' : answer()!.answered ? 'Ask next' : answer()!.unclear ? 'Choose a meaning' : 'Questions that work' }}</h2>
     <ul class="mt-3 grid gap-x-14 border-t-2 lg:grid-cols-2 {{ answer() ? 'border-ink' : 'border-current' }}">
       @for (q of answer()?.followUps ?? examples; track q) {
         <li class="border-b {{ answer() ? 'border-line' : 'border-rule' }}"><button type="button" class="group flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-lg font-semibold" (click)="choose(q)">

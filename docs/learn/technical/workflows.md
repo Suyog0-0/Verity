@@ -125,10 +125,9 @@ flowchart TB
     Z --> W["Three read-only views"]
     W --> Q["Ask"]
     Q --> B["Browser"]
-    Q -.->|"question and column names only"| AI["AI model"]
 ```
 
-*Files and rows follow the solid lines. The dotted line shows everything that an AI model receives, and only after [the question was checked](ask.md#what-may-be-sent).*
+*Files and rows follow the lines. Nothing goes to an AI model: [how Ask works](ask.md#privacy). The live website still sends the question to one until the next release.*
 
 | Data | Kept in | Changed later? |
 |---|---|---|
@@ -140,7 +139,7 @@ flowchart TB
 
 ## From answer to chart
 
-The API, not the model, turns the rows into a sentence, key numbers, a chart type and the number of decimals. The website only draws them.
+The API turns the rows into a sentence, key numbers, a chart type and the number of decimals. The website only draws them.
 
 | Result | Shown as |
 |---|---|

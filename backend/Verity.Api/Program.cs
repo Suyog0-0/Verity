@@ -26,7 +26,6 @@ builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
 builder.Services.AddSingleton<ReviewService>();
 builder.Services.AddSingleton<AskDb>();
-builder.Services.AddHttpClient<ModelService>(client => client.Timeout = Timeout.InfiniteTimeSpan); // each call sets its own limit
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
 

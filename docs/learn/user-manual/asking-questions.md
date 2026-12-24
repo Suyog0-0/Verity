@@ -1,5 +1,7 @@
 # Asking questions
 
+> **Not released yet.** This page describes the code since 24 December 2026. Until the next release, the live website still asks Google Gemini to write the query.
+
 You can ask about batches that are **Loaded**. Verity can't see any other data.
 
 ## Ask a question
@@ -17,17 +19,22 @@ These four examples are on the page:
 
 ## Leave out personal details
 
-Your question goes to Google's Gemini, an AI model outside Verity. So leave out names, customer or policy ids, addresses and exact days. Ask about groups and months instead.
+Verity reads your question with its own rules. It isn't sent to an AI model or to any other company.
 
-Verity checks your question first. If a word could be personal, or Verity doesn't know it, you see **Question not sent**, and the AI model gets nothing. Select **Change the question** and use other words.
+Still, answers are about groups, not about single people. If your question holds an id, a contact detail or an exact day, you see **Please change the question**.
 
 | Instead of | Try |
 |---|---|
 | What did customer 42 claim? | What is the average claim in the North? |
 | How many claims were made on 14 March 2025? | How many claims were made in March 2025? |
-| How many claims rose in 2025? | How many claims increased in 2025? |
 
-**Verity can't recognise every name.** West is a region and also a surname, so a question about a person called West would be sent. Please check your question yourself too.
+**Verity can't recognise every name.** West is a region and also a surname, so *premium for West* is answered for the region.
+
+## If Verity asks back
+
+Some questions can mean more than one thing. Then you see **Which do you mean?** and up to four choices. Nothing has been worked out yet. Select the one you mean, or change your question.
+
+*Average premium in 2024*, for example, could be about policies that started, ended or were active in 2024.
 
 ## While you wait
 
@@ -35,14 +42,12 @@ The page shows the step Verity is really working on:
 
 | Step | What it means |
 |---|---|
-| **Write the query** | An AI model turns your question into a search. It never sees your data |
-| **Check the query** | Verity makes sure the search can only read and never change anything |
+| **Understand the question** | Verity's own rules read your question |
+| **Prepare a safe query** | Verity builds a search that can only read |
 | **Check the plan** | Verity makes sure the search isn't too large |
 | **Run the query** | The search looks through your approved data |
 
-Each step says **Waiting**, **Now**, **Done** or **Failed**. If a search doesn't pass a check, Verity goes back to the first step and tries again. If an AI model is busy, Verity asks another one and tells you.
-
-Most answers take a few seconds. Select **Stop** if you change your mind.
+Most answers take a moment. Select **Stop** if you change your mind.
 
 ## Read the answer
 
@@ -67,7 +72,11 @@ A good question says **what** to measure, **how** to group it, and **which** per
 | Which region is worst? | Which region has the highest share of rejected claims? |
 | Show recent claims | How many claims were made each month in 2025? |
 
-Verity can't predict the future or explain why something happened. If your data doesn't hold the answer, it says **Not in the data** and doesn't guess.
+Ask for one number at a time, and for groups rather than a list of customers or claims.
+
+Verity knows a limited set of words. If it doesn't understand one, it says **No answer to that**, tells you which word it was, and shows questions that work. It doesn't guess. It also can't predict the future or explain why something happened.
+
+**About premiums:** a premium is the agreed price of a policy for one year. Your data doesn't say whether it was paid, so Verity can't tell you what was collected.
 
 Answers aren't saved. Copy anything you want to keep before you leave the page.
 

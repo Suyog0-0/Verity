@@ -10,7 +10,6 @@ flowchart TB
     W -->|"requests with a token"| A["API<br/>ASP.NET Core, on Render"]
     W -->|"email and password"| I
     W -->|"file, with a 10-minute link"| S
-    A -->|"question for Ask"| G["Gemini"]
     A --> D
     A --> S
 
@@ -63,12 +62,11 @@ Each worker is a container of its own from one shared image, on the owner's comp
 
 ```mermaid
 flowchart LR
-    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>AskService, SqlCheck, CsvCheck"]
-    P --> T["Infrastructure<br/>TenantDb, AskDb,<br/>ModelService, object store"]
+    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>AskService, AskReader, AskSql,<br/>SqlCheck, CsvCheck"]
+    P --> T["Infrastructure<br/>TenantDb, AskDb,<br/>object store"]
     P --> O["Domain<br/>datasets, errors"]
     T --> DB[("PostgreSQL")]
     T --> ST[("Storage")]
-    T --> AI["Gemini"]
 ```
 
 *The API's layers. A request enters on the left, and only the infrastructure layer talks to other systems.*
@@ -95,16 +93,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 
 ## Where AI is used
 
-| | Preparing a batch | Ask |
-|---|---|---|
-| Runs in | Prepare worker | API |
-| The model's job | None. AI is [turned off here](../phase-4.md#what-changed-later) | Write one SQL query |
-| It receives | Nothing | The question if [every word may be sent](ask.md#what-may-be-sent), the names of the columns it may use, and any refused query with the reason |
-| It never receives | Anything from your files | Rows or results |
-| What checks its reply | – | A JSON schema, then the checks in [How Ask works](ask.md) |
-| If no model answers | – | The person is told that no model is available |
-
-`MODEL_CHAIN` lists the models for Ask in order. Each model gets one call, plus one correction if its reply had the wrong shape. An overloaded model isn't called again; the next one is asked.
+Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-4.md#what-changed-later) since phase 4. Ask reads questions with [fixed rules](ask.md) since 24 December 2026. Until that is released, the live website still asks Google Gemini to write the query for a question.
 
 ## How the parts communicate
 
@@ -123,7 +112,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 - A worker refuses a database, storage or mail server that isn't on the same computer, unless `WORKER_ALLOW_HOSTED=yes` is set for that command.
 - Each worker gets only its own settings, and runs without special rights on a read-only file system. The prepare worker can control Docker, so a server for it must do nothing else.
 - Cleaning runs in a container without network, passwords or a writable system. The checks run in a second container that the cleaning code can't reach.
-- AI-written SQL passes several independent layers, described in [How Ask works](ask.md#what-keeps-it-safe).
+- SQL for a question is built from fixed parts and passes several independent layers, described in [How Ask works](ask.md#what-keeps-it-safe).
 - Connections to the database check the server's certificate (`verify-full`).
 
 ## Related

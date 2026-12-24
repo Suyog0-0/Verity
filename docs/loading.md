@@ -39,15 +39,13 @@ Every place in the website where somebody has to wait, what they see there, and 
 | Review, load again | Asking for another try | Button | Asking for it… | None | No |
 | Review, loading | The load itself, asked for again every few seconds | Status | Approved, then Loading, then Loaded or Loading failed | Real status | No |
 | Ask, sent | The question is on its way | The V being written, four stages | Sending your question | Seconds since it was sent | Stop |
-| Ask, model | A model writes the query | Stage marked Now, with the model's name | Writing the query. After 8 seconds, that a busy model can need half a minute | Real stage, seconds | Stop |
-| Ask, next model | The model before failed | The same, and what went wrong | Asking another model | Real stage, seconds | Stop |
-| Ask, second try | The checker refused the query | The same, and what went wrong | Writing the query again | Real stage, seconds | Stop |
-| Ask, checks | The query and its plan are checked | Stage marked Now | Checking the query | Real stage, seconds | Stop |
-| Ask, database | The query runs | Stage marked Now | Reading your data | Real stage, seconds | Stop |
+| Ask, reading | Fixed rules read the question | Stage marked Now | Understanding the question | Real stage, seconds | Stop |
+| Ask, checks | The query is built, then its plan is checked | Stage marked Now | Preparing a safe query, then Checking the plan | Real stage, seconds | Stop |
+| Ask, database | The query runs | Stage marked Now | Running the query | Real stage, seconds | Stop |
 | Ask, silence | No new event for 45 seconds | Note at the stage | Nothing new has arrived for a while, so the connection may be lost. You can stop and ask again. | Seconds | Stop |
 | Ask, chart | The chart's code, if it isn't here yet | Grey field as tall as the chart. Sentence and table are already there | Drawing the chart… | None | No need |
 
-The sentence, chart and table of an answer are built right after the query has run, so that isn't shown as a stage of its own. While Ask works, the page never shows the query, the prompt or what a model thinks.
+The sentence, chart and table of an answer are built right after the query has run, so that isn't shown as a stage of its own. While Ask works, the page never shows the query.
 
 ## When it goes wrong
 

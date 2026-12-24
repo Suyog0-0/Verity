@@ -27,8 +27,8 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
     private readonly Lazy<NpgsqlDataSource> _source = new(() =>
         NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(config.Required("VERITY_READER_DB")) { MaxPoolSize = MaxConnections }));
 
-    /// <summary><c>begin</c> hears "plan" and "run" as each one starts.</summary>
-    public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct, Action<string>? begin = null)
+    /// <summary><c>begin</c> hears "plan" and "run" as each one starts. <c>values</c> are the query's own parameters, $1 onwards.</summary>
+    public async Task<AskRows> RunAsync(Guid user, string checkedSql, CancellationToken ct, Action<string>? begin = null, IReadOnlyList<object>? values = null)
     {
         begin?.Invoke("plan");
         await using var connection = await _source.Value.OpenConnectionAsync(ct);
@@ -40,11 +40,12 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
             await connection.ExecuteAsync("set local statement_timeout = '5s'", ct);
             try
             {
-                // The $1 matters: with a parameter Npgsql sends the text as it is, and Postgres refuses more than one statement.
-                var limited = $"select * from (\n{checkedSql}\n) q limit $1";
-                CheckPlan((await connection.QueryAsync($"explain (verbose, format json) {limited}", r => r.GetString(0), ct, MaxRows + 1L))[0]);
+                // The parameter matters: with one Npgsql sends the text as it is, and Postgres refuses more than one statement.
+                object[] args = [.. values ?? [], MaxRows + 1L];
+                var limited = $"select * from (\n{checkedSql}\n) q limit ${args.Length}";
+                CheckPlan((await connection.QueryAsync($"explain (verbose, format json) {limited}", r => r.GetString(0), ct, args))[0]);
                 begin?.Invoke("run");
-                return await ReadAsync(connection, limited, ct);
+                return await ReadAsync(connection, limited, args, ct);
             }
             catch (PostgresException e) when (Reason(e) is { } reason)
             {
@@ -57,10 +58,11 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
         }
     }
 
-    private static async Task<AskRows> ReadAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
+    private static async Task<AskRows> ReadAsync(NpgsqlConnection connection, string sql, object[] args, CancellationToken ct)
     {
         // As text: an average can have more digits than a .NET decimal holds.
-        await using var command = new NpgsqlCommand(sql, connection) { AllResultTypesAreUnknown = true, Parameters = { new() { Value = MaxRows + 1L } } };
+        await using var command = new NpgsqlCommand(sql, connection) { AllResultTypesAreUnknown = true };
+        foreach (var arg in args) command.Parameters.Add(new() { Value = arg });
         await using var reader = await command.ExecuteReaderAsync(ct);
         var columns = Enumerable.Range(0, reader.FieldCount).Select(i => new AskColumn(reader.GetName(i), reader.GetDataTypeName(i) switch
         {
@@ -108,7 +110,7 @@ public sealed partial class AskDb(IConfiguration config) : IAsyncDisposable
     [GeneratedRegex(@"^\(*(?:-?[0-9.]+|'(?:[^']|'')*'|NULL|true|false)\)*(?:::[a-z ]+)?\)*$")]
     private static partial Regex Constant { get; }
 
-    // What the model may hear about a failure. Only class 42 (unknown column, wrong types, bad grammar) is quoted: those
+    // What may be logged about a failure. Only class 42 (unknown column, wrong types, bad grammar) is quoted: those
     // messages are about the query. Others can repeat a value from the data. Null: not the query's fault.
     private static string? Reason(PostgresException e) => e.SqlState switch
     {

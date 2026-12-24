@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Tracing;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
@@ -9,15 +11,10 @@ using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests;
 
-/// <summary>Ask from the HTTP request to the real database. Only the model's reply is faked.</summary>
+/// <summary>Ask from the HTTP request to the real database. Nothing is faked.</summary>
 public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private const string ByAge =
-        """
-        select c.age_group, round(avg(cl.amount), 2) as average_claim_amount from ask.claims cl
-        join ask.policies p on p.policy_id = cl.policy_id join ask.customers c on c.customer_id = p.customer_id group by c.age_group order by c.age_group
-        """;
 
     /// <summary>A new user with approved data: customers aged 20 to 79, one policy each, two claims per policy.</summary>
     private static async Task<Guid> UserWithData(int customers, int factor = 1)
@@ -55,7 +52,6 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Average_claim_by_age_group_matches_a_separate_query_and_only_counts_my_rows()
     {
         var (mine, other) = (await UserWithData(120), await UserWithData(60, factor: 1000));
-        api.Models.Reply(ByAge);
         var answer = await Answer(await Ask(mine));
 
         await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));
@@ -74,7 +70,6 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(6, expected.Count);
         Assert.Equal(expected, answer.Rows.Select(r => (((JsonElement)r[0]!).GetString()!, ((JsonElement)r[1]!).GetDouble())));
         Assert.Equal("bar", answer.Chart);
-        Assert.Equal("gemini-test-1", answer.Model);
         Assert.Equal(expected.Max(e => e.Item2), answer.KeyNumbers[0].Value);
         Assert.NotEqual(mine, other);
     }
@@ -118,7 +113,10 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(1.0, (await db.RunAsync(user, "select count(*) / 120 as n from ask.claims", Ct)).Rows[0][0]); // the pooled connection is clean again
     }
 
-    private static AskDb Reader() => new(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["VERITY_READER_DB"] = ApiFixture.ConnectionString("verity_reader") }).Build());
+    private static AskDb Reader(string options = "") => new(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["VERITY_READER_DB"] = ApiFixture.ConnectionString("verity_reader") + options }).Build());
+
+    /// <summary>Makes the database think that every row is very expensive to read, so that it refuses every plan.</summary>
+    private const string Costly = ";Options=-c cpu_tuple_cost=1000000";
 
     [Fact]
     public async Task Slow_queries_stop_after_five_seconds_and_long_results_after_1000_rows()
@@ -168,51 +166,6 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from unnest(array['insert', 'update', 'delete', 'truncate']) p, unnest(array['customers', 'policies', 'claims']) t where has_table_privilege('verity_reader', 'ask.' || t, p) or has_table_privilege('verity_ask_owner', 'analytics.' || t, p)"));
     }
 
-    [Fact]
-    public async Task A_refused_query_goes_back_to_the_model_with_the_reason_and_three_retries_is_the_end()
-    {
-        var user = await UserWithData(10);
-        api.Models.Reply("select * from analytics.claims");
-        api.Models.Reply("select nothing_like_this from ask.claims");
-        api.Models.Reply("select upper(amount) as x from ask.claims"); // passes the checker, fails in Postgres
-        api.Models.Reply("select count(*) as claims from ask.claims");
-        Assert.Equal("Claims: 20", (await Answer(await Ask(user))).Headline);
-        Assert.Contains("Read only from ask.customers", api.Models.Prompts[^3]);
-        Assert.Contains("nothing_like_this", api.Models.Prompts[^2]);
-        Assert.Contains("upper(numeric)", api.Models.Prompts[^1]);
-
-        var before = api.Models.Prompts.Count;
-        for (var i = 0; i < 5; i++) api.Models.Reply("drop table ask.claims");
-        await Refused(422, "no_valid_query", await Ask(user));
-        Assert.Equal(before + 4, api.Models.Prompts.Count);
-        api.Models.Clear();
-    }
-
-    [Fact]
-    public async Task Models_fall_back_in_order_and_a_total_failure_is_said_plainly()
-    {
-        var user = await UserWithData(10);
-        const string count = "select count(*) as claims from ask.claims";
-        api.Models.Fail(HttpStatusCode.TooManyRequests);
-        api.Models.Reply(count);
-        Assert.Equal("gemini-test-2", (await Answer(await Ask(user))).Model);
-
-        api.Models.Raw("not json"); // one corrective call on the same model
-        api.Models.Reply(count);
-        Assert.Equal("gemini-test-1", (await Answer(await Ask(user))).Model);
-        Assert.Contains("matches the schema exactly", api.Models.Prompts[^1]);
-
-        api.Models.Fail(HttpStatusCode.ServiceUnavailable);
-        api.Models.Fail(HttpStatusCode.InternalServerError);
-        await Refused(503, "models_unavailable", await Ask(user));
-
-        var before = api.Models.Prompts.Count;
-        api.Models.Fail(HttpStatusCode.Forbidden); // the models share the key, so the second isn't tried
-        await Refused(503, "models_unavailable", await Ask(user));
-        Assert.Equal(before + 1, api.Models.Prompts.Count);
-        Assert.DoesNotContain("test-gemini-key", api.Logs.Text);
-    }
-
     private async Task<List<(string Type, JsonElement Data)>> Follow(Guid user, string question = "How many claims are there?")
     {
         using var response = await api.ClientFor(user).PostAsJsonAsync("/api/ask/stream", new { question }, Ct);
@@ -221,107 +174,134 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     private static string Steps(IEnumerable<(string Type, JsonElement Data)> events) => string.Join(", ", events.Where(e => e.Type == "step").Select(e =>
-        $"{e.Data.GetProperty("stage")} {e.Data.GetProperty("state")}{(e.Data.GetProperty("model").GetString() is { } model ? $" {model}" : "")}"));
+        $"{e.Data.GetProperty("stage")} {e.Data.GetProperty("state")}"));
 
     [Fact]
     public async Task The_stream_tells_each_real_step_then_the_same_answer()
     {
         var user = await UserWithData(10);
-        api.Models.Fail(HttpStatusCode.ServiceUnavailable);
-        api.Models.Reply("select * from analytics.claims"); // refused by the check
-        api.Models.Reply("select upper(amount) as x from ask.claims"); // refused by the database, before it runs
-        api.Models.Reply("select count(*) as claims from ask.claims");
         var events = await Follow(user);
-        Assert.Equal(
-            "model active gemini-test-1, model failed gemini-test-1, model active gemini-test-2, model done gemini-test-2, check active, check failed, " +
-            "model active gemini-test-1, model done gemini-test-1, check active, check done, plan active, plan failed, " +
-            "model active gemini-test-1, model done gemini-test-1, check active, check done, plan active, plan done, run active, run done", Steps(events));
-        Assert.Equal("was overloaded", events[1].Data.GetProperty("note").GetString());
-        Assert.Equal("Gemini", events[1].Data.GetProperty("provider").GetString());
+        Assert.Equal("read active, read done, check active, check done, plan active, plan done, run active, run done", Steps(events));
         Assert.Equal("answer", events[^1].Type);
-        api.Models.Reply("select count(*) as claims from ask.claims");
         Assert.Equal(JsonSerializer.Serialize(await Answer(await Ask(user, "How many claims are there?")), JsonSerializerOptions.Web), events[^1].Data.GetRawText());
-        var steps = string.Concat(events[..^1].Select(e => e.Data.GetRawText()));
-        Assert.All(["analytics", "upper", "select", "test-gemini-key", "How many"], secret => Assert.DoesNotContain(secret, steps));
-    }
+        Assert.All(["select", "How many", "claims"], secret => Assert.DoesNotContain(secret, string.Concat(events[..^1].Select(e => e.Data.GetRawText()))));
 
-    [Fact]
-    public async Task A_stream_that_fails_ends_with_the_same_refusal_and_never_names_a_model_it_did_not_call()
-    {
-        var user = await UserWithData(10);
-        api.Models.Fail(HttpStatusCode.TooManyRequests);
-        api.Models.Fail(HttpStatusCode.InternalServerError);
-        var events = await Follow(user);
-        Assert.Equal("model active gemini-test-1, model failed gemini-test-1, model active gemini-test-2, model failed gemini-test-2", Steps(events)); // the local model isn't set up
-        Assert.Equal(("problem", 503, "models_unavailable"), (events[^1].Type, events[^1].Data.GetProperty("status").GetInt32(), events[^1].Data.GetProperty("code").GetString()));
-
+        Assert.Equal("read active, read done", Steps(await Follow(user, "Average premium in 2024"))); // unclear, so no query ran
         Assert.Equal("invalid_question", Assert.Single(await Follow(user, " ")).Data.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().PostAsJsonAsync("/api/ask/stream", new { question = "How many claims?" }, Ct)).StatusCode);
     }
 
     [Fact]
-    public async Task Steps_arrive_while_the_model_works_and_leaving_stops_it()
+    public async Task An_unclear_question_gets_choices_that_work_and_an_unknown_one_a_reason_without_a_number()
     {
-        api.Models.Hang();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ask/stream") { Content = JsonContent.Create(new { question = "How many claims?" }) };
-        using (var response = await api.ClientFor(Guid.NewGuid()).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct))
-        {
-            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(Ct));
-            Assert.Equal("event: step", await reader.ReadLineAsync(Ct));
-            Assert.Contains("\"active\"", await reader.ReadLineAsync(Ct));
-            Assert.False(api.Models.GivenUp.Task.IsCompleted);
-        }
-        await api.Models.GivenUp.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-    }
+        var user = await UserWithData(10);
+        var unclear = await Answer(await Ask(user, "Average premium in 2024"));
+        Assert.True(unclear is { Answered: false, Unclear: true, Sql: null, Rows.Count: 0, KeyNumbers.Count: 0, FollowUps.Count: 3 });
+        Assert.All(await Task.WhenAll(unclear.FollowUps.Select(async choice => await Answer(await Ask(user, choice)))), a => Assert.True(a.Answered));
 
-    [Fact]
-    public async Task A_question_the_data_cannot_answer_gets_a_reason_and_no_number()
-    {
-        api.Models.Unanswerable("The data has no agents.");
-        var answer = await Answer(await Ask(Guid.NewGuid(), "Which agent sold most?"));
-        Assert.False(answer.Answered);
-        Assert.Equal("The data has no agents.", answer.Headline);
-        Assert.Empty(answer.Rows);
-        api.Models.Unanswerable("Agents sold 1,204 policies.");
-        Assert.Equal("The loaded data can’t answer that question.", (await Answer(await Ask(Guid.NewGuid(), "Which agent sold most?"))).Headline);
+        var unknown = await Answer(await Ask(user, "Which agent sold most?"));
+        Assert.True(unknown is { Answered: false, Unclear: false, Sql: null, Rows.Count: 0 });
+        Assert.Equal("The loaded data has no agents, brokers or branches.", unknown.Headline);
     }
 
     [Theory]
-    [InlineData("What did Zebulon claim?")]
-    [InlineData("What did rose claim?")]
     [InlineData("Show customer C99042")]
     [InlineData("Claims of zebulon@example.com")]
     [InlineData("Claims on 14 March 2025")]
-    public async Task A_question_the_gate_refuses_reaches_no_model_and_no_log(string question)
+    [InlineData("What did Zebulon claim?")]
+    [InlineData("Average premium of women aged 47 in 2024")]
+    [InlineData("How many women aged 47 have a life policy?")]
+    public async Task No_question_reaches_a_log(string question)
     {
-        var before = api.Models.Prompts.Count; // nothing is queued either, so a call would fail the test
+        await Ask(Guid.NewGuid(), question);
+        await Follow(Guid.NewGuid(), question);
+        Assert.All([question, "Zebulon", "zebulon", "C99042", "47", "female"], part => Assert.DoesNotMatch($@"(?<![\w-]){part}(?![\w-])", api.Logs.Text));
+    }
+
+    [Theory]
+    [InlineData("Show customer C99042")]
+    [InlineData("Claims of zebulon@example.com")]
+    [InlineData("Claims on 14 March 2025")]
+    public async Task An_id_a_contact_detail_or_an_exact_day_is_refused_without_repeating_it(string question)
+    {
         var response = await Ask(Guid.NewGuid(), question);
         var body = await response.Content.ReadAsStringAsync(Ct);
-        await Refused(400, "question_not_sent", response);
-        var only = Assert.Single(await Follow(Guid.NewGuid(), question)); // no step either: nothing was started
-        Assert.Equal(("problem", "question_not_sent"), (only.Type, only.Data.GetProperty("code").GetString()));
-        Assert.Equal(before, api.Models.Prompts.Count);
-        foreach (var part in new[] { question, "Zebulon", "zebulon", "C99042" })
-            Assert.All([body, only.Data.GetRawText(), api.Logs.Text], text => Assert.DoesNotContain(part, text));
-        Assert.Contains("refused before any model was called", api.Logs.Text);
+        await Refused(400, "question_refused", response);
+        Assert.Equal("problem", Assert.Single(await Follow(Guid.NewGuid(), question)).Type); // no step either: nothing was started
+        Assert.All([question, "zebulon", "C99042"], part => Assert.DoesNotContain(part, body));
+    }
+
+    /// <summary>Every connection this process opens, whatever library opens it, with the address it goes to.</summary>
+    private sealed class Connections : EventListener
+    {
+        public ConcurrentBag<string> Opened { get; } = [];
+        protected override void OnEventSourceCreated(EventSource source)
+        {
+            if (source.Name is "System.Net.Sockets" or "System.Net.Http" or "System.Net.NameResolution") EnableEvents(source, EventLevel.Informational);
+        }
+        protected override void OnEventWritten(EventWrittenEventArgs e)
+        {
+            if (e.EventName is "ConnectStart" or "RequestStart" or "ResolutionStart") Opened.Add($"{e.EventSource.Name} {string.Join(" ", e.Payload ?? new([]))}");
+        }
     }
 
     [Fact]
-    public async Task No_result_goes_back_to_a_model_and_only_safe_follow_ups_are_offered()
+    public async Task Ask_connects_to_nothing_but_the_database_whatever_happens()
     {
         var user = await UserWithData(10);
-        var first = api.Models.Prompts.Count;
-        api.Models.Reply("select claim_id, amount / 0 as x from ask.claims"); // fails while it runs
-        api.Models.Raw(JsonSerializer.Serialize(new { answerable = true, reason = "", sql = "select claim_id, amount from ask.claims order by amount", explanation = "", followUps = new[] { "How many claims are pending?", "What did Zebulon claim?" } }));
-        var answer = await Answer(await Ask(user));
-        Assert.Equal("CL000001", answer.Rows[0][0]?.ToString());
-        Assert.Equal(["How many claims are pending?"], answer.FollowUps);
-        api.Models.Reply("select count(*) as claims from ask.claims");
-        await Answer(await Ask(user, answer.FollowUps[0]));
-        var sent = api.Models.Prompts[first..];
-        Assert.Equal(3, sent.Count);
-        Assert.All(sent, prompt => Assert.DoesNotContain("CL0", prompt));
-        Assert.All(sent, prompt => Assert.DoesNotContain("20.25", prompt)); // the largest amount
+        using var connections = new Connections();
+        using (var probe = new System.Net.Sockets.TcpClient()) // proof that the listener sees a connection at all
+            await Assert.ThrowsAnyAsync<System.Net.Sockets.SocketException>(() => probe.ConnectAsync(IPAddress.Loopback, 1, Ct).AsTask());
+        Assert.Contains(connections.Opened, c => c.Contains("System.Net.Sockets"));
+        connections.Opened.Clear();
+
+        await using var fresh = Reader(); // a pool of its own, so that at least one new connection has to be made
+        var log = new Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>();
+        var ask = new AskService(fresh, TimeProvider.System, log);
+        Assert.True((await ask.AskAsync(user, "How many claims are there?", Ct)).Answered);                        // supported
+        Assert.True((await ask.AskAsync(user, "Average premium in 2024", Ct)).Unclear);                            // ambiguous
+        Assert.False((await ask.AskAsync(user, "Which agent sold most?", Ct)).Answered);                           // not in the data
+        Assert.False((await ask.AskAsync(user, "What did Zebulon claim?", Ct)).Answered);                          // not understood
+        await Assert.ThrowsAsync<Verity.Api.Domain.ApiException>(() => ask.AskAsync(user, "Show customer C99042", Ct)); // refused
+        await using var costly = Reader(Costly);
+        await Assert.ThrowsAsync<Verity.Api.Domain.ApiException>(() => new AskService(costly, TimeProvider.System, log).AskAsync(user, "Claims by region", Ct)); // a query that fails
+        await Answer(await Ask(user, "Claims by region"));                                                         // and once over HTTP
+
+        var port = ApiFixture.ConnectionString("x").Split("Port=")[1].Split(';')[0];
+        Assert.NotEmpty(connections.Opened);
+        Assert.All(connections.Opened, c => Assert.True(c.StartsWith("System.Net.Http http localhost 80 /") /* the test client, in memory */ || c.StartsWith("System.Net.Sockets") && Digits(c).Contains(port), c));
+        // The address arrives as text with the socket's bytes: "InterNetworkV6:28:{213,49,...}", the first two of which are the port.
+        static string Digits(string text) => text.Split('{') is [_, var bytes, ..] && bytes.Split(',') is [var high, var low, ..] ? $"{int.Parse(high) * 256 + int.Parse(low)}" : text;
+    }
+
+    [Fact]
+    public void The_api_has_no_client_for_other_servers_of_its_own() // so there is nothing to fall back to, in Ask or anywhere else
+    {
+        var all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        Type[] clients = [typeof(HttpClient), typeof(HttpMessageHandler), typeof(IHttpClientFactory)];
+        Assert.DoesNotContain(typeof(AskService).Assembly.GetTypes(), t => t.GetFields(all).Select(f => f.FieldType).Concat(t.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)).Any(used => clients.Any(c => c.IsAssignableFrom(used))));
+    }
+
+    [Fact]
+    public async Task A_refused_plan_and_a_timeout_end_with_a_plain_reason_and_without_a_second_try()
+    {
+        var log = new Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>();
+        List<string> steps = [];
+        await using var costly = Reader(Costly);
+        var refused = await Assert.ThrowsAsync<Verity.Api.Domain.ApiException>(() => new AskService(costly, TimeProvider.System, log).AskAsync(Guid.NewGuid(), "Claims by region", Ct, s => steps.Add($"{s.Stage} {s.State}")));
+        Assert.Equal((422, "no_valid_query"), (refused.Status, refused.Code));
+        Assert.DoesNotContain("select", refused.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["read active", "read done", "check active", "check done", "plan active", "plan failed"], steps);
+
+        await using var reader = Reader();
+        var late = await Assert.ThrowsAsync<Verity.Api.Domain.ApiException>(() => new AskService(reader, new Hurried(), log).AskAsync(Guid.NewGuid(), "Claims by region", Ct, _ => Thread.Sleep(100)));
+        Assert.Equal((504, "ask_timeout"), (late.Status, late.Code));
+    }
+
+    /// <summary>A clock on which every wait is over at once.</summary>
+    private sealed class Hurried : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => base.CreateTimer(callback, state, TimeSpan.FromMilliseconds(1), period);
     }
 
     [Fact]
@@ -334,9 +314,8 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Refused(400, "invalid_question", await Ask(Guid.NewGuid(), new string('a', AskService.MaxQuestion + 1)));
 
         var victim = await UserWithData(10);
-        api.Models.Reply("select count(*) as claims from ask.claims");
         var spoofed = await api.ClientFor(Guid.NewGuid()).PostAsJsonAsync($"/api/ask?user={victim}&owner_id={victim}", new { question = "How many claims?", userId = victim, ownerId = victim, sub = victim }, Ct);
-        Assert.Equal("Claims: 0", (await Answer(spoofed)).Headline);
+        Assert.Equal("Number of claims: 0", (await Answer(spoofed)).Headline);
     }
 
     [Fact]

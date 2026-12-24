@@ -31,10 +31,12 @@
 
 | Problem | What to do |
 |---|---|
-| **It takes a long time** | A busy AI model can need half a minute. Wait, or select **Stop** and ask again |
+| **It takes a long time** | After a quiet time the server can need a minute to wake up. Wait, or select **Stop** and ask again |
 | **No answer this time** | Read the message and select **Try again**. If it happens again, ask something simpler |
-| **Question not sent** | A word may be personal, or Verity doesn't know it. Leave out names, ids and exact days, or use a simpler word ([more](asking-questions.md#leave-out-personal-details)) |
-| **Not in the data** | Ask about customers, policies or claims, and check that the batch is **Loaded** |
+| **Please change the question** | Leave out ids, contact details and exact days ([more](asking-questions.md#leave-out-personal-details)) |
+| **Which do you mean?** | Your question has several meanings. Select one ([more](asking-questions.md#if-verity-asks-back)) |
+| **No answer to that** | Read the reason. Use a simpler word, ask for one number at a time, or select a question that works |
+| **No loaded data matches** | Check the period, and that the batch is **Loaded** |
 | **The answer isn't what you meant** | Read the text below the large sentence. Then ask again and name the exact group, status or period |
 | **Too many questions** | You can ask 20 questions a minute. Wait a moment |
 

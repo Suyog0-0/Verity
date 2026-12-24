@@ -96,6 +96,7 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 - Treat the first two as passwords: type them into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
 - To replace the reader login, run the script again and paste the new value into Render. To replace the Gemini key, make a new one in Google AI Studio, paste it in, then delete the old one.
+- **After the next release** the API no longer reads `GEMINI_API_KEY` and `MODEL_CHAIN`: [Ask works without an AI model](learn/technical/ask.md). Remove them from Render only once that release is live and won't be rolled back.
 - This chain is only for the live API. Your own `.env` keeps its own, and the workers use none. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
 - Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
 

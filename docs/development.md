@@ -8,7 +8,7 @@ How Verity is built, and how to run it on your own computer. To learn what the a
 
 | Principle | In practice |
 |---|---|
-| **AI proposes** | A model may write a query for a question. It never sees rows, and it isn't used while a batch is prepared. |
+| **AI proposes** | At present no part of the code asks an AI model: fixed rules read questions and prepare batches. If one is used again, it may only propose, and never see rows. |
 | **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
 | **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
@@ -48,8 +48,7 @@ Open `.env` and fill in your own values. The guide explains [where to find each 
 | `DATABASE_URL` | Setup scripts only | **Yes** |
 | `VERITY_API_DB`, `VERITY_WORKER_DB`, `VERITY_READER_DB` | Limited database logins, filled in by step 3 | **Yes** |
 | `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
-| `GEMINI_API_KEY` | Gemini | **Yes** |
-| `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Which models to try, and where Ollama runs | No |
+| `GEMINI_API_KEY`, `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Nothing in the API or the workers. Only `scripts/check_setup.py` reads them | **Yes**, the key |
 | `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | **Yes**, the password |
 | `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | **Yes**, the seed |
 

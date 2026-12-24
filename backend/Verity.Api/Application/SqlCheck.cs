@@ -2,11 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace Verity.Api.Application;
 
-/// <summary>A query that must not run. The reason goes back to the model, so it can correct itself.</summary>
+/// <summary>A query that must not run. The reason is logged; the person sees a general message.</summary>
 public sealed class QueryRejected(string reason) : Exception(reason);
 
 /// <summary>
-/// The first of five layers around AI-written SQL (docs/learn/phase-6.md). It splits the text into tokens and accepts
+/// A second look at the SQL that AskSql writes. It was made for SQL written by an AI model, and stays so that a mistake in AskSql, or
+/// a later way to make queries, still can't reach anything else (docs/learn/phase-6.md). It splits the text into tokens and accepts
 /// only what is listed here, so anything unknown is refused. It doesn't have to be a full parser: Postgres
 /// still checks the grammar, the plan and the reader's rights afterwards.
 /// </summary>
@@ -51,7 +52,7 @@ public static partial class SqlCheck
     private enum Kind { Word, Text, Number, Symbol }
     private readonly record struct Token(Kind Kind, string Value, int Start, int End);
 
-    [GeneratedRegex(@"\G(?:(?<word>[A-Za-z_][A-Za-z0-9_]*)|(?<text>'(?:[^']|'')*')|(?<number>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)|(?<symbol>::|<>|!=|<=|>=|\|\||[=<>+\-*/%(),.]))", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G(?:(?<word>[A-Za-z_][A-Za-z0-9_]*)|(?<text>'(?:[^']|'')*')|(?<number>\$[1-9][0-9]?(?![0-9])|[0-9]+(?:\.[0-9]+)?|\.[0-9]+)|(?<symbol>::|<>|!=|<=|>=|\|\||[=<>+\-*/%(),.]))", RegexOptions.CultureInvariant)]
     private static partial Regex Lexer { get; }
 
     /// <summary>Returns the query, ready to run inside brackets, or throws <see cref="QueryRejected"/>.</summary>
