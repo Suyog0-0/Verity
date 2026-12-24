@@ -1,0 +1,83 @@
+<section class="band band-page">
+  <div class="wrap band-body">
+    <h1 class="max-w-[16ch] xl:max-w-none">{{ headline() }}</h1>
+    <p class="mt-4 max-w-[62ch] text-quiet">What the workers, Verity and you did, as it was recorded. This page checks for news by itself while it’s open.</p>
+
+    <!-- Three facts, not three cards: who it is, whether it's there, and when it was last heard. -->
+    <h2 class="sr-only">Workers</h2>
+    <ul class="workers" aria-label="Workers">
+      @for (w of workers(); track w.name) {
+        <li [class.is-there]="w.state === 'running' || w.state === 'idle'">
+          <p class="flex flex-wrap items-baseline justify-between gap-x-4"><span class="text-xl font-bold tracking-tight">{{ names[w.name] }}</span>
+            @if (overview() || overviewError()) { <app-status-chip [value]="'worker_' + w.state" /> } @else { <span class="skeleton h-5 w-20 bg-lift"></span> }</p>
+          @if (overview() || overviewError()) {
+            <p class="mt-1 text-quiet">{{ about[w.state] }}</p>
+            @if (w.seenAt) { <p class="text-xs text-quiet">Last sign of life {{ ago(w.seenAt) }}</p> }
+          } @else { <p class="mt-1"><span class="skeleton h-5 w-48 max-w-full bg-lift"></span></p> }
+        </li>
+      }
+    </ul>
+    <p class="mt-5 max-w-[80ch] text-xs text-quiet">Workers aren’t part of this website. Someone starts them on a computer, and this shows only the ones connected to the same database as this page. A quiet worker may simply be switched off.</p>
+  </div>
+</section>
+
+<div class="wrap pt-6 pb-20 sm:pt-10">
+  <app-activity-tabs at="activity" />
+  <div role="status">@if (overviewError()) { <p class="notice mt-6 bg-marker-tint"><app-icon name="alert" /><span>{{ overview() ? 'The last check failed, so this may be out of date. ' : '' }}{{ overviewError() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
+
+  @if (overview(); as o) {
+    <section class="mt-10" aria-labelledby="now">
+      <h2 id="now" class="display text-4xl leading-none!">Not finished yet</h2>
+      <ul class="mt-4 divide-y divide-line border-y border-line">
+        @for (t of o.tasks; track t.batchId) {
+          <li class="task-row group relative">
+            <app-status-chip [value]="t.state" />
+            <div class="min-w-0"><p class="font-semibold wrap-anywhere">{{ told(t) }}</p>
+              @if (t.state === 'retry_scheduled') { <p class="text-muted">Tries again from <app-when [at]="t.retryAt!" /></p> }
+              @if (t.lastActivity) { <p class="text-muted">Last sign of life {{ ago(t.lastActivity) }}</p> }</div>
+            <a class="link font-mono font-medium after:absolute after:inset-0" [routerLink]="['/activity/batches', t.batchId]"><span class="sr-only">Batch </span>{{ t.batchId.slice(0, 8) }}</a>
+          </li>
+        } @empty { <li class="py-5 text-muted">Every finished batch is loaded or decided. A batch appears here once you finish it.</li> }
+      </ul>
+    </section>
+
+    <section class="mt-10" aria-labelledby="mail">
+      <h2 id="mail" class="display text-4xl leading-none!">Emails</h2>
+      <ul class="mt-4 flex flex-wrap gap-x-8 gap-y-1 border-y border-line py-2">
+        @for (s of emailStatuses; track s) { @if (o.emails[s]; as n) {
+          <li><a class="flex min-h-11 items-center gap-2 underline-offset-4 hover:underline" routerLink="/activity/emails" [queryParams]="{ status: s }"><span class="text-xl font-bold tabular-nums">{{ n }}</span><app-status-chip [value]="'mail_' + s" /></a></li>
+        } }
+        @if (!hasMail(o)) { <li class="py-2 text-muted">No emails yet. Verity writes one when a file is accepted, and when preparation or loading ends.</li> }
+      </ul>
+    </section>
+  } @else if (!overviewError()) {
+    <div class="mt-10 space-y-3" role="status"><span class="sr-only">Reading the activity…</span><span class="skeleton block h-8 w-60"></span><span class="skeleton block h-14"></span><span class="skeleton block h-14"></span></div>
+  }
+
+  <section class="mt-10" aria-labelledby="history">
+    <h2 id="history" class="display text-4xl leading-none!">What happened</h2>
+    <div class="filters mt-4" role="group" aria-label="Filter what happened">
+      <label><span>Worker</span><select class="field" [value]="filters().worker" (change)="set('worker', $any($event.target).value)">
+        <option value="">Everyone</option><option value="prepare">Prepare worker</option><option value="load">Load worker</option><option value="email">Email worker</option></select></label>
+      <label><span>Activity</span><select class="field" [value]="filters().type" (change)="set('type', $any($event.target).value)">
+        <option value="">All kinds</option>
+        @for (t of types; track t[0]) { <option [value]="t[0]" [selected]="filters().type === t[0]">{{ t[1] }}</option> }</select></label>
+      <label><span>Status</span><select class="field" [value]="filters().status" (change)="set('status', $any($event.target).value)">
+        <option value="">Any</option><option value="completed">Done</option><option value="running">In progress</option><option value="failed">Failed</option><option value="blocked">Stopped</option><option value="interrupted">Cut off</option><option value="cancelled">Dropped</option></select></label>
+      <label><span>From</span><input type="date" class="field" [value]="filters().from" [max]="filters().to" (change)="set('from', $any($event.target).value)" /></label>
+      <label><span>To</span><input type="date" class="field" [value]="filters().to" [min]="filters().from" (change)="set('to', $any($event.target).value)" /></label>
+    </div>
+    @if (filtered()) { <p class="mt-2">@if (filters().batch) { <span class="mr-3">Only batch <span class="font-mono">{{ filters().batch.slice(0, 8) }}</span></span> }<button class="link min-h-11 cursor-pointer" (click)="clear()">Clear the filters</button></p> }
+
+    <div role="status">@if (logError()) { <p class="notice mt-4 bg-marker-tint"><app-icon name="alert" /><span>{{ log() ? 'The last check failed, so this may be out of date. ' : '' }}{{ logError() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
+    @if (log(); as l) {
+      @if (l.entries.length) {
+        <app-timeline class="mt-4 block" [entries]="l.entries" />
+        <p class="mt-3 text-xs text-muted">Times are where you are ({{ zone }}). The record keeps them in UTC, which shows when you point at one.</p>
+        @if (l.next) { <button class="btn btn-secondary mt-4" [disabled]="older()" (click)="more()">{{ older() ? 'Reading…' : 'Show older' }}</button> }
+      } @else { <p class="mt-4 border-y border-line py-10"><span class="text-xl font-semibold">{{ filtered() ? 'Nothing matches these filters' : 'Nothing has happened yet' }}</span><span class="mt-1 block text-muted">{{ filtered() ? 'Choose fewer filters or a longer time.' : 'It starts with your first batch.' }}</span></p> }
+    } @else if (!logError()) {
+      <div class="mt-4 space-y-3" role="status"><span class="sr-only">Reading what happened…</span>@for (i of [1, 2, 3, 4]; track i) { <span class="skeleton block h-14"></span> }</div>
+    }
+  </section>
+</div>

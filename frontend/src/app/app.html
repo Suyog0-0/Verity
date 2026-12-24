@@ -2,17 +2,18 @@
   <a class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ink"
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
   <header class="band border-b border-rule">
-    <div class="wrap flex min-h-16 items-center gap-4 sm:gap-10">
+    <div class="wrap flex min-h-16 items-center gap-4 max-[24rem]:gap-2.5 sm:gap-10">
       <a routerLink="/" class="flex min-h-11 items-center"><app-brand [busy]="!!router.currentNavigation()" /></a>
       <nav aria-label="Main" class="min-w-0">
-        <ul class="flex items-center gap-5 sm:gap-7">
-          <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="asking() ? null : batch() ? 'true' : 'page'">Batches</a>
+        <ul class="flex items-center gap-5 max-[24rem]:gap-3.5 sm:gap-7">
+          <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="part() ? null : batch() ? 'true' : 'page'">Batches</a>
             @if (batch()) { <span class="text-quiet max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</li>
-          <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="asking() ? 'page' : null">Ask</a></li>
+          <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="part() === 'ask' ? 'page' : null">Ask</a></li>
+          <li><a routerLink="/activity" class="nav-link" [attr.aria-current]="part() === 'activity' ? 'page' : null">Activity</a></li>
         </ul>
       </nav>
       <span class="ml-auto hidden max-w-64 truncate text-quiet md:block">{{ email() }}</span>
-      <button class="btn btn-quiet -mr-4 px-4 max-md:ml-auto" [attr.aria-disabled]="leaving() || null" (click)="signOut()"><app-doing [busy]="leaving()" now="">Sign out</app-doing></button>
+      <button class="btn btn-quiet -mr-4 px-4 max-md:ml-auto max-[24rem]:pl-1" [attr.aria-disabled]="leaving() || null" (click)="signOut()"><app-doing [busy]="leaving()" now="">Sign out</app-doing></button>
       <!-- A phone has no room for more words beside the links. -->
       <span class="sr-only" role="status">{{ leaving() ? 'Signing out…' : '' }}</span>
     </div>

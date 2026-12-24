@@ -22,7 +22,8 @@ export class App {
   protected readonly email = signal<string | undefined>(undefined);
   /** The short reference of the batch on screen, for the breadcrumb. */
   protected readonly batch = signal('');
-  protected readonly asking = signal(false);
+  /** The part of the site on screen, or '' for the batches. */
+  protected readonly part = signal('');
   protected readonly leaving = signal(false);
   protected readonly lateNote = lateNote;
 
@@ -36,7 +37,7 @@ export class App {
       this.signedIn.set(inside);
       afterNextRender(bootDone, { injector }); // not before the page is drawn, or a blank one shows in between
       this.batch.set(e.urlAfterRedirects.match(/^\/batches\/([^/?#]{1,8})/)?.[1] ?? '');
-      this.asking.set(/^\/ask(?![^/?#])/.test(e.urlAfterRedirects));
+      this.part.set(e.urlAfterRedirects.match(/^\/(ask|activity)(?![^/?#])/)?.[1] ?? '');
       this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);
     });
   }

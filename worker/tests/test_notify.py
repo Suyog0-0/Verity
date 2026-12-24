@@ -108,6 +108,34 @@ def test_a_late_worker_cannot_overwrite_the_result(admin, worker):
     assert late == "lost_claim" and state(admin, row_id)[0] == "sending"
 
 
+def tries(admin, row_id) -> list:
+    return admin.execute("select attempt, result, error from app.email_attempts where email_id = %s order by id", (row_id,)).fetchall()
+
+
+@needs_db
+def test_every_attempt_is_recorded_with_its_result(admin, worker):
+    row_id = queue(admin)
+    notify.drain(worker, "v@example.com", fail(TimeoutError()))
+    admin.execute("update app.email_outbox set next_attempt_at = now() where id = %s", (row_id,))
+    worker.execute("select * from worker_api.claim_outbox()")  # and then this worker stops
+    assert tries(admin, row_id) == [(1, "failed", "smtp_timeout"), (2, None, None)]
+    admin.execute("update app.email_outbox set lock_until = now() - interval '1 second' where id = %s", (row_id,))
+    notify.drain(worker, "v@example.com", lambda _msg: None)
+    assert tries(admin, row_id) == [(1, "failed", "smtp_timeout"), (2, "interrupted", None), (3, "accepted", None)]
+
+
+@needs_db
+def test_the_website_shows_the_subject_that_was_sent(admin):
+    batch = {"batchId": PAYLOAD["batchId"], "revision": 1, "finishedAt": "2026-12-22T10:30:00+00:00", "message": "why"}
+    totals = {"totals": dict.fromkeys(("received", "clean", "set_aside", "duplicates"), 1)}
+    cases = [("upload_accepted", PAYLOAD), ("preparation_finished", batch | totals | {"status": "ready_for_review"}), ("preparation_finished", batch | {"status": "blocked"}),
+             ("load_finished", batch | {"status": "loaded", "counts": {}}), ("load_finished", batch | {"status": "failed"})]
+    assert {kind for kind, _ in cases} == set(notify.TEMPLATES)
+    for kind, payload in cases:
+        shown = admin.execute("select app.email_subject(%s, %s)", (kind, json.dumps(payload))).fetchone()[0]
+        assert shown == notify.build_email(ROW | {"event_type": kind, "payload": payload}, "v@example.com")["Subject"]
+
+
 @needs_db
 def test_two_workers_never_claim_the_same_email(admin, worker):
     queue(admin)
@@ -201,6 +229,8 @@ def test_smtp_uses_tls_before_login_and_a_time_limit(monkeypatch):
     (ConnectionRefusedError(), "smtp_unreachable"),
     (smtplib.SMTPServerDisconnected("bye"), "smtp_error"),
     (KeyError("dataset"), "unexpected_KeyError"),
+    (smtplib.SMTPRecipientsRefused({"owner@example.com": (550, b"no such user")}), "recipient_refused (550)"),
+    (smtplib.SMTPRecipientsRefused({}), "recipient_refused"),
 ])
 def test_errors_are_labelled_without_the_servers_text(exc, label):
     assert notify.safe_error(exc) == label

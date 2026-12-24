@@ -25,6 +25,7 @@ builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
 builder.Services.AddSingleton<ReviewService>();
+builder.Services.AddSingleton<ActivityService>();
 builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
@@ -79,6 +80,7 @@ app.UseRequestTimeouts();
 
 app.MapHealthEndpoints();
 app.MapBatchEndpoints();
+app.MapActivityEndpoints();
 app.MapAskEndpoints();
 // What the browser needs to sign in. Both values are public by design.
 app.MapGet("/api/config", (IConfiguration config, HttpResponse response) =>

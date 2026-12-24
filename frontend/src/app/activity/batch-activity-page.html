@@ -1,0 +1,69 @@
+@if (data(); as d) {
+  <section class="band band-page {{ turn() }}">
+    <div class="wrap band-body place grid gap-x-6 gap-y-4 lg:gap-x-20">
+      <p class="flex flex-wrap items-center gap-x-5 text-quiet max-sm:text-xs [grid-area:about]"><a class="flex min-h-11 items-center underline underline-offset-4" routerLink="/activity">All activity</a>
+        <span class="font-semibold">Batch <span class="font-mono font-medium">{{ id().slice(0, 8) }}</span></span><span>Revision {{ d.now.revision }}</span></p>
+      <div class="[grid-area:gate] lg:self-end"><app-gate [status]="gate()" /></div>
+      <div class="min-w-0 [grid-area:body]">
+        <h1 class="max-w-[17ch]" role="status">{{ title() }}</h1>
+        @if (why()) { <p class="mt-5 max-w-[58ch] text-lg text-quiet wrap-anywhere">{{ why() }}</p> }
+        <dl class="mt-5 flex flex-wrap gap-x-10 gap-y-3">
+          @if (d.now.since && d.now.state !== 'completed') { <div><dt class="text-xs text-quiet">{{ d.now.state === 'running' ? 'Working for' : 'For' }}</dt><dd class="text-xl font-bold tabular-nums">{{ between(d.now.since) }}</dd></div> }
+          @if (d.now.lastActivity) { <div><dt class="text-xs text-quiet">Last sign of life</dt><dd class="text-xl font-bold">{{ ago(d.now.lastActivity) }}</dd></div> }
+          @if (d.now.retryAt) { <div><dt class="text-xs text-quiet">Tries again from</dt><dd class="text-xl font-bold"><app-when [at]="d.now.retryAt" /></dd></div> }
+          @if (d.now.attempt > 1 || d.now.state === 'retry_scheduled') { <div><dt class="text-xs text-quiet">Attempt</dt><dd class="text-xl font-bold tabular-nums">{{ d.now.attempt }} of 3</dd></div> }
+        </dl>
+        <a class="btn {{ turn() === '' ? 'btn-secondary' : 'btn-primary' }} mt-6 max-sm:w-full" [routerLink]="['/batches', id()]">{{ d.now.state === 'waiting_person' && d.now.stage === 'review' ? 'Review the result' : 'Open the batch' }}</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap pb-20">
+    <div role="status">@if (error()) { <p class="notice mt-6 bg-marker-tint"><app-icon name="alert" /><span>The last check failed, so this may be out of date. {{ error() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
+
+    <section class="section" aria-labelledby="stages">
+      <div class="section-head"><h2 id="stages">Stages</h2><p class="text-muted">Only what the workers recorded</p></div>
+      <ol class="mt-4">
+        @for (part of parts(); track $index) {
+          <li class="part">
+            <h3 class="text-lg">{{ part.who }}</h3>
+            <ol class="divide-y divide-line">
+              @for (s of part.stages; track s.key) {
+                <li class="stage-row" [attr.aria-current]="s.state === d.now.state && !quiet(s) && s.state !== 'completed' ? 'step' : null">
+                  <app-icon [name]="mark(s)[0]" class="mt-0.5 size-5! {{ mark(s)[1] }}" />
+                  <span [class]="quiet(s) ? 'text-muted' : 'font-semibold'">{{ labels[s.key] ?? s.key }}</span>
+                  <app-status-chip class="stage-state" [icon]="false" [value]="s.state === 'completed' ? 'stage_done' : s.state" />
+                  <span class="stage-time">@if (s.seconds !== null) { <span class="sr-only">Took </span>{{ lasted(s.seconds) }} }</span>
+                </li>
+              }
+            </ol>
+          </li>
+        }
+      </ol>
+      <!-- Not among the stages: nothing in Verity does this yet. -->
+      <p class="mt-4 max-w-[85ch] text-muted"><span class="font-semibold">Planned, not built yet:</span> approving the cleaning plan before anything runs, and approving the cleaned copy before its final checks. Today the one approval is the review above.</p>
+    </section>
+
+    <section class="section" aria-labelledby="mails">
+      <div class="section-head"><h2 id="mails">Emails about this batch</h2>@if (mails().length) { <a class="link" routerLink="/activity/emails" [queryParams]="{ batch: id() }">See them all</a> }</div>
+      <ul class="mt-3 flex flex-wrap gap-x-8 gap-y-2">@for (m of mails(); track m.status) { <li class="flex items-center gap-2"><span class="text-xl font-bold tabular-nums">{{ m.count }}</span><app-status-chip [value]="'mail_' + m.status" /></li> } @empty { <li class="text-muted">None yet.</li> }</ul>
+    </section>
+
+    <section class="section" aria-labelledby="history">
+      <div class="section-head"><h2 id="history">History</h2><p class="text-muted">Newest first, every revision</p></div>
+      <app-timeline class="mt-4 block" links="emails" [entries]="log()!.entries" />
+      <p class="mt-3 text-xs text-muted">Times are where you are ({{ zone }}). The record keeps them in UTC, which shows when you point at one.</p>
+      @if (log()!.next) { <button class="btn btn-secondary mt-4" [disabled]="older()" (click)="more()">{{ older() ? 'Reading…' : 'Show older' }}</button> }
+    </section>
+  </div>
+} @else if (error()) {
+  <section class="band band-page" role="alert"><div class="wrap band-body">
+    <h1 class="max-w-[16ch]">This activity didn’t load</h1><p class="mt-5 text-lg text-quiet">{{ error() }}</p>
+    <div class="mt-6 flex flex-wrap gap-3"><button class="btn btn-primary" (click)="again()">Try again</button><a class="btn btn-secondary min-h-12" routerLink="/activity">All activity</a></div>
+  </div></section>
+} @else {
+  <div role="status"><span class="sr-only">Reading the activity of this batch…</span>
+    <div class="band band-page"><div class="wrap band-body"><span class="skeleton block h-5 w-56 max-w-full bg-lift"></span><span class="skeleton mt-8 block h-13 w-[30rem] max-w-full bg-lift sm:h-20"></span><span class="skeleton mt-6 block h-12 w-40 bg-lift"></span></div></div>
+    <div class="wrap mt-14 space-y-3">@for (i of [1, 2, 3, 4, 5]; track i) { <span class="skeleton block h-11"></span> }</div>
+  </div>
+}

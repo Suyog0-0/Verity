@@ -1,0 +1,58 @@
+<section class="band band-page" [class.is-stopped]="count('failed')">
+  <div class="wrap band-body">
+    <h1 class="max-w-[16ch] xl:max-w-none">{{ headline() }}</h1>
+    <p class="mt-4 max-w-[66ch] text-quiet">Sent means that the mail server accepted the email. Whether it reached the inbox isn’t reported back, so Verity never says “delivered”.</p>
+  </div>
+</section>
+
+<div #top class="wrap pt-6 pb-20 sm:pt-10">
+  <app-activity-tabs at="emails" />
+  <div class="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-line">
+    <div role="group" aria-label="Status" class="tabs">
+      <button class="tab" [attr.aria-pressed]="!filters().status" (click)="set({ status: '' })">All <span class="font-normal tabular-nums">{{ list() ? all() : '' }}</span></button>
+      @for (s of statuses; track s) {
+        @if (count(s) || filters().status === s) { <button class="tab" [attr.aria-pressed]="filters().status === s" (click)="set({ status: s })"><app-status-chip class="contents" [icon]="false" [value]="'mail_' + s" /> <span class="font-normal tabular-nums">{{ count(s) }}</span></button> }
+      }
+    </div>
+  </div>
+  <div class="filters mt-4" role="group" aria-label="Find emails">
+    <label class="relative col-span-full lg:col-span-2"><span>Subject or batch</span>
+      <input type="search" class="field" autocomplete="off" spellcheck="false" maxlength="100" [value]="filters().search" (input)="typed($any($event.target).value)" /></label>
+    <label><span>About</span><select class="field" [value]="filters().type" (change)="set({ type: $any($event.target).value })"><option value="">Everything</option>@for (t of types; track t[0]) { <option [value]="t[0]" [selected]="filters().type === t[0]">{{ t[1] }}</option> }</select></label>
+    <label><span>Order</span><select class="field" [value]="filters().sort" (change)="set({ sort: $any($event.target).value })"><option value="">Newest first</option><option value="oldest">Oldest first</option><option value="last_attempt">Last attempt</option><option value="attempts">Most attempts</option></select></label>
+  </div>
+  @if (filtered()) { <p class="mt-2">@if (filters().batch) { <span class="mr-3">Only batch <a class="link font-mono" [routerLink]="['/activity/batches', filters().batch]">{{ filters().batch.slice(0, 8) }}</a></span> }<button class="link min-h-11 cursor-pointer" (click)="clear()">Clear the filters</button></p> }
+
+  <div role="status">@if (error()) { <p class="notice mt-4 bg-marker-tint"><app-icon name="alert" /><span>{{ list() ? 'The last check failed, so this may be out of date. ' : '' }}{{ error() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
+  @if (list(); as l) {
+    <p class="sr-only" role="status">{{ loading() ? 'Reading the emails…' : l.total + (l.total === 1 ? ' email' : ' emails') }}</p>
+    @if (l.emails.length) {
+      <ul class="mt-4 divide-y divide-line border-y border-line" [class.opacity-50]="loading()">
+        @for (e of l.emails; track e.id) {
+          <li class="mail-row group relative">
+            <div class="min-w-0 [grid-area:what]"><a class="font-semibold underline-offset-4 wrap-anywhere group-hover:underline after:absolute after:inset-0" [routerLink]="['/activity/emails', e.id]">{{ e.subject }}</a>
+              <p class="text-muted wrap-anywhere">{{ typeOf(e.type) }}, to {{ e.recipient }}</p>
+              @if (e.problem) { <p class="mt-1 flex gap-1.5 wrap-anywhere"><app-icon name="alert" class="mt-0.5 text-red" />{{ e.problem }}</p> }</div>
+            <app-status-chip class="[grid-area:state]" [value]="'mail_' + e.status" />
+            <a class="link relative z-1 justify-self-start font-mono font-medium [grid-area:batch]" [routerLink]="['/activity/batches', e.batchId]"><span class="sr-only">Batch </span>{{ e.batchId.slice(0, 8) }}</a>
+            <p class="text-muted [grid-area:tries]">{{ e.attempts === 1 ? '1 attempt' : e.attempts + ' attempts' }}</p>
+            <p class="text-xs text-muted [grid-area:when]">Created <app-when [at]="e.createdAt" />@if (e.lastAttemptAt) { <span class="block">Last attempt <app-when [at]="e.lastAttemptAt" /></span> }</p>
+          </li>
+        }
+      </ul>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-muted">Times are where you are ({{ zone }}). The record keeps them in UTC.</p>
+        @if (pages() > 1) {
+          <nav class="flex items-center gap-3" aria-label="Pages"><button class="btn btn-secondary" [disabled]="l.page <= 1" (click)="turn(l.page - 1, top)">Previous</button>
+            <span class="tabular-nums">Page {{ l.page }} of {{ pages() }}</span><button class="btn btn-secondary" [disabled]="l.page >= pages()" (click)="turn(l.page + 1, top)">Next</button></nav>
+        }
+      </div>
+    } @else {
+      <div class="mt-4 border-y border-line py-12"><p class="text-xl font-semibold">{{ filtered() ? 'No emails match' : l.total ? 'There’s nothing on this page' : 'No emails yet' }}</p>
+        <p class="mt-1 text-muted">{{ filtered() ? 'Try another word or fewer filters.' : l.total ? 'The list is shorter than that.' : 'Verity writes one when a file is accepted, and when preparation or loading ends.' }}</p>
+        @if (filtered() || l.total) { <button class="btn btn-secondary mt-5" (click)="clear()">Show all emails</button> }</div>
+    }
+  } @else if (!error()) {
+    <div class="mt-4 space-y-3" role="status"><span class="sr-only">Reading the emails…</span>@for (i of [1, 2, 3, 4, 5]; track i) { <span class="skeleton block h-16"></span> }</div>
+  }
+</div>

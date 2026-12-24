@@ -172,6 +172,7 @@ The owner is part of every key and every link here. Two people can both have a c
 | `app.uploads` | Every file sent, with its fingerprint and result | Uploading |
 | `app.events` | What happened, only ever added to | History, starting the prepare worker |
 | `app.email_outbox` | Emails to send, with retries | Notices |
+| `app.email_attempts` | One line for each attempt to send an email. Not in the live database yet | Activity |
 | `app.runs`, `app.run_steps` | One preparation for each revision, and its steps | Preparation |
 | `app.approvers` | Who may approve | Review |
 | `app.reviews` | The decision and what it was made on | Review |
@@ -239,6 +240,7 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261222210000_review_and_load.sql` | Approvers, reviews, loads, `analytics` | [5](../phase-5.md) |
 | `20261222230000_ask.sql` | Views, the tenant function, the read-only login | [6](../phase-6.md) |
 | `20261223200000_worker_status.sql` | The workers' sign of life and the overview. **Not applied to the live database yet** | [7](../phase-7.md) |
+| `20261225120000_activity.sql` | Attempts to send emails, and what the website may read about workers. Needs the file above. **Not applied to the live database yet** | [Activity](../../activity.md) |
 
 A file that has been applied is never edited. A change gets a new file.
 

@@ -52,9 +52,21 @@ Every address the API offers. When you run it on your own computer, Swagger at `
 | Method and path | Purpose | Answer |
 |---|---|---|
 | `GET /api/batches/{id}/notifications` | The batch's emails and their state | 200 list |
-| `POST /api/notifications/{id}/requeue` | Send a dead email again | 204, or 409 `not_dead` |
+| `GET /api/emails` | All your emails, 25 a page, with a count for each status. Takes `search`, `status`, `type`, `batch`, `sort` and `page`. Not on the live site yet | 200 `{ emails, total, page, pageSize, counts }` |
+| `GET /api/emails/{id}` | One email with its attempts, the last problem, and whether it can be sent again. Not on the live site yet | 200 |
+| `POST /api/notifications/{id}/requeue` | Send a failed email again | 204, or 409 `already_sent`, `not_dead` or `refused_for_good` |
 
 The website has no screen for these two yet.
+
+## Activity
+
+Not on the live site yet. [Activity and emails](../../activity.md) explains where each entry comes from.
+
+| Method and path | Purpose | Answer |
+|---|---|---|
+| `GET /api/activity` | What happened, newest first, 25 at a time. Takes `batch`, `worker`, `type`, `status`, `from`, `to` and `before` | 200 `{ entries, next }` |
+| `GET /api/activity/overview` | The three workers, batches that aren't finished, and email counts | 200 `{ workers, tasks, emails }` |
+| `GET /api/batches/{id}/activity` | Where a batch is, each stage, its emails and its newest history | 200 `{ now, stages, emails, history }` |
 
 ## Ask
 

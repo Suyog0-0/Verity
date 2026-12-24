@@ -7,6 +7,7 @@
         <p>Revision {{ b.revision }}, {{ b.sealedAt ? 'finished' : 'created' }} {{ b.sealedAt ?? b.createdAt | date: 'd MMM y, HH:mm' }}</p>
         <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 underline-offset-4 hover:underline sm:pointer-fine:min-h-7" (click)="copyId()">
           <app-icon [name]="copied() ? 'check' : 'copy'" class="size-4" /><span aria-live="polite">{{ copied() ? 'Copied' : 'Copy full reference' }}</span></button>
+        <a class="inline-flex min-h-11 items-center underline underline-offset-4 sm:pointer-fine:min-h-7" [routerLink]="['/activity/batches', b.id]">See its activity</a>
       </div>
 
       <div class="[grid-area:gate] lg:self-end">

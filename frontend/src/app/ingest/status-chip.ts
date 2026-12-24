@@ -24,6 +24,28 @@ const STATUSES: Record<string, Status> = {
   load_failed: ['Loading failed', BAD, 'alert'],
   failed: ['Failed', BAD, 'alert'],
   blocked: ['Stopped', BAD, 'alert'],
+  // Activity: where a batch or one of its stages is
+  waiting_person: ['Your turn', WAIT, 'clock'],
+  waiting_worker: ['Waiting for a worker', WAIT, 'clock'],
+  retry_scheduled: ['Will try again', WAIT, 'clock'],
+  interrupted: ['Cut off', QUIET, 'clock'],
+  cancelled: ['Dropped', QUIET, 'none'],
+  stage_done: ['Done', OK, 'valid'],
+  pending: ['Not started', QUIET, 'empty'],
+  not_needed: ['Not needed', QUIET, 'none'],
+  not_reached: ['Not reached', QUIET, 'empty'],
+  // Emails. "Sent" means accepted by the mail server: nothing here can know about delivery.
+  mail_queued: ['Queued', WAIT, 'clock'],
+  mail_sending: ['Sending', INK, 'busy'],
+  mail_retry: ['Will try again', WAIT, 'clock'],
+  mail_sent: ['Sent', OK, 'check'],
+  mail_failed: ['Failed', BAD, 'alert'],
+  // Workers
+  worker_running: ['Running', INK, 'busy'],
+  worker_idle: ['Idle', OK, 'check'],
+  worker_offline: ['Offline', QUIET, 'none'],
+  worker_unknown: ['Unknown', QUIET, 'empty'],
+  worker_unavailable: ['Unavailable', QUIET, 'alert'],
   // Files
   missing: ['Not uploaded', QUIET, 'empty'],
   receiving: ['Not completed', QUIET, 'none'],

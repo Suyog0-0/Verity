@@ -296,8 +296,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         var row = (await c.QueryAsync("select batch_id, status, attempts, last_error from app.email_outbox where id = $1 for update",
             r => new { Batch = r.GetGuid(0), Status = r.GetString(1), Attempts = r.GetInt32(2), Error = NullableText(r, 3) }, ct, notificationId))
             .FirstOrDefault() ?? throw ApiException.NotFound();
-        if (row.Status != "dead")
-            throw ApiException.Conflict("not_dead", "Only an email that has used all its attempts can be sent again.");
+        if (ActivityService.Refusal(row.Status, row.Error) is { } refusal) throw ApiException.Conflict(refusal.Code, refusal.Message);
         var batch = await BatchAsync(c, row.Batch, false, ct);
         await EventAsync(c, user, batch, null, "notification_requeued", $"requeue:{notificationId}:{Guid.NewGuid()}",
             new { notificationId, previousAttempts = row.Attempts, previousError = row.Error }, ct);

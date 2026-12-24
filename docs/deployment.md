@@ -180,7 +180,7 @@ docker compose build sandbox prepare
 > [!WARNING]
 > A worker starts with everything that is already waiting. On 23 December 2026 that was **17 emails**, **one approved batch** that would be loaded for good, and **one finished batch** that would be prepared. Decide about each of them first.
 
-1. Back up the database and apply `20261223200000_worker_status.sql`. It adds one table and two functions, and changes nothing that exists.
+1. Back up the database and apply `20261223200000_worker_status.sql` and then `20261225120000_activity.sql`, unless the [Activity pages](activity.md#putting-it-live) are live already. They only add things.
 2. Look at the queue. This changes nothing:
 
    ```bash

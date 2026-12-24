@@ -7,5 +7,9 @@ export const routes: Routes = [
   { path: '', component: BatchesPage, canActivate: [signedIn], title: 'Batches · Verity', pathMatch: 'full' },
   { path: 'batches/:id', loadComponent: () => import('./ingest/batch-page').then((m) => m.BatchPage), canActivate: [signedIn], title: 'Batch · Verity' },
   { path: 'ask', loadComponent: () => import('./ask/ask-page').then((m) => m.AskPage), canActivate: [signedIn], title: 'Ask · Verity' },
+  { path: 'activity', loadComponent: () => import('./activity/activity-page').then((m) => m.ActivityPage), canActivate: [signedIn], title: 'Activity · Verity' },
+  { path: 'activity/batches/:id', loadComponent: () => import('./activity/batch-activity-page').then((m) => m.BatchActivityPage), canActivate: [signedIn], title: 'Batch activity · Verity' },
+  { path: 'activity/emails', loadComponent: () => import('./activity/emails-page').then((m) => m.EmailsPage), canActivate: [signedIn], title: 'Emails · Verity' },
+  { path: 'activity/emails/:id', loadComponent: () => import('./activity/email-page').then((m) => m.EmailPageView), canActivate: [signedIn], title: 'Email · Verity' },
   { path: '**', redirectTo: '' },
 ];

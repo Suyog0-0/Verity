@@ -57,14 +57,14 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
             });
         });
 
-    public static string Token(Guid user, string audience = "authenticated", string role = "authenticated", string issuer = Issuer, SecurityKey? key = null, int minutes = 5) =>
+    public static string Token(Guid user, string audience = "authenticated", string role = "authenticated", string issuer = Issuer, SecurityKey? key = null, int minutes = 5, string? email = null) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
             NotBefore = DateTime.UtcNow.AddHours(-1),
             Expires = DateTime.UtcNow.AddMinutes(minutes),
-            Claims = new Dictionary<string, object> { ["sub"] = user.ToString(), ["role"] = role },
+            Claims = new Dictionary<string, object> { ["sub"] = user.ToString(), ["role"] = role, ["email"] = email ?? "" },
             SigningCredentials = new(key ?? SigningKey, key is SymmetricSecurityKey ? SecurityAlgorithms.HmacSha256 : SecurityAlgorithms.EcdsaSha256),
         });
 

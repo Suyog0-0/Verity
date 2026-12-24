@@ -1,0 +1,57 @@
+@if (detail(); as d) {
+  <section class="band band-page {{ d.email.status === 'failed' ? 'is-stopped' : d.email.status === 'sent' ? 'is-done' : '' }}">
+    <div class="wrap band-body">
+      <a class="inline-flex min-h-11 items-center text-quiet underline underline-offset-4" routerLink="/activity/emails">All emails</a>
+      <h1 #heading tabindex="-1" class="mt-2 max-w-[17ch] outline-none">{{ titles[d.email.status] }}</h1>
+      <p class="mt-5 max-w-[62ch] text-lg text-quiet">{{ about() }}</p>
+      @if (d.email.status === 'failed') {
+        <div class="mt-6">@if (d.canRetry) { <button class="btn btn-primary max-sm:w-full" aria-describedby="retry-note" [attr.aria-disabled]="sending() || null" (click)="sending() || asking.open()"><app-doing [busy]="sending()" now="Queueing…">Send it again</app-doing></button> }
+          <p id="retry-note" class="mt-3 max-w-[62ch] text-quiet">{{ d.retryNote }}</p></div>
+      }
+      <div role="alert">@if (refused()) { <p class="notice mt-5 bg-red-tint text-red"><app-icon name="alert" /><span>{{ refused() }}</span></p> }</div>
+    </div>
+  </section>
+
+  <div class="wrap pb-20">
+    <div role="status">@if (error()) { <p class="notice mt-6 bg-marker-tint"><app-icon name="alert" /><span>The last check failed, so this may be out of date. {{ error() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
+    <section class="section" aria-labelledby="facts">
+      <div class="section-head"><h2 id="facts">The email</h2><p class="text-muted">Its text isn’t shown here</p></div>
+      <dl class="facts mt-4">
+        <div><dt>Subject</dt><dd class="font-semibold">{{ d.email.subject }}</dd></div>
+        <div><dt>To</dt><dd>{{ d.email.recipient }}</dd></div>
+        <div><dt>About</dt><dd>{{ typeOf(d.email.type) }}, batch <a class="link font-mono font-medium" [routerLink]="['/activity/batches', d.email.batchId]">{{ d.email.batchId.slice(0, 8) }}</a></dd></div>
+        <div><dt>Created</dt><dd><app-when [at]="d.email.createdAt" [seconds]="true" /></dd></div>
+        <div><dt>Last attempt</dt><dd>@if (d.email.lastAttemptAt; as at) { <app-when [at]="at" [seconds]="true" /> } @else { None yet }</dd></div>
+        <div><dt>Attempts</dt><dd>{{ d.email.attempts }} of 5</dd></div>
+        @if (d.email.nextAttemptAt; as at) { <div><dt>Next attempt</dt><dd>From <app-when [at]="at" />, when the email worker is connected</dd></div> }
+        @if (d.email.status !== 'sent' && d.response) {
+          <div><dt>Last problem</dt><dd>{{ d.email.problem }} <span class="block text-muted">Recorded as <span class="font-mono">{{ d.response }}</span></span></dd></div>
+          <div><dt>How long it lasts</dt><dd>{{ kinds[d.problemKind ?? 'unknown'] }}</dd></div>
+        }
+        @if (d.email.status !== 'failed') { <div><dt>Send it again</dt><dd>{{ d.retryNote }}</dd></div> }
+      </dl>
+    </section>
+    <section class="section" aria-labelledby="history">
+      <div class="section-head"><h2 id="history">History</h2><p class="text-muted">Newest first</p></div>
+      <app-timeline class="mt-4 block" links="none" [entries]="d.history" />
+      <p class="mt-3 max-w-[85ch] text-xs text-muted">Times are where you are ({{ zone }}). The record keeps them in UTC. Attempts made before Verity recorded them one by one are only in the count above.</p>
+    </section>
+  </div>
+
+  <app-dialog #asking heading="Send this email again?">
+    <p>It goes back in the queue for {{ d.email.recipient }} and gets up to five more attempts. The email worker sends it once it’s connected.</p>
+    @if (d.problemKind === 'needs_fix') { <p class="mt-3">Have the mail settings been corrected? If not, it will fail again.</p> }
+    @if (d.problemKind === 'unknown') { <p class="mt-3">The last attempt may have got through, so the email could arrive twice.</p> }
+    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button class="btn btn-secondary" (click)="asking.close()">Leave it</button><button class="btn btn-primary" (click)="asking.close(); sendAgain()">Send it again</button></div>
+  </app-dialog>
+} @else if (error()) {
+  <section class="band band-page" role="alert"><div class="wrap band-body">
+    <h1 class="max-w-[16ch]">This email didn’t load</h1><p class="mt-5 text-lg text-quiet">{{ error() }}</p>
+    <div class="mt-6 flex flex-wrap gap-3"><button class="btn btn-primary" (click)="again()">Try again</button><a class="btn btn-secondary min-h-12" routerLink="/activity/emails">All emails</a></div>
+  </div></section>
+} @else {
+  <div role="status"><span class="sr-only">Reading the email…</span>
+    <div class="band band-page"><div class="wrap band-body"><span class="skeleton block h-5 w-24 bg-lift"></span><span class="skeleton mt-6 block h-13 w-[30rem] max-w-full bg-lift sm:h-20"></span><span class="skeleton mt-6 block h-6 w-96 max-w-full bg-lift"></span></div></div>
+    <div class="wrap mt-14 space-y-3">@for (i of [1, 2, 3, 4]; track i) { <span class="skeleton block h-11"></span> }</div>
+  </div>
+}

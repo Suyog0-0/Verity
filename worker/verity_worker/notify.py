@@ -103,6 +103,8 @@ def safe_error(exc: Exception) -> str:
              (smtplib.SMTPException, "smtp_error"), (OSError, "smtp_unreachable")]
     label = next((name for kind, name in kinds if isinstance(exc, kind)), f"unexpected_{type(exc).__name__}")
     code = getattr(exc, "smtp_code", None)
+    if isinstance(exc, smtplib.SMTPRecipientsRefused) and exc.recipients:  # 5xx is a refusal for good, 4xx one for now
+        code = next(iter(exc.recipients.values()))[0]
     return f"{label} ({code})" if code else label
 
 
