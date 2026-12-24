@@ -5,29 +5,31 @@ using System.Text.RegularExpressions;
 namespace Verity.Api.Application;
 
 /// <summary>What Verity made of a question: a query, or a message with up to four queries to choose from instead.</summary>
+/// <param name="Why">If there is no query: what kind of reason there is, so that the page can say it in a heading.</param>
 /// <param name="Unclear">The question has several meanings, and <c>Suggestions</c> are those. Otherwise they are only examples of what works.</param>
-public sealed record Reading(AskQuery? Query, string Message = "", IReadOnlyList<AskQuery>? Suggestions = null, bool Unclear = false)
+public sealed record Reading(AskQuery? Query, string Message = "", IReadOnlyList<AskQuery>? Suggestions = null, bool Unclear = false, Why Why = Why.Unclear)
 {
     public IReadOnlyList<AskQuery> Choices => Suggestions ?? [];
 }
 
 /// <summary>
-/// Reads a question with fixed rules: no AI, no network, no database. Each rule takes the words it understands out of the text. If a
+/// Reads a question with fixed rules: no AI, no network, no database. <see cref="AskWording"/> first turns natural wording into the phrases
+/// known here. Then each rule takes the words it understands out of the text. If a
 /// word is left that no rule took, and that isn't on the short list of words that change nothing, there is no answer. A question with
 /// several meanings is answered with those meanings as choices. So no word is dropped quietly.
 /// </summary>
 public sealed class AskReader
 {
     // ---------- Words ----------
-    private const string Customers = "customers?|clients?|people|persons?", Policies = "policy|policies", Claims = "claims?", Records = $"(?:{Customers}|{Policies}|{Claims})";
-    private const string Regions = "north|south|east|west|central", Women = "women|woman|females?", Men = "men|man|males?";
-    private const string Types = "health|medical|motor|car|auto|home|house|life", Statuses = "paid|approved|pending|undecided|rejected|denied|declined";
-    private const string N = @"\d+(?:\.\d+)?", Y = @"(?:19|20)\d\d";
-    private const string Category = "(?:policy|insurance) (?:types?|kinds?)|(?:types?|kinds?)(?: of (?:policy|policies|insurance))?|(?:claims? )?status(?:es)?|(?:customer )?age[ -](?:groups?|ranges?|bands?)|regions?|areas?|genders?|sex";
+    internal const string Customers = "customers?|clients?|people|persons?", Policies = "policy|policies", Claims = "claims?", Records = $"(?:{Customers}|{Policies}|{Claims})";
+    internal const string Regions = "north|south|east|west|central", Women = "women|woman|females?", Men = "men|man|males?";
+    internal const string Types = "health|medical|motor|car|auto|home|house|life", Statuses = "paid|approved|pending|undecided|rejected|denied|declined";
+    internal const string N = @"\d+(?:\.\d+)?", Y = @"(?:19|20)\d\d";
+    internal const string Category = "(?:policy|insurance) (?:types?|kinds?)|(?:types?|kinds?)(?: of (?:policy|policies|insurance))?|(?:claims? )?status(?:es)?|(?:customer )?age[ -](?:groups?|ranges?|bands?)|regions?|areas?|genders?|sex";
     private const string Times = "years?|quarters?|months?", Time = $"(?:(?:claim|join|start|end) )?(?:{Times})";
-    private const string Dimension = $"(?:{Category}|{Time})", Grouping = $"(?:{Category}|ages?|{Time})";
-    private const string Months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec";
-    private const string Point = $"(?:(?:{Months}) (?:of )?{Y}|{Y}-(?:0[1-9]|1[0-2])|(?:q[1-4]|(?:first|second|third|fourth|last) quarter) (?:of )?{Y}|{Y}|(?:last|this) (?:year|quarter|month))";
+    internal const string Dimension = $"(?:{Category}|{Time})", Grouping = $"(?:{Category}|ages?|{Time})";
+    internal const string Months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec";
+    internal const string Point = $"(?:(?:{Months}) (?:of )?{Y}|{Y}-(?:0[1-9]|1[0-2])|(?:q[1-4]|(?:first|second|third|fourth|last) quarter) (?:of )?{Y}|{Y}|(?:last|this) (?:year|quarter|month))";
     private const string Starting = "starts?|started|starting|begins?|began|beginning", Ending = "ends?|ended|ending|expires?|expired|expiring", Joining = "joins?|joined|joining|signed up|sign up";
     private const string Subject = $"(?:(?<verb>{Starting}|{Ending}|{Joining}|(?:claim|join|start|end) dates?) )?";
     private const string Bound = $"(?:(?:(?<over>over|above|exceed(?:s|ing)?|(?:more|greater|larger|bigger|higher|older) than|over the age of)|(?<under>under|below|(?:less|fewer|smaller|lower|younger|cheaper) than|under the age of)|(?<least>at least)|(?<most>at most|up to)|(?<exact>exactly|equal to)) (?<n>{N})|(?<n>{N}) (?:and|or) (?:(?<least>over|above|older|more)|(?<most>under|below|younger|less))|(?:between|from) (?<n>{N}) (?:and|to) (?<to>{N})|(?<n>{N})(?:-| to )(?<to>{N}))";
@@ -38,33 +40,36 @@ public sealed class AskReader
     private static readonly HashSet<string> Empty = [.. """
         a an the and of for in on at to from by with that which who what is are was were be been do does did have has had we our us you i me my it they their them there will
         show give tell list find get gets got see display can could please would want need how many file files filed submit submitted make makes made come comes came bring brings live lives living receive received saw seen
-        insurance still currently now so far ever all data ,
+        insurance still currently now so far ever all data happen happened occur occurred
+        calculate compute determine provide know like exist exists hello hi verity thanks thank ,
         """.Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries)];
 
-    private static Regex Phrase(string words) => new($@"(?<!\S)(?:{words})(?!\S)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+    internal static Regex Phrase(string words) => new($@"(?<!\S)(?:{words})(?!\S)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
 
     /// <summary>What people ask for that the three tables don't hold. Each reason is true for any question with the word.</summary>
-    private static readonly (Regex Words, string Reason)[] Missing =
+    private static readonly (Regex Words, string Reason, Why Why)[] Missing =
     [
-        (Phrase("agents?|brokers?|branch|branches|advis[eo]rs?|channels?|employees?"), "The loaded data has no agents, brokers or branches."),
-        (Phrase("predict|prediction|forecasts?|expect|expected|estimate|likely|likelihood|probability|chance|risks?|risky"), "Verity counts and adds up what is loaded. It doesn’t predict or estimate."),
-        (Phrase("why|causes?|caused|reasons?|because"), "Verity can show the numbers, but the data doesn’t say why something happened."),
-        (Phrase("renewals?|renewed|renew|lapsed?|cancel|cancell?ed|cancellations?"), "The loaded data doesn’t say whether a policy was renewed or cancelled."),
-        (Phrase("fraud|fraudulent|discounts?|commissions?|refunds?|refunded|deductibles?|currency|dollars?|euros?|pounds?"), "The loaded data doesn’t hold that. It has regions, ages, genders, premiums, dates, claim amounts and claim statuses."),
-        (Phrase("names?|address|addresses|emails?|phones?|telephones?"), "Verity answers about groups. The loaded data has no names or contact details."),
-        (Phrase("policy status(?:es)?|status of (?:the |a |our )?(?:policy|policies)"), "A policy has no status in the loaded data, only a start date and an end date. A claim has a status."),
-        (Phrase("(?:the |at )(?:end|start|beginning|middle|close) of|at (?:the )?(?:end|start|beginning)(?! dates?)"), "Verity works with whole months, quarters and years, not with their beginning or end. Write “active in December 2024” or “before 2025”."),
-        (Phrase("the last (?:year|quarter|month)(?! (?:of )?(?:19|20)\\d\\d)"), "Verity can’t tell whether that means the calendar year, quarter or month before this one, or the time up to today. Write “last year”, or a start such as “since March 2025”."),
-        (Phrase($"by (?:the )?(?:customer|client|person|policy|claim)(?! (?:types?|kinds?|status|amounts?|sizes?|values?|costs?|prices?|counts?|years?|quarters?|months?|dates?|age)(?!\\S))|{Records} by (?:the |their )?(?:total|average|avg|mean|median|number|highest|lowest|largest|smallest)|(?:top|bottom|highest|lowest|largest|biggest|smallest) \\d+ (?:(?:largest|biggest|highest|smallest|lowest|most expensive|cheapest|{Types}|{Statuses}) )*(?:{Records}|{Women}|{Men})(?! (?:types?|kinds?|status|age)(?!\\S))"), "Verity answers about groups, such as regions or policy types, not about single customers, policies or claims."),
-        (Phrase($"amounts? of (?:(?!claims?(?!\\S))\\S+ )*?(?:{Customers}|{Policies})"), "“Amount” could mean how many there are, or money. Ask “how many policies”, or for the total or average premium."),
-        (Phrase("settle|settled|settlement|processed|processing"), "The loaded data has the date of a claim, but not when it was decided or paid."),
+        (Phrase("agents?|brokers?|branch|branches|advis[eo]rs?|channels?|employees?"), "The loaded data has no agents, brokers or branches.", Why.Missing),
+        (Phrase("predict|prediction|next (?:year|quarter|month)|tomorrow|forecasts?|expect|expected|estimate|likely|likelihood|probability|chance|risks?|risky"), "Verity counts and adds up what is loaded. It doesn’t predict or estimate.", Why.Missing),
+        (Phrase("why|causes?|caused|reasons?|because"), "Verity can show the numbers, but the data doesn’t say why something happened.", Why.Missing),
+        (Phrase("renewals?|renewed|renew|lapsed?|cancel|cancell?ed|cancellations?"), "The loaded data doesn’t say whether a policy was renewed or cancelled.", Why.Missing),
+        (Phrase("fraud|fraudulent|discounts?|commissions?|refunds?|refunded|deductibles?|currency|dollars?|euros?|pounds?"), "The loaded data doesn’t hold that. It has regions, ages, genders, premiums, dates, claim amounts and claim statuses.", Why.Missing),
+        (Phrase("names?|address|addresses|emails?|phones?|telephones?"), "Verity answers about groups. The loaded data has no names or contact details.", Why.Missing),
+        (Phrase("policy status(?:es)?|status of (?:the |a |our )?(?:policy|policies)"), "A policy has no status in the loaded data, only a start date and an end date. A claim has a status.", Why.Missing),
+        (Phrase("(?:the |at )(?:end|start|beginning|middle|close) of|at (?:the )?(?:end|start|beginning)(?! dates?)"), "Verity works with whole months, quarters and years, not with their beginning or end. Write “active in December 2024” or “before 2025”.", Why.Unclear),
+        (Phrase("the last (?:year|quarter|month)(?! (?:of )?(?:19|20)\\d\\d)"), "Verity can’t tell whether that means the calendar year, quarter or month before this one, or the time up to today. Write “last year”, or a start such as “since March 2025”.", Why.Unclear),
+        (Phrase($"by (?:the )?(?:customer|client|person|policy|claim)(?! (?:types?|kinds?|status|amounts?|sizes?|values?|costs?|prices?|counts?|years?|quarters?|months?|dates?|age)(?!\\S))|{Records} by (?:the |their )?(?:total|average|avg|mean|median|number|highest|lowest|largest|smallest)|(?:top|bottom|highest|lowest|largest|biggest|smallest) \\d+ (?:(?:largest|biggest|highest|smallest|lowest|most expensive|cheapest|{Types}|{Statuses}) )*(?:{Records}|{Women}|{Men})(?! (?:types?|kinds?|status|age)(?!\\S))"), "Verity answers about groups, such as regions or policy types, not about single customers, policies or claims.", Why.Records),
+        (Phrase($"(?:(?:which|what) {Records}|who) (?:have|has|had|made|filed) (?:the )?(?:most|fewest|least) (?:{Policies}|{Claims})(?!.* or )"), "Verity answers about groups, such as regions or age groups, not about single customers, policies or claims.", Why.Records),
+        (Phrase($"amounts? of (?:(?!claims?(?!\\S))\\S+ )*?(?:{Customers}|{Policies})"), "“Amount” could mean how many there are, or money. Ask “how many policies”, or for the total or average premium.", Why.Unclear),
+        (Phrase($"(?:monthly|quarterly|weekly|daily) (?:(?:insurance|policy|{Types}) )*premiums?"), "A premium is the price of a policy for one whole year. The loaded data has no price for a month or a quarter.", Why.Missing),
+        (Phrase("settle|settled|settlement|processed|processing"), "The loaded data has the date of a claim, but not when it was decided or paid.", Why.Missing),
     ];
     private const string YearOrAmount = "Verity can’t tell whether that number is a year or an amount. For years, write “from 2023 to 2025” or “since 2024”. For amounts, write “with claim amount over 2000” or “with premium over 2000”.";
     private static bool IsYear(decimal n) => n is >= 1990 and <= 2100 && n % 1 == 0;
-    private const string PremiumIsAPrice = "The premium is the agreed price of a policy for one year. The loaded data doesn’t say whether anyone paid it, so Verity can’t tell what was collected or earned.";
+    private const string PremiumIsAPrice = "The premium is the agreed price of a policy for one year. The loaded data doesn’t say whether anyone paid it, so Verity can’t tell what was collected, earned or is still owed.";
 
     private static readonly Regex
-        Money = Phrase("premiums? (?:(?:did|do|have|has) (?:we|you|they|customers|people) |was |were |is |are |has been |have been )?(?:pay|paid|collect|collected|receive|received|earn|earned)|(?:pay|pays|paid|paying|collect|collected|earn|earned|receive|received)(?: (?:the|a|in|more|less|most|highest|lowest|total|average|much|annual))* premiums?|premium (?:income|revenue|payments?)|income|revenue|profits?|profitable|loss ratio|earnings"),
+        Money = Phrase("premiums? (?:(?:did|do|have|has) (?:we|you|they|customers|people) |was |were |is |are |has been |have been )?(?:pay|paid|collect|collected|receive|received|earn|earned)|(?:pay|pays|paid|paying|collect|collected|earn|earned|receive|received)(?: (?:the|a|in|more|less|most|highest|lowest|total|average|much|annual))* premiums?|premium (?:income|revenue|payments?)|premiums? (?:is |are |was |were )?(?:still )?(?:outstanding|unpaid|overdue|due|owed)|(?:outstanding|unpaid|overdue|late) (?:\\S+ )?premiums?|overdue|arrears|instal?lments?|payment status|income|revenue|profits?|profitable|loss ratio|earnings"),
         TwoThings = Phrase($"(?<before>\\S+) (?:and|or|,|, and|than|vs|versus) (?:(?:the|their|our|all|active|expired|new|{Types}|{Statuses}) )*(?<b>{Records}|{Women}|{Men})(?! (?:types?|kinds?|status|amounts?|dates?|sizes?|values?|counts?|months?|quarters?|years?|age)(?!\\S))"),
         TwoQuestions = Phrase("and (?:what|how|which)"), AndTheTotal = Phrase("(?:and|,) (?:the |their |our )?totals?"),
         PaidOut = Phrase("payouts?|(?:pay|paid|paying) out|(?<=(?:did|have|do|has) (?:we|you|they) )(?:pay|paid)"),
@@ -85,7 +90,7 @@ public sealed class AskReader
         AmountOfClaims = Phrase($"(?<!claim )amounts? of(?: \\S+)*? claims"),
         NumberAndYear = Phrase($@"(?<!(?:between|from) )(?<n>{N}) (?:and|or) {Y}"), LimitOrYear = Phrase($"(?:over|above|under|below|at least|at most|up to|exactly|(?:more|less|fewer|greater|larger|bigger|higher|smaller|lower) than) {Y}"),
         Except = new($@"\G(?: (?:and|or|,|the|their|a|an|{Records}))*(?: |$)", RegexOptions.CultureInvariant), Plainly = new(@"\G(?:(?:and|with|,) )*(?:in|from|for|with|where|region|gender|policy type|claim|customer age|premium)(?!\S)", RegexOptions.CultureInvariant),
-        ListLike = Phrase("(?<=^)(?:which|who|whose)|list|find"),
+        OneRecord = Phrase($"(?<=^)(?:which|what) (?:{Policies}|{Claims})(?! (?:types?|kinds?|status)(?!\\S))"), ListLike = Phrase("(?<=^)(?:which|who|whose|(?:show|give|get|display)(?: me| us)? all)|list|find"),
         Often = Phrase("(?:the )?most (?:(?<often>often|frequently)|common|frequent|popular)|(?:the )?least (?:(?<often>often|frequently)|common|frequent|popular)|busiest|quietest"),
         Pers = Phrase($"(?:(?<policy>{Policies})|(?<claim>{Claims}))(?: do we (?:see|have|get))? (?:per|for each|for every) (?<of>customer|policy)(?! (?:types?|kinds?|status|age)(?!\\S))|(?:(?<policy>{Policies})|(?<claim>{Claims})) (?:does|do) (?:the |an )?average (?<of>customer|policy)(?: (?:have|make|hold|own|file))?"),
         Shares = Phrase("(?:share|percentage|percent|proportion|fraction) of(?<all> all)?|(?<rate>rejection rate)(?: (?:of|for))?"),
@@ -97,7 +102,7 @@ public sealed class AskReader
         By = Phrase($"(?:(?:for |in |within |across )?(?:each|every)|by|per|across(?: all)?(?: the)?) (?<dims>{Grouping}(?:(?: ,| ,? ?and)(?: by)?(?: each)? {Grouping})*)"),
         SplitBy = Phrase($"(?<dims>{Dimension})(?= (?:split|breakdown|distribution)(?!\\S))|(?<dims>monthly|quarterly|yearly|annually)(?! (?:policy )?premiums?(?!\\S))|(?:month by |year by )(?<dims>month|year)"),
         Loose = Phrase($"(?<dims>{Dimension})"),
-        Broken = Phrase("split(?! between)|breakdown|distribution|break down|broken down|grouped"), Sorted = Phrase("sorted|sort|order|ordered|rank|ranked"), SortedByName = Phrase($"(?:sorted|sort|order|ordered) by {Grouping}"),
+        Broken = Phrase("split(?! between)|spread(?! of)|distributed|divided(?! by (?:the |our )?(?:customers|policies|claims)(?!\\S))|breakdown|distribution|break down|broken down|grouped"), Sorted = Phrase("sorted|sort|order|ordered|rank|ranked"), SortedByName = Phrase($"(?:sorted|sort|order|ordered) by {Grouping}"),
         OverTime = Phrase("over time|over the years|trends?|changed?|changing"),
         Averages = Phrase("(?:on )?(?:average|avg|mean)"), Totals = Phrase("(?:in )?totals?|sum(?: of)?|combined|overall|together"), Medians = Phrase("median"), Deviations = Phrase("standard deviation(?: of)?"),
         Most = Phrase("most|(?<low>fewest|least)"), Extreme = Phrase("highest|largest|biggest|greatest|maximum|max|(?<low>lowest|smallest|minimum|min)"),
@@ -136,6 +141,7 @@ public sealed class AskReader
     private readonly string _all;           // the question in plain lower case, one space between words
     private readonly StringBuilder _text;   // the same, with what is understood blanked out as "____"
     private readonly List<int> _starts = []; // where each word of the question begins in both
+    private readonly string[] _words;       // the question's own words, before AskWording
     private readonly bool _goesOn; // there is more after a question mark or a semicolon
     private readonly DateOnly _today;
     private readonly List<Found> _filters = [];
@@ -148,15 +154,13 @@ public sealed class AskReader
     private AskReader(string question, DateOnly today)
     {
         _today = today;
-        _goesOn = Regex.IsMatch(question, @"[?;]\W*\w");
-        var plain = new StringBuilder();
+        _goesOn = Regex.IsMatch(question, @"[?;]\W*(?!(?:thanks|thank you|please|verity)\W*$)\w", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var plain = new List<string>();
         foreach (var word in question.Replace('’', '\'').Replace('‘', '\'').Replace('–', '-').Replace('—', '-').ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (Plain(word).TrimStart() is not { Length: > 0 } clean) continue; // a question mark on its own
-            _starts.Add(plain.Length);
-            plain.Append(clean).Append(' ');
-        }
-        _all = plain.ToString().TrimEnd();
+            if (Plain(word).TrimStart() is { Length: > 0 } clean) plain.Add(clean); // not a question mark on its own
+        _words = [.. plain];
+        _all = AskWording.Plain(string.Join(' ', plain));
+        for (var at = 0; at >= 0 && _all.Length > 0; at = _all.IndexOf(' ', at) is >= 0 and var space ? space + 1 : -1) _starts.Add(at);
         _text = new(_all);
     }
 
@@ -178,6 +182,13 @@ public sealed class AskReader
             "hasn't" => "has not",
             "aren't" => "are not",
             "isn't" => "is not",
+            "wasn't" => "was not",
+            "weren't" => "were not",
+            "we've" => "we have",
+            "i'd" => "i would",
+            "how's" => "how is",
+            "women's" or "men's" or "customer's" or "policy's" or "claim's" or "region's" => word[..^2],
+            "customers'" or "policies'" or "claims'" or "regions'" => word[..^1],
             "year's" => "year",
             "quarter's" => "quarter",
             "month's" => "month",
@@ -193,16 +204,16 @@ public sealed class AskReader
         }
         catch (InvalidQuery e)
         {
-            return new(null, e.Message);
+            return new(null, e.Message, Why: e.Why);
         }
     }
 
     private Reading Read()
     {
-        foreach (var (words, reason) in Missing)
-            if (words.IsMatch(_all)) return new(null, reason, Examples);
+        foreach (var (words, reason, kind) in Missing)
+            if (words.IsMatch(_all)) return new(null, reason, Examples, Why: kind);
         if (Money.IsMatch(_all))
-            return new(null, PremiumIsAPrice, [new(new Calculation(Aggregate.Total, Field.Premium), [new(Field.Type)], []), new(new Calculation(Aggregate.Average, Field.Premium), [new(Field.Gender)], [])]);
+            return new(null, PremiumIsAPrice, [new(new Calculation(Aggregate.Total, Field.Premium), [new(Field.Type)], []), new(new Calculation(Aggregate.Average, Field.Premium), [new(Field.Gender)], [])], Why: Why.Missing);
 
         if (_goesOn || TwoQuestions.IsMatch(_all)) throw OneAtATime();
         if (ByWhen.IsMatch(_all)) throw new InvalidQuery("Verity can’t tell which time “by” means. Write “in 2024”, “before 2025” or “by year”.");
@@ -398,6 +409,7 @@ public sealed class AskReader
         if (Take(Deviations)) aggregates.Add(Aggregate.StandardDeviation);
         if (Take(Medians)) aggregates.Add(Aggregate.Median);
         if (aggregates.Count > 0) Take(Phrase("overall"));
+        if (aggregates.Count > 0 && Take(Phrase("(?:combined|together)$"))) (spanned, _) = (false, joined.RemoveAll(_ => true)); // "for motor and home combined" is one number
         if (Take(Totals)) aggregates.Add(Aggregate.Total);
         foreach (var (words, field) in new[] { (Premium, Field.Premium), (Amount, Field.Amount), (Age, Field.Age) })
             Take(words, m =>
@@ -441,7 +453,7 @@ public sealed class AskReader
             var rest = _text.ToString(_starts[i], (i + 1 < _starts.Count ? _starts[i + 1] : _text.Length) - _starts[i]);
             foreach (var word in rest.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 if (word.Any(c => c != '_') && !Empty.Contains(word))
-                    return new(null, $"Verity doesn’t understand word {i + 1} of that question{(AskGate.Knows(word) ? $" (“{word}”)" : "")}, so it didn’t guess. It can count customers, policies and claims, and work out averages, totals and shares.", Examples);
+                    return Leftover(word, i);
         }
 
         // ---------- What is measured ----------
@@ -470,6 +482,9 @@ public sealed class AskReader
             why = aggregates.Count > 1 ? "Verity works out one number at a time. Which do you want first?" : $"Which {Schema.Of(field).Label} do you mean?";
             if (aggregates.Count == 0) aggregates.AddRange(field == Field.Age ? [Aggregate.Average, Aggregate.Median] : [Aggregate.Average, Aggregate.Total, .. extreme ? [_order == Order.High ? Aggregate.Largest : Aggregate.Smallest] : Array.Empty<Aggregate>()]);
             measures.AddRange(aggregates.Distinct().Select(a => new Calculation(a, field)));
+            if (OneRecord.IsMatch(_all) && _by.Count == 0 && aggregates is [Aggregate.Largest or Aggregate.Smallest])
+                return Unclear($"Verity doesn’t show single policies or claims. It can show the {(aggregates[0] == Aggregate.Largest ? "highest" : "lowest")} {Schema.Of(field).Label}, or rank the policy types.",
+                    [Meaning(measures[0], _filters, null, null), Meaning(new Calculation(Aggregate.Average, field), _filters, null, null, Field.Type) with { Order = aggregates[0] == Aggregate.Largest ? Order.High : Order.Low }]);
             if (fields.Count == 0 && AverageRecords.IsMatch(_all)) // "average claims by region"
             {
                 why = "Do you mean the average claim amount or the number of claims?";
@@ -502,6 +517,16 @@ public sealed class AskReader
                 if (entity == Entity.Claims) measures.AddRange([new Calculation(Aggregate.Total, Field.Amount), new Calculation(Aggregate.Average, Field.Amount)]);
                 if (entity == Entity.Policies) measures.AddRange([new Calculation(Aggregate.Total, Field.Premium), new Calculation(Aggregate.Average, Field.Premium)]);
             }
+            else if (counts.Count == 0 && sides.Count > 0 && !Nouns.IsMatch(_all) && !More.IsMatch(_all) && !broken && entity < Entity.Claims) // "how do North and South compare?"
+            {
+                why = "Which number should Verity compare?";
+                measures = [new Count(Entity.Claims), new Calculation(Aggregate.Average, Field.Amount), new Count(Entity.Policies), new Calculation(Aggregate.Average, Field.Premium)];
+            }
+            else if (common && !often && counts.Count == 0 && named is { } holder && holder == Entity.Customers && _by.Where(g => g.Field is not null).Select(g => Schema.Of(g.Field!.Value).Entity).DefaultIfEmpty().Max() is > Entity.Customers and var held) // "the most common policy type among women"
+            {
+                why = $"One customer can have several {Schema.Plural(held)}. Do you mean the most {Schema.Plural(held)}, or the most customers?";
+                measures = [new Count(held), new Count(Entity.Customers)];
+            }
             else if (often && entity > Entity.Customers)
             {
                 why = $"Do you mean the most {Schema.Plural(entity)} altogether, or for each customer? A larger group has more of them.";
@@ -513,7 +538,7 @@ public sealed class AskReader
                 share = (0, false, false);
             }
             else if (listing && counts.Count == 0 && _by.Count == 0)
-                return new(null, "Verity answers about groups, not about single customers, policies or claims. It can count them.", [Valid(new(new Count(entity), [], [])) ?? Examples[1]]);
+                return new(null, "Verity answers about groups, not about single customers, policies or claims. It can count them.", [Valid(new(new Count(entity), [], [])) ?? Examples[1]], Why: Why.Records);
         }
         Mark? About(int at) => _marks.Where(m => m.At < at).MaxBy(m => m.At);
         // "customers with a claim and no policy": the second is about the customers too, not about the claim
@@ -544,6 +569,7 @@ public sealed class AskReader
         // ---------- What each limit and each verb is about ----------
         foreach (Match m in TwoThings.Matches(_all))
         {
+            if (m.Value.Contains(" , ", StringComparison.Ordinal) && sides.Any(s => s.First == m.Groups["b"].Index)) continue; // "who has more claims, men or women"
             if (Regex.IsMatch(m.Groups["b"].Value, $"^(?:{Women}|{Men})$") && Regex.IsMatch(m.Groups["before"].Value, $"^(?:{Women}|{Men}|other)$")) continue; // "men and women", "other than women"
             if (EntityOf(m.Groups["b"].Value) is var second && second != first.Of && !(second > Entity.Customers && Regex.IsMatch(m.Groups["before"].Value, $"^(?:{Types})$") || second == Entity.Claims && Regex.IsMatch(m.Groups["before"].Value, $"^(?:{Statuses})$")) && !Having.Matches(_all).Any(x => x.Index < m.Index + m.Length && m.Index < x.Index + x.Length))
                 throw OneAtATime();
@@ -643,7 +669,22 @@ public sealed class AskReader
         return new(null, message, choices, true);
     }
 
-    private static InvalidQuery OneAtATime() => new("Verity works out one number at a time. Ask for each of them on its own.");
+    /// <summary>What to say about a word that no rule took. It is only repeated if it is an ordinary one, as any other could be a name.</summary>
+    private Reading Leftover(string word, int at)
+    {
+        // AskWording may have moved it, so count in the words as they were asked.
+        bool Holds(string words) => words.Split(' ').Contains(word);
+        var nth = _all[.._starts[at]].Split(' ').Count(w => w == word);
+        var places = Enumerable.Range(0, _words.Length).Where(i => Holds(_words[i])).ToList();
+        // A word that AskWording wrote itself says nothing to the person; one of their own may.
+        if (_words.SelectMany(w => w.Split(' ')).Where(w => places.Count == 0 || w == word).Select(AskWording.Reason).FirstOrDefault(r => r is not null) is var (why, reason)) return new(null, reason, Examples, Why: why);
+        var where = places.Count == 0 ? "part" : $"word {places[Math.Min(nth, places.Count - 1)] + 1}";
+        if (places.Count > 0 && AskWording.Meant(word) is { } meant && Read(string.Join(' ', _words.Select(w => Holds(w) ? w.Replace(word, meant) : w)), _today) is { Query: { } query })
+            return new(null, $"Verity doesn’t know {where}, but it looks like “{meant}”. Is this what you mean?", [query], true);
+        return new(null, $"Verity doesn’t understand {where} of that question{(places.Count > 0 && AskGate.Knows(word) ? $" (“{word}”)" : "")}, so it didn’t guess. It can count customers, policies and claims, and work out averages, totals and shares.", Examples, Why: Why.Word);
+    }
+
+    private static InvalidQuery OneAtATime() => new("Verity works out one number at a time. Ask for each of them on its own.", Why.Several);
 
     /// <summary>
     /// Which part of the sentence is the share, and which only says "of what". "What share of motor claims was rejected": what follows

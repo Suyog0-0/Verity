@@ -28,7 +28,7 @@
     <!-- One place for the mark from the first step to the answer, so it finishes where it was drawn. -->
     <div class="flex min-h-14 items-center gap-4 pt-8 sm:pt-10">
       <app-mark class="mark-tile" [busy]="busy()" />
-      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? (refused() ? 'Please change the question' : 'No answer this time') : answer()!.answered ? 'Answer' : answer()!.unclear ? 'Which do you mean?' : 'No answer to that' }}
+      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : title() }}
         @if (busy()) { <span class="block min-h-6 text-sm font-normal tracking-normal text-quiet tabular-nums [font-stretch:100%]">{{ seconds() > 2 ? seconds() + ' seconds so far' : '' }}</span> }</p>
       @if (busy()) { <button type="button" class="btn btn-secondary ml-auto" (click)="stop()">Stop</button> }
     </div>
@@ -36,7 +36,7 @@
 
   @if (error()) {
     <section class="mt-6" role="alert">
-      <h2 class="sr-only">{{ refused() ? 'Please change the question' : 'No answer this time' }}</h2>
+      <h2 class="sr-only">{{ title() }}</h2>
       <p class="max-w-[65ch]">{{ error() }}</p>
       @if (refused()) { <button type="button" class="btn btn-secondary mt-4" (click)="box.focus()">Change the question</button> }
       @else { <button type="button" class="btn btn-secondary mt-4" (click)="choose(question())">Try again</button> }
@@ -62,8 +62,9 @@
     <article class="arrive mt-5" aria-labelledby="headline">
       @if (a.question !== question().trim()) { <p class="mb-2 text-muted wrap-anywhere">{{ a.question }}</p> }
       @if (figure(); as f) { <h2 id="headline"><span class="block text-muted">{{ f.label }}<span class="sr-only">: </span></span><mark class="display mt-1 inline-block text-figure tabular-nums">{{ f.text }}</mark></h2> }
+      @else if (!a.answered && !a.unclear) { <h2 id="headline" class="max-w-[65ch] text-lg font-normal"><span class="sr-only">{{ title() }}: </span>{{ a.headline }}</h2> }
       @else { <h2 id="headline" class="display max-w-[46ch] text-answer wrap-anywhere">@for (part of headline(); track $index) {@if ($odd) {<mark>{{ part }}</mark>} @else {<ng-container>@for (bit of part.split(range); track $index) {<span [class.whitespace-nowrap]="$odd">{{ bit }}</span>}</ng-container>}}</h2> }
-      <p class="mt-4 max-w-[65ch] text-muted">{{ a.answered ? a.explanation : a.unclear ? 'No query was run. Choose one below, or change the question.' : 'No query was run. Verity answers only from the loaded customers, policies and claims, and doesn’t guess.' }}</p>
+      <p class="mt-4 max-w-[65ch] text-muted">{{ a.answered ? (a.detail ? 'Verity read this as: ' + a.detail.read + '.' : a.explanation) : a.unclear ? 'No query was run. Choose one below, or change the question.' : 'No query was run. Verity answers only from the loaded customers, policies and claims, and doesn’t guess.' }}</p>
 
       @if (a.chart) {
         <div class="mt-9 grid gap-x-16 gap-y-9 sm:mt-10" [class.lg:grid-cols-[minmax(0,1fr)_fit-content(50%)]]="a.columns.length < 6">
@@ -81,6 +82,26 @@
             }
           </dl>
         } @else if (a.rows.length > 1) { <div class="mt-8"><ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" /></div> }
+      }
+
+      @if (a.detail; as d) {
+        <div class="mt-10 grid gap-x-16 gap-y-8 lg:grid-cols-2">
+          <section aria-labelledby="how">
+            <h3 id="how" class="text-base font-semibold">How it was worked out</h3>
+            <dl class="mt-3 border-t border-line">
+              @for (p of d.calculation; track p.label) {
+                <div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 border-b border-line py-2"><dt class="text-muted">{{ p.label }}</dt><dd class="wrap-anywhere">{{ p.text }}</dd></div>
+              }
+            </dl>
+            <p class="mt-3 max-w-[65ch] text-muted">{{ d.how }}</p>
+          </section>
+          @if (d.limits.length) {
+            <section aria-labelledby="limits">
+              <h3 id="limits" class="text-base font-semibold">What to keep in mind</h3>
+              <ul class="mt-3 max-w-[65ch] border-t border-line text-muted">@for (l of d.limits; track l) { <li class="border-b border-line py-2">{{ l }}</li> }</ul>
+            </section>
+          }
+        </div>
       }
 
       <footer class="mt-8 space-y-2">

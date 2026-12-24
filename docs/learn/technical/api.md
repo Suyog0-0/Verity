@@ -71,6 +71,8 @@ An answer holds:
 | `headline`, `keyNumbers`, `chart` | Worked out by the API from the rows. `chart` is `line`, `bar` or null |
 | `columns`, `rows`, `truncated` | The result, at most 1,000 rows, and how each column's numbers are written |
 | `explanation`, `sql` | How the question was read, and the query with its values |
+| `detail` | The explanation in parts: `read`, `calculation` (label and text), `how` and `limits`. Null without an answer |
+| `reason` | Why there is no answer: `unclear`, `word`, `missing`, `records`, `calculation`, `conflict` or `several`. Null with an answer |
 | `followUps` | More questions. With `unclear`, the meanings to choose from |
 
 The stream sends these events:

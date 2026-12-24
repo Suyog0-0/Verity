@@ -16,11 +16,13 @@ public sealed record AskStep(string Stage, string State);
 
 /// <summary>
 /// <c>Answered</c> is false when Verity didn't run a query; then only the headline and follow-ups are filled. With <c>Unclear</c> the
-/// question had several meanings, and the follow-ups are those meanings.
+/// question had several meanings, and the follow-ups are those meanings. <c>Reason</c> is the kind of reason there is no answer (see
+/// <see cref="Why"/>), and <c>Detail</c> explains an answer. <c>Explanation</c> is the same in one text, for the website before both.
 /// </summary>
 public sealed record AskAnswer(
     string Question, bool Answered, bool Unclear, string Headline, string Explanation, IReadOnlyList<KeyNumber> KeyNumbers, string? Chart,
-    IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated, string? Sql, IReadOnlyList<string> FollowUps);
+    IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated, string? Sql, IReadOnlyList<string> FollowUps,
+    string? Reason = null, AskDetail? Detail = null);
 
 /// <summary>
 /// Question in, checked answer out, all inside this API and its database: <see cref="AskReader"/> turns the question into a typed query,
@@ -68,7 +70,7 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
         if (reading.Query is not { } query)
         {
             Begin("");
-            return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(Schema.Write)]);
+            return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(q => reading.Unclear ? Schema.Write(q) : AskExplain.Ask(q))], reading.Why.ToString().ToLowerInvariant());
         }
         try
         {
@@ -78,7 +80,9 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
             var (headline, numbers) = Describe(result);
             Begin("");
             var shown = $"{sql}\n\n{string.Join("\n", values.Select((v, i) => $"${i + 1} = {(v is DateOnly day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture))}"))}".TrimEnd();
-            return new(question, true, false, headline, Explain(query), numbers, ChartFor(result), Written(result), result.Rows, result.Truncated, shown, Others(query));
+            var empty = result.Rows.All(r => r.All(v => v is null)) || query is { Measure: Count, By.Count: 0 } && result.Rows is [[0.0]];
+            var detail = AskExplain.Detail(query, empty);
+            return new(question, true, false, headline, string.Join(" ", [$"Verity read this as: {detail.Read}.", .. detail.Limits]), numbers, ChartFor(result), Written(result), result.Rows, result.Truncated, shown, AskExplain.Next(query), Detail: detail);
         }
         catch (QueryRejected e)
         {
@@ -87,24 +91,6 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
             throw new ApiException(422, "no_valid_query", "The database refused or stopped that query, so there’s no answer. Try a smaller question, such as one year or one region.");
         }
     }
-
-    /// <summary>What was worked out, in fixed words, so that a question read differently than it was meant is easy to notice.</summary>
-    public static string Explain(AskQuery query)
-    {
-        List<string> text = [$"Verity read this as: {Schema.Write(query)}."];
-        if ((query.Where.OfType<During>().Any(d => d.Field == Field.ClaimDate) || query.By.Any(g => g.Field == Field.ClaimDate))
-            && query.Where.Concat(query.Measure is Share s ? s.Conditions : []).OfType<Is>().Any(f => f.Field == Field.Status))
-            text.Add("The time is that of the claim. The data doesn’t say when it was decided or paid.");
-        if (query.Measure is Calculation { Field: Field.Premium }) text.Add("The premium is the agreed price of a policy for one year. It doesn’t show whether it was paid.");
-        if (query.Measure is Share) text.Add("The share is worked out from the number of records, not from amounts.");
-        if (query.Measure is Count && query.By.Any(g => Schema.Of(g.Field).Entity > query.Measure.Of)) text.Add($"One {Schema.Singular(query.Measure.Of)} can be in several groups, so the groups can add up to more than the total.");
-        if (query.By.Any(g => g.Grain is not null) || query.By.Count > 1 || query is { By.Count: 1, Measure: not (Count or Split) }) text.Add("Groups without any records aren’t listed.");
-        return string.Join(" ", text);
-    }
-
-    /// <summary>The same number, grouped by something else.</summary>
-    private static IReadOnlyList<string> Others(AskQuery query) =>
-        [.. new[] { Field.Region, Field.AgeGroup, Field.Type, Field.Status }.Where(f => query.By.All(g => g.Field != f)).Select(f => AskReader.Valid(query with { By = [new(f)], Top = null })).OfType<AskQuery>().Take(3).Select(Schema.Write)];
 
     /// <summary>
     /// The columns with how their numbers are written, so the headline, chart and table all agree: one number of decimals

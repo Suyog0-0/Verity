@@ -37,8 +37,15 @@ public sealed record Cover(DateOnly From, DateOnly Before, bool Expired = false)
 /// <summary>Has at least <c>Min</c> and at most <c>Max</c> rows of a lower entity that meet <c>Where</c>.</summary>
 public sealed record Has(Entity Entity, int Min, int? Max, IReadOnlyList<Is> Where) : Filter;
 
+/// <summary>Why there is no answer: more than one meaning, a word nobody knows, something the data lacks, single records, a number Verity can't
+/// work out, limits that exclude each other, or several questions at once.</summary>
+public enum Why { Unclear, Word, Missing, Records, Calculation, Conflict, Several }
+
 /// <summary>The query isn't one Verity can answer correctly. The message is for the person.</summary>
-public sealed class InvalidQuery(string message) : Exception(message);
+public sealed class InvalidQuery(string message, Why why = Why.Unclear) : Exception(message)
+{
+    public Why Why => why;
+}
 
 /// <summary>What exists in the three views (supabase/migrations/20261222230000_ask.sql). Every identifier in Ask's SQL comes from here.</summary>
 public static class Schema
@@ -89,30 +96,30 @@ public static class Schema
         switch (measure)
         {
             case Calculation c when Of(c.Field).Kind != FieldKind.Number || !Enum.IsDefined(c.Aggregate):
-                throw new InvalidQuery($"Verity can’t calculate that for the {Of(c.Field).Label}.");
+                throw new InvalidQuery($"Verity can’t calculate that for the {Of(c.Field).Label}.", Why.Calculation);
             case Share { Conditions.Count: 0 }: throw new InvalidQuery("Say which part you want the share of.");
             case Share s: Check(s.Conditions, s.Of, s.Of); break;
             case Split when by.Count == 0: throw new InvalidQuery("Say what to split it by, such as region.");
-            case Per p when !Enum.IsDefined(p.What) || p.What <= p.Of: throw new InvalidQuery($"Each {Singular(p.What)} belongs to one {Singular(p.Of)}, so there is no average to work out.");
+            case Per p when !Enum.IsDefined(p.What) || p.What <= p.Of: throw new InvalidQuery($"Each {Singular(p.What)} belongs to one {Singular(p.Of)}, so there is no average to work out.", Why.Calculation);
             case Per p: deepest = p.What; break;
         }
         Check(where, deepest, measure.Of);
         IReadOnlyList<Filter> parts = measure is Share { Conditions: var conditions } ? conditions : [];
         if (parts.OfType<Is>().Any(p => by.Any(g => g.Field == p.Field) || where.OfType<Is>().Any(w => w.Field == p.Field)))
-            throw new InvalidQuery("That share would always be 0% or 100%. Ask for the share of all of them, such as “share of all claims by claim status”.");
-        if (Clash([.. where, .. parts])) throw new InvalidQuery("Nothing can meet all of those limits at once. Ask for each of them on its own.");
+            throw new InvalidQuery("That share would always be 0% or 100%. Ask for the share of all of them, such as “share of all claims by claim status”.", Why.Calculation);
+        if (Clash([.. where, .. parts])) throw new InvalidQuery("Nothing can meet all of those limits at once. Ask for each of them on its own.", Why.Conflict);
 
-        if (by.Count > 2 || by.Distinct().Count() != by.Count) throw new InvalidQuery("Verity can group by one or two different things at a time.");
+        if (by.Count > 2 || by.Distinct().Count() != by.Count) throw new InvalidQuery("Verity can group by one or two different things at a time.", Why.Calculation);
         foreach (var (field, grain) in by)
         {
             var info = Of(field);
-            if (info.Kind == FieldKind.Number || (info.Kind == FieldKind.Date) != grain.HasValue || grain is { } g && !Enum.IsDefined(g)) throw new InvalidQuery($"Verity can’t group by {info.Label}.");
+            if (info.Kind == FieldKind.Number || (info.Kind == FieldKind.Date) != grain.HasValue || grain is { } g && !Enum.IsDefined(g)) throw new InvalidQuery($"Verity can’t group by {info.Label}.", Why.Calculation);
             if (info.Entity > measure.Of && !(measure is Count && info.Kind == FieldKind.Category))
-                throw new InvalidQuery($"A {Singular(measure.Of)} can have several {Plural(info.Entity)}, so grouping by {info.Label} would count some of them more than once. Try region or age group{(measure.Of == Entity.Policies ? " or policy type" : "")} instead.");
+                throw new InvalidQuery($"A {Singular(measure.Of)} can have several {Plural(info.Entity)}, so grouping by {info.Label} would count some of them more than once. Try region or age group{(measure.Of == Entity.Policies ? " or policy type" : "")} instead.", Why.Calculation);
         }
         if (top is < 1 or > 100) throw new InvalidQuery("Ask for the top 1 to 100.");
         if ((top is not null || order != Order.None) && by.Count == 0) throw new InvalidQuery("Say what to rank, such as regions or policy types.");
-        if (top is not null && (order == Order.None || by.Count != 1)) throw new InvalidQuery("Verity can only rank one kind of group at a time.");
+        if (top is not null && (order == Order.None || by.Count != 1)) throw new InvalidQuery("Verity can only rank one kind of group at a time.", Why.Calculation);
         return query;
     }
 
@@ -150,7 +157,7 @@ public static class Schema
                 if (!Enum.IsDefined(has.Entity) || has.Entity <= of || deepest != of) throw new InvalidQuery("Verity can only check what a customer or a policy has.");
                 if (has.Min < 0 || has.Max < has.Min || has is { Min: 0, Max: null }) throw new InvalidQuery("That number of policies or claims isn’t possible.");
                 Check(has.Where, has.Entity, has.Entity);
-                if (Clash(has.Where)) throw new InvalidQuery("Nothing can meet all of those limits at once. Ask for each of them on its own.");
+                if (Clash(has.Where)) throw new InvalidQuery("Nothing can meet all of those limits at once. Ask for each of them on its own.", Why.Conflict);
                 continue;
             }
             if (Owner(filter) > deepest)
@@ -205,7 +212,7 @@ public static class Schema
 
     public static string Name(Group group) => group.Grain is { } grain ? $"{Of(group.Field).Label.Split(' ')[0]} {grain.ToString().ToLowerInvariant()}" : Of(group.Field).Label;
 
-    private static string Phrase(Filter filter) => filter switch
+    public static string Phrase(Filter filter) => filter switch
     {
         Is f => $"{Of(f.Field).Label} {(f.Not ? "other than " : "")}{string.Join(" or ", f.Values)}",
         Number { Compare: Compare.Between } f => $"{Of(f.Field).Label} between {Digits(f.Value)} and {Digits(f.To!.Value)}",

@@ -2,7 +2,7 @@
 
 What happens between a typed question and its answer, including what can go wrong. Why it was built this way is in [Phase 6](../phase-6.md). How to use it is in the [user manual](../user-manual/asking-questions.md).
 
-> **Not released yet.** This page describes the code since 24 December 2026. Until the next release, the live website still asks Google Gemini to write the query.
+> **Partly released.** Ask without an AI model has been live since 25 December 2026. The wider wording, the explanation in parts and the titles for each kind of refusal are in the code, but not live yet.
 
 ## One question, message by message
 
@@ -75,9 +75,9 @@ The website moves a step only when the API reports it, so there is no timer and 
 
 | Result | On screen | API |
 |---|---|---|
-| Answered | **Answer**, with a sentence, how it was read, a table, sometimes a chart, and the query on request | 200, `answered: true` |
+| Answered | **Answer**, with a sentence, how it was read, a table, sometimes a chart, how it was worked out, what to keep in mind, and the query on request | 200, `answered: true` |
 | Several meanings | **Which do you mean?**, with up to four choices. No query is run | 200, `answered: false`, `unclear: true` |
-| Not understood, or not in the data | **No answer to that**, with the reason. No query is run | 200, `answered: false` |
+| Not understood, or not in the data | A title for the kind of reason, such as **Not in the loaded data** or **One question at a time**, then the exact reason. No query is run | 200, `answered: false`, `reason` |
 | An id, a contact detail or an exact day | **Please change the question** | 400 `question_refused` |
 | Too many questions | **No answer this time** | 429 `too_many_questions` |
 | The database refused or stopped the query | **No answer this time** | 422 `no_valid_query` |
@@ -87,7 +87,9 @@ On the stream, each problem arrives as a `problem` event with the same status an
 
 ## How a question is read
 
-`AskReader` has a list of phrases for each thing it knows. Each rule takes its words out of the question. At the end every word must be used up, or be one of a short list of words that change nothing, such as *the* or *show*. If one word is left, there is no answer. That is what stops Verity from answering a different question than the one asked.
+First, `AskWording` turns the many ways to say something into one. Its rules look at what a word does in its place. *Among the regions* makes groups, *among health policies* sets a limit, and in *how many claims among* it does neither, so the question is declined. The rules run once, from top to bottom, and each sees what the ones above it wrote.
+
+Then `AskReader` takes over. It has a list of phrases for each thing it knows. Each rule takes its words out of the question. At the end every word must be used up, or be one of a short list of words that change nothing, such as *the* or *show*. If one word is left, there is no answer. That is what stops Verity from answering a different question than the one asked.
 
 | It understands | For example |
 |---|---|
@@ -101,9 +103,12 @@ On the stream, each problem arrives as a `problem` event with the same status an
 | Time | *in March 2025*, *Q3 2025*, *since 2024*, *from 2023 to 2025*, *last year*, *active in 2024* |
 | Order | *top 3 regions*, *highest first*, *which region has the fewest* |
 | Comparisons | *Are home claims more expensive than motor claims?*, *2024 compared to 2025* |
-| Other words for the same thing | client, car, house, denied, payout, avg, cost, expired |
+| Words that connect | *among*, *across*, *within*, *between*, *throughout*, *region-wise*, *for each*, *only*, *either*, *except* |
+| Other words for the same thing | client, policyholder, car, house, denied, turned down, payout, avg, cost, expired |
 
 **It asks** when a question has several meanings. *Average premium in 2024* could mean policies that started, ended or were active in 2024. The choices are complete questions, and choosing one asks it.
+
+If a word is one slip away from a word it knows, such as *cliams*, it offers the corrected question. It never assumes it.
 
 **It declines** with a reason when the data has no answer (agents, renewals, reasons, predictions), when a word is unknown, when two numbers are asked for at once, when single customers or claims are asked for, and when joining would count something twice.
 

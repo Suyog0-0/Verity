@@ -17,6 +17,11 @@ const STAGES = [
 ] as const;
 /** The title while it works: the last thing the API said it began. */
 const NOW = { read: 'Understanding the question', check: 'Preparing a safe query', plan: 'Checking the plan', run: 'Running the query' };
+/** Why there is no answer, as a title. The headline below it gives the exact reason. */
+const REASONS = {
+  unclear: 'Please make that clearer', word: 'A word Verity can’t place', missing: 'Not in the loaded data', records: 'Verity answers about groups',
+  calculation: 'Not something Verity works out', conflict: 'Those limits rule each other out', several: 'One question at a time',
+};
 const WORDS = { waiting: 'Waiting', active: 'Now', done: 'Done', failed: 'Failed' };
 
 @Component({
@@ -31,7 +36,7 @@ export class AskPage {
   protected readonly examples = [
     'What is the average claim amount by age group?',
     'How many claims were made each month in 2025?',
-    'Which policy type has the highest total premium?',
+    'Which policy type has the highest total annual premium?',
     'What share of claims is rejected in each region?',
   ];
   protected readonly maxLength = 500;
@@ -70,6 +75,12 @@ export class AskPage {
   /** For screen readers: that it works, and then the answer. The stages take a moment, and would only talk over each other. */
   protected readonly said = computed(() => this.busy() ? `Working out the answer. ${this.long()}` : this.stopped() ? 'Stopped. Your question is still here.'
     : this.answer()?.unclear ? `${this.answer()!.headline} ${this.answer()!.followUps.length} ${this.answer()!.followUps.length === 1 ? 'choice follows' : 'choices follow'}.` : (this.answer()?.headline ?? ''));
+
+  protected readonly title = computed(() => {
+    const a = this.answer();
+    if (this.error()) return this.refused() ? 'Please change the question' : 'No answer this time';
+    return a?.answered ? 'Answer' : a?.unclear ? 'Which do you mean?' : a?.reason ? REASONS[a.reason] : 'No answer to that';
+  });
 
   /** One number on its own is shown as a figure under its name. */
   protected readonly figure = computed(() => {

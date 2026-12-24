@@ -131,6 +131,28 @@ describe('AskPage', () => {
     expect(page.querySelector('table, details')).toBeNull();
   });
 
+  it('explains an answer in parts: how it was read, what was worked out, and what it doesn’t say', async () => {
+    const detail = { read: 'Total premium by region', calculation: [{ label: 'Data', text: 'Policies' }, { label: 'Measure', text: 'Total annual premium' }], how: 'Verity added up the annual premium.', limits: ['Not proof of payment.'] };
+    const { page, press, text } = await show(async () => answer({ detail }));
+    await press('average claim');
+    expect(text()).toContain('Verity read this as: Total premium by region.');
+    expect([...page.querySelectorAll('dt, dl dd')].map((e) => e.textContent)).toEqual(['Data', 'Policies', 'Measure', 'Total annual premium']);
+    expect([...page.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['How it was worked out', 'What to keep in mind']);
+    expect(text()).toContain('Not proof of payment.');
+    expect(text()).not.toContain('Counts the claims.'); // the same in one text, for an older API
+  });
+
+  it('gives each kind of refusal its own title', async () => {
+    const results = (['missing', 'calculation', 'conflict', undefined] as const).map((reason) => answer({ answered: false, headline: 'Because.', reason, keyNumbers: [], columns: [], rows: [], sql: null, followUps: ['How many are paid?'] }));
+    const { page, press } = await show(async () => results.shift()!);
+    const titles = [];
+    for (const label of ['average claim', 'How many are paid?', 'How many are paid?', 'How many are paid?']) {
+      await press(label);
+      titles.push(page.querySelector('h2')!.textContent);
+    }
+    expect(titles).toEqual(['Not in the loaded data: Because.', 'Not something Verity works out: Because.', 'Those limits rule each other out: Because.', 'No answer to that: Because.']);
+  });
+
   it('shows the API’s own message on failure and can try again', async () => {
     let fail = true;
     const { page, press, api } = await show(async () => {

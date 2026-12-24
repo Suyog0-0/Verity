@@ -139,6 +139,29 @@ public class AskAccuracyTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("policies with no more than 1 claim", "3")]
     [InlineData("share of all policies by type", "health 20 1, home 20 1, life 20 1, motor 40 2")]
     [InlineData("Region with the lowest average age", "Central 29, South 34, East 45, North 46")]
+    // The premium is the agreed price for one year: 500, 300, 700, 1000 and 200, whatever claims there are
+    [InlineData("What is the total annual premium?", "2700")]
+    [InlineData("What is the average annual premium?", "540")]
+    [InlineData("What is the average premium by region?", "Central 200, North 600, South 700")]          // North: (500 + 300 + 1000) / 3
+    [InlineData("Which policy type has the highest total annual premium?", "motor 1200, health 1000, home 300, life 200")]
+    [InlineData("What is the average annual premium for motor and home policies combined?", "500")]      // (500 + 700 + 300) / 3
+    [InlineData("Compare the average annual premium between motor and home policies", "home 300, motor 600")]
+    [InlineData("What is the total annual premium for health policies?", "1000")]
+    [InlineData("How does the average annual premium vary by customer age group?", "18-29 333.33, 30-39 700, 60-69 1000")]
+    [InlineData("How much premium is associated with each region?", "Central 200, North 1800, South 700")]
+    [InlineData("What is the average premium of policies that had a claim?", "625")]                     // P1 once, although it has three
+    [InlineData("What is the lowest annual premium?", "200")]
+    [InlineData("How many policies have an annual premium above 500?", "2")]
+    // "among" and its relatives, and comparisons
+    [InlineData("How many claims are there among the regions?", "Central 0, East 0, North 6, South 1, West 0")]
+    [InlineData("Which region has the highest claim count among motor policies?", "North 3, South 1, Central 0, East 0, West 0")]
+    [InlineData("Among customers over 30, how many have a claim?", "2")]
+    [InlineData("How many claims came from both the North and the South?", "7")]
+    [InlineData("Which region has more claims, North or South?", "North 6, South 1")]
+    [InlineData("Claims in the North but not motor", "3")]
+    [InlineData("How many customers have only one policy?", "3")]
+    [InlineData("How many customers are in their twenties?", "2")]
+    [InlineData("Claims in the first half of 2024", "3")]
     // Nothing there: a count is zero, an average has no value
     [InlineData("claims in 2010", "0")]
     [InlineData("Average claim amount in 2010", "-")]

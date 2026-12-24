@@ -1,6 +1,6 @@
 # Asking questions
 
-> **Not released yet.** This page describes the code since 24 December 2026. Until the next release, the live website still asks Google Gemini to write the query.
+> **Partly released.** Ask without an AI model is live. The longer explanations below an answer, the titles for each kind of refusal and more ways to word a question come with the next release.
 
 You can ask about batches that are **Loaded**. Verity can't see any other data.
 
@@ -14,7 +14,7 @@ These four examples are on the page:
 
 - *What is the average claim amount by age group?*
 - *How many claims were made each month in 2025?*
-- *Which policy type has the highest total premium?*
+- *Which policy type has the highest total annual premium?*
 - *What share of claims is rejected in each region?*
 
 ## Leave out personal details
@@ -58,7 +58,9 @@ Most answers take a moment. Select **Stop** if you change your mind.
 1. **The large sentence** is the result. The most important numbers are highlighted.
 2. **The text below it** says how your question was understood. Check that it matches what you meant.
 3. **The chart and the table** show the details. See [Charts and tables](charts-and-tables.md).
-4. **Ask next** suggests more questions.
+4. **How it was worked out** names the data, the number, the groups and the limits.
+5. **What to keep in mind** says what the number doesn't tell you.
+6. **Ask next** suggests more questions. Verity can answer each of them.
 
 **The query that was run** is for people who want to check the search itself. You can leave it closed.
 
@@ -74,9 +76,14 @@ A good question says **what** to measure, **how** to group it, and **which** per
 
 Ask for one number at a time, and for groups rather than a list of customers or claims.
 
-Verity knows a limited set of words. If it doesn't understand one, it says **No answer to that**, tells you which word it was, and shows questions that work. It doesn't guess. It also can't predict the future or explain why something happened.
+Verity knows a limited set of words. If it doesn't understand one, it tells you which word it was and shows questions that work. If the word looks like a typing slip, it offers the corrected question. It doesn't guess. It also can't predict the future or explain why something happened.
 
-**About premiums:** a premium is the agreed price of a policy for one year. Your data doesn't say whether it was paid, so Verity can't tell you what was collected.
+**About premiums:** a premium is the agreed price for one year of an insurance policy, not proof of payment. Verity can't tell you what was collected or is still owed. These questions work:
+
+- *What is the average annual premium by region?*
+- *Which policy type has the highest total annual premium?*
+- *Compare the average annual premium between motor and home policies*
+- *What is the total premium of policies active today?*
 
 Answers aren't saved. Copy anything you want to keep before you leave the page.
 

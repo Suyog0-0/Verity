@@ -25,6 +25,10 @@ export interface AskAnswer {
   truncated: boolean;
   sql: string | null;
   followUps: string[];
+  /** The kind of reason there is no answer. */
+  reason?: 'unclear' | 'word' | 'missing' | 'records' | 'calculation' | 'conflict' | 'several' | null;
+  /** How the question was read, what was worked out and how, and what the number doesn't say. The explanation has it in one text. */
+  detail?: { read: string; calculation: { label: string; text: string }[]; how: string; limits: string[] } | null;
 }
 
 /** Something the API really did, sent as it happened. */

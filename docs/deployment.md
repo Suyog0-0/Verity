@@ -23,7 +23,6 @@ flowchart LR
         PG[("PostgreSQL")]
         ST[("Private storage")]
     end
-    G["Gemini"]
 
     R -->|"git push"| H
     H -->|"Manual Deploy"| N
@@ -34,7 +33,6 @@ flowchart LR
     B -->|"uploads with a signed link"| ST
     N --> PG
     N --> ST
-    N --> G
     K <--> T
 ```
 
@@ -79,7 +77,7 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 |---|---|
 | `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | `render.yaml` |
 | `SUPABASE_PUBLISHABLE_KEY`, `VERITY_API_DB`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`, `NOTIFY_EMAIL_TO` | The Render dashboard |
-| `VERITY_READER_DB`, `GEMINI_API_KEY`, `MODEL_CHAIN` (all for Ask) | The Render dashboard |
+| `VERITY_READER_DB` (for Ask) | The Render dashboard |
 
 - In `VERITY_API_DB`, the certificate path must be `/app/prod-ca-2021.crt`. If `/health` works but every batch request gives a 500, and the log says "Format of the initialization string", the value was pasted wrongly: clear the box and paste it again.
 - The storage key pair is Render's own, so it can be withdrawn without affecting development. The database login is the same limited `verity_api` login that development uses.
@@ -91,13 +89,10 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 | Variable | What it's for | What it must hold |
 |---|---|---|
 | `VERITY_READER_DB` | The login that runs the checked queries. It can only read three views | The value `scripts/provision_db_roles.py` wrote to `.env`, with the certificate path changed to `/app/prod-ca-2021.crt` |
-| `GEMINI_API_KEY` | Calls to Google's Gemini models | A key from a project without billing, so it can't cost anything |
-| `MODEL_CHAIN` | The models to try, in order | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-helium` |
 
-- Treat the first two as passwords: type them into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
-- To replace the reader login, run the script again and paste the new value into Render. To replace the Gemini key, make a new one in Google AI Studio, paste it in, then delete the old one.
-- **After the next release** the API no longer reads `GEMINI_API_KEY` and `MODEL_CHAIN`: [Ask works without an AI model](learn/technical/ask.md). Remove them from Render only once that release is live and won't be rolled back.
-- This chain is only for the live API. Your own `.env` keeps its own, and the workers use none. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
+- Treat it as a password: type it into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
+- To replace the reader login, run the script again and paste the new value into Render.
+- `GEMINI_API_KEY` and `MODEL_CHAIN` do nothing any more. The API stopped reading them on 25 December 2026, because [Ask works without an AI model](learn/technical/ask.md). Remove them from Render.
 - Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
 
 ## Workers
