@@ -2,7 +2,8 @@
 <section class="band band-page" [class.asked]="asked" [class.min-h-[calc(100dvh-4.0625rem)]]="!asked">
   <div class="wrap band-body">
     <h1 class="text-2xl! tracking-normal" [class.sr-only]="asked">Ask</h1>
-    <p class="mt-1 max-w-[60ch] text-quiet" [class.hidden]="asked">Ask about your approved customers, policies and claims. Every number comes from that data.</p>
+    <p class="mt-1 max-w-[60ch] text-quiet" [class.hidden]="asked">Ask about your approved customers, policies and claims. Every number comes from that data.
+      Your question goes to an outside AI model, Google Gemini, so leave out names, ids and exact days. Verity refuses what it can’t check, but it can’t recognise every name.</p>
 
     <form [class]="asked ? 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-x-8' : 'mt-8 sm:mt-14'" (submit)="$event.preventDefault(); ask()">
       <label class="font-semibold sm:col-span-2" for="question">Your question</label>
@@ -27,7 +28,7 @@
     <!-- One place for the mark from the first step to the answer, so it finishes where it was drawn. -->
     <div class="flex min-h-14 items-center gap-4 pt-8 sm:pt-10">
       <app-mark class="mark-tile" [busy]="busy()" />
-      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? 'No answer this time' : answer()!.answered ? 'Answer' : 'Not in the data' }}
+      <p [class]="busy() ? 'display text-answer' : 'text-lg font-semibold'" aria-hidden="true">{{ busy() ? now() : error() ? (unsent() ? 'Question not sent' : 'No answer this time') : answer()!.answered ? 'Answer' : 'Not in the data' }}
         @if (busy()) { <span class="block min-h-6 text-sm font-normal tracking-normal text-quiet tabular-nums [font-stretch:100%]">{{ seconds() > 2 ? seconds() + ' seconds so far' : '' }}</span> }</p>
       @if (busy()) { <button type="button" class="btn btn-secondary ml-auto" (click)="stop()">Stop</button> }
     </div>
@@ -35,9 +36,10 @@
 
   @if (error()) {
     <section class="mt-6" role="alert">
-      <h2 class="sr-only">No answer this time</h2>
+      <h2 class="sr-only">{{ unsent() ? 'Question not sent' : 'No answer this time' }}</h2>
       <p class="max-w-[65ch]">{{ error() }}</p>
-      <button type="button" class="btn btn-secondary mt-4" (click)="choose(question())">Try again</button>
+      @if (unsent()) { <button type="button" class="btn btn-secondary mt-4" (click)="box.focus()">Change the question</button> }
+      @else { <button type="button" class="btn btn-secondary mt-4" (click)="choose(question())">Try again</button> }
     </section>
   }
 

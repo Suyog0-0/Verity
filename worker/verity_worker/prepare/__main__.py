@@ -23,14 +23,12 @@ import psycopg
 from dotenv import dotenv_values, find_dotenv
 from psycopg.types.json import Jsonb
 
-from ..llm import ModelService
 from ..service import connect, refuse_hosted, serve, stopping
 from .engine import LostClaim, Run, prepare
 from .sandbox import Sandbox
 
 log = logging.getLogger("verity.prepare")
 BUCKET = "verity-data"
-MODEL_SETTINGS = ("MODEL_CHAIN", "GEMINI_API_KEY", "OLLAMA_BASE_URL")
 SERVER_SETTINGS = ("VERITY_WORKER_DB", "SUPABASE_S3_ENDPOINT", "SUPABASE_S3_REGION", "SUPABASE_S3_ACCESS_KEY_ID", "SUPABASE_S3_SECRET_ACCESS_KEY")
 
 
@@ -38,7 +36,7 @@ def settings(names: tuple[str, ...]) -> dict[str, str]:
     """Only the named settings. The data seed, the answer key's folder and other passwords are never picked up."""
     file = dotenv_values(find_dotenv(usecwd=True))
     found = {n: os.environ.get(n) or file.get(n) or "" for n in names}
-    if missing := [n for n in names if not found[n] and n not in ("GEMINI_API_KEY", "OLLAMA_BASE_URL")]:
+    if missing := [n for n in names if not found[n]]:
         sys.exit(f"Not set: {', '.join(missing)}. See .env.example.")
     refuse_hosted(found)
     return found
@@ -93,30 +91,30 @@ class S3Files:
         return key
 
 
-def prepare_claimed(conn: psycopg.Connection, row: dict, files_for, models: ModelService, sandbox: Sandbox) -> str:
+def prepare_claimed(conn: psycopg.Connection, row: dict, files_for, sandbox: Sandbox) -> str:
     run = Run(str(row["run_id"]), str(row["owner_id"]), str(row["batch_id"]), row["revision"], row["attempt"], row["sealed_on"].isoformat(),
               row["expected_datasets"], row["files"] or [], row["plan"], row["plan_hash"])
     # The owner first, so every user's results sit under their own prefix. The attempt keeps a stopped worker's files apart.
     prefix = f"preparation/{run.owner_id}/{run.batch_id}/r{run.revision}/{run.run_id}/{run.attempt}"
     log.info("run %s: batch %s revision %s, attempt %s", run.run_id, run.batch_id, run.revision, run.attempt)
-    status = prepare(run, DbRecords(conn, row["run_id"], row["claim_token"]), files_for(prefix), models, sandbox)
+    status = prepare(run, DbRecords(conn, row["run_id"], row["claim_token"]), files_for(prefix), sandbox)
     log.info("run %s: %s", run.run_id, status)
     return status
 
 
-def drain(conn: psycopg.Connection, files_for, models: ModelService, sandbox: Sandbox) -> int:
+def drain(conn: psycopg.Connection, files_for, sandbox: Sandbox) -> int:
     """Prepare every batch that is due, one at a time."""
     done = 0
     while not stopping.is_set() and (row := conn.execute("select * from worker_api.claim_run()").fetchone()):
-        prepare_claimed(conn, row, files_for, models, sandbox)
+        prepare_claimed(conn, row, files_for, sandbox)
         done += 1
     return done
 
 
-def prepare_batch(conn: psycopg.Connection, batch: uuid.UUID, files_for, models: ModelService, sandbox: Sandbox) -> str | None:
+def prepare_batch(conn: psycopg.Connection, batch: uuid.UUID, files_for, sandbox: Sandbox) -> str | None:
     """One attempt at this batch only. None = the database had nothing to hand over for it, and no other batch is tried."""
     row = conn.execute("select * from worker_api.claim_batch_run(%s)", (batch,)).fetchone()
-    return prepare_claimed(conn, row, files_for, models, sandbox) if row else None
+    return prepare_claimed(conn, row, files_for, sandbox) if row else None
 
 
 class LocalRun:
@@ -146,12 +144,12 @@ class LocalRun:
         return str(shutil.copy(source, self.out / name))
 
 
-def local(source: Path, out: Path, models: ModelService, sandbox: Sandbox) -> str:
+def local(source: Path, out: Path, sandbox: Sandbox) -> str:
     files = [{"dataset": p.stem, "uploadId": p.name, "path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
               "sizeBytes": p.stat().st_size, "accepted": True} for p in sorted(source.glob("*.csv")) if p.stem in ("customers", "policies", "claims")]
     run = Run(str(uuid.uuid4()), "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files)
     folder = LocalRun(out)
-    return prepare(run, folder, folder, models, sandbox)
+    return prepare(run, folder, folder, sandbox)
 
 
 def main() -> int:
@@ -166,24 +164,24 @@ def main() -> int:
         except ValueError:
             sys.exit("--batch needs a full batch ID, such as 123e4567-e89b-12d3-a456-426614174000. Nothing was claimed.")
     elif args[:1] == ["--local"] and len(args) == 3:
-        status = local(Path(args[1]), Path(args[2]), ModelService.from_env(settings(MODEL_SETTINGS)), Sandbox())
+        status = local(Path(args[1]), Path(args[2]), Sandbox())
         return 0 if status == "ready_for_review" else 1
     elif args not in ([], ["--once"]):
         sys.exit(__doc__)
-    env = settings(SERVER_SETTINGS + MODEL_SETTINGS)
-    models, sandbox = ModelService.from_env(env), Sandbox()
+    env = settings(SERVER_SETTINGS)
+    sandbox = Sandbox()
     try:
         if batch:
             with connect(env["VERITY_WORKER_DB"]) as conn:
-                status = prepare_batch(conn, batch, lambda prefix: S3Files(env, prefix), models, sandbox)
+                status = prepare_batch(conn, batch, lambda prefix: S3Files(env, prefix), sandbox)
             print(f"Batch {batch}: {status}" if status else f"Batch {batch} has nothing to prepare now: it doesn't exist, isn't finished, "
                   "is already being prepared, is waiting to retry, or already has a result. No other batch was touched.")
             return 0 if status == "ready_for_review" else 1
         if args:
             with connect(env["VERITY_WORKER_DB"]) as conn:
-                print(f"{drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox)} run(s) finished")
+                print(f"{drain(conn, lambda prefix: S3Files(env, prefix), sandbox)} run(s) finished")
         else:
-            serve("prepare", env["VERITY_WORKER_DB"], "verity_prepare", "next_run_at", lambda conn: drain(conn, lambda prefix: S3Files(env, prefix), models, sandbox))
+            serve("prepare", env["VERITY_WORKER_DB"], "verity_prepare", "next_run_at", lambda conn: drain(conn, lambda prefix: S3Files(env, prefix), sandbox))
     except KeyboardInterrupt:
         return 1 if batch else 0
     return 0

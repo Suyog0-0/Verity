@@ -33,6 +33,7 @@
 |---|---|
 | **It takes a long time** | A busy AI model can need half a minute. Wait, or select **Stop** and ask again |
 | **No answer this time** | Read the message and select **Try again**. If it happens again, ask something simpler |
+| **Question not sent** | A word may be personal, or Verity doesn't know it. Leave out names, ids and exact days, or use a simpler word ([more](asking-questions.md#leave-out-personal-details)) |
 | **Not in the data** | Ask about customers, policies or claims, and check that the batch is **Loaded** |
 | **The answer isn't what you meant** | Read the text below the large sentence. Then ask again and name the exact group, status or period |
 | **Too many questions** | You can ask 20 questions a minute. Wait a moment |

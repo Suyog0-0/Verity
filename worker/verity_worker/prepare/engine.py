@@ -8,7 +8,6 @@ the run, so a stopped, slow or duplicate worker can't write a result.
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import logging
@@ -22,7 +21,6 @@ from typing import Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from ..llm import AllModelsUnavailable, ModelService
 from ..service import Stopping, go_on
 from . import plan as plans
 from .sandbox import JOBS, Sandbox
@@ -30,7 +28,8 @@ from .sandbox import JOBS, Sandbox
 log = logging.getLogger("verity.prepare")
 MAX_FILE_BYTES = 50 * 2**20
 HEARTBEAT_S = 60
-NO_QUESTION = "No model was asked: approved and system rules cover every spelling and date the profile found."
+# There is no AI client in this program: nothing found in a file may leave for a model.
+AI_OFF = "AI suggestions are turned off for batch preparation. Only fixed and approved rules were used, and any unclear value was set aside for you."
 
 
 class LostClaim(Exception):
@@ -75,7 +74,6 @@ class State(TypedDict, total=False):
     plan: dict
     plan_hash: str
     refused: list
-    model: dict | None
     code: str
     result: dict
     repairable: bool
@@ -83,8 +81,8 @@ class State(TypedDict, total=False):
 
 
 class Preparation:
-    def __init__(self, run: Run, records: Records, files: Files, models: ModelService, sandbox: Sandbox, work: Path):
-        self.run, self.records, self.files, self.models, self.sandbox = run, records, files, models, sandbox
+    def __init__(self, run: Run, records: Records, files: Files, sandbox: Sandbox, work: Path):
+        self.run, self.records, self.files, self.sandbox = run, records, files, sandbox
         self.last_beat = time.monotonic()
         self.inputs, self.code, self.out, self.rules, self.result = (work / n for n in ("in", "code", "out", "rules", "result"))
         for folder in (self.inputs, self.code, self.rules):
@@ -131,27 +129,16 @@ class Preparation:
         profile = json.loads((self.out / "profile.json").read_text())
         if self.run.plan:  # an earlier attempt already froze a plan: use that one, never a second opinion
             self.records.advance(profile, "plan_frozen")
-            return {"profile": profile, "plan": self.run.plan, "plan_hash": self.run.plan_hash, "refused": [], "model": None}
+            return {"profile": profile, "plan": self.run.plan, "plan_hash": self.run.plan_hash, "refused": []}
         self.records.advance(profile, "generating_rules")
         return {"profile": profile}
 
     def propose(self, state: State) -> State:
         settled, mappings = plans.approved(self.run.batch_id, self.run.revision, self.run.files, state["profile"])
-        facts, model, rules, refused = plans.evidence(state["profile"], settled), None, [], []
-        if facts:
-            question = plans.prompt(facts)
-            try:
-                answer = asyncio.run(self.models.generate(question, plans.Proposal))
-            except AllModelsUnavailable as exc:
-                raise Stop("blocked", "models_unavailable", "No AI model could answer. Nothing was changed; try again later.",
-                           {"attempts": [vars(a) for a in exc.attempts]}) from None
-            rules, refused = plans.review(answer.data, state["profile"], facts, settled)
-            model = {"provider": answer.provider, "model": answer.model, "fallbackUsed": answer.fallback_used, "inputTokens": answer.input_tokens,
-                     "outputTokens": answer.output_tokens, "promptSha256": hashlib.sha256(question.encode()).hexdigest(), "attempts": [vars(a) for a in answer.attempts]}
-        frozen = plans.build(state["profile"], rules, refused, settled, mappings)
-        skipped = {} if facts else {"modelSkipped": NO_QUESTION}
-        self.records.advance({**frozen, "model": model, "sentToModel": facts, **skipped}, "plan_frozen")
-        return {"plan": frozen["plan"], "plan_hash": frozen["hash"], "refused": frozen["refused"], "model": model}
+        frozen = plans.build(state["profile"], [], [], settled, mappings)
+        log.info("run %s: %s", self.run.run_id, AI_OFF)
+        self.records.advance({**frozen, "model": None, "sentToModel": {}, "modelSkipped": AI_OFF}, "plan_frozen")
+        return {"plan": frozen["plan"], "plan_hash": frozen["hash"], "refused": frozen["refused"]}
 
     def write_code(self, state: State) -> State:
         if plans.digest(state["plan"]) != state["plan_hash"] or state["plan"]["checks_sha256"] != plans.digest(plans.CHECKS):
@@ -230,7 +217,7 @@ class Preparation:
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": state["refused"],
             "suspicious": state["profile"]["suspicious"], "repairs": plan["version"] - 1,
-            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": state["model"], **({"modelSkipped": NO_QUESTION} if not state["model"] and not self.run.plan else {}),
+            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": None, **({} if any(r["origin"] == "model" for r in plan["rules"]) else {"modelSkipped": AI_OFF}),
             "provenance": {
                 "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {n: f["sha256"] for n, f in result["files"].items()},
                 "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"], "approvedMappings": plan.get("approved_mappings"),
@@ -253,12 +240,12 @@ class Preparation:
         return g.compile()
 
 
-def prepare(run: Run, records: Records, files: Files, models: ModelService, sandbox: Sandbox) -> str:
+def prepare(run: Run, records: Records, files: Files, sandbox: Sandbox) -> str:
     """Do one run from start to finish. Always ends in a recorded result, unless the claim was lost."""
     with tempfile.TemporaryDirectory(prefix="verity-") as work:  # private to this user, and removed whatever happens
         try:
             # 4 stages before the loop, 4 per round, at most 3 rounds, plus storing
-            Preparation(run, records, files, models, sandbox, Path(work)).graph().invoke({}, {"recursion_limit": 25})
+            Preparation(run, records, files, sandbox, Path(work)).graph().invoke({}, {"recursion_limit": 25})
             return "ready_for_review"
         except LostClaim as exc:
             log.warning("run %s stopped: %s", run.run_id, exc)

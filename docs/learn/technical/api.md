@@ -87,6 +87,7 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 | Status | Codes | Meaning |
 |---|---|---|
 | 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question` | The request itself is wrong |
+| 400 | `question_not_sent` | The question may hold something personal, so no AI model got it |
 | 401 | | No token, or it has expired |
 | 403 | `not_approver` | The account may not decide |
 | 404 | `not_found` | It doesn't exist or belongs to someone else |

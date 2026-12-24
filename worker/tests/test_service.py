@@ -18,9 +18,8 @@ import pytest
 from test_load import ALL, Files, decide, loads, prepared, rows
 from test_notify import queue, state
 from test_prepare_db import DB, admin, seal, url, worker  # noqa: F401 (fixtures)
-from test_prepare_engine import FakeSandbox, Folder, Provider, reply, verdict
+from test_prepare_engine import FakeSandbox, Folder, verdict
 from verity_worker import load, notify, service, status
-from verity_worker.llm import ModelService
 from verity_worker.prepare import __main__ as prepare
 from verity_worker.prepare.sandbox import Sandbox
 
@@ -53,10 +52,6 @@ def until(true, seconds=10):
     while not true():
         assert time.monotonic() < end, "it never happened"
         time.sleep(0.05)
-
-
-def models():
-    return ModelService([("fake", "one")], {"fake": Provider(reply())})
 
 
 def running(name, work):
@@ -162,14 +157,14 @@ def test_stopping_during_preparation_puts_the_run_back(quiet, worker, tmp_path):
             service.stopping.set()
             tick()  # the real sandbox calls this every second, and removes its container if it raises
             raise AssertionError("it went on")
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), models(), Interrupted(verdict())) == 1
+    assert prepare.drain(worker, lambda _: Folder(tmp_path), Interrupted(verdict())) == 1
     look = "select status, attempt, outcome_code, claim_token from app.runs where batch_id = %s"
     assert quiet.execute(look, (batch,)).fetchone() == ("queued", 1, "worker_stopping", None)
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), models(), FakeSandbox(verdict())) == 0  # nothing new while stopping
+    assert prepare.drain(worker, lambda _: Folder(tmp_path), FakeSandbox(verdict())) == 0  # nothing new while stopping
 
     service.stopping.clear()
     quiet.execute("update app.runs set lease_until = now() where batch_id = %s", (batch,))
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), models(), FakeSandbox(verdict())) == 1
+    assert prepare.drain(worker, lambda _: Folder(tmp_path), FakeSandbox(verdict())) == 1
     assert quiet.execute(look, (batch,)).fetchone()[:2] == ("ready_for_review", 2)
 
 
@@ -231,7 +226,7 @@ def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_co
         def read(self, path):
             return iter([body]) if path.endswith(".clean.csv") else super().read(path)
     worker.close()
-    work = {"prepare": lambda c: prepare.drain(c, lambda _: Folder(tmp_path), models(), FakeSandbox(verdict())), "load": lambda c: load.drain(c, store),
+    work = {"prepare": lambda c: prepare.drain(c, lambda _: Folder(tmp_path), FakeSandbox(verdict())), "load": lambda c: load.drain(c, store),
             "email": lambda c: notify.drain(c, "v@example.com", lambda m: outbox.append((m["Message-ID"], m["Subject"])))}
     threads = [running(name, work[name]) for name in ("prepare", "load", "email", "prepare", "load")]  # five is all the login allows
     step = lambda sql: quiet.execute(sql, (batch,)).fetchone()

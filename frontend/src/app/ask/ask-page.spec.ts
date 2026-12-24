@@ -132,6 +132,21 @@ describe('AskPage', () => {
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
+  it('says that a refused question was not sent, and offers to change it instead of asking again', async () => {
+    const { page, press, api, text } = await show(async () => {
+      throw new HttpErrorResponse({ status: 400, url: '/api/ask', error: { code: 'question_not_sent', detail: 'This question wasn’t sent to an AI model. Word 3 isn’t one Verity can check.' } });
+    });
+    expect(text()).toContain('leave out names, ids and exact days');
+    await press('average claim');
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('Question not sent');
+    expect(text()).toContain('Word 3 isn’t one Verity can check.');
+    expect(text()).not.toContain('Try again');
+    expect(page.querySelector('.stages')).toBeNull();
+    await press('Change the question');
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('textarea')!.value).toBe('What is the average claim amount by age group?');
+  });
+
   it('keeps the table when the chart cannot be loaded', async () => {
     const { fixture, page, press, text } = await show(async () => answer({ chart: 'bar' }));
     await press('average claim');

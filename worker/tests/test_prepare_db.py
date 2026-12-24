@@ -12,9 +12,8 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
-from test_prepare_engine import FakeSandbox, Folder, Provider, profile, reply, verdict
+from test_prepare_engine import FakeSandbox, Folder, verdict
 from verity_worker import notify
-from verity_worker.llm import ModelService
 from verity_worker.prepare import __main__ as cli, engine
 
 DB = os.environ.get("VERITY_TEST_DB")
@@ -345,9 +344,8 @@ def test_the_whole_workflow_against_the_database(admin, worker, tmp_path):
     sha = hashlib.sha256(source.read_bytes()).hexdigest()
     _, batch = seal(admin, sha, path=str(source), size=source.stat().st_size)
     prefixes = []
-    models = lambda: ModelService([("fake", "one")], {"fake": Provider(reply())})
     files = lambda prefix: prefixes.append(prefix) or Folder(tmp_path)
-    assert cli.drain(worker, files, models(), FakeSandbox(verdict("customers.join_date.bad_format"), verdict())) == 1
+    assert cli.drain(worker, files, FakeSandbox(verdict("customers.gender.missing"), verdict())) == 1
     status, version, report, artifacts, finished = admin.execute(
         "select status, plan_version, report, artifacts, finished_at is not null from app.runs where batch_id = %s", (batch,)).fetchone()
     assert (status, version, finished) == ("ready_for_review", 2, True) and report["repairs"] == 1 and artifacts[0]["sha256"]
@@ -361,7 +359,7 @@ def test_the_whole_workflow_against_the_database(admin, worker, tmp_path):
     other.write_bytes(b"customer_id\nC00002\n")
     _, batch = seal(admin, sha, path=str(other), size=other.stat().st_size)
     sandbox = FakeSandbox(verdict())
-    cli.drain(worker, files, models(), sandbox)
+    cli.drain(worker, files, sandbox)
     assert admin.execute("select status, outcome_code from app.runs where batch_id = %s", (batch,)).fetchone() == ("blocked", "sha256_mismatch") and sandbox.ran == []
 
 
@@ -375,7 +373,7 @@ def test_a_batch_revised_mid_run_writes_no_result(admin, worker, tmp_path):
             if script.endswith("clean.py"):
                 admin.execute("update app.batches set status = 'collecting', sealed_at = null, revision = 2 where id = %s", (batch,))
             return super().run(script, *rest)
-    cli.drain(worker, lambda _: Folder(tmp_path), ModelService([("fake", "one")], {"fake": Provider(reply())}), Revising(verdict()))
+    cli.drain(worker, lambda _: Folder(tmp_path), Revising(verdict()))
     assert admin.execute("select status, report, artifacts from app.runs where batch_id = %s", (batch,)).fetchone() == ("superseded", None, None)
 
 
@@ -389,10 +387,9 @@ def test_finishing_a_batch_wakes_the_worker(admin):
 # ---------- The commands ----------
 @pytest.fixture
 def command(admin, tmp_path, monkeypatch):
-    """Runs the real command against the test database. Only the model, the sandbox and Storage are stand-ins."""
+    """Runs the real command against the test database. Only the sandbox and Storage are stand-ins."""
     sandbox = FakeSandbox(verdict(), verdict())
     monkeypatch.setattr(cli, "settings", lambda names: {"VERITY_WORKER_DB": url("verity_worker")})
-    monkeypatch.setattr(cli.ModelService, "from_env", lambda env: ModelService([("fake", "one")], {"fake": Provider(reply(), reply())}))
     monkeypatch.setattr(cli, "Sandbox", lambda: sandbox)
     monkeypatch.setattr(cli, "S3Files", lambda env, prefix: Folder(tmp_path))
 

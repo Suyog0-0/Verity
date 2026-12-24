@@ -111,6 +111,8 @@ The same review found that a query could join a text to itself until the answer 
 
 ## 5. Which model answers
 
+Before any of this, the API checks the question itself. [What may be sent](technical/ask.md#what-may-be-sent) explains how.
+
 The same `MODEL_CHAIN` as the worker, with the same rules: one call each, one corrective call if the reply doesn't match the schema, then the next model. The prompt holds the question, the view columns and, after a refusal, the refused query and the reason. It never holds rows from your data.
 
 One setting differs from the worker: 8,192 reply tokens instead of 2,048. Thinking counts towards that limit, and one ordinary question used all 2,048 before writing anything.
@@ -176,6 +178,7 @@ Ask is live and answers from the approved data only.
 
 - A safe query can still misread a question, so the app shows how it was understood.
 - No history is kept.
+- The check before sending works word by word. It can't recognise every name, and it refuses some harmless questions.
 - It depends on free Gemini models. If all are busy, there is no answer.
 - The limit of 20 questions a minute is counted in the API's memory, so a restart resets it.
 
@@ -183,6 +186,7 @@ Ask is live and answers from the approved data only.
 
 - Live progress (`/api/ask/stream`), new charts and one number format for each column came in [Phase 7](phase-7.md), commits `17f8951` and `acad089`.
 - A security review on 22 December closed gaps in the checker (section 3).
+- Since 24 December 2026 the code checks every question against a word list before a model sees it. See [What may be sent](technical/ask.md#what-may-be-sent).
 
 ## Related
 

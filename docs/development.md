@@ -8,7 +8,7 @@ How Verity is built, and how to run it on your own computer. To learn what the a
 
 | Principle | In practice |
 |---|---|
-| **AI proposes** | A model may suggest what an unknown spelling means, or write a query. It never sees rows and never writes the cleaning code. |
+| **AI proposes** | A model may write a query for a question. It never sees rows, and it isn't used while a batch is prepared. |
 | **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
 | **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
@@ -154,7 +154,7 @@ flowchart LR
 - They don't start with macOS or Docker Desktop. After a crash, Docker starts a worker again.
 - A worker you stop puts its batch back at once. If one is killed, its batch waits up to 20 minutes for the next try.
 - When the computer sleeps or Docker Desktop closes, the work pauses. The jobs wait in the test database.
-- Prepare can't reach a model from here. A batch with spellings it doesn't know ends as blocked, with the code `models_unavailable`. To clean your own files with a model, use [`--local`](learn/phase-4.md#try-it), which needs no database. That sends the unknown spellings to Gemini first.
+- Prepare never asks an AI model. A spelling or date format it doesn't know is set aside for you. To clean your own files without a database, use [`--local`](learn/phase-4.md#try-it).
 - **Don't run a large local model next to Docker on 16 GB.** On 23 December 2026, Ollama with `mimo-v2.6:9b` took 8 GB beside Docker, and the MacBook ran out of memory and restarted.
 - The status lists recent problems with a short code. It never shows rows or passwords.
 - After you pull a new database migration, run `reset` once, then `start`.

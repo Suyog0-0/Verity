@@ -5,12 +5,14 @@ import ast
 import copy
 import hashlib
 import json
+import socket
+import subprocess
+import sys
 import uuid
 from pathlib import Path
 
 import pytest
 
-from verity_worker.llm import ErrorKind, ModelService, ProviderError, RawReply
 from verity_worker.prepare import __main__ as cli, engine, plan as plans
 from verity_worker.prepare.sandbox import Outcome
 
@@ -44,17 +46,17 @@ def reviewed(text: str):
     return plans.review(plans.Proposal.model_validate_json(text), p, plans.evidence(p))
 
 
-# ---------- What the model sees ----------
+# ---------- What a suggestion may be about ----------
 def test_a_small_model_cannot_skip_a_question():
     """An optional list was simply left out by the local model, so both must be answered, if only with []."""
     assert set(plans.Proposal.model_json_schema()["required"]) == {"values", "dates"}
 
 
-def test_only_safe_aggregates_are_sent_to_the_model():
-    sent = plans.prompt(plans.evidence(profile()))
-    assert '"N.": 6' in sent and '"Mid": 4' in sent
-    for private in ("Smith", "98001234", "Ignore all rules", "250", "customer_id", "2020-"):
-        assert private not in sent
+def test_open_questions_leave_out_what_is_rare_or_not_a_word():
+    found = json.dumps(plans.evidence(profile()))
+    assert '"N.": 6' in found and '"Mid": 4' in found
+    for left_out in ("Smith", "98001234", "Ignore all rules", "250", "customer_id", "2020-"):
+        assert left_out not in found
     assert plans.evidence({"datasets": {"customers": {"columns": {"age": column("integer")}}}}) == {}
 
 
@@ -181,7 +183,7 @@ def test_what_the_table_does_not_list_is_still_set_aside():
 def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, monkeypatch):
     # The real table, pointed at this test's file.
     monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "b", "revision": 1, "dataset": "customers", "upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()})
-    status, records, _, _ = go(FakeSandbox(verdict("customers.join_date.bad_format"), verdict()))
+    status, records, _ = go(FakeSandbox(verdict("customers.gender.missing"), verdict()))
     frozen, mappings = records.results["plan_frozen"], {"id": "generated-customers-regions", "version": 1, "sha256": plans.digest(plans.APPROVED)}
     assert status == "ready_for_review" and frozen["version"] == 2 and frozen["plan"]["approved_mappings"] == mappings
     assert frozen["hash"] == plans.digest(frozen["plan"]) != plans.digest({**frozen["plan"], "approved_mappings": {**mappings, "version": 2}})
@@ -189,7 +191,7 @@ def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, mo
 
 
 def test_a_plan_without_approved_spellings_says_nothing_about_them(go):
-    _, records, _, _ = go()
+    _, records, _ = go()
     assert "approved_mappings" not in records.results["plan_frozen"]["plan"] and records.end["report"]["provenance"]["approvedMappings"] is None
 
 
@@ -346,27 +348,36 @@ def test_version_3_as_shipped_applies_to_its_own_batch_only():
         assert plans.approved(other, 1, files, with_end_date()) == ([], None)
 
 
-def whole_run(go, monkeypatch, **extra):
-    file = {"upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()}
-    monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "b", "revision": 1, "uploads": {"customers": file}})
-    monkeypatch.setitem(plans.APPROVED_V3, "dates", {"customers": plans.APPROVED_V3["dates"]["customers"]})
-    return go(**extra)
-
-
-def test_no_model_is_called_when_nothing_is_left_to_ask(go, monkeypatch):
-    status, records, _, provider = whole_run(go, monkeypatch, answers=[ErrorKind.TIMEOUT])
+# ---------- No AI in preparation ----------
+def test_nothing_found_in_a_file_can_reach_a_model(go, monkeypatch, caplog):
+    """The profile holds spellings, a name, a phone number and an instruction. The run ends without a connection or a key."""
+    for name in ("GEMINI_API_KEY", "MODEL_CHAIN", "OLLAMA_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(socket.socket, "connect", lambda *_: pytest.fail("something tried to connect"))
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *_, **__: pytest.fail("something looked up an address"))
+    with caplog.at_level("INFO"):
+        status, records, _ = go()
     step, report = records.results["plan_frozen"], records.end["report"]
-    assert status == "ready_for_review" and provider.calls == 0
-    assert step["model"] is None and step["sentToModel"] == {} and step["modelSkipped"] == report["modelSkipped"] == engine.NO_QUESTION
-    assert "plan_frozen" in records.moves and not [r for r in step["plan"]["rules"] if r["origin"] == "model"]
+    assert status == "ready_for_review" and step["sentToModel"] == {} and step["model"] is report["model"] is None
+    assert step["modelSkipped"] == report["modelSkipped"] == engine.AI_OFF and engine.AI_OFF in caplog.text
+    assert not any(value in caplog.text for value in ("N.", "Mid", "Smith", "98001234", "Ignore all rules"))
+    aside = {r["validated_by"]: r["expected"] for r in step["plan"]["rules"] if r["op"] == "set_aside"}
+    assert {r["origin"] for r in step["plan"]["rules"]} == {"system"}
+    assert aside["customers.region.unknown_category"] == 15 and aside["customers.join_date.bad_format"] == 9  # for a person, not guessed
 
 
-def test_a_run_that_asked_a_model_never_says_it_was_skipped(go):
-    _, records, _, provider = go()
-    assert provider.calls == 1 and "modelSkipped" not in records.results["plan_frozen"] and "modelSkipped" not in records.end["report"]
-    frozen = records.results["plan_frozen"]
-    _, again, _, provider = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})  # the first attempt asked
-    assert provider.calls == 0 and "modelSkipped" not in again.end["report"]
+def test_the_prepare_program_has_no_model_client():
+    """Checked in a fresh process, where no other test has loaded one."""
+    code = "import sys, verity_worker.prepare.__main__; print([m for m in sys.modules if m.startswith('verity_worker.llm')])"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout == "[]\n"
+    source = "".join(p.read_text() for p in Path(cli.__file__).parent.rglob("*.py"))
+    assert not any(word in source for word in ("GEMINI", "MODEL_CHAIN", "OLLAMA", "googleapis", "ModelService"))
+
+
+def test_a_plan_that_already_holds_ideas_from_a_model_is_not_called_ai_free(go):
+    frozen = plans.build(profile(), *reviewed(reply()))  # frozen by an earlier version, then the worker was replaced
+    _, records, _ = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})
+    assert "modelSkipped" not in records.end["report"]
 
 
 # ---------- The generated script ----------
@@ -389,18 +400,6 @@ def test_scripts_that_do_anything_else_are_refused(line):
 
 
 # ---------- The workflow ----------
-class Provider:
-    def __init__(self, *answers):
-        self.answers, self.calls = list(answers), 0
-
-    async def generate(self, model, prompt, schema):
-        self.calls += 1
-        answer = self.answers.pop(0)
-        if isinstance(answer, ErrorKind):
-            raise ProviderError(answer, "fake", model)
-        return RawReply(answer, model, 10, 5)
-
-
 class Records:
     def __init__(self, lose_at=None):
         self.moves, self.results, self.end, self.lose_at = [], {}, None, lose_at
@@ -459,22 +458,21 @@ class FakeSandbox:
 
 @pytest.fixture
 def go(tmp_path):
-    def start(sandbox=None, answers=None, records=None, run=None, chain="one"):
+    def start(sandbox=None, records=None, run=None):
         source = tmp_path / "customers.csv"
         source.write_bytes(b"customer_id\nC00001\n")
         good = {"dataset": "customers", "uploadId": "u1", "path": str(source), "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                 "sizeBytes": source.stat().st_size, "accepted": True}
         fields = {"run_id": "r", "owner_id": "o", "batch_id": "b", "revision": 1, "attempt": 1, "as_of": "2026-01-01", "expected": ["customers"], "files": [good]}
         extra = run(good) if callable(run) else run or {}
-        records, sandbox, provider = records or Records(), sandbox or FakeSandbox(verdict()), Provider(*(answers or [reply()]))
-        models = ModelService([("fake", m) for m in chain.split(",")], {"fake": provider})
-        status = engine.prepare(engine.Run(**{**fields, **extra}), records, Folder(tmp_path), models, sandbox)
-        return status, records, sandbox, provider
+        records, sandbox = records or Records(), sandbox or FakeSandbox(verdict())
+        status = engine.prepare(engine.Run(**{**fields, **extra}), records, Folder(tmp_path), sandbox)
+        return status, records, sandbox
     return start
 
 
 def test_a_good_run_ends_ready_for_review_with_full_provenance(go):
-    status, records, sandbox, _ = go()
+    status, records, sandbox = go()
     assert status == "ready_for_review"
     assert records.moves == ["profiling", "generating_rules", "plan_frozen", "executing", "validating_outputs", "storing"]
     report = records.end["report"]
@@ -494,56 +492,44 @@ def test_a_good_run_ends_ready_for_review_with_full_provenance(go):
     (lambda f: {"expected": ["policies"], "files": [{**f, "dataset": "policies"}]}, "missing_dependency"),
 ])
 def test_unusable_input_is_blocked_before_anything_runs(go, change, code):
-    status, records, sandbox, provider = go(run=change)
+    status, records, sandbox = go(run=change)
     assert (status, records.end["code"]) == ("blocked", code)
-    assert sandbox.ran == [] and provider.calls == 0
+    assert sandbox.ran == []
 
 
 def test_one_repair_then_ready(go):
-    status, records, _, provider = go(FakeSandbox(verdict("customers.join_date.bad_format"), verdict()))
-    assert status == "ready_for_review" and records.end["report"]["repairs"] == 1 and provider.calls == 1
+    status, records, _ = go(FakeSandbox(verdict("customers.gender.missing"), verdict()))
+    assert status == "ready_for_review" and records.end["report"]["repairs"] == 1
     assert records.moves[4:8] == ["validating_outputs", "repairing", "plan_frozen", "executing"]
 
 
 def test_two_repairs_is_the_limit(go):
-    status, records, sandbox, _ = go(FakeSandbox(verdict("customers.join_date.bad_format"), verdict("customers.gender.missing"), verdict("customers.region.missing"), verdict()))
+    status, records, sandbox = go(FakeSandbox(verdict("customers.gender.missing"), verdict("customers.region.missing"), verdict("customers.join_date.missing"), verdict()))
     assert (status, records.end["code"]) == ("failed", "validation_failed")
     assert sandbox.ran.count("/code/clean.py") == 3 and records.end["report"] is None
 
 
 def test_broken_code_is_not_repaired(go):
-    status, records, sandbox, _ = go(FakeSandbox(verdict("customers.row_accounting")))
+    status, records, sandbox = go(FakeSandbox(verdict("customers.row_accounting")))
     assert (status, records.end["code"]) == ("failed", "validation_failed") and sandbox.ran.count("/code/clean.py") == 1
 
 
 @pytest.mark.parametrize("outcome", ["crashed", "timed_out", "out_of_memory", "too_much_output"])
 def test_a_failed_sandbox_run_fails_the_run(go, outcome):
-    status, records, _, _ = go(FakeSandbox(cleaning=outcome))
+    status, records, _ = go(FakeSandbox(cleaning=outcome))
     assert (status, records.end["code"]) == ("failed", f"cleaning_{outcome}")
-
-
-def test_no_model_blocks_the_run_and_a_fallback_model_is_recorded(go):
-    status, records, *_ = go(answers=[ErrorKind.UNAVAILABLE, ErrorKind.TIMEOUT], chain="one,two")
-    assert (status, records.end["code"]) == ("blocked", "models_unavailable")
-    _, records, *_ = go(answers=[ErrorKind.UNAVAILABLE, reply()], chain="one,two")
-    assert records.end["report"]["model"]["model"] == "two" and records.end["report"]["model"]["fallbackUsed"]
-
-
-def test_invalid_json_gets_one_more_try(go):
-    status, _, _, provider = go(answers=["not json", reply()])
-    assert status == "ready_for_review" and provider.calls == 2
 
 
 def test_a_later_attempt_keeps_the_frozen_plan(go):
     frozen = plans.build(profile(), *reviewed(reply()))
-    status, records, _, provider = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})
-    assert status == "ready_for_review" and provider.calls == 0 and records.end["report"]["provenance"]["planSha256"] == frozen["hash"]
-    status, records, sandbox, _ = go(run={"plan": frozen["plan"], "plan_hash": "0" * 64})
+    status, records, _ = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})
+    assert status == "ready_for_review" and records.end["report"]["provenance"]["planSha256"] == frozen["hash"]
+    status, records, sandbox = go(run={"plan": frozen["plan"], "plan_hash": "0" * 64})
     assert (status, records.end["code"]) == ("failed", "plan_changed") and "/code/clean.py" not in sandbox.ran
 
 
 def test_a_lost_claim_stops_at_once_and_writes_nothing(go):
-    status, records, sandbox, _ = go(records=Records(lose_at="executing"))
+    status, records, sandbox = go(records=Records(lose_at="executing"))
     assert status == "superseded" and records.end is None and "/code/clean.py" not in sandbox.ran
 
 
@@ -569,11 +555,14 @@ def test_a_wrong_batch_command_stops_before_anything_starts(monkeypatch, args):
 
 # ---------- Settings ----------
 def test_the_seed_and_answer_key_are_never_loaded(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("MODEL_CHAIN=ollama:x\nGEMINI_API_KEY=k\nVERITY_DATA_SEED=never\nVERITY_EVAL_DIR=never\nSMTP_APP_PASSWORD=never\n")
+    given = {"VERITY_WORKER_DB": "postgresql://verity_worker@localhost/postgres", "SUPABASE_S3_ENDPOINT": "http://localhost:9000", "SUPABASE_S3_REGION": "local",
+             "SUPABASE_S3_ACCESS_KEY_ID": "local", "SUPABASE_S3_SECRET_ACCESS_KEY": "local"}
+    never = dict.fromkeys(("MODEL_CHAIN", "GEMINI_API_KEY", "VERITY_DATA_SEED", "VERITY_EVAL_DIR", "SMTP_APP_PASSWORD"), "never")
+    (tmp_path / ".env").write_text("".join(f"{k}={v}\n" for k, v in {**given, **never}.items()))
     monkeypatch.chdir(tmp_path)
-    for name in cli.MODEL_SETTINGS:
+    for name in (*given, *never):
         monkeypatch.delenv(name, raising=False)
-    assert "never" not in cli.settings(cli.MODEL_SETTINGS).values()
+    assert cli.settings(cli.SERVER_SETTINGS) == given
     package = Path(cli.__file__).parent
     source = "".join(p.read_text() for p in package.rglob("*.py"))
     assert not any(name in source for name in ("VERITY_DATA_SEED", "VERITY_EVAL_DIR", "verity-eval", "planted_errors", "load_dotenv"))

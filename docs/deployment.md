@@ -96,7 +96,7 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 - Treat the first two as passwords: type them into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
 - To replace the reader login, run the script again and paste the new value into Render. To replace the Gemini key, make a new one in Google AI Studio, paste it in, then delete the old one.
-- This chain is only for the live API. The worker and `.env` keep their own. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
+- This chain is only for the live API. Your own `.env` keeps its own, and the workers use none. An `ollama:` entry, such as the local MiMo model, doesn't work here: nothing hosted runs Ollama. If all three Gemini models fail, the person is told that no model is available.
 - Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
 
 ## Workers
@@ -122,7 +122,6 @@ flowchart LR
     N --> M["Gmail"]
     L --> ST[("Private storage")]
     P --> ST
-    P --> G["Gemini"]
     P -->|"starts"| X
 ```
 
@@ -170,7 +169,6 @@ Create the settings file, `worker/.env`, so that only you can read it. Put each 
 | `VERITY_WORKER_DB` | All | The value from your own `.env`, with the certificate path changed to `/app/prod-ca-2021.crt` |
 | `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | prepare, load | As in `render.yaml` |
 | `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | prepare, load | A new key pair for this server, so it can be withdrawn alone |
-| `GEMINI_API_KEY`, `MODEL_CHAIN` | prepare | As for [Ask](#settings-for-ask). Leave out any `ollama:` model |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_APP_PASSWORD` | email | As in your own `.env` |
 | `WORKER_ALLOW_HOSTED` | All | `yes`. Without it, a worker refuses the live database, storage and mail server |
 | `WORKER_PING_URL` | All, optional | The monitor's address, see [below](#is-it-working) |

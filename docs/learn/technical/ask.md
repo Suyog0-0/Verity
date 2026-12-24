@@ -15,6 +15,7 @@ sequenceDiagram
     P->>W: Type a question
     W->>A: POST /api/ask/stream with the token
     A->>A: Check sign-in, rate limit and length
+    A->>A: Check that every word may be sent
     A-->>W: step: model, active
     A->>M: Question and column names, never rows
     M-->>A: One SQL query, or "can't be answered"
@@ -41,7 +42,9 @@ sequenceDiagram
 flowchart TB
     Q["Question"] --> V{"3 to 500 characters,<br/>under 20 a minute?"}
     V -->|no| E1["Refused with a reason"]
-    V -->|yes| M["Write the query"]
+    V -->|yes| G{"May every word<br/>be sent?"}
+    G -->|no| E4["Question not sent"]
+    G -->|yes| M["Write the query"]
     M -->|"no usable reply"| F{"Another model left?"}
     F -->|yes| M2["Ask the next model"]
     M2 --> M
@@ -81,12 +84,37 @@ The name of the model and the reason for a fallback are shown. The prompt, a ref
 | Answered | **Answer**, with a sentence, table, sometimes a chart, and the query on request | 200, `answered: true` |
 | The data doesn't hold it | **Not in the data**, with the reason. No query is run | 200, `answered: false` |
 | No query passed after three retries | **No answer this time** | 422 `no_valid_query` |
+| The question may hold something personal | **Question not sent**, with what to change. No model is called | 400 `question_not_sent` |
 | Too many questions | **No answer this time** | 429 `too_many_questions` |
 | No model answered | **No answer this time** | 503 `models_unavailable` |
 | Longer than 150 seconds | **No answer this time** | 504 `ask_timeout` |
 | Stopped by the person | Back to the question | The connection closes |
 
-On the stream the last four arrive as a `problem` event with the same status and code. The [API page](api.md#ask) lists the events.
+On the stream, each of these problems arrives as a `problem` event with the same status and code. Only `too_many_questions` is refused before the stream opens. The [API page](api.md#ask) lists the events.
+
+## What may be sent
+
+`AskGate` reads the question before any model does. It never changes a question: it sends it as typed, or not at all. If it isn't sure, the answer is no.
+
+| Refused | Example |
+|---|---|
+| An exact day, in any common way of writing it | `2025-03-14`, `3/14`, `14 March`, `the first of March` |
+| An id, a contact detail, a long number or an unusual symbol | `C00042`, `customer 42`, `name@example.com` |
+| Any word that isn't on the list | `Miller`, `rose`, `password` |
+| A capital letter inside a sentence, except for months and values such as `North` | `What does Price pay?` |
+| April, June, August or May where no month belongs | `What did June claim?` |
+
+Months, years, quarters, age ranges and amounts are fine: `in June 2025`, `aged 30-39`, `over 1,000`.
+
+The message gives the position of the word, never the word itself. The log only says that a question was refused. Follow-up questions that a model suggests must pass the same check before they're shown.
+
+**What it can't do.** This is a list of words, not an understanding of people. It lowers the chance that something personal is sent, but it can't rule it out:
+
+- A listed word can also be a name. `What is the premium for West?` passes, because West is a region. So does a surname such as `price` in lower case, or any listed word that begins a sentence.
+- A description can point to one person without a name, such as `the oldest woman in the North`.
+- It refuses harmless questions too. *How many claims rose in 2025?* is refused, because Rose is also a name. Write *increased* instead.
+
+**To allow another word,** add it to `Words` in `AskGate.cs`, and a question that uses it to `AskGateTests.cs`. Ask first whether the word is also a first name or surname. If it is a common one, leave it out.
 
 ## What keeps it safe
 
@@ -105,6 +133,7 @@ A safe query can still misread the question. That's why the text under the sente
 | Part | File |
 |---|---|
 | Order of steps, retries, sentence, chart choice | `backend/Verity.Api/Application/AskService.cs` |
+| What may be sent to a model | `backend/Verity.Api/Application/AskGate.cs` |
 | SQL checker | `backend/Verity.Api/Application/SqlCheck.cs` |
 | Transaction, plan and limits | `backend/Verity.Api/Infrastructure/AskDb.cs` |
 | Model calls and fallback | `backend/Verity.Api/Infrastructure/ModelService.cs` |

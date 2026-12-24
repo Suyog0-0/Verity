@@ -75,6 +75,8 @@ export interface Report {
   changes: (Rule & { changed: number })[];
   suspicious: { dataset: Dataset; column: string; what: string; count: number }[];
   checks: { passed: number };
+  /** Why no AI model was asked, in a sentence. Missing if the plan holds a model's ideas. */
+  modelSkipped?: string;
   provenance: { inputs: Record<string, string>; outputs: Record<string, string>; planVersion: number; planSha256: string; checksVersion: number; checksSha256: string };
 }
 /** A rule as it was frozen. One that rewrites values has either `becomes`, for spellings, or `formats`, for dates. */

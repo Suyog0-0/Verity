@@ -217,6 +217,10 @@ describe('ReviewPanel', () => {
   it('lists every rule of the final plan with its recorded severity, and says what happens to unclear dates', async () => {
     await start(review());
     expect(text()).toContain('Cleaning rules (3, plan version 2)');
+    expect(text()).not.toContain('AI suggestions');
+    fixture.componentRef.setInput('report', { ...REPORT, modelSkipped: 'AI suggestions are turned off for batch preparation.' });
+    fixture.detectChanges();
+    expect(text()).toContain('AI suggestions are turned off for batch preparation.');
     const rules = [...page().querySelectorAll('details')][0].querySelectorAll('li');
     expect([...rules].map((r) => r.querySelector('.tag')!.textContent)).toEqual(['medium severity', 'low severity', 'high severity']);
     expect(rules[0].textContent).toContain('N., Nth → North');

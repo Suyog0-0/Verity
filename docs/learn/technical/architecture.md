@@ -36,13 +36,11 @@ flowchart TB
     Q -->|"approved result"| L["Load worker"]
     Q -->|"waiting email"| N["Email worker"]
     P --> X["Docker sandbox<br/>no network"]
-    P -->|"unknown spellings"| G["Gemini"]
-    G -.->|"if it fails"| O["Ollama<br/>local model"]
     L --> Z[("Approved data")]
     N --> M["Gmail"]
 ```
 
-*What each worker waits for and what it uses. On your computer, test storage and a test mailbox take the place of Supabase and Gmail, and prepare can't ask a model.*
+*What each worker waits for and what it uses. On your computer, test storage and a test mailbox take the place of Supabase and Gmail. No worker asks an AI model.*
 
 Each worker is a container of its own from one shared image, on the owner's computer. Only the prepare worker may start sandbox containers. The [developer guide](../../development.md#5-run-the-workers-on-your-computer) has the commands and a diagram of this setup. Hosting them on a server is [on hold](../../deployment.md#workers).
 
@@ -100,13 +98,13 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 | | Preparing a batch | Ask |
 |---|---|---|
 | Runs in | Prepare worker | API |
-| The model's job | Suggest what unknown spellings and date formats mean | Write one SQL query |
-| It receives | Column names, allowed values, spellings that occur at least twice, date shapes, counts | The question, the names of the columns it may use, and any refused query with the reason |
-| It never receives | Rows, ids, real dates or amounts | Rows or results |
-| What checks its reply | Pydantic, then `review()` in `plan.py` | A JSON schema, then the checks in [How Ask works](ask.md) |
-| If no model answers | The run stops as `blocked` | The person is told that no model is available |
+| The model's job | None. AI is [turned off here](../phase-4.md#what-changed-later) | Write one SQL query |
+| It receives | Nothing | The question if [every word may be sent](ask.md#what-may-be-sent), the names of the columns it may use, and any refused query with the reason |
+| It never receives | Anything from your files | Rows or results |
+| What checks its reply | – | A JSON schema, then the checks in [How Ask works](ask.md) |
+| If no model answers | – | The person is told that no model is available |
 
-`MODEL_CHAIN` lists the models in order, separately for the worker and the live API. Each model gets one call, plus one correction if its reply had the wrong shape. An overloaded model isn't called again; the next one is asked.
+`MODEL_CHAIN` lists the models for Ask in order. Each model gets one call, plus one correction if its reply had the wrong shape. An overloaded model isn't called again; the next one is asked.
 
 ## How the parts communicate
 

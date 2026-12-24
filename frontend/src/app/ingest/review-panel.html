@@ -87,6 +87,7 @@
     @if (toDecide()) { <div class="decision band {{ state() === 'load_failed' ? 'is-stopped' : 'is-you' }} mt-10 py-3.5 sm:py-4"><ng-container [ngTemplateOutlet]="verdict" /></div> }
 
     <details class="mt-14 border-t border-line"><summary>Cleaning rules ({{ rules().length }}, plan version {{ report().provenance.planVersion }})</summary>
+      @if (report().modelSkipped; as why) { <p class="text-muted">{{ why }}</p> }
       <ul class="space-y-2 pb-4">@for (r of rules(); track r.id) {
         <li><span class="font-medium"><span class="capitalize">{{ r.dataset }}</span>, {{ title(r) + ' ' }}</span><span class="tag ml-1 {{ r.severity }}">{{ r.severity }} severity</span>
           <span class="block text-muted first-letter:uppercase">{{ explain(r) }}</span></li>

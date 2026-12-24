@@ -18,7 +18,7 @@ PROJECT=verity-local
 export VERITY_WORKER_DB="postgresql://verity_worker:test-only@$DB:5432/postgres" WORKER_ALLOW_HOSTED="" WORKER_PING_URL=""
 export SUPABASE_S3_ENDPOINT=http://verity-local-stand-ins:9000 SUPABASE_S3_REGION=local SUPABASE_S3_ACCESS_KEY_ID=local SUPABASE_S3_SECRET_ACCESS_KEY=local
 export SMTP_HOST=verity-local-stand-ins SMTP_PORT=2525 SMTP_USER=verity@example.com SMTP_APP_PASSWORD=local
-export GEMINI_API_KEY="" MODEL_CHAIN=gemini-3.5-flash-lite  # no key and no internet: unknown spellings block a batch
+export GEMINI_API_KEY="" MODEL_CHAIN=""  # preparation uses no AI, so nothing from this terminal is passed on
 export DOCKER_GID=0 WORK_DIR="/var/lib/docker/volumes/${PROJECT}_work/_data"  # inside Docker Desktop's own Linux
 export COMPOSE_PROFILES=prepare,load,email
 

@@ -57,7 +57,9 @@ queued → verifying_inputs → profiling → generating_rules → plan_frozen �
                                                                └──────── repairing ─────────┘  (twice at most)
 ```
 
-The AI has one job in the middle: suggest what odd spellings and dates mean. Ordinary code does everything else.
+The AI had one job in the middle: suggest what odd spellings and dates mean. Ordinary code does everything else.
+
+> **Now turned off.** Since 24 December 2026 the code asks no AI model while it prepares a batch. See [What changed later](#what-changed-later). Section 6 describes how it worked before.
 
 ## 2. How does a finished batch get in?
 
@@ -90,6 +92,8 @@ Profiling means measuring the data before touching it. PySpark counts, for each 
 Some things are odd but possible, such as a very large claim. Those are listed as "Unusual, but left as they are" and never changed.
 
 ## 6. How does the AI suggest rules?
+
+*This is off now ([why](#what-changed-later)). It is kept here because older runs were made this way.*
 
 The model gets a question like this: *"These spellings aren't allowed: `N.` (11 times), `Centre` (6 times). The allowed values are North, South, East, West and Central. What does each one mean?"*
 
@@ -259,7 +263,7 @@ The tests use their own small key, never the real one.
 | Waiting to start | No worker has picked it up | Start the worker |
 | Awaiting review | A checked copy is stored | Approve or reject it ([Phase 5](phase-5.md)) |
 | Failed | The data or the script didn't pass | Read the reason, fix the file |
-| Stopped (`blocked`) | Something needed was missing: a model, a file, a matching fingerprint | Fix that first |
+| Stopped (`blocked`) | Something needed was missing: a file or a matching fingerprint | Fix that first |
 | `superseded` | You revised the batch, so the old run stopped | Nothing |
 
 To try again, choose **Revise batch**, then finish it again. The new revision gets a new run.
@@ -341,14 +345,15 @@ A finished batch becomes a checked result with a report, or stops with a reason.
 ## Known limitations
 
 - Someone has to start the worker. It isn't hosted.
-- It needs Docker, and a local model as a fallback.
+- It needs Docker.
 - An approved list belongs to one exact upload and has to be registered by hand.
-- The small local model sometimes misses spellings or never finishes a reply.
+- A spelling or date format that nobody approved is set aside, even if its meaning looks obvious.
 
 ## What changed later
 
 - The original brief let the AI write PySpark and try three repairs. The table of decisions above explains the changes.
 - [Phase 5](phase-5.md) added the decision and the load.
+- **No AI while preparing.** Unknown spellings come straight from a file, so they can hold a name or an address, and Google's free tier may use what it receives. The prepare program now has no model client and doesn't read `GEMINI_API_KEY` or `MODEL_CHAIN`. It uses the fixed checks and the approved lists. Any other unclear value is set aside with its reason, and the run no longer ends as `blocked` for lack of a model. The report says so in `modelSkipped`. To use such a row, correct your file and choose **Revise batch**.
 
 ## Related
 

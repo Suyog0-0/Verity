@@ -286,6 +286,44 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("The loaded data can’t answer that question.", (await Answer(await Ask(Guid.NewGuid(), "Which agent sold most?"))).Headline);
     }
 
+    [Theory]
+    [InlineData("What did Zebulon claim?")]
+    [InlineData("What did rose claim?")]
+    [InlineData("Show customer C99042")]
+    [InlineData("Claims of zebulon@example.com")]
+    [InlineData("Claims on 14 March 2025")]
+    public async Task A_question_the_gate_refuses_reaches_no_model_and_no_log(string question)
+    {
+        var before = api.Models.Prompts.Count; // nothing is queued either, so a call would fail the test
+        var response = await Ask(Guid.NewGuid(), question);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        await Refused(400, "question_not_sent", response);
+        var only = Assert.Single(await Follow(Guid.NewGuid(), question)); // no step either: nothing was started
+        Assert.Equal(("problem", "question_not_sent"), (only.Type, only.Data.GetProperty("code").GetString()));
+        Assert.Equal(before, api.Models.Prompts.Count);
+        foreach (var part in new[] { question, "Zebulon", "zebulon", "C99042" })
+            Assert.All([body, only.Data.GetRawText(), api.Logs.Text], text => Assert.DoesNotContain(part, text));
+        Assert.Contains("refused before any model was called", api.Logs.Text);
+    }
+
+    [Fact]
+    public async Task No_result_goes_back_to_a_model_and_only_safe_follow_ups_are_offered()
+    {
+        var user = await UserWithData(10);
+        var first = api.Models.Prompts.Count;
+        api.Models.Reply("select claim_id, amount / 0 as x from ask.claims"); // fails while it runs
+        api.Models.Raw(JsonSerializer.Serialize(new { answerable = true, reason = "", sql = "select claim_id, amount from ask.claims order by amount", explanation = "", followUps = new[] { "How many claims are pending?", "What did Zebulon claim?" } }));
+        var answer = await Answer(await Ask(user));
+        Assert.Equal("CL000001", answer.Rows[0][0]?.ToString());
+        Assert.Equal(["How many claims are pending?"], answer.FollowUps);
+        api.Models.Reply("select count(*) as claims from ask.claims");
+        await Answer(await Ask(user, answer.FollowUps[0]));
+        var sent = api.Models.Prompts[first..];
+        Assert.Equal(3, sent.Count);
+        Assert.All(sent, prompt => Assert.DoesNotContain("CL0", prompt));
+        Assert.All(sent, prompt => Assert.DoesNotContain("20.25", prompt)); // the largest amount
+    }
+
     [Fact]
     public async Task Only_a_signed_in_user_can_ask_and_the_body_cannot_name_another_user()
     {

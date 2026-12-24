@@ -16,7 +16,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from verity_worker.llm import ModelService, RawReply
 from verity_worker.prepare import __main__ as cli, engine, plan as plans, sandbox
 from verity_worker.prepare.sandbox import JOBS, Sandbox
 
@@ -69,15 +68,12 @@ POLICIES += "".join(f"P0001{i:02d},C001{i:02d},home,300.00,2021-01-01,2022-01-01
 CLAIMS += "".join(f"CL0001{i:02d},P0001{i:02d},2021-06-01,100.00,paid\n" for i in range(10))
 
 
-class Model:
-    """Answers the way a careful model would: sure about "N.", unsure about "Mid"."""
-
-    async def generate(self, model, prompt, schema):
-        group = {"dataset": "customers", "column": "region"}
-        return RawReply(json.dumps({
-            "values": [{**group, "becomes": "North", "values": ["N."], "confidence": 0.95, "reason": "abbreviation"},
-                       {**group, "becomes": "Central", "values": ["Mid"], "confidence": 0.6, "reason": "maybe the middle"}],
-            "dates": [{"dataset": "customers", "column": "join_date", "formats": ["YYYY/MM/DD", "DD/MM/YYYY"], "confidence": 0.9, "reason": "day above 12"}]}), model)
+# Suggestions nobody makes any more, because preparation uses no AI. A plan frozen earlier can still hold them, so Spark must
+# still run them: sure about "N.", unsure about "Mid".
+SUGGESTED = plans.Proposal.model_validate({
+    "values": [{"dataset": "customers", "column": "region", "becomes": "North", "values": ["N."], "confidence": 0.95, "reason": "abbreviation"},
+               {"dataset": "customers", "column": "region", "becomes": "Central", "values": ["Mid"], "confidence": 0.6, "reason": "maybe the middle"}],
+    "dates": [{"dataset": "customers", "column": "join_date", "formats": ["YYYY/MM/DD", "DD/MM/YYYY"], "confidence": 0.9, "reason": "day above 12"}]})
 
 
 def folders(tmp_path: Path, *names) -> list[Path]:
@@ -101,7 +97,10 @@ def table(path: Path) -> list[dict]:
 
 def run_local(tmp_path: Path, name: str) -> Path:
     write_inputs(tmp_path / "in")
-    status = cli.local(tmp_path / "in", tmp_path / name, ModelService([("m", "m")], {"m": Model()}), Sandbox(IMAGE))
+    build = plans.build
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(plans, "build", lambda profile, *_: build(profile, *plans.review(SUGGESTED, profile, plans.evidence(profile))))
+        status = cli.local(tmp_path / "in", tmp_path / name, Sandbox(IMAGE))
     assert status == "ready_for_review", (tmp_path / name / "report.json").read_text()[:300]
     return tmp_path / name
 
@@ -111,7 +110,20 @@ def result(tmp_path_factory) -> Path:
     return run_local(tmp_path_factory.mktemp("run"), "out")
 
 
-# ---------- A real run, including one repair ----------
+# ---------- A real run without AI, as preparation works today ----------
+def test_without_ai_unclear_values_are_set_aside_and_no_row_is_lost(tmp_path):
+    write_inputs(tmp_path / "in")
+    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
+    report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
+    totals = report["totals"]
+    assert totals["received"] == 66 == totals["clean"] + totals["set_aside"] + totals["duplicates"] and report["checks"]["failed"] == 0
+    assert report["model"] is None and report["modelSkipped"] == engine.AI_OFF and report["changes"] == []
+    aside = {r["customer_id"]: (r["region"], r["join_date"], r["reason"]) for r in table(tmp_path / "out" / "customers.set_aside.csv")}
+    assert aside["C00003"][:2] == ("N.", "25/03/2021") and aside["C00006"] == ("Mid", "2020-01-01", "unknown_category")  # as they were, not guessed
+    assert {r["region"] for r in table(tmp_path / "out" / "customers.clean.csv")} <= {"North", "South", "East", "West", "Central"}
+
+
+# ---------- A plan with suggestions, including one repair ----------
 def test_every_row_ends_where_it_should(result):
     clean = {n: {r[0]: r for r in csv.reader((result / f"{n}.clean.csv").open()) if int(r[-1] if r[-1].isdigit() else 0) <= bad} for n, bad in (("customers", 14), ("policies", 6), ("claims", 6))}
     assert list(clean["customers"]) == ["customer_id", "C00001", "C00002", "C00003", "C00012"]
@@ -164,7 +176,7 @@ def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_pa
     source.write_text("customer_id,age,gender,region,join_date\n" + "".join(f"C{i:05d},30,male,{v},2020-01-01\n" for i, v in enumerate(given, 1)))
     monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "local", "revision": 1, "dataset": "customers", "upload": "customers.csv",
                                                   "sha256": hashlib.sha256(source.read_bytes()).hexdigest()})
-    assert cli.local(source.parent, tmp_path / "out", ModelService([("m", "m")], {"m": Model()}), Sandbox(IMAGE)) == "ready_for_review"
+    assert cli.local(source.parent, tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
     meaning = {v: region for region, values in approved.items() for v in values} | {r: r for r in regions}
     clean = {int(r["source_row"]): r["region"] for r in table(tmp_path / "out" / "customers.clean.csv")}
     assert clean == {i: meaning[v] for i, v in enumerate(given, 1) if v in meaning}
@@ -177,8 +189,8 @@ def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_pa
 def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypatch):
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     good = {f"{m} 05, 2021": f"2021-{i:02d}-05" for i, m in enumerate(months, 1)} | {
-        "Oct 09, 2022": "2022-10-09", "Dec 31, 2020": "2020-12-31", "Feb 29, 2020": "2020-02-29", "2020-01-01": "2020-01-01", "2021/03/04": "2021-03-04", "Jan 5, 2021": "2021-01-05"}
-    bad = ["Feb 30, 2021", "Feb 29, 2021", "Foo 05, 2021", "Jan 32, 2021", "Jan 00, 2021", "January 05, 2021", "Jan 05 2021", "Jan 05, 21", "03/04/2020", ""]
+        "Oct 09, 2022": "2022-10-09", "Dec 31, 2020": "2020-12-31", "Feb 29, 2020": "2020-02-29", "2020-01-01": "2020-01-01", "Jan 5, 2021": "2021-01-05"}
+    bad = ["Feb 30, 2021", "Feb 29, 2021", "Foo 05, 2021", "Jan 32, 2021", "Jan 00, 2021", "January 05, 2021", "Jan 05 2021", "Jan 05, 21", "03/04/2020", "2021/03/04", ""]  # nobody approved the last format, and no AI is asked
     given = {"customers": [["customer_id", "age", "gender", "region", "join_date"], *([f"C{i:05d}", 30, "male", "Mid", v] for i, v in enumerate([*good, *bad], 1))],
              "policies": [["policy_id", "customer_id", "type", "premium", "start_date", "end_date"],
                           *([f"P{i:06d}", c, "home", "300.00", start, "2030-01-01"] for i, (c, start) in enumerate(
@@ -193,17 +205,7 @@ def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypat
             csv.writer(f).writerows(rows)
         uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
     monkeypatch.setitem(plans.APPROVED_V2, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
-    prompts = []
-
-    class Rogue:
-        async def generate(self, model, prompt, schema):
-            prompts.append(prompt)
-            dates = [{"dataset": d, "column": c, "formats": ["Mon DD, YYYY", "YYYY/MM/DD", "MM/DD/YYYY"], "confidence": 1, "reason": "mine"}
-                     for d, c in (("customers", "join_date"), ("policies", "start_date"), ("claims", "claim_date"))]
-            return RawReply(json.dumps({"values": [], "dates": dates}), model)
-
-    assert cli.local(tmp_path / "in", tmp_path / "out", ModelService([("m", "m")], {"m": Rogue()}), Sandbox(IMAGE)) == "ready_for_review"
-    assert "Aaa 99, 9999" not in prompts[0].split("FACTS")[-1]
+    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
     clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
     assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == dict(enumerate(good.values(), 1))
     assert {r["region"] for r in clean["customers"]} == {"Central"}
@@ -215,7 +217,7 @@ def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypat
     assert [(r["claim_id"], r["reason"]) for r in aside["claims"]] == [("CL000004", "before_parent"), ("CL000005", "parent_set_aside")]
     report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
     changed = {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"]}
-    assert changed == {"A05": ("approved", 18), "D01": ("approved", 16), "M01": ("model", 1), "D02": ("approved", 2), "D03": ("approved", 2)}
+    assert changed == {"A05": ("approved", 17), "D01": ("approved", 16), "D02": ("approved", 2), "D03": ("approved", 2)}
     assert report["provenance"]["approvedMappings"]["version"] == 2
 
 
@@ -240,13 +242,7 @@ def test_every_generator_date_format_is_read_strictly_in_every_date_column(tmp_p
             csv.writer(f).writerows(rows)
         uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
     monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
-
-    class Silent:
-        async def generate(self, model, prompt, schema):  # asked only about the shapes that aren't the generator's
-            assert not {"99 Aaa 9999", "Aaa 99, 9999", "9999/99/99", "99/99/9999"} & {s["shape"] for d in json.loads(prompt.split("FACTS\n")[-1])["unusual_dates"] for s in d["shapes"]}
-            return RawReply('{"values": [], "dates": []}', model)
-
-    assert cli.local(tmp_path / "in", tmp_path / "out", ModelService([("m", "m")], {"m": Silent()}), Sandbox(IMAGE)) == "ready_for_review"
+    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
     clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
     assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == {i: iso for i, (_, iso) in enumerate(good, 1)}
     assert [(int(r["source_row"]), r["join_date"], r["reason"]) for r in aside["customers"]] == [(i, v, "bad_format" if v else "missing") for i, v in enumerate(bad, len(good) + 1)]

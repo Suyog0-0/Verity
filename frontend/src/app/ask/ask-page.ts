@@ -39,6 +39,8 @@ export class AskPage {
   protected readonly question = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** The API kept the question from the AI model, so asking the same again can't help. */
+  protected readonly unsent = signal(false);
   protected readonly answer = signal<AskAnswer | null>(null);
   protected readonly steps = signal<AskStep[]>([]);
   protected readonly stopped = signal(false);
@@ -139,6 +141,7 @@ export class AskPage {
       },
       error: (e) => {
         this.error.set(messageFrom(e));
+        this.unsent.set(e?.error?.code === 'question_not_sent');
         this.finish();
       },
       complete: () => this.finish(),

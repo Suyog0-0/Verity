@@ -71,6 +71,13 @@ describe('PreparationPanel', () => {
     expect(text()).toContain('Repaired once');
   });
 
+  it('says that no AI was used', async () => {
+    const steps = DONE.map((s) => (s.status === 'generating_rules' ? step('generating_rules', { rules: 3, refused: 0, model: null }) : s));
+    const why = 'AI suggestions are turned off for batch preparation.';
+    await answer(run({ status: 'ready_for_review', steps, report: { ...REPORT, modelSkipped: why }, rules: RULES, planVersion: 2 }));
+    expect(stages()[2]).toContain('3 rules frozen in plan version 2, without AI');
+  });
+
   const REVIEW = '/api/batches/b1/review';
   const reviewed = (finishedAt: string | null) => ({ canDecide: false, runs: [{ id: 'r1', revision: 1, current: true, finishedAt, decision: null, comment: null, decidedAt: null, loads: [] }] });
 

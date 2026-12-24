@@ -15,6 +15,20 @@ These four examples are on the page:
 - *Which policy type has the highest total premium?*
 - *What share of claims is rejected in each region?*
 
+## Leave out personal details
+
+Your question goes to Google's Gemini, an AI model outside Verity. So leave out names, customer or policy ids, addresses and exact days. Ask about groups and months instead.
+
+Verity checks your question first. If a word could be personal, or Verity doesn't know it, you see **Question not sent**, and the AI model gets nothing. Select **Change the question** and use other words.
+
+| Instead of | Try |
+|---|---|
+| What did customer 42 claim? | What is the average claim in the North? |
+| How many claims were made on 14 March 2025? | How many claims were made in March 2025? |
+| How many claims rose in 2025? | How many claims increased in 2025? |
+
+**Verity can't recognise every name.** West is a region and also a surname, so a question about a person called West would be sent. Please check your question yourself too.
+
 ## While you wait
 
 The page shows the step Verity is really working on:

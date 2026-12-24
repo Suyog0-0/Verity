@@ -45,7 +45,6 @@ flowchart TB
     B --> C["Check that files are unchanged"]
     C --> D["Measure the data"]
     D --> E["Freeze the cleaning rules"]
-    E -->|"no AI model answers"| Y
     E --> F["Clean a copy in the sandbox"]
     F --> G{"Do all checks pass?"}
     G -->|"no, at most two repairs"| E
@@ -126,11 +125,10 @@ flowchart TB
     Z --> W["Three read-only views"]
     W --> Q["Ask"]
     Q --> B["Browser"]
-    R -.->|"counts and short spellings only"| AI["AI model"]
-    Q -.->|"question and column names only"| AI
+    Q -.->|"question and column names only"| AI["AI model"]
 ```
 
-*Files and rows follow the solid lines. The dotted lines show everything that an AI model receives.*
+*Files and rows follow the solid lines. The dotted line shows everything that an AI model receives, and only after [the question was checked](ask.md#what-may-be-sent).*
 
 | Data | Kept in | Changed later? |
 |---|---|---|

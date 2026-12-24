@@ -20,7 +20,7 @@ public sealed record AskAnswer(
     IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated, string? Sql, IReadOnlyList<string> FollowUps, string Model);
 
 /// <summary>
-/// Question in, checked answer out. The model only writes the query; it never sees a result. Every number shown is
+/// Question in, checked answer out. A question reaches a model only through <see cref="AskGate"/>. The model only writes the query; it never sees a result. Every number shown is
 /// worked out here from the rows Postgres returned.
 /// </summary>
 public sealed partial class AskService(ModelService models, AskDb db, TimeProvider clock, ILogger<AskService> log)
@@ -33,6 +33,11 @@ public sealed partial class AskService(ModelService models, AskDb db, TimeProvid
     {
         question = question?.Trim() ?? "";
         if (question.Length is < 3 or > MaxQuestion) throw ApiException.Invalid("invalid_question", $"Write a question of 3 to {MaxQuestion} characters.");
+        if (AskGate.Problem(question) is { } unsafeToSend)
+        {
+            log.LogInformation("Ask question refused before any model was called"); // never the question, nor which part of it
+            throw ApiException.Invalid("question_not_sent", unsafeToSend);
+        }
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(150));
         try
@@ -59,7 +64,7 @@ public sealed partial class AskService(ModelService models, AskDb db, TimeProvid
         for (var retry = 0; retry <= MaxRetries; retry++)
         {
             var (draft, model) = await models.DraftAsync(Prompt(question, problem), ct, tell);
-            var followUps = draft.FollowUps.Select(f => f.Trim()).Where(f => f.Length is >= 3 and <= 200).Take(3).ToList();
+            var followUps = draft.FollowUps.Select(f => f.Trim()).Where(f => f.Length is >= 3 and <= 200 && AskGate.Problem(f) is null).Take(3).ToList();
             if (!draft.Answerable)
                 return new(question, false, Honest(draft.Reason, question, "") is { Length: > 0 } reason ? reason : "The loaded data can’t answer that question.",
                     "", [], null, [], [], false, null, followUps, model);
