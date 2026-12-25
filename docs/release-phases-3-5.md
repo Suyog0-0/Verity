@@ -12,7 +12,7 @@
 | Website on Vercel | `0b74cff` (phase 2) | `ce5b4c3` or later |
 | Workers | None hosted | A new prepare worker. Load and email didn't change |
 
-Render's settings, the Dockerfile, the packages and the sandbox image are the same as in phase 2. **No setting has to be added or changed.** `GEMINI_API_KEY` and `MODEL_CHAIN` are gone from Render.
+Render's settings, the Dockerfile, the packages and the sandbox image are the same as in phase 2. **No setting has to be added or changed.** Their names are in [Deployment](deployment.md). `GEMINI_API_KEY` and `MODEL_CHAIN` are gone from Render.
 
 ## The three migrations
 
@@ -30,29 +30,32 @@ They go in this order. Each needs the one before it.
 
 ## What was rehearsed
 
-On a local copy. **It didn't come from a backup of today's database:** the newest one is from 25 December 2026, 10:25, just before phase 2, and holds six migrations. The two phase 2 migrations were added to the copy by hand.
-
-Compared with the live database afterwards, the copy had the same tables, columns, functions, rules and rights, and the same rows in every Verity, analytics and storage table. Only sign-in records and the list of applied migrations differed. That makes it a good stand-in, not a full rehearsal. Still to do is the same rehearsal on a new backup, in step 2.
-
+On two local copies of a backup of the live database, taken on 25 December 2026 at 15:04 with all eight migrations. Every row of all 55 tables was the same as in the live database at that moment, and so were the structure and the roles. The files in the storage aren't in the backup, so previews of older files couldn't be tried.
 
 | Tried | Result |
 |---|---|
-| All three in order | Less than a second each. Every old row kept its values |
+| All three in order, with the command of step 4 | 2 seconds. Every old row kept its values |
+| The same while the live API was in use | 650 requests, none failed, the slowest took 0.2 seconds |
 | An error at the end of the first | Nothing left behind |
 | The second without the first, the third twice | Refused, nothing changed |
 | Live API on the new database | Works. All seven batches open, no errors |
 | New API on the new database | Works. All seven batches open, no errors |
 | **New API on the old database** | **Batch and Activity pages fail with 503**, so the migrations have to come first |
+| Old and new website, each with the old and new API, on the new database | All pages open. The new website with the old API asks for plans that don't exist yet, which shows only in the browser console |
+| Questions, both approvals and all file formats, with invented accounts and files | 310 browser checks passed. The copied live rows didn't change |
+| The API's image, built from GitHub for Render's kind of computer | Starts in about 3 seconds with 512 MB, answers signed-in requests, stops cleanly |
 
 ## Order
 
 1. **Check.** `main` is what you want to release, the tests have passed, and no worker is connected to the live project.
-2. **Back up** the database and rehearse the three migrations on the restored copy, as below. Stop if anything differs.
+2. **Back up** the database, as below. If the live data changed since the rehearsed backup, take a new one and check that it restores.
 3. **Look at what would be applied.** It has to list exactly the three files.
 
    ```bash
    npx supabase db push --remote --dry-run
    ```
+
+   Without `SUPABASE_DB_PASSWORD`, the Supabase tool renews a temporary login for itself on the live database. With it, nothing changes there.
 
 4. **Apply** them. The live API and website keep working.
 
@@ -64,7 +67,7 @@ Compared with the live database afterwards, the copy had the same tables, column
    npx supabase migration list --remote
    ```
 
-5. **API.** Render builds it from `backend/Dockerfile`. That image wasn't built on a computer first, only its publish step, so the build on Render is its first full test. In Render, open `verity-api-suyog`, press **Manual Deploy**, then **Deploy latest commit**. Open `/health`, which only shows that it runs, then sign in and open a batch.
+5. **API.** Render builds it from `backend/Dockerfile`. In Render, open `verity-api-suyog`, press **Manual Deploy**, then **Deploy latest commit**. Open `/health`, which only shows that it runs: the API also starts with most settings missing. Then sign in and open a batch.
 6. **Website.** From `frontend/` in a clean checkout that is linked to the Vercel project:
 
    ```bash
@@ -78,12 +81,14 @@ No planned downtime. Render's free plan can take about a minute to answer the fi
 
 ### Backup
 
-Supabase's free plan keeps no backups. The backup of 25 December was taken before the phase 2 migrations, so take a new one right before step 3. It only reads, costs nothing and stays on your computer, readable only by you.
+Supabase's free plan keeps no backups. A backup only reads, costs nothing and stays on your computer, readable only by you.
 
 - `pg_dump -Fc` with the schemas `app`, `analytics`, `worker_api`, `ask`, `supabase_migrations`, `auth`, `storage` and `public`
 - `pg_dumpall --roles-only --no-role-passwords`
 
-Restore it into a local container. It has to show eight migrations and the same rows as the live database. Apply the three migrations to that copy, and open every batch with both the live and the new API, before going on. It doesn't hold the uploaded files, but the migrations don't touch those.
+`pg_dump` works inside a transaction that the server itself keeps read-only. A read-only setting in the connection isn't enough, because the connection pooler ignores it.
+
+Restore it into a local container. It has to show eight migrations and the same rows as the live database. It doesn't hold the uploaded files, but the migrations don't touch those. Keep it out of Git: it contains the sign-in records.
 
 ### The prepare worker
 
