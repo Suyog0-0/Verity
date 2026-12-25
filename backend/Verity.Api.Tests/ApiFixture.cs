@@ -17,6 +17,9 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Verity.Api.Infrastructure;
 
+// Each class starts its own API. Side by side they need more connections than the database logins allow, and tests fail at random.
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
+
 namespace Verity.Api.Tests;
 
 /// <summary>Runs the real API against the throwaway database from scripts/test_db.sh, with Storage and sign-in faked.</summary>
