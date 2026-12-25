@@ -33,7 +33,7 @@
 |---|---|
 | Design decisions | Website and API on separate free hosts. One Supabase project for development and the live site. The workers run in Docker on the owner's computer, apart from the live project |
 | APIs and integrations | Vercel and Render. [`POST /api/ask/stream`](technical/api.md#ask) for live progress |
-| Database changes | One table and two functions that show whether the workers are alive. Not applied to the live database yet |
+| Database changes | One table and two functions that show whether the workers are alive. In the live database since 25 December 2026, and shown on the [Activity page](../activity.md#workers) |
 
 The [deployment guide](../deployment.md) has a diagram of the hosts and the steps for a release.
 

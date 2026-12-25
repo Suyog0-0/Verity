@@ -201,7 +201,7 @@ timeline
 - **Implementation:** website on Vercel, API on Render, a new design, live progress for Ask, a security review, speed work and [clear waiting states](../loading.md).
 - **Workers:** one script runs prepare, load and email in Docker on the owner's computer, with test data and no way to reach the live project. Hosting them is on hold, to spend nothing.
 - **Integrations:** Vercel and Render.
-- **Database changes:** one table and two functions for the workers' sign of life, not applied to the live database yet.
+- **Database changes:** one table and two functions for the workers' sign of life, in the live database since 25 December 2026 and shown on the [Activity page](../activity.md#workers).
 - **Design decisions:** progress is only shown when it really happens. The API is released before the website.
 - **Validation:** all automated tests, checks on the live site after the release, and the worker containers on a MacBook with crashes, stops and lost connections.
 - **Outcome:** website and API are live. The workers run on a computer. The demo script from the brief is open.
