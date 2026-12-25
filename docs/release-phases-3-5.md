@@ -1,16 +1,24 @@
-# Release plan: phases 3 to 5
+# Release of phases 3 to 5
 
 > [!IMPORTANT]
-> **Prepared on 25 December 2026, not carried out.** Each step that changes the live project needs the owner's approval. This plan belongs to the [next version's](development.md#what-comes-next) phases.
+> **Live since 25 December 2026.** Phases 3, 4 and 5 of the [next version](development.md#what-comes-next) are in the live database, API and website. The rest of this page is the plan the release followed.
 
-## What is live, and what waits
+## What is live
 
-| Part | Live | Waiting |
+| Part | Before | Now |
 |---|---|---|
-| Database | 8 migrations, up to `20261225120000_activity.sql` | 3 migrations |
-| API on Render | `0b74cff` (phase 2) | `ce5b4c3` or later |
-| Website on Vercel | `0b74cff` (phase 2) | `ce5b4c3` or later |
-| Workers | None hosted | A new prepare worker. Load and email didn't change |
+| Database | 8 migrations, up to `20261225120000_activity.sql` | All 11, up to `20261227090000_unfamiliar_files.sql` |
+| API on Render | `0b74cff` (phase 2) | `350d882` |
+| Website on Vercel | `0b74cff` (phase 2) | `350d882` |
+| Workers | None hosted | None hosted. Nothing runs by itself, so the owner starts a worker by hand for one batch |
+
+| Checked | Where |
+|---|---|
+| Sign-in, older batches, Activity, Emails, Ask, the file types the upload page accepts | On the live site, without changing anything |
+| Questions, both approvals, reading the new formats | Only on a computer, with invented data |
+| That one user can't see another's data | Only on a computer. The live project has one account |
+
+**Still open:** no batch has gone through the new steps on the live site yet.
 
 Render's settings, the Dockerfile, the packages and the sandbox image are the same as in phase 2. **No setting has to be added or changed.** Their names are in [Deployment](deployment.md). `GEMINI_API_KEY` and `MODEL_CHAIN` are gone from Render.
 
@@ -75,7 +83,7 @@ On two local copies of a backup of the live database, taken on 25 December 2026 
    ```
 
 7. **Prepare worker.** Nothing to deploy, because no worker is hosted. See [below](#the-prepare-worker).
-8. **Check**, as below. Then update the pages that say "not released".
+8. **Check**, as below. Then update the pages that say what is live.
 
 No planned downtime. Render's free plan can take about a minute to answer the first request. Everything here costs $0.
 

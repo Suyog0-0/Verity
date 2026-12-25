@@ -74,9 +74,9 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql`, `20261226090000_output_approval.sql` and `20261227090000_unfamiliar_files.sql` are **not**. The [release plan for phases 3 to 5](release-phases-3-5.md) has the exact steps and what was rehearsed. In short:
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. All 11 are applied. The last three came with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. In short:
 
-- The order is the three migrations, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
+- The order was the three migrations, API, then website. The new prepare worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
 - Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions, the plan and the [approval of the result](learn/phase-4-output-approval.md) first.
 - To go back, return the website, then the API, and leave the migrations. They only add things. Batches that wait for an answer or an approval stay as they are, but the older website can't show that, so finish them first or revise them afterwards.
 

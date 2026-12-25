@@ -191,8 +191,8 @@ These need no credentials and never touch your Supabase project. The worker test
 - **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
-- **Three file types only.** Customers, policies and claims. On the live site they have to be CSV files with exactly Verity's column names.
-- **One approval on the live site.** It comes after cleaning and checking. The approval of the plan before cleaning and the approval of the cleaned copy before Great Expectations are built, but not released.
+- **Three file types only.** Customers, policies and claims. They can have [other column names](learn/phase-4-columns.md) and [other text formats](learn/phase-5-text-files.md).
+- **The newest steps are live, but not yet tried there.** Questions, the two approvals before the final review, and the new text formats passed their tests on a computer. [What was checked where](release-phases-3-5.md#what-is-live).
 - **No retention rule.** The files of rejected and replaced results stay in private storage until someone [decides how long](learn/phase-4-output-approval.md#limits).
 
 ## What comes next
@@ -204,20 +204,20 @@ The next version grows in phases of its own, which aren't the [phases 0 to 7](le
 | Email management | 2 | [Live](activity.md#emails) |
 | Worker activity and progress | 2 | [Live](activity.md). The workers aren't hosted |
 | Premium questions and explained answers in Ask | 1 | [Live](learn/technical/ask.md) |
-| Questions back to the person while preparing, with choices, checkboxes and free text | 3 | [Built](learn/phase-3-approvals.md), not released |
-| First approval, of the cleaning plan, before PySpark runs | 3 | [Built and enforced](learn/phase-3-approvals.md#what-stops-an-unapproved-plan), not released |
-| Second approval, of the cleaned copy, after PySpark and before Great Expectations | 4 | [Built and enforced](learn/phase-4-output-approval.md), not released |
-| Transformations for unfamiliar files | 4 | [Built without AI](learn/phase-4-columns.md), not released |
-| Text files: other separators, JSON, `Label: value` | 5 | [Built](learn/phase-5-text-files.md), not released |
+| Questions back to the person while preparing, with choices, checkboxes and free text | 3 | [Live](learn/phase-3-approvals.md) |
+| First approval, of the cleaning plan, before PySpark runs | 3 | [Live and enforced](learn/phase-3-approvals.md#what-stops-an-unapproved-plan) |
+| Second approval, of the cleaned copy, after PySpark and before Great Expectations | 4 | [Live and enforced](learn/phase-4-output-approval.md) |
+| Transformations for unfamiliar files | 4 | [Live, without AI](learn/phase-4-columns.md) |
+| Text files: other separators, JSON, `Label: value` | 5 | [Live](learn/phase-5-text-files.md) |
 
-Phases 0B and 0C are live: they took the AI model out of Ask. What the open phases contain:
+Phases 0B and 0C are live: they took the AI model out of Ask. What the later phases contain:
 
 | Phase | Contains | Needs |
 |---|---|---|
-| 4. Unfamiliar files and the second approval | **Built:** the [second approval](learn/phase-4-output-approval.md), with a preview and a record of what ran, checked by the backend right before Great Expectations. Also [column matching, seven operations, and type and schema checks](learn/phase-4-columns.md). **Left out:** AI suggestions, because a fixed list of names was enough | 3. Works without AI |
-| 5. Text files | **[Built](learn/phase-5-text-files.md).** Other separators, JSON and `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
+| 4. Unfamiliar files and the second approval | **Live:** the [second approval](learn/phase-4-output-approval.md), with a preview and a record of what ran, checked by the backend right before Great Expectations. Also [column matching, seven operations, and type and schema checks](learn/phase-4-columns.md). **Left out:** AI suggestions, because a fixed list of names was enough | 3. Works without AI |
+| 5. Text files | **[Live](learn/phase-5-text-files.md).** Other separators, JSON and `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
 | 0D. Several AI providers | See below | Only for the suggestions in 4, and only if they prove necessary |
-| 6. Small AI-written functions | Only if 4 shows a need. First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
+| 6. Small AI-written functions | Deferred: it was allowed only if 4 showed a need, and it [hasn't](release-phases-3-5.md#proposal-phase-6). First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
 
 **AI models.** Phase 0D, several providers with one taking over from another, is postponed. The order would be Groq, Cloudflare Workers AI, then Gemini, on free plans only, and without any personal or customer data. Before it starts, their terms, limits, privacy rules and whether they ask for a card are checked again. It would bring one place that chooses the model, counts the quota, stops asking a failing provider, checks each answer's form, records provider and model, and says truthfully when another model took over. It never rotates keys or accounts. No local model is planned. Ask stays without AI.
 

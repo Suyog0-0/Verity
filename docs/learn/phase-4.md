@@ -353,7 +353,7 @@ A finished batch becomes a checked result with a report, or stops with a reason.
 
 - The original brief let the AI write PySpark and try three repairs. The table of decisions above explains the changes.
 - [Phase 5](phase-5.md) added the decision and the load.
-- **Two approvals on the way.** The next version stops for a person [before cleaning](phase-3-approvals.md) and again [before Great Expectations](phase-4-output-approval.md), so the order of steps in section 1 is the first version's. The row checks are now `audit_job.py`, and `validate_job.py` holds only Great Expectations. Not released yet.
+- **Two approvals on the way.** The next version, live since 25 December 2026, stops for a person [before cleaning](phase-3-approvals.md) and again [before Great Expectations](phase-4-output-approval.md), so the order of steps in section 1 is the first version's. The row checks are now `audit_job.py`, and `validate_job.py` holds only Great Expectations.
 - **No AI while preparing.** Unknown spellings come straight from a file, so they can hold a name or an address, and Google's free tier may use what it receives. The prepare program now has no model client and doesn't read `GEMINI_API_KEY` or `MODEL_CHAIN`. It uses the fixed checks and the approved lists. Any other unclear value is set aside with its reason, and the run no longer ends as `blocked` for lack of a model. The report says so in `modelSkipped`. To use such a row, correct your file and choose **Revise batch**.
 
 ## Related

@@ -38,7 +38,7 @@ The small tally mark fills up as a batch goes through five steps: **Upload, Fini
 
 1. On **Batches**, select **New batch**.
 2. Tick the files it will contain, then select **Create batch**. A policy file needs a customer file, and a claim file needs a policy file.
-3. For each file, select **Choose a CSV file**, or drop the file there. The page lists the columns it needs. A file can be up to 50 MB.
+3. For each file, select **Choose a file**, or drop the file there. It can be a CSV or [another text file](../phase-5-text-files.md), up to 50 MB. The page lists the columns it needs.
 4. Wait until each file says **Valid**. If one is rejected, read the reason, correct the file and upload it again.
 5. Select **Finish batch**, check the summary, then select **Finish and lock files**.
 

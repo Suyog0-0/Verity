@@ -254,9 +254,9 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261222230000_ask.sql` | Views, the tenant function, the read-only login | [6](../phase-6.md) |
 | `20261223200000_worker_status.sql` | `app.workers`, the workers' sign of life and the overview of their jobs | [7](../phase-7.md) |
 | `20261225120000_activity.sql` | `app.email_attempts` with its trigger, and what the API may read about workers and emails. Needs the file above | [Activity](../../activity.md) |
-| `20261225200000_questions_and_plan_approval.sql` | Questions, answers, plans and approvals, and the functions that enforce them. **Not applied to the live database** | [Next version, 3](../phase-3-approvals.md) |
-| `20261226090000_output_approval.sql` | Cleaned results and their approval. Needs the file above. **Not applied to the live database** | [Next version, 4](../phase-4-output-approval.md) |
-| `20261227090000_unfamiliar_files.sql` | How an upload was read, and questions about columns that later ones follow from. Needs the file above. **Not applied to the live database** | [Next version, 4](../phase-4-columns.md) |
+| `20261225200000_questions_and_plan_approval.sql` | Questions, answers, plans and approvals, and the functions that enforce them. | [Next version, 3](../phase-3-approvals.md) |
+| `20261226090000_output_approval.sql` | Cleaned results and their approval. Needs the file above. | [Next version, 4](../phase-4-output-approval.md) |
+| `20261227090000_unfamiliar_files.sql` | How an upload was read, and questions about columns that later ones follow from. Needs the file above. | [Next version, 4](../phase-4-columns.md) |
 
 The first eight are applied to the live database, the last two of them on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
 

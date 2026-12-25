@@ -3,7 +3,7 @@
 Before Verity cleans anything, it asks about values that only you can explain and shows you its plan.
 
 > [!NOTE]
-> This part is finished but not on the live site yet.
+> On the live site, a finished batch waits until the owner starts its preparation by hand. After each of your answers and approvals it waits again.
 
 ## Answer the questions
 

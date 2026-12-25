@@ -86,13 +86,16 @@ The API decides, and the website only shows the answer:
 - Two presses at once queue it once.
 - It goes out only when the email worker runs. Queueing sends nothing by itself.
 
+## Questions and approvals
+
+For a batch prepared with the [two approvals](learn/phase-4-output-approval.md), Activity shows separately when a result was cleaned, when it waits for you, what you decided, and when the final checks ran. Older batches don't have these entries.
+
 ## Who sees what
 
 Each person sees only their own batches, emails and history. The database enforces that too. Addresses are shortened, such as `o•••@example.com`, unless the address is the reader's own. The text of an email, a worker's computer name and raw error messages are never sent to the browser.
 
 ## Not here yet
 
-- **Questions and the two approvals**, on the live site. They are [built](learn/phase-4-output-approval.md), but not released. Activity then shows separately when a result was cleaned, when it waits for you, what you decided, and when the final checks ran.
 - **AI activity.** Nothing calls an AI model while preparing data, so none is shown. When that changes, a call can be one more type of entry: provider, model, kind of task, start, end, result, and whether another model took over. Never store the prompt, the reply, rows, personal details or keys.
 - Attempts made before 25 December 2026. They are in the count, but not one by one.
 - Each attempt to load. Only the start and the end are recorded.
