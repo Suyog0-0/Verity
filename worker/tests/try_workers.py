@@ -9,7 +9,7 @@ import uuid
 import psycopg
 from psycopg.types.json import Jsonb
 from test_load import decide, rows
-from test_prepare_db import decide_plan, person, seal, url
+from test_prepare_db import decide_output, decide_plan, person, seal, url
 
 STORE = os.environ["STAND_INS"]
 ROWS = 200
@@ -54,8 +54,15 @@ with psycopg.connect(url("supabase_admin"), autocommit=True) as db:
     assert now() == "awaiting_approval" and not one("select count(*) from app.run_steps where run_id = %s and status = 'executing'", run)
     print("ok  nothing is cleaned before the plan is approved")
     assert decide_plan(db, {"batch_id": batch, "run_id": run}) == "ok"
+    wait("prepare handed over the cleaned files", lambda: now() == "awaiting_output_review")
+    time.sleep(3)
+    assert now() == "awaiting_output_review" and not one("select count(*) from app.run_steps where run_id = %s and status = 'validating_outputs'", run)
+    print("ok  Great Expectations doesn't start before the cleaned files are approved")
+    assert decide_output(db, {"batch_id": batch, "run_id": run}) == "ok"
     wait("prepare finished after approval", lambda: one("select finished_at from app.runs where id = %s", run))
     assert now() == "ready_for_review", one("select outcome_code from app.runs where id = %s", run)
+    assert one("select count(*) from app.run_steps where run_id = %s and status = 'executing'", run) == 1
+    print("ok  the approved files were checked, and nothing was cleaned a second time")
     totals = one("select report->'totals' from app.runs where id = %s", run)
     assert (totals["received"], totals["clean"], totals["duplicates"], totals["set_aside"]) == (ROWS + 4, ROWS + 2, 1, 1), totals
     print(f"ok  the prepared result is right: {totals}")

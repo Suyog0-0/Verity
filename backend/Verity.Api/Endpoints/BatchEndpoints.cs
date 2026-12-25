@@ -13,6 +13,7 @@ public static class BatchEndpoints
     public sealed record Answer(JsonNode? Decision, string? Typed);
     public sealed record SubmitAnswers(Guid RunId);
     public sealed record DecidePlan(Guid RunId, int Version, string? Hash, string? Decision, string? Comment);
+    public sealed record DecideOutput(Guid RunId, string? Hash, string? Decision, string? Comment);
     public sealed record RequestUpload(string? Dataset, string? FileName, long SizeBytes, string? Sha256);
 
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder app)
@@ -55,10 +56,14 @@ public static class BatchEndpoints
                 service.DecideAsync(user.Id(), id, body.RunId, body.Version, body.Hash, body.Decision, body.Comment, ct))
             .WithSummary("Approve, reject or send back one exact version of the plan. Nothing is cleaned without an approval").ProducesProblem(400).ProducesProblem(403);
 
+        batches.MapPost("/{id:guid}/output", (Guid id, DecideOutput body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
+                service.DecideOutputAsync(user.Id(), id, body.RunId, body.Hash, body.Decision, body.Comment, ct))
+            .WithSummary("Approve, reject or send back one exact cleaned result. It isn't checked or kept without an approval").ProducesProblem(400).ProducesProblem(403);
+
         batches.MapGet("/{id:guid}/review", (Guid id, ClaimsPrincipal user, ReviewService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
             .WithSummary("Every prepared revision with its decision and loads");
-        batches.MapGet("/{id:guid}/review/{runId:guid}/{dataset}", (Guid id, Guid runId, string dataset, string? show, int? page, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
-                service.RowsAsync(user.Id(), id, runId, dataset, show, page ?? 1, ct))
+        batches.MapGet("/{id:guid}/review/{runId:guid}/{dataset}", (Guid id, Guid runId, string dataset, string? show, int? page, bool? masked, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
+                service.RowsAsync(user.Id(), id, runId, dataset, show, page ?? 1, masked ?? false, ct))
             .WithSummary("Every received row of one dataset, 50 at a time, with what became of it").WithRequestTimeout(TimeSpan.FromMinutes(2));
         batches.MapPost("/{id:guid}/review", (Guid id, Decide body, ClaimsPrincipal user, ReviewService service, CancellationToken ct) =>
                 service.DecideAsync(user.Id(), id, body.Revision, body.RunId, body.Decision, body.Comment, ct))

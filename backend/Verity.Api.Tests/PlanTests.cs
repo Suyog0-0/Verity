@@ -18,6 +18,7 @@ public class PlanTests(ApiFixture api) : IClassFixture<ApiFixture>
         public Task<HttpResponseMessage> Answer(string? becomes, string? typed = null) => Post($"questions/{Question}/answer", new { decision = new { map = new Dictionary<string, string?> { ["Mid"] = becomes } }, typed });
         public Task<HttpResponseMessage> Submit() => Post("questions/submit", new { runId = Run });
         public Task<HttpResponseMessage> Decide(string? decision, string? comment = null, int version = 1, string? hash = null) => Post("plan", new { runId = Run, version, hash = hash ?? Hash, decision, comment });
+        public Task<HttpResponseMessage> DecideOutput(string? decision, string? comment = null, string? hash = null) => Post("output", new { runId = Run, hash = hash ?? OutputHash, decision, comment });
         public async Task<PlanView> Get() => (await Http.GetFromJsonAsync<PlanView>($"/api/batches/{Batch}/plan", Ct))!;
         public async Task<BatchActivity> Activity() => (await Http.GetFromJsonAsync<BatchActivity>($"/api/batches/{Batch}/activity", Ct))!;
     }
@@ -47,6 +48,27 @@ public class PlanTests(ApiFixture api) : IClassFixture<ApiFixture>
                    values ($1, $2, $3, 'answers', jsonb_build_object('version', $3, 'rules', '[]'::jsonb), $4, '{"rows": {"customers": 100}, "warnings": []}') returning *)
         update app.runs r set status = 'awaiting_approval', plan = p.plan, plan_version = p.version, plan_hash = p.hash from p where r.id = p.run_id returning r.id
         """, a.User, a.Run, version, Hash);
+
+    private static readonly string OutputHash = new('d', 64);
+
+    /// <summary>What the worker leaves behind when it has cleaned the files by an approved plan.</summary>
+    private static Task<Guid> Clean(Asked a, int version = 1, char hash = 'd') => ApiFixture.ScalarAsync<Guid>(
+        """
+        with o as (insert into app.outputs (owner_id, run_id, plan_version, hash, manifest, artifacts)
+                   values ($1, $2, $3, repeat($4, 64), jsonb_build_object('planVersion', $3, 'transformationVersion', '1', 'totals', '{"customers": {"clean": 3}}'::jsonb), '[{"path": "secret/place"}]') returning *)
+        update app.runs r set status = 'awaiting_output_review' from o where r.id = o.run_id returning r.id
+        """, a.User, a.Run, version, hash.ToString());
+
+    /// <summary>Asked, answered, planned, approved and cleaned.</summary>
+    private async Task<Asked> Cleaned()
+    {
+        var a = await Ask();
+        await Ok(await a.Answer("Central"));
+        await Propose(a);
+        await Ok(await a.Decide("approved"));
+        await Clean(a);
+        return a;
+    }
 
     private static async Task Refused(HttpStatusCode status, string code, HttpResponseMessage response)
     {
@@ -198,7 +220,7 @@ public class PlanTests(ApiFixture api) : IClassFixture<ApiFixture>
         // Their own batch in the address, somebody else's question or run in the request.
         await Refused(HttpStatusCode.NotFound, "not_found", await (other with { Question = a.Question }).Answer("North"));
         await Refused(HttpStatusCode.NotFound, "not_found", await (other with { Run = a.Run }).Decide("approved"));
-        foreach (var path in new[] { $"questions/{a.Question}/read", $"questions/{a.Question}/answer", "questions/submit", "plan" })
+        foreach (var path in new[] { $"questions/{a.Question}/read", $"questions/{a.Question}/answer", "questions/submit", "plan", "output" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().PostAsJsonAsync($"/api/batches/{a.Batch}/{path}", new { }, Ct)).StatusCode);
         Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.answers where question_id = $1", a.Question));
     }
@@ -230,5 +252,80 @@ public class PlanTests(ApiFixture api) : IClassFixture<ApiFixture>
         var approved = await a.Activity();
         Assert.Equal(("completed", "completed", "waiting_worker"), (State(approved, "profile"), State(approved, "approve"), State(approved, "clean")));
         Assert.Equal("awaiting_answers", (await Ask()).Http.GetFromJsonAsync<BatchSummary[]>("/api/batches", Ct).Result!.Single().Stage);
+    }
+
+    [Fact]
+    public async Task A_cleaned_result_is_approved_once_and_only_as_it_was_shown()
+    {
+        var a = await Ask();
+        await Ok(await a.Answer("Central"));
+        await Propose(a);
+        await Ok(await a.Decide("approved"));
+        await Refused(HttpStatusCode.Conflict, "stale", await a.DecideOutput("approved")); // the first approval isn't the second
+        await Clean(a);
+
+        var json = await a.Http.GetStringAsync($"/api/batches/{a.Batch}/plan", Ct);
+        Assert.DoesNotContain("secret", json);
+        var shown = await a.Get();
+        Assert.Equal(("awaiting_output_review", false, OutputHash, null), (shown.Status, shown.CanAnswer, shown.Outputs.Single().Hash, shown.Outputs[0].Decision));
+        Assert.Equal(3, shown.Outputs[0].Manifest!.Value.GetProperty("totals").GetProperty("customers").GetProperty("clean").GetInt32());
+
+        await Refused(HttpStatusCode.Conflict, "stale", await a.DecideOutput("approved", hash: new string('e', 64)));
+        await Refused(HttpStatusCode.Conflict, "stale", await a.DecideOutput("approved", hash: ""));
+        await Refused(HttpStatusCode.BadRequest, "invalid_decision", await a.DecideOutput(null));
+        await Refused(HttpStatusCode.BadRequest, "comment_required", await a.DecideOutput("rejected"));
+        await Refused(HttpStatusCode.BadRequest, "comment_required", await a.DecideOutput("revision_requested", " "));
+
+        var after = await Ok(await a.DecideOutput("approved", " Fine "));
+        Assert.Equal(("queued", "approved", "Fine"), (after.Status, after.Outputs[0].Decision!.Decision, after.Outputs[0].Decision!.Comment));
+        await Ok(await a.DecideOutput("approved")); // pressed twice
+        await Refused(HttpStatusCode.Conflict, "already_decided", await a.DecideOutput("rejected", "No"));
+        Assert.Equal(a.User, await ApiFixture.ScalarAsync<Guid>("select approver_id from app.approvals where run_id = $1 and stage = 'output'", a.Run));
+        Assert.True((await a.Http.GetFromJsonAsync<PreparationView>($"/api/batches/{a.Batch}/preparation", Ct))!.OutputApproved);
+    }
+
+    [Fact]
+    public async Task Approving_and_rejecting_a_result_at_the_same_moment_leaves_one_decision()
+    {
+        var a = await Cleaned();
+        var answers = await Task.WhenAll(a.DecideOutput("approved"), a.DecideOutput("rejected", "No"), a.DecideOutput("approved"), a.DecideOutput("rejected", "No"));
+        Assert.Equal(2, answers.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.approvals where run_id = $1 and stage = 'output'", a.Run));
+    }
+
+    [Fact]
+    public async Task A_rejected_result_ends_the_run_and_a_returned_one_needs_both_approvals_again()
+    {
+        var a = await Cleaned();
+        Assert.Equal("output_rejected", (await Ok(await a.DecideOutput("rejected", "Too few rows"))).Status);
+        var ended = await a.Activity();
+        Assert.Equal(("approve_output", "cancelled"), (ended.Now.Stage, ended.Now.State));
+        Assert.Equal(("cancelled", "not_reached"), (ended.Stages.Single(s => s.Key == "approve_output").State, ended.Stages.Single(s => s.Key == "check").State));
+        Assert.Equal(["output_rejected", "output_ready"], ended.History.Entries.Select(e => e.Type).Where(t => t.StartsWith("output") || t == "prepare_finished"));
+        Assert.DoesNotContain("Too few rows", JsonSerializer.Serialize(ended.History));
+
+        var b = await Cleaned();
+        var returned = await Ok(await b.DecideOutput("revision_requested", "Mid is North"));
+        Assert.Equal(("awaiting_answers", "output_returned"), (returned.Status, returned.Versions[0].Decision!.InvalidatedBy));
+        await Ok(await b.Answer("North"));
+        await Propose(b, 2);
+        await Refused(HttpStatusCode.Conflict, "stale", await b.DecideOutput("approved")); // the old result, under a new plan
+        await Ok(await b.Decide("approved", version: 2));
+        await Clean(b, 2, 'e');
+        await Refused(HttpStatusCode.Conflict, "stale", await b.DecideOutput("approved"));
+        var again = await Ok(await b.DecideOutput("approved", hash: new string('e', 64)));
+        Assert.Equal([(2, true, "approved"), (1, false, "revision_requested")], again.Outputs.Select(o => (o.PlanVersion, o.Manifest is not null, o.Decision!.Decision)));
+    }
+
+    [Fact]
+    public async Task Nobody_else_can_decide_on_a_result()
+    {
+        var (a, other) = (await Cleaned(), await Cleaned());
+        await Refused(HttpStatusCode.NotFound, "not_found", await (a with { Http = other.Http }).DecideOutput("approved"));
+        await Refused(HttpStatusCode.NotFound, "not_found", await (other with { Run = a.Run }).DecideOutput("approved"));
+        await ApiFixture.ScalarAsync<Guid>("delete from app.approvers where user_id = $1 returning user_id", a.User);
+        await Refused(HttpStatusCode.Forbidden, "not_approver", await a.DecideOutput("approved"));
+        (await other.Post("revise", new { revision = 1 })).EnsureSuccessStatusCode();
+        await Refused(HttpStatusCode.Conflict, "stale", await other.DecideOutput("approved"));
     }
 }

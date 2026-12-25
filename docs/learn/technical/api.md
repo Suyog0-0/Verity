@@ -42,11 +42,12 @@ Every address the API offers. When you run it on your own computer, Swagger at `
 | Method and path | Purpose | Request | Answer |
 |---|---|---|---|
 | `GET /api/batches/{id}/preparation` | Status, steps, rules and report | | 200, or 409 `not_sealed` |
-| `GET /api/batches/{id}/plan` | Questions, answers, the newest plan and all its versions | | 200 `{ runId, status, canDecide, canAnswer, questions, plan, versions }` |
+| `GET /api/batches/{id}/plan` | Questions, answers, the newest plan and all its versions | | 200 `{ runId, status, canDecide, canAnswer, questions, plan, versions, outputs }` |
 | `POST /api/batches/{id}/questions/{questionId}/read` | How would Verity read this typed answer? Saves nothing | `{ text }` | 200 `{ decision, says }`. `decision` is null if it isn't certain |
 | `POST /api/batches/{id}/questions/{questionId}/answer` | Save an answer, or a new version of it | `{ decision, typed }` | 200 plan state |
 | `POST /api/batches/{id}/questions/submit` | Hand the answers over, so the plan is written | `{ runId }` | 200 plan state, or 409 `unanswered` |
 | `POST /api/batches/{id}/plan` | Decide on one version: `approved`, `rejected` or `revision_requested` | `{ runId, version, hash, decision, comment }` | 200 plan state, or 403 `not_approver` |
+| `POST /api/batches/{id}/output` | Decide on one cleaned result: `approved`, `rejected` or `revision_requested` | `{ runId, hash, decision, comment }` | 200 plan state, or 403 `not_approver` |
 | `GET /api/batches/{id}/review` | All results, decisions and loads | | 200 `{ canDecide, runs }` |
 | `GET /api/batches/{id}/review/{runId}/{dataset}` | Rows before and after, 50 a page | `?show=unchanged\|changed\|set_aside\|duplicate&page=1` | 200 `{ columns, page, pageSize, total, counts, rows }` |
 | `POST /api/batches/{id}/review` | Approve or reject | `{ revision, runId, decision, comment }` | 200 review, or 403 `not_approver` |

@@ -51,7 +51,8 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
 
     /// <summary>One page of what became of every received row. Read from private Storage; no path leaves the API.</summary>
     /// <param name="show">One kind of row, or null for all of them.</param>
-    public async Task<RowsView> RowsAsync(Guid user, Guid batchId, Guid runId, string dataset, string? show, int page, CancellationToken ct)
+    /// <param name="masked">Leaves out every value that wasn't changed and isn't why the row was set aside.</param>
+    public async Task<RowsView> RowsAsync(Guid user, Guid batchId, Guid runId, string dataset, string? show, int page, bool masked, CancellationToken ct)
     {
         if (page < 1 || show is not null && !Kinds.Contains(show)) throw ApiException.Invalid("invalid_page", "Choose a page from 1 and a known kind of row.");
         var columns = Datasets.All.FirstOrDefault(d => d.Name == dataset)?.Columns ?? throw ApiException.NotFound();
@@ -106,13 +107,19 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
             var kind = Array.IndexOf(Kinds, row.Kind);
             counts[kind]++;
             var position = show is null ? number : show == row.Kind ? counts[kind] : 0;
-            if (position > (page - 1L) * PageSize && position <= (long)page * PageSize) rows.Add(row);
+            if (position > (page - 1L) * PageSize && position <= (long)page * PageSize) rows.Add(masked ? Mask(row, columns) : row);
         }
         if (moreKept || moreRemoved) throw Unaccounted();
         return new RowsView(columns, page, PageSize, show is null ? number : counts[Array.IndexOf(Kinds, show)], new(counts[0], counts[1], counts[2], counts[3], values), rows);
 
         // Better no answer than a row with the wrong label.
         static ApiException Unaccounted() => ApiException.Conflict("result_inconsistent", "The stored result doesn't account for every uploaded row, so its rows can't be shown.");
+    }
+
+    private static PreparedRow Mask(PreparedRow row, string[] columns)
+    {
+        string[] Hide(string[] values) => [.. values.Select((v, i) => v == "" || columns[i] == row.Column || row.After is { } after && after[i] != row.Before[i] ? v : "•••")];
+        return row with { Before = Hide(row.Before), After = row.After is { } a ? Hide(a) : null };
     }
 
     /// <summary>Data rows with their values in the order asked for, whatever order the file has.</summary>

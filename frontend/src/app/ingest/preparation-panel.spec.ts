@@ -60,7 +60,7 @@ describe('PreparationPanel', () => {
     const asked = [...DONE.slice(0, 2), step('generating_rules', { questions: 3 })];
     const marks = () => stages().map((s) => s.match(/: (Done|In progress|Your turn|Stopped here|Not started)/)![1]);
     await answer(run({ status: 'awaiting_answers', steps: asked }));
-    expect(marks()).toEqual(['Done', 'Done', 'Your turn', 'Not started', 'Not started', 'Not started', 'Not started', 'Not started']);
+    expect(marks()).toEqual(['Done', 'Done', 'Your turn', 'Not started', 'Not started', 'Not started', 'Not started', 'Not started', 'Not started']);
     expect(stages()[2]).toContain('3 questions');
     await vi.advanceTimersByTimeAsync(4000);
     await answer(run({ status: 'queued', attempt: 0, steps: asked }));
@@ -73,6 +73,14 @@ describe('PreparationPanel', () => {
     await answer(run({ status: 'queued', attempt: 0, steps: planned, planVersion: 1, approved: true }));
     expect(marks().slice(2, 6)).toEqual(['Done', 'Done', 'Done', 'Not started']);
     expect(text()).toContain('The plan is approved.');
+    await vi.advanceTimersByTimeAsync(4000);
+    const cleaned = [...planned, step('checking_approval'), step('executing')];
+    await answer(run({ status: 'awaiting_output_review', steps: cleaned, planVersion: 1, approved: true }));
+    expect(marks().slice(4)).toEqual(['Done', 'Done', 'Your turn', 'Not started', 'Not started']);
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(run({ status: 'queued', attempt: 0, steps: cleaned, planVersion: 1, approved: true, outputApproved: true }));
+    expect(marks().slice(4)).toEqual(['Done', 'Done', 'Done', 'Not started', 'Not started']);
+    expect(text()).toContain('Nothing is cleaned again.');
     await vi.advanceTimersByTimeAsync(4000);
     await answer(run({ status: 'plan_rejected', steps: planned, planVersion: 1, outcomeMessage: 'You rejected the plan.' }));
     expect(marks()[4]).toBe('Stopped here');

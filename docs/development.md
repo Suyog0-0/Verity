@@ -192,7 +192,7 @@ These need no credentials and never touch your Supabase project. The worker test
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims, as CSV with fixed columns.
-- **One approval on the live site.** It comes after cleaning and checking. The approval of the plan before cleaning is built, but not released. The approval of the cleaned copy before Great Expectations is only designed.
+- **One approval on the live site.** It comes after cleaning and checking. The approval of the plan before cleaning and the approval of the cleaned copy before Great Expectations are built, but not released.
 - **Questions cover spellings and dates.** Files must still have the exact column names, so nothing is asked about columns.
 
 ## What comes next
@@ -206,7 +206,7 @@ The next version grows in phases of its own, which aren't the [phases 0 to 7](le
 | Premium questions and explained answers in Ask | 1 | [Live](learn/technical/ask.md) |
 | Questions back to the person while preparing, with choices, checkboxes and free text | 3 | [Built](learn/phase-3-approvals.md), not released |
 | First approval, of the cleaning plan, before PySpark runs | 3 | [Built and enforced](learn/phase-3-approvals.md#what-stops-an-unapproved-plan), not released |
-| Second approval, of the cleaned copy, after PySpark and before Great Expectations | Designed in 3, enforced in 4 | [Designed](learn/phase-3-approvals.md#the-second-approval), not enforced |
+| Second approval, of the cleaned copy, after PySpark and before Great Expectations | 4 | [Built and enforced](learn/phase-4-output-approval.md), not released |
 | AI-assisted transformations for unfamiliar files | 4 | Planned |
 | Text files: other separators, JSON, `Label: value` | 5 | Planned |
 
@@ -214,7 +214,7 @@ Phases 0B and 0C are live: they took the AI model out of Ask. What the open phas
 
 | Phase | Contains | Needs |
 |---|---|---|
-| 4. Unfamiliar files and the second approval | The [second approval](learn/phase-3-approvals.md#the-second-approval), checked by the backend right before Great Expectations. More operations from the allowed list, column matching, type and schema checks, previews and execution records. Optional AI suggestions, as entries for a plan. A model never runs code | 3. Works without AI |
+| 4. Unfamiliar files and the second approval | **Built:** the [second approval](learn/phase-4-output-approval.md), with a preview and a record of what ran, checked by the backend right before Great Expectations. **Open:** more operations from the allowed list, column matching, type and schema checks. Optional AI suggestions, as entries for a plan. A model never runs code | 3. Works without AI |
 | 5. Text files | Other separators first, then JSON, then `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
 | 0D. Several AI providers | See below | Only for the suggestions in 4, and only if they prove necessary |
 | 6. Small AI-written functions | Only if 4 shows a need. First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |

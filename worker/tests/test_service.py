@@ -18,7 +18,7 @@ from psycopg.rows import dict_row
 
 from test_load import ALL, Files, decide, loads, prepared, rows
 from test_notify import queue, state
-from test_prepare_db import DB, admin, decide_plan, seal, url, worker  # noqa: F401 (fixtures)
+from test_prepare_db import DB, admin, decide_output, decide_plan, seal, url, worker  # noqa: F401 (fixtures)
 from test_prepare_engine import FakeSandbox, Folder, verdict
 from verity_worker import load, notify, service, status
 from verity_worker.prepare import __main__ as prepare
@@ -32,6 +32,11 @@ CHANNELS = {"prepare": ("verity_prepare", "next_run_at"), "load": ("verity_load"
 def not_stopping():
     service.stopping.clear()
     yield
+    service.stopping.set()  # a worker left running would keep one of the login's five connections, and the next test's work
+    for thread in threading.enumerate():
+        if "(serve)" in thread.name:
+            thread.join(10)
+            assert not thread.is_alive()
     service.stopping.clear()
 
 
@@ -158,14 +163,14 @@ def test_stopping_during_preparation_puts_the_run_back(quiet, worker, tmp_path):
             service.stopping.set()
             tick()  # the real sandbox calls this every second, and removes its container if it raises
             raise AssertionError("it went on")
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), Interrupted(verdict())) == 1
+    assert prepare.drain(worker, lambda p: Folder(tmp_path, p), Interrupted(verdict())) == 1
     look = "select status, attempt, outcome_code, claim_token from app.runs where batch_id = %s"
     assert quiet.execute(look, (batch,)).fetchone() == ("queued", 1, "worker_stopping", None)
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), FakeSandbox(verdict())) == 0  # nothing new while stopping
+    assert prepare.drain(worker, lambda p: Folder(tmp_path, p), FakeSandbox(verdict())) == 0  # nothing new while stopping
 
     service.stopping.clear()
     quiet.execute("update app.runs set lease_until = now() where batch_id = %s", (batch,))
-    assert prepare.drain(worker, lambda _: Folder(tmp_path), FakeSandbox(verdict())) == 1
+    assert prepare.drain(worker, lambda p: Folder(tmp_path, p), FakeSandbox(verdict())) == 1
     assert quiet.execute(look, (batch,)).fetchone()[:2] == ("awaiting_answers", 2)
 
 
@@ -222,18 +227,17 @@ def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_co
     batch = a_file(quiet, tmp_path)
     owner = quiet.execute("select owner_id from app.batches where id = %s", (batch,)).fetchone()[0]
     body = b"customer_id,age,gender,region,join_date,source_row\nC00001,34,female,North,2020-01-15,1\n"
-
-    class Result(Folder):
-        def read(self, path):
-            return iter([body]) if path.endswith(".clean.csv") else super().read(path)
     worker.close()
-    work = {"prepare": lambda c: prepare.drain(c, lambda _: Folder(tmp_path), FakeSandbox(verdict())), "load": lambda c: load.drain(c, store),
+    work = {"prepare": lambda c: prepare.drain(c, lambda p: Folder(tmp_path, p), FakeSandbox(verdict(), clean=body)), "load": lambda c: load.drain(c, store),
             "email": lambda c: notify.drain(c, "v@example.com", lambda m: outbox.append((m["Message-ID"], m["Subject"])))}
     threads = [running(name, work[name]) for name in ("prepare", "load", "email", "prepare", "load")]  # five is all the login allows
     step = lambda sql: quiet.execute(sql, (batch,)).fetchone()
     until(lambda: (step("select status from app.runs where batch_id = %s") or [""])[0] == "awaiting_approval")
     assert overview(quiet)["prepare"]["waiting"] == overview(quiet)["prepare"]["working"] == 0 == len(outbox)  # it is a person's turn, and nobody is emailed
     assert decide_plan(quiet, {"batch_id": batch, "run_id": step("select id from app.runs where batch_id = %s")[0]}) == "ok"
+    until(lambda: step("select status from app.runs where batch_id = %s")[0] == "awaiting_output_review")
+    assert overview(quiet)["prepare"]["waiting"] == overview(quiet)["prepare"]["working"] == 0 == len(outbox)  # a person's turn again
+    assert decide_output(quiet, {"batch_id": batch, "run_id": step("select id from app.runs where batch_id = %s")[0]}) == "ok"
     until(lambda: step("select status from app.runs where batch_id = %s")[0] == "ready_for_review")
     until(lambda: len(outbox) == 1)
     time.sleep(1.5)
@@ -244,8 +248,7 @@ def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_co
 
     run, artifacts = step("select id, artifacts from app.runs where batch_id = %s")
     store[artifacts[0]["path"]] = body
-    artifacts[0]["sha256"] = hashlib.sha256(body).hexdigest()  # the stand-in sandbox writes no real rows, so give the result one
-    quiet.execute("update app.runs set artifacts = %s, report = jsonb_set(report, '{datasets,customers,clean}', '1') where id = %s", (psycopg.types.json.Jsonb(artifacts), run))
+    quiet.execute("update app.runs set report = jsonb_set(report, '{datasets,customers,clean}', '1') where id = %s", (run,))  # the stand-in sandbox counts no real rows
     assert decide(owner, batch, run) == "ok"
     until(lambda: step("select status from app.batches where id = %s")[0] == "loaded")
     until(lambda: len(outbox) == 2)

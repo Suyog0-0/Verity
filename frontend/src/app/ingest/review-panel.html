@@ -42,45 +42,7 @@
 
   @if (review(); as v) {
     <div class="mt-16">
-      <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b-2 border-ink">
-        <h3 class="display pb-3 text-3xl leading-none! sm:text-4xl">Before and after</h3>
-        <div role="group" aria-label="Show rows from" class="tabs">
-          @for (d of included(); track d) {
-            <button class="tab capitalize" [attr.aria-pressed]="shown() === d" (click)="open(d)">{{ d }}</button>
-          }
-        </div>
-      </div>
-      @if (filters().length) {
-        <div role="group" aria-label="Show only" class="mt-4 flex flex-wrap gap-x-1 gap-y-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:whitespace-nowrap">
-          @for (f of filters(); track f.label) {
-            <button class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-3 font-semibold text-muted -outline-offset-2! hover:bg-canvas hover:text-ink aria-pressed:bg-sunken aria-pressed:text-ink aria-pressed:inset-ring aria-pressed:inset-ring-ink pointer-fine:min-h-9" [attr.aria-pressed]="kind() === f.kind" (click)="open(shown()!, f.kind)">{{ f.label }} <span class="font-normal tabular-nums">{{ num(f.count) }}</span></button>
-          }
-        </div>
-      }
-      @if (rows(); as r) {
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <p class="text-muted"><span role="status">{{ turning() ? 'Getting these rows…' : range() + '.' }}</span> Row 1 is the first one after the header.<span class="max-sm:hidden xl:hidden"> Scroll sideways to see every column and the reasons.</span></p>
-          @if (pages() > 1) {
-            <div role="group" aria-label="Pages" class="flex gap-1.5">
-              <button class="btn btn-secondary" [class.btn-off]="r.page === 1" [attr.aria-disabled]="r.page === 1" (click)="open(shown()!, kind(), r.page - 1)">Previous</button>
-              <button class="btn btn-secondary" [class.btn-off]="r.page === pages()" [attr.aria-disabled]="r.page === pages()" (click)="open(shown()!, kind(), r.page + 1)">Next</button>
-            </div>
-          }
-        </div>
-        @if (r.rows.length) {
-          <div class="rows" role="region" tabindex="0" aria-label="Rows" [attr.aria-busy]="turning()">
-            <!-- The roles are written out, because on a phone these are not laid out as a table. -->
-            <table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Row</th><th role="columnheader" scope="col">Result</th>@for (c of r.columns; track c) { <th role="columnheader" scope="col">{{ c }}</th> }<th role="columnheader" scope="col">Why</th></tr></thead>
-              <tbody role="rowgroup">@for (x of r.rows; track x.row) {
-                <tr role="row"><td role="cell">{{ x.row }}</td><td role="cell"><span class="tag {{ x.kind }}">{{ labels[x.kind] }}</span></td>
-                  @for (c of r.columns; track c) { <td role="cell" [attr.data-column]="c" [class]="c === x.column ? 'bg-red-tint font-medium text-red' : ''">
-                    @if (x.after && x.after[$index] !== x.before[$index]) { <span class="sr-only">Original: </span><del>{{ x.before[$index] }}</del><span class="sr-only"> Prepared: </span><ins>{{ x.after[$index] }}</ins> } @else { {{ x.before[$index] || '(blank)' }} }</td> }
-                  <td role="cell" class="reason text-muted">{{ whyRow(x) }}</td></tr> }</tbody></table>
-          </div>
-        }
-      } @else if (rowsError()) { <p class="mt-3" role="alert">{{ rowsError() }} <button class="link cursor-pointer" (click)="open(shown()!, kind())">Try again</button></p>
-      } @else if (shown()) { <div class="mt-4 space-y-2" role="status"><span class="sr-only">Comparing the rows with the original file…</span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
-      } @else { <p class="mt-4 text-muted">Choose a file to see all of its rows, with original values beside the prepared ones and the reason for each change.</p> }
+      <app-rows [batch]="batch()" [runId]="run()!.id" [datasets]="included()" [reason]="reason" (counted)="counts.set($event)" (countFailed)="countFailed.set(true)" />
     </div>
 
     <!-- Stays at the bottom of the window until everything it is about has been on screen. What follows is for the record. -->

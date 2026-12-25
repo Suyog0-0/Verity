@@ -19,15 +19,16 @@ flowchart TB
     E -->|"ask for changes"| C
     E -->|reject| R["Plan rejected"]
     E -->|approve| F["PySpark cleans a copy"]
-    F -.-> G{"Second approval<br/>planned for phase 4"}
-    G -.-> H
-    F --> H["Great Expectations checks it"]
+    F --> G{"Second approval"}
+    G -->|"ask for changes"| C
+    G -->|reject| R2["Result rejected"]
+    G -->|approve| H["Great Expectations checks it"]
     H -->|"needs a repair"| D2["Write the next version"]
     D2 --> E
     H --> I(["You review the result"])
 ```
 
-*Dashed lines are designed, not enforced. Today the copy goes straight on to the checks.*
+*Phase 4 added the [second approval](phase-4-output-approval.md).*
 
 While Verity waits for you, no worker holds the batch and nothing times out.
 
@@ -103,31 +104,7 @@ People can read only their own rows, and nobody can edit them. The API and the w
 
 ## The second approval
 
-**Designed, not enforced.** Great Expectations still runs without it. The place for it exists: `app.approvals` accepts the stage `output`, and requires a fingerprint of the cleaned copy and the version of the cleaning code. Nothing writes such a row yet.
-
-Phase 4 completes it:
-
-1. Split today's check in two. The row count and the list of changes run first, so there is something to review. Great Expectations runs later.
-2. After PySpark, save the cleaned copy with its fingerprint, and let go of the batch in a new state, `awaiting_output_review`.
-3. Show the review from real rows. The [Before and after](user-manual/reviewing-a-batch.md#2-look-at-single-rows) table already does this for finished results and can be used again. Add the changed values, empty values and warnings.
-4. Let the owner approve, reject, or ask for another version with a comment. Another version means a new plan, a first approval, a new run and a new copy. An existing copy is never changed.
-5. In the function that starts Great Expectations, ask for an approval of exactly this output, as it is asked for the plan today.
-
-The final review before loading stays. The three decisions are never merged.
-
-### Tests that phase 4 must pass
-
-`test_phase_4_great_expectations_cannot_start_without_an_approved_output` is already in the worker tests and is **expected to fail**. When phase 4 makes it pass, the test run stops until that mark is removed. Also needed:
-
-| Try to start Great Expectations with | Must be |
-|---|---|
-| No second approval, or only the first | Refused |
-| An approval for another output, plan version, batch or person | Refused |
-| A copy that was changed after its approval | Refused |
-| An approval that a new plan has withdrawn | Refused |
-| A rejection, or a request for another version | Refused, and the copy is kept |
-| Two workers at once | Run once |
-| The right approval for the right output | Allowed |
+This phase designed it and left the place for it. Phase 4 built it: [The second approval](phase-4-output-approval.md).
 
 ## Limits
 
@@ -145,6 +122,6 @@ The final review before loading stays. The three decisions are never merged.
 ./scripts/workers.sh try
 ```
 
-It sends one invented batch through a question, a plan, both checks and the load. Nothing in it touches the live project.
+It sends one invented batch through a question, a plan, a cleaned result, their approvals, both checks and the load. Nothing in it touches the live project.
 
 **Related:** [Workflows](technical/workflows.md) · [Database](technical/database.md) · [API](technical/api.md)

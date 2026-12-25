@@ -20,7 +20,7 @@ const PLAN: PlanState['plan'] = { ...version, facts: { rows: { customers: 1000 }
   plan: { inputs: [{ dataset: 'customers', sha256: 'a'.repeat(64) }], rules: [
     { ...RULE, id: 'Q01', origin: 'person', dataset: 'customers', column: 'region', values: ['Mid'], becomes: 'Central', expected: 40 }, { ...RULE, id: 'Q02', origin: 'person', dataset: 'customers', column: 'join_date', formats: ['DD Mon YYYY'], expected: 7 },
     { ...RULE, id: 'S01', origin: 'system', dataset: 'customers', detects: 'age: out of range', expected: 5 }, { ...RULE, id: 'S02', origin: 'system', dataset: 'customers', detects: 'age: missing', expected: 0 }] } };
-const state = (change: Partial<PlanState>): PlanState => ({ runId: 'r1', status: 'awaiting_answers', canDecide: true, canAnswer: true, questions: [mid, north, dates], plan: null, versions: [], ...change });
+const state = (change: Partial<PlanState>): PlanState => ({ runId: 'r1', status: 'awaiting_answers', canDecide: true, canAnswer: true, questions: [mid, north, dates], plan: null, versions: [], outputs: [], ...change });
 const planned = (change: Partial<PlanState> = {}) => state({ status: 'awaiting_approval', questions: [CENTRAL], plan: PLAN, versions: [version], ...change });
 
 describe('PlanPanel', () => {
@@ -199,5 +199,70 @@ describe('PlanPanel', () => {
     fixture.detectChanges();
     http.expectOne('/api/batches/b1/plan').flush(null, { status: 500, statusText: 'x' });
     await settle();
+  });
+
+  const OUTPUT: PlanState['outputs'][number] = { planVersion: 1, hash: 'd'.repeat(64), createdAt: '2026-12-26T10:00:00Z', decision: null, manifest: {
+    transformationVersion: 't'.repeat(64), changes: { Q01: 38 }, empty: { customers: { age: 2 } }, checks: [{ check: 'customers.every_row_counted', passed: true }], files: [{ name: 'customers.clean.csv', sha256: 'f'.repeat(64) }],
+    totals: { customers: { received: 1000, clean: 990, set_aside: 8, duplicates: 2, reasons: { missing: 3, out_of_range: 5 } } } } };
+  const cleaned = (change: Partial<PlanState> = {}) => planned({ status: 'awaiting_output_review', canAnswer: false, outputs: [OUTPUT], ...change });
+  /** The counts of the file, and its changed rows, which are shown first. */
+  const rows = (masked: boolean) => ({ flush: (page: object) => {
+    const asked = http.match((r) => r.url === '/api/batches/b1/review/r1/customers' && r.params.has('masked') === masked);
+    expect(asked.map((r) => r.request.params.get('show'))).toEqual(masked ? [null, 'changed'] : ['changed']);
+    asked.forEach((r) => r.flush(page));
+  } });
+  const PAGE = { columns: ['customer_id', 'region'], page: 1, pageSize: 50, total: 1, counts: { unchanged: 990, changed: 0, setAside: 8, duplicate: 2, changedValues: 0 }, rows: [{ row: 1, kind: 'changed', before: ['•••', 'Mid'], after: ['•••', 'Central'], reason: null, column: null, proposed: null }] };
+
+  it('shows the cleaned result in numbers and hides the values nobody has to judge', async () => {
+    await show(cleaned());
+    rows(true).flush(PAGE);
+    await settle();
+    expect(text()).toContain('customers1,00082990');
+    expect(text()).toContain('Mid → Central38 values');
+    expect(text()).toContain('customers: a value is impossible5');
+    expect(text()).toContain('age: 2 clean rows have no value');
+    expect(text()).toContain('region: “Mid” becomes Central, from your answer (rule Q01)');
+    expect(text()).toContain('d'.repeat(64));
+    expect(root.querySelectorAll('input:checked').length).toBe(0);
+    await click(button('Show every value'));
+    rows(false).flush(PAGE);
+    await settle();
+    expect(button('Hide them again')).toBeDefined();
+  });
+
+  it('approves exactly the result on screen, and only after a second press', async () => {
+    await show(cleaned());
+    rows(true).flush(PAGE);
+    await click(button('Approve this result'));
+    await click(button('Approve result'));
+    const sent = post('output');
+    expect(sent.request.body).toEqual({ runId: 'r1', hash: OUTPUT.hash, decision: 'approved', comment: '' });
+    sent.flush(cleaned({ status: 'queued', canAnswer: true, outputs: [{ ...OUTPUT, decision: { decision: 'approved', comment: null, decidedAt: '2026-12-26T10:05:00Z', invalidatedBy: null } }] }));
+    await settle();
+    expect(changed).toBe(1);
+    expect(text()).toContain('Cleaned result: approved');
+    expect(button('Approve this result')).toBeUndefined();
+  });
+
+  it('needs a reason to reject or return a result, and offers changes only if there are answers', async () => {
+    await show(cleaned());
+    rows(true).flush(PAGE);
+    await click(button('Reject'));
+    expect(button('Reject result').disabled).toBe(true);
+    write(root.querySelector<HTMLTextAreaElement>('#output-return')!, 'Mid is North');
+    await click(button('Open the questions'));
+    const sent = post('output');
+    expect(sent.request.body.decision).toBe('revision_requested');
+    sent.flush(cleaned({ status: 'awaiting_answers', canAnswer: true, outputs: [{ ...OUTPUT, decision: { decision: 'revision_requested', comment: 'Mid is North', decidedAt: '2026-12-26T10:05:00Z', invalidatedBy: null } }] }));
+    await settle();
+    expect(text()).toContain('You asked for another version: “Mid is North”');
+  });
+
+  it('leaves the decision to people on the list', async () => {
+    await show(cleaned({ canDecide: false, questions: [] }));
+    rows(true).flush(PAGE);
+    await settle();
+    expect(button('Approve this result')).toBeUndefined();
+    expect(text()).toContain('isn’t on the list');
   });
 });

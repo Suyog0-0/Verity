@@ -81,11 +81,12 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
             """
             select id, status, attempt - tries_from, plan_version, outcome_code, outcome_message, started_at, finished_at, report,
                    (select s.detail #> '{plan,rules}' from app.run_steps s where s.run_id = r.id and s.detail ->> 'hash' = r.plan_hash order by s.id desc limit 1),
-                   exists (select 1 from app.approvals a where a.run_id = r.id and a.stage = 'plan' and a.plan_version = r.plan_version and a.decision = 'approved' and a.invalidated_at is null)
+                   exists (select 1 from app.approvals a where a.run_id = r.id and a.stage = 'plan' and a.plan_version = r.plan_version and a.decision = 'approved' and a.invalidated_at is null),
+                   exists (select 1 from app.approvals a where a.run_id = r.id and a.stage = 'output' and a.plan_version = r.plan_version and a.decision = 'approved' and a.invalidated_at is null)
               from app.runs r where batch_id = $1 and revision = $2
             """,
             r => (Id: r.GetGuid(0), View: new PreparationView(r.GetString(1), r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3), NullableText(r, 4),
-                NullableText(r, 5), NullableDate(r, 6), NullableDate(r, 7), [], NullableJson(r, 8), NullableJson(r, 9), r.GetBoolean(10))), ct, batchId, batch.Revision)).FirstOrDefault();
+                NullableText(r, 5), NullableDate(r, 6), NullableDate(r, 7), [], NullableJson(r, 8), NullableJson(r, 9), r.GetBoolean(10), r.GetBoolean(11))), ct, batchId, batch.Revision)).FirstOrDefault();
         if (run.View is null) return new PreparationView("queued", 0, null, null, null, null, null, [], null, null);
 
         var steps = await c.QueryAsync(

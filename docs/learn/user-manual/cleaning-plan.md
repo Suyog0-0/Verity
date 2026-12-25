@@ -39,4 +39,14 @@ You see these buttons only if your account is allowed to decide.
 
 If you change an answer after approving, the approval no longer counts and you approve the new version. Once the cleaning has started, answers can't be changed.
 
+## Approve the cleaned result
+
+When the batch says **Result to approve**, your files are cleaned, but not yet checked for the last time. Look at the numbers and at some rows. **Show every value** also shows the values that didn't change.
+
+- **Approve this result**: the final checks start. Nothing is cleaned again.
+- **Ask for changes**: say what isn't right, then change your answers. You approve the new plan and the new result again.
+- **Reject**: the preparation ends. Correct the files with **Revise batch**.
+
+Nothing is loaded yet. That is a last decision, in the review.
+
 **Next:** [Reviewing a batch](reviewing-a-batch.md)

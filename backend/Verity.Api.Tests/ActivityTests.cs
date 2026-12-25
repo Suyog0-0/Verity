@@ -188,7 +188,7 @@ public class ActivityTests(ApiFixture api) : IClassFixture<ApiFixture>
         var s = New();
         var batch = await Batch(s.User);
         await Sql<Guid>("insert into app.approvers (user_id) values ($1) returning user_id", s.User);
-        await Expect("waiting_person", "files", "files:waiting_person,verify:pending,profile:pending,questions:pending,plan:pending,approve:pending,clean:pending,check:pending,repair:pending,save:pending,review:pending,load:pending");
+        await Expect("waiting_person", "files", "files:waiting_person,verify:pending,profile:pending,questions:pending,plan:pending,approve:pending,clean:pending,approve_output:pending,check:pending,repair:pending,save:pending,review:pending,load:pending");
 
         await Sql<Guid>("update app.batches set status = 'ready_for_processing', sealed_at = now() where id = $1 returning id", batch);
         await Expect("waiting_worker", "prepare", "files:completed,verify:waiting_worker,profile:pending");
@@ -206,21 +206,38 @@ public class ActivityTests(ApiFixture api) : IClassFixture<ApiFixture>
         {
             var plan = $$$"""{"plan": {"version": {{{version}}}, "batch": "{{{batch}}}", "revision": 1, "inputs": [], "rules": []}, "hash": "{{{hash}}}"}""";
             Assert.Equal("ok", await Worker("propose_plan($1, $2, $3::jsonb, '{}')", run, token, plan));
-            await Expect("waiting_person", "approve", $"files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:waiting_person,clean:pending");
+            await Expect("waiting_person", "approve", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:waiting_person,clean:pending");
             (await s.Http.PostAsJsonAsync($"/api/batches/{batch}/plan", new { runId = run, version, hash, decision = "approved" }, Ct)).EnsureSuccessStatusCode();
             await Expect("waiting_worker", "prepare", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:waiting_worker");
             token = await Sql<Guid>("update app.runs set status = 'checking_approval', attempt = attempt + 1, claim_token = gen_random_uuid(), lease_until = now() + interval '20 minutes' where id = $1 returning claim_token", run);
             await Sql<long>("insert into app.run_steps (owner_id, run_id, attempt, status) select owner_id, id, attempt, status from app.runs where id = $1 returning id", run);
             await Go("executing", $$"""{"planSha256": "{{hash}}"}""");
         }
+        const string planned = "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed";
+        // Cleaned and stored: the checks wait for a person, and nothing the worker says gets past that.
+        async Task Clean(int version, string repair)
+        {
+            await Assert.ThrowsAsync<PostgresException>(() => Go("validating_outputs", $$"""{"outputSha256": "{{hash}}"}"""));
+            var file = $$"""{"name": "claims.clean.csv", "sha256": "{{hash}}", "bytes": 1""";
+            var manifest = $$"""{"run": "{{run}}", "batch": "{{batch}}", "revision": 1, "inputs": [], "planVersion": {{version}}, "planSha256": "{{hash}}", "transformationVersion": "1", "files": [{{file}}}]}""";
+            var output = new string($"{version}"[0], 64);
+            Assert.Equal("ok", await Worker("submit_output($1, $2, $3::jsonb, $4, $5::jsonb)", run, token, manifest, output, $$"""[{{file}}, "path": "preparation/{{s.User}}/{{batch}}/r1/{{run}}/{{version}}/claims.clean.csv"}]"""));
+            await Expect("waiting_person", "approve_output", $"{planned},clean:completed,approve_output:waiting_person,check:pending,repair:{repair},save:pending");
+            (await s.Http.PostAsJsonAsync($"/api/batches/{batch}/output", new { runId = run, hash = output, decision = "approved" }, Ct)).EnsureSuccessStatusCode();
+            await Expect("waiting_worker", "prepare", $"{planned},clean:completed,approve_output:completed,check:waiting_worker,repair:{repair},save:pending");
+            token = await Sql<Guid>("update app.runs set status = 'checking_output', attempt = attempt + 1, claim_token = gen_random_uuid(), lease_until = now() + interval '20 minutes' where id = $1 returning claim_token", run);
+            await Sql<long>("insert into app.run_steps (owner_id, run_id, attempt, status) select owner_id, id, attempt, status from app.runs where id = $1 returning id", run);
+            await Expect("running", "checking_output", $"{planned},clean:completed,approve_output:completed,check:running,repair:{repair},save:pending");
+            await Go("validating_outputs", $$"""{"outputSha256": "{{output}}"}""");
+        }
         await Assert.ThrowsAsync<PostgresException>(() => Go("storing")); // the database refuses a jump, so none can be shown
-        await Go("profiling"); await Go("generating_rules"); await Propose(1); await Go("validating_outputs"); await Go("repairing");
-        await Expect("running", "repairing", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:completed,check:completed,repair:running,save:pending");
+        await Go("profiling"); await Go("generating_rules"); await Propose(1); await Clean(1, "pending"); await Go("repairing");
+        await Expect("running", "repairing", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:completed,approve_output:completed,check:completed,repair:running,save:pending");
         await Propose(2);
-        await Expect("running", "executing", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:running,check:pending,repair:completed,save:pending");
-        await Go("validating_outputs"); await Go("storing", """{"passed": true}""");
-        Assert.Equal("ready_for_review", await Worker("finish_run($1, $2, 'ready_for_review', null, null, '{}', '{}', '{}')", run, token));
-        await Expect("waiting_person", "review", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:completed,check:completed,repair:completed,save:completed,review:waiting_person,load:pending");
+        await Expect("running", "executing", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:running,approve_output:pending,check:pending,repair:completed,save:pending");
+        await Clean(2, "completed"); await Go("storing", """{"passed": true}""");
+        Assert.Equal("ready_for_review", await Worker("finish_run($1, $2, 'ready_for_review', null, null, '{}', '{}', (select artifacts from app.outputs where run_id = $1 and plan_version = 2))", run, token));
+        await Expect("waiting_person", "review", "files:completed,verify:completed,profile:completed,questions:not_needed,plan:completed,approve:completed,clean:completed,approve_output:completed,check:completed,repair:completed,save:completed,review:waiting_person,load:pending");
 
         (await s.Http.PostAsJsonAsync($"/api/batches/{batch}/review", new { revision = 1, runId = run, decision = "approved" }, Ct)).EnsureSuccessStatusCode();
         await Expect("waiting_worker", "load", "review:completed,load:waiting_worker", tail: true);
@@ -232,10 +249,10 @@ public class ActivityTests(ApiFixture api) : IClassFixture<ApiFixture>
         var history = (await s.Batch(batch)).History.Entries;
         Assert.Equal(["load_finished", "load_started", "load_requested", "review_approved", "prepare_finished"], history.Take(5).Select(e => e.Type));
         Assert.Equal(3, history[0].Detail!.Value.GetProperty("rows").GetInt32());
-        Assert.Equal(11, history.Count(e => e.Type == "prepare_stage"));
+        Assert.Contains(history, e => e.Type == "prepare_stage"); // all of them are counted below: they no longer fit on one page
         Assert.Equal(history.OrderByDescending(e => e.At).Select(e => e.At), history.Select(e => e.At));
-        Assert.DoesNotContain((await s.Activity()).Entries, e => e.Type == "prepare_stage"); // eight lines per batch would hide the rest
-        Assert.Equal(11, (await s.Activity("type=prepare_stage")).Entries.Count);
+        Assert.DoesNotContain((await s.Activity()).Entries, e => e.Type == "prepare_stage"); // these lines per batch would hide the rest
+        Assert.Equal(13, (await s.Activity("type=prepare_stage")).Entries.Count);
 
         async Task Expect(string state, string stage, string stages, bool tail = false)
         {
@@ -266,7 +283,7 @@ public class ActivityTests(ApiFixture api) : IClassFixture<ApiFixture>
         var (batch, _) = await Broken(s.User, status);
         var b = await s.Batch(batch);
         Assert.Equal((status, "Told in words."), (b.Now.State, b.Now.Message));
-        Assert.Equal($"completed,completed,completed,not_needed,completed,not_needed,{status},not_reached,not_reached,not_reached,not_reached,not_reached", string.Join(",", b.Stages.Select(x => x.State)));
+        Assert.Equal($"completed,completed,completed,not_needed,completed,not_needed,{status},not_reached,not_reached,not_reached,not_reached,not_reached,not_reached", string.Join(",", b.Stages.Select(x => x.State)));
         Assert.Equal(status, b.History.Entries.Single(e => e.Type == "prepare_stage" && e.Detail!.Value.GetProperty("stage").GetString() == "executing").Status);
         Assert.Equal(status, (await s.Get<ActivityOverview>("/api/activity/overview")).Tasks.Single().State);
     }

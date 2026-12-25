@@ -169,6 +169,24 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Rows_can_be_shown_without_the_values_nobody_has_to_judge()
+    {
+        var p = await Prepare();
+        await ApiFixture.ScalarAsync<Guid>( // cleaned, and waiting for the second approval
+            """
+            with r as (update app.runs set status = 'awaiting_output_review', finished_at = null, plan_version = 1 where id = $1 returning *),
+                 p as (insert into app.plans (owner_id, run_id, version, origin, plan, hash, facts) select owner_id, id, 1, 'first', '{}', repeat('a', 64), '{}' from r returning run_id)
+            insert into app.outputs (owner_id, run_id, plan_version, hash, manifest, artifacts) select r.owner_id, r.id, 1, repeat('d', 64), '{}', r.artifacts from r, p returning run_id
+            """, p.Run);
+        var rows = (await Rows(p, "?masked=true")).Rows;
+        Assert.Equal(["•••", "•••", "F", "N.", "2020/01/15"], rows[0].Before);
+        Assert.Equal(["•••", "•••", "female", "North", "2020-01-15"], rows[0].After!);
+        Assert.Equal(["•••", "250", "•••", "•••", "•••"], rows[2].Before);
+        Assert.All(rows[1].Before.Concat(rows[4].Before), v => Assert.Equal("•••", v));
+        Assert.Equal("C00002", (await Rows(p)).Rows[1].Before[0]);
+    }
+
+    [Fact]
     public async Task Rows_come_in_pages_and_can_be_narrowed_to_one_kind()
     {
         var p = await Prepare();

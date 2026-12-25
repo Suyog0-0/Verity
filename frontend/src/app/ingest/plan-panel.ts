@@ -4,7 +4,8 @@ import { Dialog } from '../ui/dialog';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { DATASETS, messageFrom, num, Rule } from './batch-api';
-import { Decision, PlanAnswer, PlanApi, PlanState, PlanVersion, Question } from './plan-api';
+import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question } from './plan-api';
+import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
 
 const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
@@ -18,7 +19,7 @@ const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'R
  */
 @Component({
   selector: 'app-plan',
-  imports: [DatePipe, Dialog, Doing, Icon, QuestionForm],
+  imports: [DatePipe, Dialog, Doing, Icon, OutputPanel, QuestionForm],
   templateUrl: './plan-panel.html',
 })
 export class PlanPanel {
@@ -52,8 +53,10 @@ export class PlanPanel {
   protected readonly open = computed(() => this.chosen() ?? (this.asking() ? this.questions().find((q) => !q.answers.length)?.id : undefined) ?? null);
   protected readonly plan = computed(() => this.state()?.plan ?? null);
   protected readonly toDecide = computed(() => this.state()?.status === 'awaiting_approval');
+  /** The cleaned result that waits for a decision. */
+  protected readonly output = computed(() => this.state()?.status === 'awaiting_output_review' ? this.state()!.outputs.find((o) => o.manifest) ?? null : null);
   /** Why the questions are open again. */
-  protected readonly sentBack = computed(() => { const d = this.state()?.versions[0]?.decision; return this.asking() && d?.decision === 'revision_requested' ? d.comment : null; });
+  protected readonly sentBack = computed(() => { const [v, o] = [this.state()?.versions[0], this.state()?.outputs?.[0]]; const d = o && o.planVersion === v?.version ? o.decision : v?.decision; return this.asking() && d?.decision === 'revision_requested' ? d.comment : null; });
 
   protected readonly rules = computed(() => this.plan()?.plan.rules ?? []);
   protected readonly rows = computed(() => DATASETS.flatMap((d) => { const n = this.plan()?.facts.rows[d]; return n === undefined ? [] : [{ name: d, count: n }]; }));
@@ -91,6 +94,8 @@ export class PlanPanel {
   protected submit = () => this.send('submit', () => this.api.submit(this.batch(), this.state()!.runId!), () => '#conversation');
   protected decide = (decision: PlanAnswer) => this.send(decision, () => this.api.decide(this.batch(), this.state()!.runId!, this.plan()!, decision, this.comment()), () => '#conversation');
 
+  protected decideOutput = (d: { decision: PlanAnswer; comment: string }) => this.send(d.decision, () => this.api.decideOutput(this.batch(), this.state()!.runId!, this.output()!, d.decision, d.comment), () => '#conversation');
+
   /** What was pressed is replaced by what comes next, so keyboard focus goes there. */
   private async send(name: '' | 'answer' | 'submit' | PlanAnswer, action: () => Promise<PlanState>, next: () => string) {
     if (this.busy()) return;
@@ -109,7 +114,8 @@ export class PlanPanel {
     this.doing.set('');
   }
 
-  protected outcome = (v: PlanVersion) => !v.decision ? 'No decision' : `${DECIDED[v.decision.decision]}${v.decision.invalidatedBy ? `, then withdrawn because ${v.decision.invalidatedBy === 'answer_changed' ? 'an answer changed' : 'the plan changed'}` : ''}`;
+  protected outputOf = (v: PlanVersion) => this.state()!.outputs?.find((o) => o.planVersion === v.version);
+  protected outcome = (v: PlanVersion | OutputVersion) => !v.decision ? 'No decision' : `${DECIDED[v.decision.decision]}${v.decision.invalidatedBy ? `, then withdrawn because ${v.decision.invalidatedBy === 'answer_changed' ? 'an answer changed' : v.decision.invalidatedBy === 'output_returned' ? 'you asked for changes to its result' : 'the plan changed'}` : ''}`;
   protected made = (v: PlanVersion) => ({ first: 'no question was needed', answers: 'from your answers', repair: 'after a check failed' })[v.origin];
   protected title = (r: Rule) => r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;
 }

@@ -22,7 +22,25 @@ export interface PlanVersion {
   hash: string;
   origin: 'first' | 'answers' | 'repair';
   createdAt: string;
-  decision: { decision: PlanAnswer; comment: string | null; decidedAt: string; invalidatedBy: 'answer_changed' | 'new_plan' | null } | null;
+  decision: { decision: PlanAnswer; comment: string | null; decidedAt: string; invalidatedBy: 'answer_changed' | 'new_plan' | 'output_returned' | null } | null;
+}
+/** A cleaned result. Its fingerprint covers every file in it. */
+export interface OutputVersion {
+  planVersion: number;
+  hash: string;
+  createdAt: string;
+  decision: PlanVersion['decision'];
+  /** Only on the result of the newest plan. */
+  manifest: {
+    transformationVersion: string;
+    totals: Partial<Record<Dataset, { received: number; clean: number; set_aside: number; duplicates: number; reasons: Record<string, number> }>>;
+    /** Rewritten values for each rule. */
+    changes: Record<string, number>;
+    /** Clean rows without a value, for each column. */
+    empty: Partial<Record<Dataset, Record<string, number>>>;
+    checks: { check: string; passed: boolean }[];
+    files: { name: string; sha256: string }[];
+  } | null;
 }
 export interface PlanState {
   runId: string | null;
@@ -37,6 +55,8 @@ export interface PlanState {
   }) | null;
   /** Newest first. */
   versions: PlanVersion[];
+  /** Newest first. */
+  outputs: OutputVersion[];
 }
 /** What a typed answer would do. Without a decision, it says what to write instead. */
 export interface Reading { decision: Decision | null; says: string }
@@ -56,4 +76,7 @@ export class PlanApi {
   /** The version and fingerprint on screen, so a plan that changed meanwhile can't be approved by mistake. */
   decide = (batch: string, runId: string, plan: PlanVersion, decision: PlanAnswer, comment: string) =>
     this.send<PlanState>(`${batch}/plan`, { runId, version: plan.version, hash: plan.hash, decision, comment }).finally(this.batches.changed);
+  /** The same for a cleaned result. */
+  decideOutput = (batch: string, runId: string, output: OutputVersion, decision: PlanAnswer, comment: string) =>
+    this.send<PlanState>(`${batch}/output`, { runId, hash: output.hash, decision, comment }).finally(this.batches.changed);
 }

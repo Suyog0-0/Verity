@@ -19,7 +19,7 @@
   @if (run(); as r) {
     <div role="status">@if (error()) { <p class="notice mt-2 bg-marker-tint"><app-icon name="clock" />{{ outdated }}</p> }</div>
     @if (r.status === 'queued') {
-      <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : r.approved ? 'The plan is approved. Cleaning starts when the preparation worker picks this batch up.' : talked() ? 'Your answers are saved. The plan is written when the preparation worker picks this batch up.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
+      <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : r.outputApproved ? 'The cleaned result is approved. The final checks start when the preparation worker picks this batch up. Nothing is cleaned again.' : r.approved ? 'The plan is approved. Cleaning starts when the preparation worker picks this batch up.' : talked() ? 'Your answers are saved. The plan is written when the preparation worker picks this batch up.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
     } @else if (r.outcomeMessage) {
       <p class="mt-3 max-w-[75ch]">{{ r.outcomeMessage }} Your uploaded files are unchanged. To try again, choose Revise batch, then finish it again.</p>
     }

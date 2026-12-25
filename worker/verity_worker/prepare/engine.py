@@ -2,11 +2,13 @@
 
     first          verify → profile → propose                                 ends waiting for answers, or for approval
     answered       verify → propose                                           ends waiting for approval
-    approved       verify → write_code → execute → validate → store           ends ready for review
-                                                         ↳ repair             ends waiting for approval of the repaired plan
+    plan approved  verify → write_code → execute → review                     ends waiting for approval of the cleaned files
+    both approved  verify → reopen → validate → store                         ends ready for review
+                                              ↳ repair                        ends waiting for approval of the repaired plan
 
-A person stands between these rounds. The worker lets go of the run each time, and nothing is cleaned without their approval of
-the exact plan. The graph decides the order. The database decides whether a move is allowed and whether this worker still owns
+A person stands between these rounds. The worker lets go of the run each time. Nothing is cleaned without their approval of the
+exact plan, and Great Expectations never sees a result without their approval of those exact files. After that second approval
+the stored files are fetched and compared again, and nothing is cleaned a second time. The graph decides the order. The database decides whether a move is allowed and whether this worker still owns
 the run, so a stopped, slow or duplicate worker can't write a result.
 """
 from __future__ import annotations
@@ -62,7 +64,7 @@ class Run:
     # What earlier rounds and a person left behind. None = it hasn't happened yet.
     profile: dict | None = None
     questions: list[dict] | None = None  # each with the newest decision
-    approval: dict | None = None
+    approval: dict | None = None  # of the plan. Its "output" is there only when the cleaned files were approved too
 
 
 class Records(Protocol):
@@ -70,6 +72,7 @@ class Records(Protocol):
     def heartbeat(self) -> None: ...
     def ask(self, questions: list[dict]) -> None: ...
     def propose(self, plan: dict, facts: dict) -> None: ...
+    def review(self, manifest: dict, digest: str, artifacts: list) -> None: ...
     def finish(self, status: str, code: str | None, message: str | None, result: dict | None, report: dict | None = None, artifacts: list | None = None) -> str: ...
 
 
@@ -81,8 +84,8 @@ class Files(Protocol):
 class State(TypedDict, total=False):
     profile: dict
     code: str
+    ran: dict
     result: dict
-    runs: list
     status: str
 
 
@@ -112,23 +115,14 @@ class Preparation:
         for f in self.run.files:
             if not f["accepted"]:
                 raise Stop("blocked", "file_not_accepted", f"The {f['dataset']} file is no longer the accepted one.")
-            digest, size, target = hashlib.sha256(), 0, self.inputs / f"{f['dataset']}.csv"
-            with target.open("wb") as copy:
-                for block in self.files.read(f["path"]):
-                    size += len(block)
-                    if size > MAX_FILE_BYTES:
-                        break
-                    digest.update(block)
-                    copy.write(block)
-            target.chmod(0o444)
-            if size != f["sizeBytes"] or digest.hexdigest() != f["sha256"]:
+            if f["sizeBytes"] > MAX_FILE_BYTES or not self.fetch(f["path"], self.inputs / f"{f['dataset']}.csv", f["sizeBytes"], f["sha256"]):
                 raise Stop("blocked", "sha256_mismatch", f"The stored {f['dataset']} file changed after it was accepted, so nothing was run.",
                            {"dataset": f["dataset"], "uploadId": f["uploadId"]})
             checked.append({k: f[k] for k in ("dataset", "uploadId", "sha256", "sizeBytes")})
         if self.run.profile:  # these exact bytes were measured in an earlier round
-            return {"runs": [], "profile": self.run.profile}
+            return {"profile": self.run.profile}
         self.records.advance({"files": checked}, "profiling")
-        return {"runs": []}
+        return {}
 
     def profile(self, _: State) -> State:
         outcome = self.job("profile_job.py", {self.inputs: "/in", self.rules: "/rules"}, self.out)
@@ -152,12 +146,7 @@ class Preparation:
         return self.hand_over({**frozen, "model": None, "sentToModel": {}, "modelSkipped": AI_OFF}, profile)
 
     def write_code(self, state: State) -> State:
-        """Only an approved plan gets this far. The database checks the same things again before it lets the stage begin."""
-        plan, given = self.run.plan, self.run.approval
-        if not given or given["planHash"] != self.run.plan_hash or given["planVersion"] != plan["version"] or given["inputs"] != self.about()["inputs"]:
-            raise Stop("failed", "not_approved", "This plan has no approval for these exact files, so nothing was run.")
-        if plans.digest(plan) != self.run.plan_hash or plan["checks_sha256"] != plans.digest(plans.CHECKS) or any(plan.get(k) != v for k, v in self.about().items()):
-            raise Stop("failed", "plan_changed", "The approved plan no longer matches its fingerprint, so nothing was run.")
+        plan = self.approved_plan()
         code = plans.render(plan)
         plans.inspect(code)
         (self.code / "clean.py").write_text(code)
@@ -165,24 +154,64 @@ class Preparation:
         self.records.advance({"code": code, "codeSha256": hashlib.sha256(code.encode()).hexdigest(), "planSha256": self.run.plan_hash}, "executing")
         return {"code": code}
 
+    def approved_plan(self) -> dict:
+        """Only an approved plan gets past this. The database checks the same things again before it lets a stage begin."""
+        plan, given = self.run.plan, self.run.approval
+        if not given or given["planHash"] != self.run.plan_hash or given["planVersion"] != plan["version"] or given["inputs"] != self.about()["inputs"]:
+            raise Stop("failed", "not_approved", "This plan has no approval for these exact files, so nothing was run.")
+        if plans.digest(plan) != self.run.plan_hash or plan["checks_sha256"] != plans.digest(plans.CHECKS) or any(plan.get(k) != v for k, v in self.about().items()):
+            raise Stop("failed", "plan_changed", "The approved plan no longer matches its fingerprint, so nothing was run.")
+        return plan
+
     def execute(self, state: State) -> State:
         # No /rules here: the cleaning code never sees the checks it will be judged by.
         outcome = self.job("clean.py", {self.inputs: "/in"}, self.out)
         ran = {"planVersion": self.run.plan["version"], "outcome": outcome.result, "seconds": outcome.seconds, "image": self.sandbox.image}
         if outcome.result != "ok":
             raise Stop("failed", f"cleaning_{outcome.result}", "The cleaning code didn't finish inside the sandbox's limits. Nothing was kept.", ran)
-        # What a person will approve in phase 4, before any check of the result. Until then it is only recorded.
-        ran["outputSha256"] = plans.digest({str(p.parent.relative_to(self.out)): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.out.glob("*/*/part-*.csv")})
-        self.records.advance(ran, "validating_outputs")
-        return {"runs": [*state["runs"], ran]}
+        return {"ran": ran}
+
+    def review(self, state: State) -> State:
+        """Audit the result, store it once, and hand over its exact description. What a person approves is that description's fingerprint."""
+        audit = self.judge("audit_job.py", {self.inputs: "/in", self.out: "/out", self.rules: "/rules"})
+        if failed := [c["check"] for c in audit["checks"] if not c["passed"]]:  # broken code, never the data: nothing here can be repaired or approved
+            raise Stop("failed", "validation_failed", f"The cleaned files failed checks that can't be repaired safely: {', '.join(failed[:5])}.", {"passed": False, **audit})
+        artifacts = []
+        for f in audit["files"]:
+            path = self.files.write(f["name"], self.result / f["name"])
+            if not self.fetch(path, self.result / f"{f['name']}.stored", f["bytes"], f["sha256"]):
+                raise Stop("failed", "store_mismatch", "A stored result didn't match what was cleaned.")
+            artifacts.append({**f, "path": path})
+        code, library = (hashlib.sha256(text).hexdigest() for text in (state["code"].encode(), (JOBS / "cleaning.py").read_bytes()))
+        manifest = {"run": self.run.run_id, **self.about(), "planVersion": self.run.plan["version"], "planSha256": self.run.plan_hash,
+                    "transformationVersion": plans.digest({"code": code, "library": library, "image": self.sandbox.image}), "codeSha256": code,
+                    "cleaning": state["ran"], **audit}
+        self.records.review(manifest, plans.digest(manifest), artifacts)
+        return {"status": "awaiting_output_review"}
+
+    def reopen(self, _: State) -> State:
+        """Fetch the approved files. A status in the database is no proof that they are still intact, so every byte is compared again."""
+        self.approved_plan()
+        output = self.run.approval["output"]
+        manifest, artifacts = output["manifest"], output["artifacts"]
+        bound = {"run": self.run.run_id, **self.about(), "planVersion": self.run.plan["version"], "planSha256": self.run.plan_hash}
+        if plans.digest(manifest) != output["hash"] or any(manifest.get(k) != v for k, v in bound.items()) \
+           or [{k: f[k] for k in f if k != "path"} for f in artifacts] != manifest["files"] \
+           or [f["name"] for f in artifacts] != sorted(f"{d}.{kind}.csv" for d in self.datasets for kind in ("clean", "set_aside")):
+            raise Stop("failed", "output_changed", "The approved result no longer matches its fingerprint, so it wasn't checked.")
+        self.out.mkdir()
+        for f in artifacts:
+            if not self.fetch(f["path"], self.out / f["name"], f["bytes"], f["sha256"]):
+                raise Stop("failed", "output_changed", f"The stored file {f['name']} changed after you approved it, so it wasn't checked.")
+        (self.rules / "totals.json").write_text(json.dumps(manifest["totals"]))
+        self.records.advance({"outputSha256": output["hash"]}, "validating_outputs")
+        return {}
 
     def validate(self, state: State) -> State:
-        outcome = self.job("validate_job.py", {self.inputs: "/in", self.out: "/out", self.rules: "/rules"}, self.result)
-        if outcome.result != "ok":
-            raise Stop("failed", f"validation_{outcome.result}", "The result couldn't be checked, so it wasn't kept.")
-        result = json.loads((self.result / "result.json").read_text())
-        failed = [c for c in result["checks"] if not c["passed"]]
-        summary = {"passed": result["passed"] and not failed, "checks": result["checks"], "totals": result["totals"]}
+        manifest = self.run.approval["output"]["manifest"]
+        checks = [*manifest["checks"], *self.judge("validate_job.py", {self.out: "/approved", self.rules: "/rules"})["checks"]]
+        failed = [c for c in checks if not c["passed"]]
+        summary = {"passed": not failed, "checks": checks, "totals": manifest["totals"]}
         if summary["passed"]:
             self.records.advance(summary, "storing")
         elif plans.repair(self.run.plan, failed):
@@ -190,7 +219,7 @@ class Preparation:
         else:
             names = ", ".join(c["check"] for c in failed[:5])
             raise Stop("failed", "validation_failed", f"The cleaned files failed checks that can't be repaired safely: {names}.", summary)
-        return {"result": result}
+        return {"result": summary}
 
     def repair(self, state: State) -> State:
         """A repaired plan is a changed plan: it goes back to a person, and this result is dropped."""
@@ -198,17 +227,9 @@ class Preparation:
         return self.hand_over({**plans.repair(self.run.plan, failed), "because": [c["check"] for c in failed]}, state["profile"])
 
     def store(self, state: State) -> State:
-        result, artifacts = state["result"], []
-        for name, info in result["files"].items():
-            path = self.files.write(name, self.result / name)
-            stored = hashlib.sha256()
-            for block in self.files.read(path):
-                stored.update(block)
-            if stored.hexdigest() != info["sha256"]:
-                raise Stop("failed", "store_mismatch", "A stored result didn't match what was validated.")
-            artifacts.append({"name": name, "path": path, **info})
-        self.records.finish("ready_for_review", None, None, {"files": result["files"]}, self.report(state), artifacts)
-        return {"status": "ready_for_review"}
+        """The files were stored before they were approved, so only the report is new."""
+        output = self.run.approval["output"]
+        return {"status": self.records.finish("ready_for_review", None, None, {"files": output["manifest"]["files"]}, self.report(state), output["artifacts"])}
 
     # ---------- Helpers ----------
     def about(self) -> dict:
@@ -218,6 +239,25 @@ class Preparation:
     def hand_over(self, frozen: dict, profile: dict) -> State:
         self.records.propose(frozen, {"rows": {d: data["rows"] for d, data in profile["datasets"].items()}, "warnings": profile["suspicious"]})
         return {"status": "awaiting_approval"}
+
+    def fetch(self, path: str, target: Path, size: int, sha256: str) -> bool:
+        """Download a file and say whether it is exactly the expected one."""
+        digest, got = hashlib.sha256(), 0
+        with target.open("wb") as copy:
+            for block in self.files.read(path):
+                got += len(block)
+                if got > size:
+                    break
+                digest.update(block)
+                copy.write(block)
+        target.chmod(0o444)
+        return got == size and digest.hexdigest() == sha256
+
+    def judge(self, script: str, read_only: dict[Path, str]) -> dict:
+        outcome = self.job(script, read_only, self.result)
+        if outcome.result != "ok":
+            raise Stop("failed", f"validation_{outcome.result}", "The result couldn't be checked, so it wasn't kept.")
+        return json.loads((self.result / "result.json").read_text())
 
     def job(self, script: str, read_only: dict[Path, str], writable: Path):
         shutil.rmtree(writable, ignore_errors=True)
@@ -235,30 +275,35 @@ class Preparation:
             self.last_beat = time.monotonic()
 
     def report(self, state: State) -> dict:
-        result, plan = state["result"], self.run.plan
+        result, plan, output = state["result"], self.run.plan, self.run.approval["output"]
+        manifest = output["manifest"]
         totals = {k: sum(t[k] for t in result["totals"].values()) for k in ("received", "clean", "set_aside", "duplicates")}
-        rules = [{**r, "changed": result["changes"].get(r["id"], 0)} for r in plan["rules"] if r["op"] in ("map_values", "parse_dates")]
+        rules = [{**r, "changed": manifest["changes"].get(r["id"], 0)} for r in plan["rules"] if r["op"] in ("map_values", "parse_dates")]
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": [],
             "suspicious": state["profile"]["suspicious"], "repairs": plan.get("repairs", 0),
             "checks": {"passed": len(result["checks"]), "failed": 0}, "model": None, **({} if any(r["origin"] == "model" for r in plan["rules"]) else {"modelSkipped": AI_OFF}),
             "provenance": {
-                "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {n: f["sha256"] for n, f in result["files"].items()},
+                "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {f["name"]: f["sha256"] for f in manifest["files"]},
                 "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"], "approvedMappings": plan.get("approved_mappings"),
-                "planVersion": plan["version"], "planSha256": self.run.plan_hash, "planApproval": self.run.approval.get("id"), "codeSha256": hashlib.sha256(state["code"].encode()).hexdigest(),
-                "sandboxImage": self.sandbox.image, "attempt": self.run.attempt, "executions": state["runs"]}}
+                "planVersion": plan["version"], "planSha256": self.run.plan_hash, "planApproval": self.run.approval.get("id"), "outputSha256": output["hash"], "outputApproval": output.get("id"),
+                "transformationVersion": manifest["transformationVersion"], "codeSha256": manifest["codeSha256"],
+                "sandboxImage": manifest["cleaning"]["image"], "attempt": self.run.attempt, "executions": [manifest["cleaning"]]}}
 
     def graph(self):
         g = StateGraph(State)
-        for node in ("verify", "profile", "propose", "write_code", "execute", "validate", "repair", "store"):
+        for node in ("verify", "profile", "propose", "write_code", "execute", "review", "reopen", "validate", "repair", "store"):
             g.add_node(node, getattr(self, node))
         g.add_edge(START, "verify")
-        g.add_conditional_edges("verify", lambda _: "write_code" if self.run.approval else "propose" if self.run.profile else "profile", ["write_code", "propose", "profile"])
+        g.add_conditional_edges("verify", lambda _: ("reopen" if self.run.approval.get("output") else "write_code") if self.run.approval
+                                else "propose" if self.run.profile else "profile", ["reopen", "write_code", "propose", "profile"])
         g.add_edge("profile", "propose")
         g.add_edge("propose", END)
         g.add_edge("write_code", "execute")
-        g.add_edge("execute", "validate")
-        g.add_conditional_edges("validate", lambda s: "store" if all(c["passed"] for c in s["result"]["checks"]) else "repair", ["store", "repair"])
+        g.add_edge("execute", "review")
+        g.add_edge("review", END)
+        g.add_edge("reopen", "validate")
+        g.add_conditional_edges("validate", lambda s: "store" if s["result"]["passed"] else "repair", ["store", "repair"])
         g.add_edge("repair", END)
         g.add_edge("store", END)
         return g.compile()

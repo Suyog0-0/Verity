@@ -2,7 +2,7 @@
 @if (s.questions.length || s.plan) {
 <section class="section" aria-labelledby="conversation">
   <div class="section-head">
-    <h2 id="conversation" tabindex="-1" class="outline-none">{{ asking() ? 'Verity needs to know' : toDecide() ? 'The cleaning plan' : 'Questions and plan' }}</h2>
+    <h2 id="conversation" tabindex="-1" class="outline-none">{{ asking() ? 'Verity needs to know' : toDecide() ? 'The cleaning plan' : output() ? 'The cleaned result' : 'Questions and plan' }}</h2>
     @if (asking()) { <p role="status" class="text-muted">{{ answered() }} of {{ s.questions.length }} answered{{ needed() ? ', ' + needed() + ' still needed' : '' }}</p> }
   </div>
   <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -56,6 +56,8 @@
     </div>
   }
 
+  @if (output(); as o) { <app-output [batch]="batch()" [state]="s" [output]="o" [doing]="doing()" (decide)="decideOutput($event)" /> }
+
   @if (s.questions.length) {
     @if (!asking()) { <h3 class="mt-10 text-xl font-bold">Your answers</h3>
       @if (s.canAnswer) { <p class="mt-1 max-w-[70ch] text-muted">You can still change them. Verity then writes a new version of the plan, and that one needs its own approval.</p> } }
@@ -75,7 +77,7 @@
           </div>
           @if (s.canAnswer && open() === q.id) {
             <div class="mt-4 sm:ml-8.5">
-              @if (!asking()) { <p class="notice mb-4 bg-marker-tint"><app-icon name="alert" /><span>Saving a different answer withdraws {{ s.status === 'queued' ? 'your approval of this plan' : 'this plan' }}{{ affects(q).length ? ' and replaces its rule ' + affects(q).join(', ') : '' }}. You’ll approve the new version instead.</span></p> }
+              @if (!asking()) { <p class="notice mb-4 bg-marker-tint"><app-icon name="alert" /><span>Saving a different answer withdraws {{ s.status === 'queued' ? s.outputs[0]?.decision?.decision === 'approved' && !s.outputs[0].decision?.invalidatedBy ? 'your approvals of this plan and its cleaned result' : 'your approval of this plan' : 'this plan' }}{{ affects(q).length ? ' and replaces its rule ' + affects(q).join(', ') : '' }}. You’ll approve the new version instead.</span></p> }
               <app-question-form [batch]="batch()" [q]="q" [busy]="doing() === 'answer'" (answered)="answer(q, $event)" />
               @if (q.answers.length > 1) { <details class="border-t border-line"><summary>Earlier answers</summary><ul class="space-y-1 pb-3 text-muted">@for (a of q.answers.slice(1); track a.version) { <li>{{ a.answeredAt | date: 'd MMM y, HH:mm' }}: {{ a.says }}</li> }</ul></details> }
             </div>
@@ -95,7 +97,8 @@
     <details class="mt-8 border-y border-line"><summary>Versions of the plan ({{ s.versions.length }})</summary>
       <ul class="space-y-3 pb-4">@for (v of s.versions; track v.version) {
         <li><span class="font-medium">Version {{ v.version }}</span><span class="text-muted">, {{ made(v) }}, {{ v.createdAt | date: 'd MMM y, HH:mm' }}</span>
-          <span class="block wrap-anywhere text-muted">{{ outcome(v) }}@if (v.decision) {, {{ v.decision.decidedAt | date: 'd MMM y, HH:mm' }}{{ v.decision.comment ? ': “' + v.decision.comment + '”' : '' }}}</span></li>
+          <span class="block wrap-anywhere text-muted">{{ outcome(v) }}@if (v.decision) {, {{ v.decision.decidedAt | date: 'd MMM y, HH:mm' }}{{ v.decision.comment ? ': “' + v.decision.comment + '”' : '' }}}</span>
+          @if (outputOf(v); as o) { <span class="block wrap-anywhere text-muted">Cleaned result: {{ outcome(o).toLowerCase() }}@if (o.decision) {, {{ o.decision.decidedAt | date: 'd MMM y, HH:mm' }}{{ o.decision.comment ? ': “' + o.decision.comment + '”' : '' }}}</span> }</li>
       }</ul></details>
   }
 </section>
@@ -110,7 +113,7 @@
   <ul class="list-disc space-y-1 pl-5 marker:text-muted">
     <li>Verity cleans copies of your files with exactly this plan, version {{ plan()?.version }}. Your uploads don’t change.</li>
     <li>If a check fails afterwards, the changed plan comes back to you first.</li>
-    <li>Nothing is loaded yet. You review the result before that.</li>
+    <li>The cleaned result comes back to you before anything checks or keeps it.</li>
   </ul>
   <label class="mt-4 block font-medium" for="plan-note">Note <span class="font-normal text-muted">(optional)</span></label>
   <textarea id="plan-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>

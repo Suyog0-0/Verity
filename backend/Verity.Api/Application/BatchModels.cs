@@ -38,14 +38,15 @@ public sealed record NotificationView(
     DateTime CreatedAt, DateTime NextAttemptAt, DateTime? SentAt, DateTime? DeadAt);
 
 /// <summary>How the batch's current revision is being prepared (Phase 4). Read only: nothing here approves or loads data.</summary>
-/// <param name="Status">queued until a worker picks the batch up, then the run's stage or its result. awaiting_answers and awaiting_approval are a person's turn.</param>
+/// <param name="Status">queued until a worker picks the batch up, then the run's stage or its result. Every status that starts with awaiting is a person's turn.</param>
 /// <param name="Attempt">Tries since a person last handed the run over.</param>
 /// <param name="Report">Row counts, changes and reasons. Only once the run is ready for review.</param>
 /// <param name="Rules">Every rule of the plan the run is using now, as it was frozen. A repair replaces the first plan.</param>
 /// <param name="Approved">A person approved the plan the run is using now, and nothing withdrew that.</param>
+/// <param name="OutputApproved">The same for the cleaned result of that plan.</param>
 public sealed record PreparationView(
     string Status, int Attempt, int? PlanVersion, string? OutcomeCode, string? OutcomeMessage,
-    DateTime? StartedAt, DateTime? FinishedAt, IReadOnlyList<PreparationStep> Steps, JsonElement? Report, JsonElement? Rules, bool Approved = false);
+    DateTime? StartedAt, DateTime? FinishedAt, IReadOnlyList<PreparationStep> Steps, JsonElement? Report, JsonElement? Rules, bool Approved = false, bool OutputApproved = false);
 
 /// <summary>A stage that was cut off is left out once another one followed it.</summary>
 /// <param name="Facts">A few counts about what the stage found. Null while it's still working.</param>

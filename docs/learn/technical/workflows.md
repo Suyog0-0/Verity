@@ -54,7 +54,10 @@ flowchart TB
     P -->|"ask for changes"| Q
     P -->|reject| PR["Plan rejected"]
     P -->|approve| F["Clean a copy in the sandbox"]
-    F --> G{"Do all checks pass?"}
+    F --> O{"Result approved?"}
+    O -->|"ask for changes"| Q
+    O -->|reject| OR["Result rejected"]
+    O -->|approve| G{"Do all checks pass?"}
     G -->|"no, at most two repairs"| E
     G -->|"still no"| X["Failed"]
     C -->|"something is missing or changed"| Y["Stopped"]
@@ -67,7 +70,7 @@ flowchart TB
     Z -->|"try the load again"| I
 ```
 
-*The states of a batch. From Stopped, Failed, Plan rejected, Rejected or Loading failed, **Revise batch** goes back to Collecting files.*
+*The states of a batch. From Stopped, Failed, Plan rejected, Result rejected, Rejected or Loading failed, **Revise batch** goes back to Collecting files.*
 
 Only **Loaded** is final. A revision has a higher number and keeps the history.
 
@@ -82,7 +85,7 @@ Only **Loaded** is final. A revision has a higher number and keeps the history.
 
 ### Preparing
 
-The worker claims the batch for 20 minutes at a time and extends the claim while it works. It then goes through the steps in the diagram. While a person has to answer or approve, no worker holds the batch: it lets go, and claims it again afterwards. Every version of the plan needs its own approval, also after a repair. See [Questions and the first approval](../phase-3-approvals.md). Every row ends up in exactly one group, and the counts must add up: received = clean + set aside + exact copies. Details are in [Phase 4](../phase-4.md).
+The worker claims the batch for 20 minutes at a time and extends the claim while it works. It then goes through the steps in the diagram. While a person has to answer or approve, no worker holds the batch: it lets go, and claims it again afterwards. Every version of the plan needs its own approval, also after a repair, and so does what it cleaned. See [Questions and the first approval](../phase-3-approvals.md) and [The second approval](../phase-4-output-approval.md). Every row ends up in exactly one group, and the counts must add up: received = clean + set aside + exact copies. Details are in [Phase 4](../phase-4.md).
 
 ### Reviewing and loading
 

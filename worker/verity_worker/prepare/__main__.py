@@ -4,9 +4,10 @@
     python -m verity_worker.prepare --once              prepare what's waiting now, then stop
     python -m verity_worker.prepare --batch BATCH_ID    prepare that one batch or nothing at all, then stop
     python -m verity_worker.prepare --local IN OUT      plan a folder of CSVs without any database or Storage, and write OUT/plan.json
-    python -m verity_worker.prepare --local IN OUT --approve HASH    run the plan in OUT/plan.json, if that is its fingerprint
+    python -m verity_worker.prepare --local IN OUT --approve HASH    go on with OUT/plan.json, then with OUT/output.json, if that is its fingerprint
 
-A run stops when it needs a person: for answers, then for approval of the exact plan. Nothing is cleaned before that.
+A run stops when it needs a person: for answers, for approval of the exact plan, then for approval of the exact cleaned files.
+Nothing is cleaned before the first approval, and nothing is checked by Great Expectations before the second.
 
 Between runs it sleeps until Postgres wakes it or a retry is due, and looks once a minute in case a wake-up was lost.
 """
@@ -32,7 +33,7 @@ from .sandbox import Sandbox
 
 log = logging.getLogger("verity.prepare")
 BUCKET = "verity-data"
-FINE = ("ready_for_review", "awaiting_answers", "awaiting_approval")
+FINE = ("ready_for_review", "awaiting_answers", "awaiting_approval", "awaiting_output_review")
 SERVER_SETTINGS = ("VERITY_WORKER_DB", "SUPABASE_S3_ENDPOINT", "SUPABASE_S3_REGION", "SUPABASE_S3_ACCESS_KEY_ID", "SUPABASE_S3_SECRET_ACCESS_KEY")
 
 
@@ -71,6 +72,9 @@ class DbRecords:
 
     def propose(self, plan, facts):
         self._call("propose_plan", Jsonb(plan), Jsonb(facts))
+
+    def review(self, manifest, digest, artifacts):
+        self._call("submit_output", Jsonb(manifest), digest, Jsonb(artifacts))
 
     def finish(self, status, code, message, result, report=None, artifacts=None):
         optional = [None if x is None else Jsonb(x) for x in (result, report, artifacts)]
@@ -146,6 +150,10 @@ class LocalRun:
         (self.out / "plan.json").write_text(json.dumps(plan, indent=2))
         print(f"→ awaiting_approval: read {self.out / 'plan.json'}, then run the same command with --approve {plan['hash']}")
 
+    def review(self, manifest, digest, artifacts):
+        (self.out / "output.json").write_text(json.dumps({"hash": digest, "manifest": manifest, "artifacts": artifacts}, indent=2))
+        print(f"→ awaiting_output_review: read the cleaned files in {self.out}, then run the same command with --approve {digest}")
+
     def finish(self, status, code, message, result, report=None, artifacts=None):
         (self.out / "report.json").write_text(json.dumps({"status": status, "code": code, "message": message, "report": report}, indent=2))
         print(f"→ {status}" + (f" ({code}): {message}" if code else ""))
@@ -161,14 +169,18 @@ class LocalRun:
 
 
 def local(source: Path, out: Path, sandbox: Sandbox, approve: str | None = None) -> str:
-    """Nobody can answer here, so nothing is asked and every unclear value is set aside. Approving names the plan by its fingerprint."""
+    """Nobody can answer here, so nothing is asked and every unclear value is set aside. Approving names the plan, then the result, by its fingerprint."""
     files = [{"dataset": p.stem, "uploadId": p.name, "path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
               "sizeBytes": p.stat().st_size, "accepted": True} for p in sorted(source.glob("*.csv")) if p.stem in ("customers", "policies", "claims")]
     folder = LocalRun(out)
     seen = json.loads((out / "profile.json").read_text()) if approve else None
-    plan = json.loads((out / "plan.json").read_text())["plan"] if approve else None
-    approval = {"planHash": approve, "planVersion": plan["version"], "inputs": plan["inputs"]} if plan else None
-    run = Run(str(uuid.uuid4()), "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files, plan, approve, seen, [], approval)
+    frozen = json.loads((out / "plan.json").read_text()) if approve else {"plan": None, "hash": None}
+    output = json.loads((out / "output.json").read_text()) if approve and (out / "output.json").exists() else {"hash": None}
+    second = approve is not None and approve == output["hash"]
+    approval = {"planHash": frozen["hash"] if second else approve, "planVersion": frozen["plan"]["version"], "inputs": frozen["plan"]["inputs"],
+                "output": output if second else None} if approve else None
+    run = Run(output["manifest"]["run"] if second else str(uuid.uuid4()), "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files,
+              frozen["plan"], frozen["hash"], seen, [], approval)
     return prepare(run, folder, folder, sandbox)
 
 

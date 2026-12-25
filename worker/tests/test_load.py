@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
-from test_prepare_db import DB, STAGES, admin, approve_first_plan, claim_batch, end, move, seal, url, worker  # noqa: F401 (fixtures)
+from test_prepare_db import DB, admin, approve_first_plan, approve_output, claim_batch, end, move, seal, url, worker  # noqa: F401 (fixtures)
 from verity_worker import load, notify
 
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
@@ -43,17 +43,22 @@ def prepared(admin, worker, store, files=ALL, owner=None, approver=True):
 
 def prepare_again(admin, worker, store, batch, files):
     run = approve_first_plan(admin, worker, batch)
-    for stage in STAGES:
-        move(worker, run, stage)
-    artifacts = []
+    prefix, artifacts = f"preparation/{run['owner_id']}/{batch}/r{run['revision']}/{run['run_id']}/1", []
     for d, text in files.items():
-        path = f"preparation/{run['run_id']}/{d}.clean.csv"
+        path = f"{prefix}/{d}.clean.csv"
         store[path] = text.encode()
         artifacts.append({"name": f"{d}.clean.csv", "path": path, "sha256": hashlib.sha256(store[path]).hexdigest()})
-        artifacts.append({"name": f"{d}.set_aside.csv", "path": "never read", "sha256": "0" * 64})
+        artifacts.append({"name": f"{d}.set_aside.csv", "path": f"{prefix}/never-read", "sha256": "0" * 64})
+    run = approve_output(admin, worker, run, artifacts)
+    for stage in ("validating_outputs", "storing"):
+        move(worker, run, stage)
     report = {"datasets": {d: {"clean": text.count("\n") - 1} for d, text in files.items()}, "provenance": {"inputs": {}}}
     assert end(worker, run, "ready_for_review", report, artifacts) == "ready_for_review"
     return run["run_id"]
+
+
+def path_of(store, run, dataset):
+    return next(p for p in store if f"/{run}/" in p and p.endswith(f"/{dataset}.clean.csv"))
 
 
 def as_user(user, sql, *args):
@@ -253,7 +258,7 @@ def test_anything_changed_after_approval_blocks_the_load(admin, worker, store, c
         admin.execute("update app.runs set report = jsonb_set(report, '{datasets,claims,clean}', '7') where id = %s", (run,))
     decide(owner, batch, run)
     if change == "file":
-        store[f"preparation/{run}/claims.clean.csv"] += b"CL000002,P000001,2021-06-01,12.5,paid,3\n"
+        store[path_of(store, run, "claims")] += b"CL000002,P000001,2021-06-01,12.5,paid,3\n"
     if change == "fingerprint":
         admin.execute("update app.runs set artifacts = jsonb_set(artifacts, '{0,sha256}', '\"changed\"') where id = %s", (run,))
     if change == "run":
@@ -285,13 +290,14 @@ def test_a_revision_overtakes_an_approved_load(admin, worker, store):
 def test_a_failed_load_is_tried_again_without_preparing_again(admin, worker, store):
     owner, batch, run = prepared(admin, worker, store)
     decide(owner, batch, run)
-    good = store.pop(f"preparation/{run}/claims.clean.csv")
+    path = path_of(store, run, "claims")
+    good = store.pop(path)
     for attempt in (1, 2, 3):
         assert load_now(worker, batch, store) == ("failed" if attempt == 3 else "queued") and rows(admin, owner) == (0, 0, 0, 0)
         assert claim(worker, batch) is None  # not before the pause is over
         admin.execute("update app.loads set lease_until = now() where batch_id = %s and status = 'queued'", (batch,))
     assert loads(admin, batch) == [("failed", "load_interrupted")] and status(admin, batch) == "ready_for_processing"
-    store[f"preparation/{run}/claims.clean.csv"] = good
+    store[path] = good
     assert as_user(owner, "select app.retry_load(%s, 1)", batch) == as_user(owner, "select app.retry_load(%s, 1)", batch) == "ok"
     assert loads(admin, batch) == [("failed", "load_interrupted"), ("queued", None)]
     assert load_now(worker, batch, store) == "loaded" and rows(admin, owner) == (2, 1, 1, 1)

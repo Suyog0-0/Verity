@@ -2,7 +2,7 @@
 
 A graph of the whole codebase, made with [Graphify](https://github.com/safishamsi/graphify), so that people and coding assistants can look up one thing instead of reading everything. It finds the lines to read. The source is still what counts: open the line it names before you rely on it, and for the database, the newest migration that defines the function.
 
-[Use it](#use-it) · [Refresh it](#refresh-it) · [Where things are](#where-things-are) · [Preparation and approval](#preparation-and-approval) · [Phase 4 impact](#phase-4-impact) · [Limits](#limits)
+[Use it](#use-it) · [Refresh it](#refresh-it) · [Where things are](#where-things-are) · [Preparation and approval](#preparation-and-approval) · [Limits](#limits)
 
 ## Use it
 
@@ -59,30 +59,18 @@ The API and the workers never call each other. They meet only in the database: t
 | 6. **First approval: enforced** | `PlanService.DecideAsync` | `decide_plan` → `app.approvals` |
 | 7. Check it twice | `write_code` in `engine.py` | `advance_run` calls `plan_approval` before `executing` |
 | 8. Clean with PySpark | `execute` → `clean.py`, which uses `jobs/cleaning.py` | `advance_run` |
-| 9. Row checks, then Great Expectations. **No second approval yet** | `validate` → `jobs/validate_job.py` | `advance_run` |
-| 10. Store, then the final review | `store`, `ReviewService.DecideAsync` | `finish_run`, `decide_review` |
-| 11. Load | `load.py` | `claim_load`, `review_snapshot`, `load_batch` |
+| 9. Count, check and store the cleaned files | `review` in `engine.py` → `jobs/audit_job.py` | `submit_output` → `app.outputs`, `awaiting_output_review` |
+| 10. **Second approval: enforced** | `output-panel.ts` → `PlanService.DecideOutputAsync` | `decide_output` → `app.approvals` |
+| 11. Compare the stored files with the approval | `reopen` in `engine.py`. Never cleans | `claim_run` starts at `checking_output`, `advance_run` calls `output_approval` |
+| 12. Great Expectations | `validate` → `jobs/validate_job.py` | `advance_run`. A repair goes back to step 5 |
+| 13. Keep the result, then the final review | `store`, `ReviewService.DecideAsync` | `finish_run` accepts only the approved files, `decide_review` |
+| 14. Load | `load.py` | `claim_load`, `review_snapshot`, `load_batch` |
 
-## Phase 4 impact
+More about steps 9 to 13: [The second approval](learn/phase-4-output-approval.md).
 
-Nothing here is built. The design and the tests it must pass are in [Questions, plans and approvals](learn/phase-3-approvals.md#the-second-approval).
+**A new state** must be added everywhere the states are listed: the check on `app.runs`, `claim_run`, `ActivityService`, and `gate.ts`, `status-chip.ts`, `preparation-panel.ts`, `batch-api.ts`, `batches-page.ts`, `batch-page.ts`, `activity-api.ts` and `batch-activity-page.ts`.
 
-**Where the second approval goes.** `execute` moves the run from `executing` to `validating_outputs` through `worker_api.advance_run`, and that move starts Great Expectations. Today it needs no approval. Four things in the code make this more than one new check:
-
-- The cleaned copy is in a temporary folder that is deleted when the worker lets go. It must be stored before a person can review it.
-- `app.claim_run` starts every run with an approved plan at `checking_approval`, so a run that comes back would be cleaned again.
-- `validate_job.py` does the row checks (part 1) and Great Expectations (part 2) in one go. A person needs part 1 before deciding on part 2.
-- A new waiting state must be added everywhere the states are listed: the check on `app.runs`, `claim_run`, `ActivityService`, and `gate.ts`, `status-chip.ts`, `preparation-panel.ts`, `batches-page.ts` and `batch-activity-page.ts`.
-
-| Area | Use again | Change |
-|---|---|---|
-| Database | `app.approvals` (stage `output` exists), `app.plans`, `wait_for_person`, `withdraw_approval`, `plan_approval` as the model | One new migration: the state, an output check, a decision function, `advance_run`, `claim_run`, `finish_run` if needed. Never edit an applied migration |
-| Worker | `sandbox.py`, `digest()`, `hand_over()`, file storage | `engine.py`, `__main__.py`, `validate_job.py` |
-| A new cleaning operation | `render()` and `inspect()` | `Rule` and `build()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `validate_job.py`, the wording in `plan-panel.ts` |
-| Suggestions from AI, if approved | `worker/verity_worker/llm/`, `Proposal` and `review()` in `plan.py`. Not connected now | Needs its own decision first. Everything must work without it |
-| API | `PlanService`, `ReviewService.RowsAsync` for before and after | `BatchEndpoints`, `PlanModels`, `BatchModels`, `ActivityService` |
-| Website | `plan-panel`, `review-panel` | `plan-api.ts`, `preparation-panel.ts`, `gate.ts` |
-| Tests | `PlanTests`, `ReviewTests`, `DatabaseSecurityTests`, `ActivityTests`, `test_prepare_db.py`, `test_prepare_engine.py`, `test_prepare_sandbox.py`, `try_workers.py`, `*-panel.spec.ts` | `test_phase_4_great_expectations_cannot_start_without_an_approved_output` must pass, then lose its mark |
+**A new cleaning operation** touches `Rule`, `build()`, `render()` and `inspect()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `audit_job.py`, and the wording in `plan-panel.ts` and `output-panel.ts`.
 
 **Limits that must hold:** the database decides, not the worker. The cleaning job never sees the checks. Only `render()` writes cleaning code, and `inspect()` refuses anything else. An approval fits one exact plan or output. The final review before loading stays.
 

@@ -179,8 +179,9 @@ The owner is part of every key and every link here. Two people can both have a c
 | `app.email_attempts` | One line for each attempt to send an email, written by a trigger on `app.email_outbox` | Activity |
 | `app.runs`, `app.run_steps` | One preparation for each revision, and its steps | Preparation |
 | `app.questions`, `app.answers` | What only a person can know about a file, and each answer they gave. Never overwritten | Preparation |
-| `app.plans`, `app.approvals` | Each version of a cleaning plan with its fingerprint, and what was decided about it | Preparation |
-| `app.approvers` | Who may approve | First approval, review |
+| `app.plans`, `app.approvals` | Each version of a cleaning plan with its fingerprint, and what was decided about it and its result | Preparation |
+| `app.outputs` | Each cleaned result a person was asked about: its counts and fingerprints. Never changed | Preparation |
+| `app.approvers` | Who may approve | Both approvals, review |
 | `app.reviews` | The decision and what it was made on | Review |
 | `app.loads`, `app.staging` | Each load, and rows waiting to be loaded | Loading |
 | `app.workers` | When each worker started and was last seen | Worker monitoring |
@@ -228,11 +229,11 @@ Primary keys and unique rules add their own indexes.
 | Functions | Called by | Do |
 |---|---|---|
 | `app.review_files`, `decide_review`, `retry_load` | API | Read what to review, decide, try a load again |
-| `app.answer_question`, `submit_answers`, `decide_plan` | API | Save an answer, hand the answers over, decide on one version of a plan |
+| `app.answer_question`, `submit_answers`, `decide_plan`, `decide_output` | API | Save an answer, hand the answers over, decide on one version of a plan or on its result |
 | `app.worker_status`, `email_subject` | API | Read whether the workers are there, write an email's subject for a list |
 | `worker_api.claim_…`, `finish_…`, `next_…_at` | Workers | Take a piece of work, end it, say when the next is due |
-| `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step. Cleaning is refused without an approval that counts |
-| `worker_api.ask_questions`, `propose_plan` | Prepare worker | Hand a run to a person |
+| `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step. Cleaning, and the checks after it, are refused without an approval that counts |
+| `worker_api.ask_questions`, `propose_plan`, `submit_output` | Prepare worker | Hand a run to a person |
 | `worker_api.stage_rows`, `load_batch` | Load worker | Send rows, then load them in one transaction |
 | `worker_api.report_alive`, `overview` | Workers | Save a sign of life, count the jobs that wait, run, failed or are done |
 | `ask.set_tenant`, `analytics.current_tenant` | Ask | Fix whose data one question may read |
@@ -254,6 +255,7 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261223200000_worker_status.sql` | `app.workers`, the workers' sign of life and the overview of their jobs | [7](../phase-7.md) |
 | `20261225120000_activity.sql` | `app.email_attempts` with its trigger, and what the API may read about workers and emails. Needs the file above | [Activity](../../activity.md) |
 | `20261225200000_questions_and_plan_approval.sql` | Questions, answers, plans and approvals, and the functions that enforce them. **Not applied to the live database** | [Next version, 3](../phase-3-approvals.md) |
+| `20261226090000_output_approval.sql` | Cleaned results and their approval. Needs the file above. **Not applied to the live database** | [Next version, 4](../phase-4-output-approval.md) |
 
 The first eight are applied to the live database, the last two of them on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
 

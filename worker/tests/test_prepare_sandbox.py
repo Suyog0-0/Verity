@@ -97,11 +97,14 @@ def table(path: Path) -> list[dict]:
 
 
 def whole(source: Path, out: Path) -> str:
-    """Read every plan and approve it, as a person at the keyboard would."""
-    status = cli.local(source, out, Sandbox(IMAGE))
-    while status == "awaiting_approval":
+    """Read every plan and every result and approve it, as a person at the keyboard would."""
+    return go_on(source, out, cli.local(source, out, Sandbox(IMAGE)))
+
+
+def go_on(source: Path, out: Path, status: str, box=None) -> str:
+    while file := {"awaiting_approval": "plan.json", "awaiting_output_review": "output.json"}.get(status):
         assert not (out / "report.json").exists()
-        status = cli.local(source, out, Sandbox(IMAGE), json.loads((out / "plan.json").read_text())["hash"])
+        status = cli.local(source, out, box or Sandbox(IMAGE), json.loads((out / file).read_text())["hash"])
     return status
 
 
@@ -291,7 +294,40 @@ class LocalAnswers(cli.LocalRun):
 
 
 def whole_rest(tmp_path: Path) -> str:
-    return cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE), json.loads((tmp_path / "out" / "plan.json").read_text())["hash"])
+    return go_on(tmp_path / "in", tmp_path / "out", "awaiting_approval")
+
+
+# ---------- The second approval ----------
+class Watched(Sandbox):
+    """The real container, with a list of what ran in it."""
+    def __init__(self):
+        super().__init__(IMAGE)
+        self.ran = []
+
+    def run(self, script, *rest):
+        self.ran.append(script.removeprefix("/code/"))
+        return super().run(script, *rest)
+
+
+def test_great_expectations_sees_exactly_the_approved_files_and_spark_cleans_once(tmp_path):
+    source, out, box = tmp_path / "in", tmp_path / "out", Watched()
+    source.mkdir()
+    (source / "customers.csv").write_text(CUSTOMERS.replace(" East ", "East"))
+    assert cli.local(source, out, box) == "awaiting_approval" and box.ran == ["profile_job.py"]
+    approve = lambda file: cli.local(source, out, box, json.loads((out / file).read_text())["hash"])
+    assert approve("plan.json") == "awaiting_output_review" and box.ran[1:] == ["clean.py", "audit_job.py"] and not (out / "report.json").exists()
+    manifest = json.loads((out / "output.json").read_text())["manifest"]
+    assert manifest["totals"]["customers"]["clean"] == len(table(out / "customers.clean.csv")) and manifest["empty"] == {"customers": {}}
+
+    # A changed file stops it, and the untouched one goes on without being cleaned again.
+    clean = out / "customers.clean.csv"
+    approved = clean.read_bytes()
+    clean.write_bytes(approved.replace(b"female", b"Female", 1))
+    assert approve("output.json") == "failed" and json.loads((out / "report.json").read_text())["code"] == "output_changed" and len(box.ran) == 3
+    clean.write_bytes(approved)
+    assert approve("output.json") == "ready_for_review" and box.ran[3:] == ["validate_job.py"] and clean.read_bytes() == approved
+    report = json.loads((out / "report.json").read_text())["report"]
+    assert report["provenance"]["outputs"]["customers.clean.csv"] == hashlib.sha256(approved).hexdigest() and report["checks"]["failed"] == 0
 
 
 # ---------- The validator doesn't trust the cleaning code ----------
@@ -304,13 +340,14 @@ def judge(tmp_path: Path, kept: dict[str, str], removed: dict[str, str]) -> dict
             (out / name / part / "part-0.csv").write_text(text)
     (rules / "context.json").write_text(json.dumps({"checks": plans.CHECKS, "datasets": list(kept), "run_id": "r", "now": "t"}))
     (rules / "plan.json").write_text(json.dumps({"rules": [{"id": "S01", "dataset": "customers", "op": "set_aside"}]}))
-    for job in ("validate_job.py", "cleaning.py"):
+    for job in ("audit_job.py", "validate_job.py", "cleaning.py"):
         (code / job).write_text((JOBS / job).read_text())
-    outcome = Sandbox(IMAGE).run("/code/validate_job.py", {tmp_path / "in": "/in", out: "/out", rules: "/rules", code: "/code"}, {res: "/result"})
-    assert outcome.result == "ok"
-    verdict = json.loads((res / "result.json").read_text())
-    assert not verdict["passed"]
-    return {c["check"]: c["unexpected"] for c in verdict["checks"] if not c["passed"]}
+    assert Sandbox(IMAGE).run("/code/audit_job.py", {tmp_path / "in": "/in", out: "/out", rules: "/rules", code: "/code"}, {res: "/result"}).result == "ok"
+    audit = json.loads((res / "result.json").read_text())
+    (rules / "totals.json").write_text(json.dumps(audit["totals"]))
+    said, = folders(tmp_path, "said")
+    assert Sandbox(IMAGE).run("/code/validate_job.py", {res: "/approved", rules: "/rules", code: "/code"}, {said: "/result"}).result == "ok"
+    return {c["check"]: c["unexpected"] for c in [*audit["checks"], *json.loads((said / "result.json").read_text())["checks"]] if not c["passed"]}
 
 
 def numbered(text: str) -> list[str]:

@@ -92,7 +92,7 @@ Each person sees only their own batches, emails and history. The database enforc
 
 ## Not here yet
 
-- **The second approval**, of the cleaned copy before Great Expectations. It is [designed](learn/phase-3-approvals.md#the-second-approval) and shown as planned. Questions and the approval of the plan are built, but not on the live site yet.
+- **Questions and the two approvals**, on the live site. They are [built](learn/phase-4-output-approval.md), but not released. Activity then shows separately when a result was cleaned, when it waits for you, what you decided, and when the final checks ran.
 - **AI activity.** Nothing calls an AI model while preparing data, so none is shown. When that changes, a call can be one more type of entry: provider, model, kind of task, start, end, result, and whether another model took over. Never store the prompt, the reply, rows, personal details or keys.
 - Attempts made before 25 December 2026. They are in the count, but not one by one.
 - Each attempt to load. Only the start and the end are recorded.

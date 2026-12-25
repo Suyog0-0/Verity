@@ -422,34 +422,40 @@ class Records:
         self.moves.append("awaiting_approval")
         self.results["awaiting_approval"], self.facts = plan, facts
 
+    def review(self, manifest, digest, artifacts):
+        self.moves.append("awaiting_output_review")
+        self.results["awaiting_output_review"] = {"manifest": manifest, "hash": digest, "artifacts": artifacts}
+
     def finish(self, status, code, message, result, report=None, artifacts=None):
         self.end = {"status": status, "code": code, "message": message, "report": report, "artifacts": artifacts}
         return status
 
 
 class Folder:
-    def __init__(self, folder: Path):
-        self.folder = folder
+    """Storage: every written file sits under its run's own prefix."""
+    def __init__(self, folder: Path, prefix: str = "stored"):
+        self.folder, self.prefix = folder, prefix
 
     def read(self, path):
-        yield Path(path).read_bytes()
+        yield (self.folder / path).read_bytes()  # an upload's path is absolute, so it stays as it is
 
     def write(self, name, source):
-        (self.folder / name).write_bytes(source.read_bytes())
-        return str(self.folder / name)
+        path = f"{self.prefix}/{name}"
+        (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.folder / path).write_bytes(source.read_bytes())
+        return path
 
 
 def verdict(*failed):
-    files = {"customers.clean.csv": {"sha256": hashlib.sha256(b"clean").hexdigest(), "bytes": 5}}
-    return {"passed": not failed, "checks": [{"check": "customers.schema", "passed": True, "unexpected": 0}, *({"check": f, "passed": False, "unexpected": 1} for f in failed)],
-            "totals": {"customers": {"received": 100, "clean": 90, "set_aside": 9, "duplicates": 1, "reasons": {}}}, "changes": {"M01": 6}, "files": files}
+    """What Great Expectations says about the approved files."""
+    return {"checks": [{"check": "customers.schema", "passed": True, "unexpected": 0}, *({"check": f, "passed": False, "unexpected": 1} for f in failed)]}
 
 
 class FakeSandbox:
     image = "sha256:fake"
 
-    def __init__(self, *verdicts, cleaning="ok"):
-        self.verdicts, self.cleaning, self.ran, self.mounts = list(verdicts), cleaning, [], {}
+    def __init__(self, *verdicts, cleaning="ok", audit=(), clean=b"clean"):
+        self.verdicts, self.cleaning, self.audit, self.clean, self.ran, self.mounts, self.approved = list(verdicts), cleaning, audit, clean, [], {}, []
 
     def run(self, script, read_only, writable, tick):
         self.ran.append(script)
@@ -457,9 +463,17 @@ class FakeSandbox:
         folder = next(iter(writable))
         if script.endswith("profile_job.py"):
             (folder / "profile.json").write_text(json.dumps(profile()))
+        elif script.endswith("audit_job.py"):
+            files = {"customers.clean.csv": self.clean, "customers.set_aside.csv": b"aside"}
+            for name, body in files.items():
+                (folder / name).write_bytes(body)
+            (folder / "result.json").write_text(json.dumps({
+                "checks": [{"check": "customers.originals_preserved", "passed": True, "unexpected": 0}, *({"check": f, "passed": False, "unexpected": 1} for f in self.audit)],
+                "totals": {"customers": {"received": 100, "clean": 90, "set_aside": 9, "duplicates": 1, "reasons": {}}}, "changes": {"M01": 6}, "empty": {"customers": {}},
+                "files": [{"name": n, "sha256": hashlib.sha256(b).hexdigest(), "bytes": len(b)} for n, b in files.items()]}))
         elif script.endswith("validate_job.py"):
+            self.approved.append({p.name: p.read_bytes() for p in next(h for h, inside in read_only.items() if inside == "/approved").iterdir()})
             (folder / "result.json").write_text(json.dumps(self.verdicts.pop(0)))
-            (folder / "customers.clean.csv").write_bytes(b"clean")
         elif self.cleaning != "ok":
             return Outcome(self.cleaning, 1.0, 1)
         return Outcome("ok", 1.0, 0)
@@ -471,8 +485,8 @@ def approval(frozen: dict, **changes) -> dict:
 
 @pytest.fixture
 def go(tmp_path):
-    def start(sandbox=None, records=None, run=None, approve=True, questions=()):
-        """A person who approves every plan. questions=() means that nothing was left to ask."""
+    def start(sandbox=None, records=None, run=None, approve=True, questions=(), then=lambda output: output):
+        """A person who approves every plan and every result. questions=() means that nothing was left to ask, and then= changes an approved result."""
         source = tmp_path / "customers.csv"
         source.write_bytes(b"customer_id\nC00001\n")
         good = {"dataset": "customers", "uploadId": "u1", "path": str(source), "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -482,9 +496,10 @@ def go(tmp_path):
         fields |= run(good) if callable(run) else run or {}
         records, sandbox = records or Records(), sandbox or FakeSandbox(verdict())
         status = engine.prepare(engine.Run(**fields), records, Folder(tmp_path), sandbox)
-        while approve and status == "awaiting_approval":
+        while approve and status in ("awaiting_approval", "awaiting_output_review") and status != approve:
             frozen = records.results["awaiting_approval"]
-            fields |= {"attempt": fields["attempt"] + 1, "profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"], "approval": approval(frozen)}
+            output = {"id": "yes too", **then(copy.deepcopy(records.results[status]))} if status == "awaiting_output_review" else None
+            fields |= {"attempt": fields["attempt"] + 1, "profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"], "approval": approval(frozen, output=output)}
             status = engine.prepare(engine.Run(**fields), records, Folder(tmp_path), sandbox)
         return status, records, sandbox
     return start
@@ -493,12 +508,14 @@ def go(tmp_path):
 def test_a_good_run_ends_ready_for_review_with_full_provenance(go):
     status, records, sandbox = go()
     assert status == "ready_for_review"
-    assert records.moves == ["profiling", "generating_rules", "awaiting_approval", "executing", "validating_outputs", "storing"]
+    assert records.moves == ["profiling", "generating_rules", "awaiting_approval", "executing", "awaiting_output_review", "validating_outputs", "storing"]
     report = records.end["report"]
     assert report["totals"] == {"received": 100, "clean": 90, "set_aside": 9, "duplicates": 1}
     p = report["provenance"]
-    assert p["planSha256"] == records.results["awaiting_approval"]["hash"] and p["sandboxImage"] == "sha256:fake" and p["attempt"] == 2 and p["planApproval"] == "yes"
-    assert p["codeSha256"] == records.results["executing"]["codeSha256"] and set(p["inputs"]) == {"customers"} and set(p["outputs"]) == {"customers.clean.csv"}
+    assert p["planSha256"] == records.results["awaiting_approval"]["hash"] and p["sandboxImage"] == "sha256:fake" and p["attempt"] == 3
+    assert (p["planApproval"], p["outputApproval"], p["outputSha256"]) == ("yes", "yes too", records.results["awaiting_output_review"]["hash"])
+    assert p["codeSha256"] == records.results["executing"]["codeSha256"] and set(p["inputs"]) == {"customers"} and set(p["outputs"]) == {"customers.clean.csv", "customers.set_aside.csv"}
+    assert report["checks"] == {"passed": 2, "failed": 0}  # the audit's and Great Expectations' together
     assert sandbox.mounts["/code/clean.py"] == ["/code", "/in", "/out"]  # the cleaning code never sees /rules
 
 
@@ -519,7 +536,7 @@ def test_unusable_input_is_blocked_before_anything_runs(go, change, code):
 def test_one_repair_then_ready(go):
     status, records, _ = go(FakeSandbox(verdict("customers.gender.missing"), verdict()))
     assert status == "ready_for_review" and records.end["report"]["repairs"] == 1
-    assert records.moves[4:8] == ["validating_outputs", "repairing", "awaiting_approval", "executing"]  # the repaired plan is approved again
+    assert records.moves[4:10] == ["awaiting_output_review", "validating_outputs", "repairing", "awaiting_approval", "executing", "awaiting_output_review"]  # both are approved again
 
 
 def test_two_repairs_is_the_limit(go):
@@ -529,7 +546,10 @@ def test_two_repairs_is_the_limit(go):
 
 
 def test_broken_code_is_not_repaired(go):
-    status, records, sandbox = go(FakeSandbox(verdict("customers.row_accounting")))
+    status, records, sandbox = go(FakeSandbox(audit=["customers.row_accounting"]))
+    assert (status, records.end["code"]) == ("failed", "validation_failed") and sandbox.ran.count("/code/clean.py") == 1
+    assert "awaiting_output_review" not in records.moves and sandbox.approved == []  # nobody is asked to approve it
+    status, records, sandbox = go(FakeSandbox(verdict("customers.schema")))
     assert (status, records.end["code"]) == ("failed", "validation_failed") and sandbox.ran.count("/code/clean.py") == 1
 
 
@@ -563,6 +583,68 @@ def test_the_worker_checks_the_approval_itself(go, change, code):
     given = {"profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"], "approval": approval(frozen)} | change(frozen)
     status, records, sandbox = go(run=given)
     assert (status, records.end["code"]) == ("failed", code) and sandbox.ran == []
+
+
+# ---------- No second approval, no Great Expectations ----------
+def test_nothing_is_checked_until_the_result_is_approved(go):
+    status, records, sandbox = go(approve="awaiting_output_review")
+    assert status == "awaiting_output_review" and records.end is None and sandbox.ran[-2:] == ["/code/clean.py", "/code/audit_job.py"] and sandbox.approved == []
+    output, frozen = records.results["awaiting_output_review"], records.results["awaiting_approval"]
+    m = output["manifest"]
+    assert (m["run"], m["batch"], m["revision"], m["planVersion"], m["planSha256"], m["inputs"]) == ("r", "b", 1, 1, frozen["hash"], frozen["plan"]["inputs"])
+    assert output["hash"] == plans.digest(m) and [f["name"] for f in m["files"]] == ["customers.clean.csv", "customers.set_aside.csv"] and "path" not in json.dumps(m)
+
+
+def test_after_the_approval_the_stored_files_are_checked_and_never_cleaned_again(go):
+    status, records, sandbox = go()
+    assert status == "ready_for_review" and [sandbox.ran.count(f"/code/{s}") for s in ("clean.py", "audit_job.py", "validate_job.py")] == [1, 1, 1]
+    assert sandbox.approved == [{"customers.clean.csv": b"clean", "customers.set_aside.csv": b"aside"}]
+    assert sandbox.mounts["/code/validate_job.py"] == ["/approved", "/code", "/result", "/rules"]
+    assert records.end["artifacts"] == records.results["awaiting_output_review"]["artifacts"]  # what was approved is what is kept
+
+
+@pytest.mark.parametrize("change", [
+    lambda o: o | {"hash": "0" * 64},
+    lambda o: o | {"manifest": o["manifest"] | {"totals": {}}},
+    lambda o: (m := o["manifest"] | {"run": "another"}) and o | {"manifest": m, "hash": plans.digest(m)},
+    lambda o: (m := o["manifest"] | {"batch": "another"}) and o | {"manifest": m, "hash": plans.digest(m)},
+    lambda o: (m := o["manifest"] | {"inputs": []}) and o | {"manifest": m, "hash": plans.digest(m)},
+    lambda o: (m := o["manifest"] | {"planSha256": "0" * 64}) and o | {"manifest": m, "hash": plans.digest(m)},
+    lambda o: (m := o["manifest"] | {"planVersion": 2}) and o | {"manifest": m, "hash": plans.digest(m)},
+    lambda o: (m := o["manifest"] | {"files": o["manifest"]["files"][:1]}) and o | {"manifest": m, "hash": plans.digest(m), "artifacts": o["artifacts"][:1]},
+    lambda o: o | {"artifacts": [{**o["artifacts"][0], "sha256": hashlib.sha256(b"aside").hexdigest(), "path": o["artifacts"][1]["path"]}, o["artifacts"][1]]},
+    lambda o: o | {"artifacts": [{**o["artifacts"][0], "path": o["artifacts"][1]["path"]}, o["artifacts"][1]]},  # the right name, somebody else's file
+])
+def test_the_worker_checks_the_approved_result_itself(go, change):
+    status, records, sandbox = go(then=change)
+    assert (status, records.end["code"]) == ("failed", "output_changed") and sandbox.approved == [] and sandbox.ran.count("/code/clean.py") == 1
+
+
+@pytest.mark.parametrize("body", [b"Clean", b"cleaner", b""])
+def test_a_stored_file_that_changed_is_never_checked(go, tmp_path, body):
+    def tamper(output):
+        (tmp_path / output["artifacts"][0]["path"]).write_bytes(body)
+        return output
+    status, records, sandbox = go(then=tamper)
+    assert (status, records.end["code"]) == ("failed", "output_changed") and sandbox.approved == [] and "validating_outputs" not in records.moves
+
+
+def test_a_missing_stored_file_is_tried_again_later(go, tmp_path):
+    def remove(output):
+        (tmp_path / output["artifacts"][1]["path"]).unlink()
+        return output
+    status, records, sandbox = go(then=remove)
+    assert (status, records.end["code"]) == ("queued", "worker_error") and sandbox.approved == [] and sandbox.ran.count("/code/clean.py") == 1
+
+
+def test_a_problem_during_the_checks_does_not_clean_again(go):
+    class Breaks(FakeSandbox):
+        def run(self, script, *rest):
+            if script.endswith("validate_job.py"):
+                raise RuntimeError
+            return super().run(script, *rest)
+    status, records, sandbox = go(Breaks())
+    assert status == "queued" and sandbox.ran.count("/code/clean.py") == 1
 
 
 def test_a_plan_without_an_approval_is_never_run_again_as_it_is(go):

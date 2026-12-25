@@ -74,11 +74,11 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql` is **not**. For that one:
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql` and `20261226090000_output_approval.sql` are **not**. The second needs the first, and both need the new API, website and worker. For them:
 
-- The order is migration, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migration, but can't clean it.
-- Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions and the plan first.
-- To go back, return the website, then the API, and leave the migration. It only adds things. Batches that wait for an answer stay as they are, but the older website can't show their questions, so finish them first or revise them afterwards.
+- The order is the two migrations, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
+- Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions, the plan and the [approval of the result](learn/phase-4-output-approval.md) first.
+- To go back, return the website, then the API, and leave the migration. It only adds things. Batches that wait for an answer or an approval stay as they are, but the older website can't show that, so finish them first or revise them afterwards.
 
 ## Website
 
