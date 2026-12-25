@@ -41,7 +41,7 @@ case $command in
     [ "$have_sandbox" ] || dc --profile image-only build sandbox
     dc build -q load  # one image for all three, so they always run the current code
     dc up -d --wait "$DB" verity-local-stand-ins
-    if [ "$(sql "select to_regclass('app.outputs') is not null" 2>/dev/null)" != t ]; then
+    if [ "$(sql "select to_regproc('app.profile_of') is not null" 2>/dev/null)" != t ]; then
       echo "Setting up the test database..."
       ./scripts/setup_test_db.sh "$(dc ps -q "$DB")" || { echo "The test database couldn't be set up. Run ./scripts/workers.sh reset, then start again." >&2; exit 1; }
     fi

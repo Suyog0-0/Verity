@@ -53,6 +53,7 @@ The API and the workers never call each other. They meet only in the database: t
 |---|---|---|
 | 1. Finish the batch | `BatchService.SealAsync` | `app.events` → `verity_prepare` |
 | 2. Claim, check and measure the files | `drain`, then `verify` and `profile` in `engine.py` | `claim_run`, `advance_run` |
+| 2b. Only for a file with other columns: make a table, ask which is which | `profile` → `jobs/read_job.py`, `columns.py` `ask()` | `ask_questions`, `app.question_round`, `profile_of` |
 | 3. Ask what only a person knows | `questions.py` `ask()` | `ask_questions` → `app.questions` |
 | 4. Read and check the answers | `PlanService`, `AnswerReader` | `answer_question`, `valid_answer`, `submit_answers` |
 | 5. Write the plan, with version and fingerprint | `propose` in `engine.py`, `build()` in `plan.py` | `propose_plan` → `app.plans` |
@@ -66,11 +67,11 @@ The API and the workers never call each other. They meet only in the database: t
 | 13. Keep the result, then the final review | `store`, `ReviewService.DecideAsync` | `finish_run` accepts only the approved files, `decide_review` |
 | 14. Load | `load.py` | `claim_load`, `review_snapshot`, `load_batch` |
 
-More about steps 9 to 13: [The second approval](learn/phase-4-output-approval.md).
+More about steps 9 to 13: [The second approval](learn/phase-4-output-approval.md). About step 2b: [Files with other columns](learn/phase-4-columns.md). `CsvCheck.cs` decides at upload how a file is read, and `app.uploads.layout` holds it.
 
 **A new state** must be added everywhere the states are listed: the check on `app.runs`, `claim_run`, `ActivityService`, and `gate.ts`, `status-chip.ts`, `preparation-panel.ts`, `batch-api.ts`, `batches-page.ts`, `batch-page.ts`, `activity-api.ts` and `batch-activity-page.ts`.
 
-**A new cleaning operation** touches `Rule`, `build()`, `render()` and `inspect()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `audit_job.py`, and the wording in `plan-panel.ts` and `output-panel.ts`.
+**A new cleaning operation** touches `Rule`, `build()`, `render()` and `inspect()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `audit_job.py`, and the wording in `rules.ts`.
 
 **Limits that must hold:** the database decides, not the worker. The cleaning job never sees the checks. Only `render()` writes cleaning code, and `inspect()` refuses anything else. An approval fits one exact plan or output. The final review before loading stays.
 

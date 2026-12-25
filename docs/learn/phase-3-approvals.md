@@ -108,7 +108,7 @@ This phase designed it and left the place for it. Phase 4 built it: [The second 
 
 ## Limits
 
-- Files must have the exact column names, so there are no questions about columns yet.
+- Questions about columns came later, with [phase 4](phase-4-columns.md).
 - An id that appears twice with different contents is set aside, not asked about.
 - No email says that a batch waits for you. The batch list and Activity do.
 - If nothing was asked, a plan can only be approved or rejected.

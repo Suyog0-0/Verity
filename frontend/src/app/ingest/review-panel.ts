@@ -6,6 +6,7 @@ import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, OUTDATED, Report, Rule } from './batch-api';
 import { REASONS, Review, ReviewApi, ReviewRows } from './review-api';
 import { Rows } from './rows';
+import { rewriting, whyExact } from './rules';
 import { marksFor, rowsPerMark, Tally } from '../ui/tally';
 import { StatusChip } from './status-chip';
 
@@ -160,17 +161,19 @@ export class ReviewPanel implements OnInit {
     }
   }
 
-  protected title = (r: Rule) => r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;
+  protected title = (r: Rule) => rewriting(r) ? `${r.column}: ${rewriting(r)!.from} → ${rewriting(r)!.to}` : r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;
   /** The model's own words explain a spelling. For dates it's what the engine does: the model only recognised the formats. */
   protected explain = (r: Rule) => {
     const changed = this.report().changes.find((c) => c.id === r.id)?.changed ?? 0;
-    return !r.becomes && !r.formats ? `${r.does}.`
+    return rewriting(r) ? `In this column: ${rewriting(r)!.how}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, rule ${r.id}, from your answer.` : !r.becomes && !r.formats ? `${r.does}.`
       : `${r.formats && r.origin === 'person' ? 'Only the way a date is written changed, read the way you answered. A date that doesn’t exist that way was not corrected: its row was set aside with its original values' : r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, ${r.origin === 'approved' ? `rule ${r.id}, ${r.formats ? r.reason + ', ' : ''}approved in advance for this file only, not suggested by the model` : r.origin === 'person' ? `rule ${r.id}, from your answer` : `suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence`}.`;
   };
 
   /** Why one value was rewritten. */
   protected readonly reason = (dataset: Dataset, column: string, before: string, after: string): string => {
     if (before.trim() === after) return 'spaces around the value were removed';
+    const exact = whyExact(this.report().changes, dataset, column);
+    if (exact) return exact;
     const rule = this.report().changes.find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : r.formats?.some((f) => shaped(f).test(before.trim()))));
     return !rule ? 'written in the standard form' : rule.formats ? `the same date, written as YYYY-MM-DD${rule.origin === 'approved' ? ` (rule ${rule.id}, ${rule.reason}, ${rule.severity} severity)` : ''}` : `${rule.reason.replace(/\.$/, '')} (${rule.origin === 'approved' ? 'approved in advance' : 'the model’s suggestion'}, ${rule.severity} severity)`;
   };

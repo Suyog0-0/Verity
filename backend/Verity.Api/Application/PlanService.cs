@@ -21,7 +21,7 @@ public sealed class PlanService(TenantDb db)
               'canAnswer', coalesce(r.status in ('awaiting_answers', 'awaiting_approval', 'queued') and b.status = 'ready_for_processing', false),
               'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'key', q.key, 'required', q.required, 'body', q.body,
                   'answers', coalesce((select jsonb_agg(jsonb_build_object('version', a.version, 'decision', a.decision, 'typed', a.typed, 'answeredAt', a.answered_at) order by a.version desc)
-                                         from app.answers a where a.question_id = q.id), '[]')) order by q.position) from app.questions q where q.run_id = r.id), '[]'),
+                                         from app.answers a where a.question_id = q.id), '[]')) order by q.created_at, q.position) from app.questions q where q.run_id = r.id and q.retired_at is null), '[]'),
               'versions', coalesce((select jsonb_agg(jsonb_build_object('version', p.version, 'hash', p.hash, 'origin', p.origin, 'createdAt', p.created_at,
                   'plan', case when p.version = r.plan_version then p.plan end, 'facts', case when p.version = r.plan_version then p.facts end,
                   'decision', (select jsonb_build_object('id', v.id, 'decision', v.decision, 'comment', v.comment, 'decidedAt', v.decided_at, 'invalidatedAt', v.invalidated_at, 'invalidatedBy', v.invalidated_by)

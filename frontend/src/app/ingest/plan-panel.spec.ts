@@ -66,6 +66,32 @@ describe('PlanPanel', () => {
     expect(text()).not.toContain('%');
   });
 
+  it('asks which column is which, suggests without choosing, and shows where each column comes from', async () => {
+    const column: Question = { id: 'q9', required: true, answers: [], body: { dataset: 'customers', column: 'age', count: 40, subject: 'column', kind: 'single', found: [], title: 'Which column holds age?', why: 'The file has no column called “age”.', effect: 'Only read.',
+      choices: [{ value: 'c2', label: 'Years', detail: '40 of 40 rows look like a whole number', suggested: true }, { value: 'c5', label: 'Notes', detail: null, suggested: false }] } };
+    await show(state({ questions: [column] }));
+    expect(text()).toContain('Verity doesn’t guess which is which');
+    expect(text()).toContain('Looks likely');
+    expect(root.querySelectorAll('input:checked').length).toBe(0);
+    root.querySelector<HTMLInputElement>('input[type=radio]')!.click();
+    fixture.detectChanges();
+    await click(button('Save answer'));
+    const sent = post('questions/q9/answer');
+    expect(sent.request.body).toEqual({ decision: { choice: 'c2' }, typed: null });
+    const answered = said(column, { choice: 'c2' }, 'The column “Years” is used as age.');
+    sent.flush(state({ questions: [answered] }));
+    await settle();
+    expect(button('Go on with these columns').disabled).toBe(false);
+
+    const rules = [{ ...RULE, id: 'C01', op: 'take_column', origin: 'person' as const, dataset: 'customers' as const, column: 'age', detects: 'the column “Years”', expected: 40 },
+      { ...RULE, id: 'Q01', op: 'convert_unit', origin: 'person' as const, dataset: 'customers' as const, column: 'premium', factor: 12, expected: 40 }];
+    await show(planned({ questions: [answered], plan: { ...PLAN!, plan: { ...PLAN!.plan, rules, formats: { customers: { kind: 'delimited', separator: ',', records: 40, columns: ['Years', 'Notes'], unused: ['Notes'] } } } } }));
+    expect(text()).toContain('Text separated by commas, 40 records. Not used: “Notes”.');
+    expect(text()).toContain('the column “Years”');
+    expect([root.querySelector('del')!.textContent, root.querySelector('ins')!.textContent]).toEqual(['100', '1200']);
+    expect(root.querySelector('h3 + p')!.textContent).not.toContain('Years'); // it isn't listed as something to hold back
+  });
+
   it('saves a choice and moves the keyboard to the next question', async () => {
     await show(state({}));
     root.querySelectorAll<HTMLInputElement>('input[type=radio]')[2].click();

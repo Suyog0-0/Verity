@@ -123,6 +123,17 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Refused(HttpStatusCode.Conflict, "missing_files", await s.Seal());
     }
 
+    /// <summary>The worker reads the file the same way, so what the API found is stored with the upload.</summary>
+    [Fact]
+    public async Task A_file_with_other_column_names_is_accepted_and_says_how_it_was_read()
+    {
+        var s = NewSession();
+        await s.Create("customers");
+        var file = Of(await s.Upload("customers", "Cust No,Age,Sex,Area,Joined\nC00001,34,F,North,2020-01-01\n"), "customers").Current!;
+        Assert.Equal("""[{"kind":"delimited","columns":5,"records":1,"separator":","}]""", file.Layout!.Value.GetProperty("formats").GetRawText());
+        Assert.Null(Of(await s.Upload("customers"), "customers").Current!.Layout); // exactly Verity's own columns: nothing to say
+    }
+
     [Fact]
     public async Task Failed_storage_upload_can_be_retried()
     {
@@ -251,6 +262,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
             s as (insert into app.run_steps (owner_id, run_id, attempt, status, detail, finished_at)
                   select owner_id, id, 1, x.status, x.detail::jsonb, x.done from r, (values
                     ('verifying_inputs', '{"files": []}', now()),
+                    ('profiling', '{"questions": 2}', now()),
                     ('profiling', '{"datasets": {"customers": {"rows": 9, "duplicate_rows": 1, "relationships": {}, "columns": {"age": {"problems": {"missing": 2}}, "region": {"problems": {}}}}}}', now()),
                     ('generating_rules', '{"hash": "' || repeat('a', 64) || '", "version": 1, "refused": [], "model": {"model": "m"}, "plan": {"rules": [{"id": "S01", "severity": "low"}]}}', now()),
                     ('repairing', '{"hash": "' || repeat('b', 64) || '", "version": 2, "plan": {"rules": [{"id": "S01", "severity": "low"}, {"id": "M02", "severity": "medium"}]}}', now()),
@@ -259,9 +271,10 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
             """, s.Batch);
         var json = await s.Http.GetStringAsync(url, Ct);
         var view = JsonSerializer.Deserialize<PreparationView>(json, JsonSerializerOptions.Web)!;
-        Assert.Equal(["verifying_inputs", "profiling", "generating_rules", "repairing", "executing"], view.Steps.Select(x => x.Status));
-        Assert.Equal((9, 3), (view.Steps[1].Facts!.Value.GetProperty("rows").GetInt32(), view.Steps[1].Facts!.Value.GetProperty("problems").GetInt32()));
-        Assert.Null(view.Steps[4].FinishedAt);
+        Assert.Equal(["verifying_inputs", "profiling", "profiling", "generating_rules", "repairing", "executing"], view.Steps.Select(x => x.Status));
+        Assert.Equal("{\"questions\":2}", view.Steps[1].Facts!.Value.GetRawText()); // it stopped to ask about columns, so nothing was counted
+        Assert.Equal((9, 3), (view.Steps[2].Facts!.Value.GetProperty("rows").GetInt32(), view.Steps[2].Facts!.Value.GetProperty("problems").GetInt32()));
+        Assert.Null(view.Steps[5].FinishedAt);
         // The plan the run is using, not the first one, with each rule's severity as it was recorded.
         Assert.Equal((2, "low medium"), (view.PlanVersion, string.Join(' ', view.Rules!.Value.EnumerateArray().Select(r => r.GetProperty("severity").GetString()))));
         Assert.DoesNotContain("secret-path", json);
@@ -358,7 +371,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("collecting: missing missing* -", await SameInBoth(s));
         await s.Upload("policies");
         Assert.Equal("waiting_for_dependencies: missing valid* -", await SameInBoth(s));
-        await s.Upload("customers", "wrong,header\n1,2\n");
+        await s.Upload("customers", "customer_id,age\nC1,34\n");
         Assert.Equal("waiting_for_dependencies: invalid valid* -", await SameInBoth(s));
 
         await s.Ticket("customers", Csv("customers"));
@@ -381,7 +394,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         await s.Upload("customers", Csv("customers", "1"));
         await s.Upload("customers", Csv("customers", "2"));
         Assert.Equal(1, await s.Count("uploads", "status = 'superseded'"));
-        await s.Upload("policies", "wrong,header\n1,2\n");
+        await s.Upload("policies", "policy_id,customer_id\nP1,C1\n");
         Assert.Equal("collecting: valid invalid -", await SameInBoth(s));
         var files = (await s.Listed()).Datasets.Select(d => d.File).ToArray();
         Assert.Equal(Encoding.UTF8.GetByteCount(Csv("customers", "2")), files[0]!.SizeBytes);

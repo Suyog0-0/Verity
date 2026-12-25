@@ -41,7 +41,9 @@ export interface ReviewRows {
   total: number;
   counts: { unchanged: number; changed: number; setAside: number; duplicate: number; changedValues: number };
   /** `after` is null for a row that isn't in the clean result. */
-  rows: { row: number; kind: Kind; before: string[]; after: string[] | null; reason: string | null; column: string | null; proposed: string | null }[];
+  rows: { row: number; kind: Kind; before: string[]; after: string[] | null; reason: string | null; column: string | null; proposed: string | null;
+    /** Where the record starts in the uploaded file, and each value's own line (0: not from the file). Missing when a row is simply a line. */
+    line?: number | null; lines?: number[] | null }[];
 }
 
 /** Apart from BatchApi, so the batch list doesn't download it. */

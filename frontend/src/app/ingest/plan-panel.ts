@@ -3,10 +3,11 @@ import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, i
 import { Dialog } from '../ui/dialog';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
-import { DATASETS, messageFrom, num, Rule } from './batch-api';
+import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
 import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question } from './plan-api';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
+import { placing, readAs, rewriting } from './rules';
 
 const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
 /** The same made-up day in any format, to show what a date rule does. */
@@ -61,12 +62,18 @@ export class PlanPanel {
   protected readonly rules = computed(() => this.plan()?.plan.rules ?? []);
   protected readonly rows = computed(() => DATASETS.flatMap((d) => { const n = this.plan()?.facts.rows[d]; return n === undefined ? [] : [{ name: d, count: n }]; }));
   /** What the plan rewrites, with an example each. */
-  protected readonly rewrites = computed(() => this.rules().filter((r) => r.becomes || r.formats).map((r) => ({
-    id: r.id, where: `${r.dataset}, ${r.column}`, count: r.expected ?? 0, from: r.becomes ? r.values! : r.formats!.map(written), to: r.becomes ?? '2020-04-03', date: !r.becomes,
+  protected readonly rewrites = computed(() => this.rules().filter((r) => r.becomes || r.formats || rewriting(r)).map((r) => ({
+    id: r.id, where: `${r.dataset}, ${r.column}`, count: r.expected ?? 0, from: r.becomes ? r.values! : r.formats?.map(written) ?? [rewriting(r)!.from], to: r.becomes ?? rewriting(r)?.to ?? '2020-04-03', date: !r.becomes,
     who: r.origin === 'person' ? 'Your answer' : r.origin === 'approved' ? 'Your approved list' : 'Suggested by a model',
   })));
-  private readonly others = computed(() => this.rules().filter((r) => !r.becomes && !r.formats));
+  private readonly others = computed(() => this.rules().filter((r) => !r.becomes && !r.formats && !rewriting(r) && !placing(r)));
   protected readonly removed = computed(() => this.others().filter((r) => r.expected).map((r) => ({ id: r.id, text: `${r.dataset}: ${r.detects}`, does: r.does, count: r.expected! })));
+  /** Files that aren't a CSV with Verity's own columns: how each was read, and where every column comes from. */
+  protected readonly placed = computed(() => DATASETS.flatMap((name) => { const f = this.plan()?.plan.formats?.[name]; return f ? [{
+    name, read: readAs({ formats: [{ ...f, columns: f.columns.length }] }), unused: listOf(f.unused.map((c) => `“${c}”`)), columns: this.rules().filter((r) => r.dataset === name && placing(r)),
+  }] : []; }));
+  /** Which columns are which is settled first, because the questions about values follow from it. */
+  protected readonly columnsFirst = computed(() => this.asking() && this.questions().every((q) => q.body.subject === 'column'));
   protected readonly unmet = computed(() => this.others().filter((r) => !r.expected));
 
   constructor() {
@@ -83,8 +90,8 @@ export class PlanPanel {
   }
 
   /** The rules that came from this answer, so it's clear what a change would touch. */
-  protected affects = (q: Question) => this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column
-    && (r.becomes ? q.body.found.some((f) => r.values?.includes(f.value)) : r.formats?.some((f) => q.body.choices.some((c) => c.value === f)))).map((r) => r.id);
+  protected affects = (q: Question) => q.body.subject === 'column' ? this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column && (placing(r) || r.op === 'convert_unit')).map((r) => r.id) : this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column
+    && (r.becomes ? q.body.found.some((f) => r.values?.includes(f.value)) : ['number', 'id'].includes(q.body.subject) ? r.op === (q.body.subject === 'id' ? 'take_id' : 'read_numbers') : r.formats?.some((f) => q.body.choices.some((c) => c.value === f)))).map((r) => r.id);
   protected toggle(q: Question) { this.chosen.set(this.open() === q.id ? '' : q.id); }
 
   protected answer = (q: Question, a: { decision: Decision; typed: string | null }) => this.send('answer', () => this.api.answer(this.batch(), q.id, a.decision, a.typed), () => {

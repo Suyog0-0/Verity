@@ -23,7 +23,11 @@ export interface Upload {
   status: 'receiving' | 'valid' | 'invalid' | 'superseded';
   rejectReason: string | null;
   createdAt: string;
+  /** How it was read. Missing for a CSV with exactly Verity's columns. */
+  layout?: Layout | null;
 }
+export interface Format { kind: 'delimited'; separator: string; records: number; columns: number }
+export interface Layout { formats: Format[] }
 export interface DatasetSummary {
   dataset: Dataset;
   expected: boolean;
@@ -91,6 +95,9 @@ export interface Rule {
   values?: string[];
   becomes?: string;
   formats?: string[];
+  op?: string;
+  style?: string;
+  factor?: number;
   detects: string;
   does: string;
   reason: string;

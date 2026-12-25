@@ -125,6 +125,23 @@ public class PlanTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task One_offered_choice_is_chosen_or_typed_and_a_retired_question_leaves_the_page()
+    {
+        var a = await Ask();
+        var column = await ApiFixture.ScalarAsync<Guid>("insert into app.questions (owner_id, run_id, key, position, required, body) values ($1, $2, 'c', 1, true, $3::jsonb) returning id", a.User, a.Run,
+            """{"dataset": "customers", "column": "age", "count": 4, "subject": "column", "kind": "single", "found": [], "title": "t", "why": "w", "effect": "e", "choices": [{"value": "c1", "label": "Years", "detail": null, "suggested": true, "says": "The column “Years” is used as age."}, {"value": "c2", "label": "Notes", "detail": null, "suggested": false, "says": "n"}]}""");
+        async Task<AnswerReading> Read(string text) => (await (await a.Post($"questions/{column}/read", new { text })).Content.ReadFromJsonAsync<AnswerReading>(Ct))!;
+        foreach (var text in (string[])["years", "Use the column “Years”.", "it is Years"]) Assert.Equal("c1", (string?)(await Read(text)).Decision!["choice"]);
+        foreach (var text in (string[])["not Years", "Years or Notes", "drop table app.runs"]) Assert.Null((await Read(text)).Decision);
+        await Refused(HttpStatusCode.BadRequest, "invalid_answer", await a.Post($"questions/{column}/answer", new { decision = new { choice = "c3" }, typed = (string?)null }));
+
+        await Ok(await a.Answer("North"));
+        var after = await Ok(await a.Post($"questions/{column}/answer", new { decision = new { choice = "c1" }, typed = "years" }));
+        Assert.Equal((column, "The column “Years” is used as age."), (Assert.Single(after.Questions).Id, after.Questions[0].Answers[0].Says)); // the question about values followed from the old columns
+        await Refused(HttpStatusCode.Conflict, "stale", await a.Answer("Central"));
+    }
+
+    [Fact]
     public async Task A_plan_is_approved_once_by_its_listed_owner_and_only_as_it_was_shown()
     {
         var a = await Ask();

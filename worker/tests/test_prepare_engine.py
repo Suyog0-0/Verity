@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from verity_worker.prepare import __main__ as cli, engine, plan as plans, questions
+from verity_worker.prepare import __main__ as cli, columns, engine, plan as plans, questions
 from verity_worker.prepare.sandbox import Outcome
 
 
@@ -730,6 +730,62 @@ def test_answers_become_rules_of_the_listed_operations_only():
 def test_an_answer_outside_the_question_never_becomes_a_rule(key, decision):
     with pytest.raises(ValueError):
         questions.rules(answer(asked(), **{key: decision}), profile())
+
+
+# ---------- Which column is which ----------
+def source(*names, apart=(), rows=10, **fits) -> dict:
+    """What read_job.py reports. `fits` says of how many rows each column looks like something."""
+    return {"rows": rows, "apart": [list(p) for p in apart], "columns": [{"name": n, "filled": rows, "splits": [], "fits": fits.get(f"c{i}", {})} for i, n in enumerate(names, 1)]}
+
+
+def test_a_name_is_only_suggested_when_its_values_fit_and_never_twice():
+    table = source("Customer Number", "client", "Years", "sex", "zone", "member_since", c1={"customer_id": 10}, c2={"customer_id": 1}, c3={"age": 10}, c4={"gender": 2}, c5={"region": 9}, c6={"join_date": 10})
+    asked = {q["key"].split(":")[0]: q for q in columns.ask({"customers": table})}
+    marked = {k: [c["value"] for c in q["body"]["choices"] if c["suggested"]] for k, q in asked.items()}
+    assert marked == {"customers.customer_id": ["c1"], "customers.age": [], "customers.gender": [], "customers.region": ["c5"], "customers.join_date": ["c6"]}  # "Years" isn't on the list
+    assert all(q["required"] and all(c["says"] for c in q["body"]["choices"]) for q in asked.values())
+    both = columns.ask({"customers": source("Customer No", "Client No", "age", "gender", "region", "join_date", c1={"customer_id": 10}, c2={"customer_id": 10})})[0]
+    assert not any(c["suggested"] for c in both["body"]["choices"])  # two columns could be it, so neither is
+
+
+def test_exact_names_need_no_question_and_are_not_offered_for_anything_else():
+    table = source("age", "customer_id", "gender", "join_date", "Area", "Notes")
+    [q] = columns.ask({"customers": table})
+    assert q["key"] == "customers.region:column" and {c["value"] for c in q["body"]["choices"]} == {"c5", "c6", "=North", "=South", "=East", "=West", "=Central"}
+    rules = columns.rules({"customers": table}, [{"key": q["key"], "decision": {"choice": "=North"}}])
+    assert [(r.op, r.column, r.sources, r.value, r.origin) for r in rules] == [("take_column", "customer_id", ["c2"], None, "system"), ("take_column", "age", ["c1"], None, "system"),
+        ("take_column", "gender", ["c3"], None, "system"), ("fill_constant", "region", None, "North", "person"), ("take_column", "join_date", ["c4"], None, "system")]
+    assert columns.unused(table, "customers", rules) == ["Area", "Notes"]
+
+
+@pytest.mark.parametrize("decision", [None, {"choice": "c9"}, {"choice": "c1"}, {"choice": "=Atlantis"}, {"choice": "__import__('os')"}])
+def test_a_column_answer_that_was_not_offered_never_becomes_a_rule(decision):
+    table = source("age", "customer_id", "gender", "join_date", "Area")
+    with pytest.raises(ValueError):
+        columns.rules({"customers": table}, [{"key": "customers.region:column", "decision": decision}])
+
+
+def test_a_name_from_a_file_never_reaches_a_script():
+    """Hostile column names are shown to a person, but the rule and the code only hold c1, c2, ..."""
+    evil = "'); import os; os.system('x') #"
+    table = source("customer_id", "age", "gender", "region", evil, c5={"join_date": 10})
+    rules = columns.rules({"customers": table}, [{"key": "customers.join_date:column", "decision": {"choice": "c5"}}])
+    code = plans.render({"version": 1, "rules": [r.model_dump(exclude_none=True) for r in rules]})
+    plans.inspect(code)
+    assert "import os" not in code and "'c5'" in code
+
+
+def test_one_column_used_twice_is_pointed_out():
+    table = source("customer_id", "age", "gender", "region", "When", c5={"join_date": 10})
+    rules = columns.rules({"customers": table}, [{"key": "customers.join_date:column", "decision": {"choice": "c5"}}])
+    assert columns.notes({"customers": table}, rules) == []
+    twice = [*rules, rules[-1].model_copy(update={"column": "region"})]
+    assert columns.notes({"customers": table}, twice)[0]["column"] == "join_date and region"
+
+
+def test_two_currencies_in_one_column_are_not_settled_by_one_answer():
+    written = {"point_only": 3, "comma_only": 0, "either": 0, "same": 1, "signs": ["£"]}
+    assert len(questions.numbers("policies", "premium", written)) == 1 and questions.numbers("policies", "premium", {**written, "signs": ["$", "£"]}) == []
 
 
 def test_the_questions_the_answers_and_the_plan_follow_each_other(go):

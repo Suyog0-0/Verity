@@ -8,7 +8,7 @@ public class CsvCheckTests
 {
     private const string Customers = "customer_id,age,gender,region,join_date\n";
 
-    private static string? Check(string dataset, byte[] bytes) => CsvCheck.Run(new MemoryStream(bytes), Datasets.Find(dataset)!)?.Code;
+    private static string? Check(string dataset, byte[] bytes) => CsvCheck.Run(new MemoryStream(bytes), Datasets.Find(dataset)!, out _)?.Code;
 
     [Theory]
     [InlineData("customers", Customers + "C1,34,F,North,2020-01-01\n")]
@@ -20,9 +20,11 @@ public class CsvCheckTests
 
     [Theory]
     [InlineData("missing_column", "customer_id,age,gender,region\nC1,34,F,North\n")]
-    [InlineData("missing_column", "id,years,sex,area,joined\nC1,34,F,North,2020-01-01\n")]
+    [InlineData("no_header", "C00001,34,female,North,2020-01-01\nC00002,35,female,North,2020-01-01\n")]
+    [InlineData("unnamed_column", "customer_id,age,gender,region,join_date,\nC1,34,F,North,2020-01-01,\n")]
+    [InlineData("duplicate_column", "customer_id,age,gender,region,join_date,note,note\nC1,34,F,North,2020-01-01,a,b\n")]
+    [InlineData("invalid_header", "customer_id,age,gender,region,join_date,\"no\nte\"\nC1,34,F,North,2020-01-01,a\n")]
     [InlineData("duplicate_column", "customer_id,age,age,gender,region,join_date\nC1,34,34,F,North,2020-01-01\n")]
-    [InlineData("unexpected_column", "customer_id,age,gender,region,join_date,notes\nC1,34,F,North,2020-01-01,hi\n")]
     [InlineData("wrong_dataset", "claim_id,policy_id,claim_date,amount,status\nL1,P1,2020-02-02,50.00,paid\n")]
     [InlineData("invalid_csv", Customers + "C1,34,F\n")]
     [InlineData("invalid_csv", Customers + "C1,34,\"F\"x,North,2020-01-01\n")]
@@ -30,6 +32,24 @@ public class CsvCheckTests
     [InlineData("empty_file", "")]
     [InlineData("empty_file", Customers)]
     public void Rejects_malformed_files(string code, string csv) => Assert.Equal(code, Check("customers", Encoding.UTF8.GetBytes(csv)));
+
+    /// <summary>Which column is which is asked later. Here it only matters that the file could hold everything Verity needs.</summary>
+    [Theory]
+    [InlineData("id,years,sex,area,joined\nC1,34,F,North,2020-01-01\n\nC2,35,F,North,2020-01-01\n", 2, 5)]
+    [InlineData("customer_id,age,gender,region,join_date,notes\nC1,34,F,North,2020-01-01,hi\n", 1, 6)]
+    [InlineData("customer_id,age,gender,join_date\nC1,34,F,2020-01-01\n", 1, 4)] // every row can be given one region
+    public void Accepts_other_columns_and_says_how_the_file_was_read(string csv, int records, int columns)
+    {
+        Assert.Null(CsvCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(csv)), Datasets.Find("customers")!, out var layout));
+        Assert.Equal($$"""{"formats":[{"kind":"delimited","separator":",","records":{{records}},"columns":{{columns}}}]}""", System.Text.Json.JsonSerializer.Serialize(layout));
+    }
+
+    [Fact]
+    public void A_file_with_exactly_veritys_columns_needs_no_layout()
+    {
+        CsvCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(Customers + "C1,34,F,North,2020-01-01\n")), Datasets.Find("customers")!, out var layout);
+        Assert.Null(layout);
+    }
 
     [Fact]
     public void Rejects_text_that_is_not_utf8() =>
@@ -39,7 +59,7 @@ public class CsvCheckTests
     public void Messages_never_quote_the_file()
     {
         var headerless = "C1,34,F,SECRET-REGION,2020-01-01\n"u8.ToArray();
-        var problem = CsvCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!);
+        var problem = CsvCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!, out _);
         Assert.DoesNotContain("SECRET", problem!.Reason);
     }
 
@@ -50,7 +70,7 @@ public class CsvCheckTests
     {
         var csv = Encoding.UTF8.GetBytes("customer_id,age,gender,region,join_date\n\"" + (lines > 1 ? string.Concat(Enumerable.Repeat(text, lines)) : new string('a', 200_000)));
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Assert.Equal("invalid_csv", CsvCheck.Run(new MemoryStream(csv), Datasets.Find("customers")!)?.Code);
+        Assert.Equal("invalid_csv", CsvCheck.Run(new MemoryStream(csv), Datasets.Find("customers")!, out _)?.Code);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"{clock.Elapsed}");
     }
 
@@ -88,5 +108,5 @@ public class CsvCheckTests
 
     [Fact]
     public void A_line_break_inside_quotes_is_still_fine() =>
-        Assert.Null(CsvCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!));
+        Assert.Null(CsvCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!, out _));
 }

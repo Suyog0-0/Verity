@@ -54,6 +54,22 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(code, JsonDocument.Parse(body).RootElement.GetProperty("code").GetString());
     }
 
+    /// <summary>The upload has other columns, so the rows are compared with what the worker took from it, and each says its line.</summary>
+    [Fact]
+    public async Task Rows_of_a_file_with_other_columns_come_from_the_stored_trace_with_their_lines()
+    {
+        var p = await Prepare();
+        api.Store.Files[$"secret/{p.Batch}/in.csv"] = "Cust No;Sex\nC00001;F\n"u8.ToArray();
+        api.Store.Files[$"secret/{p.Batch}/source.csv"] = Encoding.UTF8.GetBytes("customer_id,age,gender,region,join_date,source_row,source_line,value_lines\nC00001,34,F,N.,2020/01/15,1,2,2 2 2 0 3\n"
+            + "C00002,41,male,South,2020-02-16,2,4,4 4 4 4 4\nC00003,250,male,East,2020-01-01,3,5,5 5 5 5 5\nC00004,50,other,West,2020-01-01,4,6,6 6 6 6 6\nC00001,34,F,N.,2020/01/15,5,7,7 7 7 7 7\n");
+        await ApiFixture.ScalarAsync<Guid>("update app.runs set artifacts = artifacts || jsonb_build_array(jsonb_build_object('name', 'customers.source.csv', 'path', 'secret/' || batch_id || '/source.csv')) where id = $1 returning id", p.Run);
+        var rows = (await Rows(p)).Rows;
+        Assert.Equal((5, "changed", 2), (rows.Count, rows[0].Kind, rows[0].Line));
+        Assert.Equal([2, 2, 2, 0, 3], rows[0].Lines!);
+        Assert.Equal(["C00001", "34", "F", "N.", "2020/01/15"], rows[0].Before);
+        Assert.Null((await Rows(await Prepare())).Rows[0].Line);
+    }
+
     [Fact]
     public async Task Approving_records_who_and_when_and_queues_exactly_one_load()
     {

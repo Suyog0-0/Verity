@@ -1,6 +1,7 @@
 """The preparation workflow, as a LangGraph graph. Each node does one stage and records its result.
 
-    first          verify → profile → propose                                 ends waiting for answers, or for approval
+    first          verify → profile → propose                                 ends waiting for answers, or for approval. A file with other columns ends
+                                                                              after profile first, waiting for which column is which
     answered       verify → propose                                           ends waiting for approval
     plan approved  verify → write_code → execute → review                     ends waiting for approval of the cleaned files
     both approved  verify → reopen → validate → store                         ends ready for review
@@ -27,7 +28,7 @@ from typing import Protocol, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from ..service import Stopping, go_on
-from . import plan as plans, questions
+from . import columns, plan as plans, questions
 from .sandbox import JOBS, Sandbox
 
 log = logging.getLogger("verity.prepare")
@@ -94,6 +95,7 @@ class Preparation:
         self.run, self.records, self.files, self.sandbox = run, records, files, sandbox
         self.last_beat = time.monotonic()
         self.inputs, self.code, self.out, self.rules, self.result = (work / n for n in ("in", "code", "out", "rules", "result"))
+        self.tables = self.inputs  # what is measured and cleaned: the uploads themselves, unless one has to be read into a table first
         for folder in (self.inputs, self.code, self.rules):
             folder.mkdir()
         self.datasets = [d for d in plans.CHECKS["datasets"] if d in run.expected]  # in dependency order
@@ -124,22 +126,52 @@ class Preparation:
         self.records.advance({"files": checked}, "profiling")
         return {}
 
+    def read(self, formats: dict) -> dict:
+        """Make plain tables of the files that aren't a CSV with Verity's own columns. The others stay as they are, beside them."""
+        (self.rules / "formats.json").write_text(json.dumps(formats))
+        outcome = self.job("read_job.py", {self.inputs: "/in", self.rules: "/rules"}, self.out)
+        if outcome.result != "ok":
+            raise Stop("failed", f"reading_{outcome.result}", "A file couldn't be read the way it was read when you uploaded it, so nothing was kept.")
+        found = json.loads((self.out / "tables.json").read_text())
+        if any(found[d]["rows"] != how["records"] for d, how in formats.items()):
+            raise Stop("failed", "reading_differs", "A file has another number of records than when you uploaded it, so nothing was kept.")
+        self.tables = self.inputs.with_name("tables")
+        self.tables.mkdir(exist_ok=True)
+        for d in self.datasets:
+            shutil.copy((self.out if d in formats else self.inputs) / f"{d}.csv", self.tables / f"{d}.csv")
+        return found
+
     def profile(self, _: State) -> State:
-        outcome = self.job("profile_job.py", {self.inputs: "/in", self.rules: "/rules"}, self.out)
+        shape = {}
+        if formats := {f["dataset"]: f["layout"]["formats"][0] for f in self.run.files if f.get("layout")}:
+            tables, said = self.read(formats), self.run.questions or []
+            if any(q["key"] not in {x["key"] for x in said if x["decision"]} for q in columns.ask(tables)):
+                self.records.ask(columns.ask(tables))
+                return {"status": "awaiting_answers"}
+            chosen = columns.rules(tables, said)
+            shape = {"formats": {d: {**how, "columns": [c["name"] for c in tables[d]["columns"]], "unused": columns.unused(tables[d], d, chosen)} for d, how in formats.items()},
+                     "rules": [r.model_dump(exclude_none=True) for r in chosen]}
+            self.context["shape"] = {d: [(r.op, *plans.arguments(r)) for r in chosen if r.dataset == d and r.op in plans.COLUMN_OPS] for d in formats}
+            (self.rules / "context.json").write_text(json.dumps(self.context))
+        outcome = self.job("profile_job.py", {self.tables: "/in", self.rules: "/rules"}, self.out)
         if outcome.result != "ok":
             raise Stop("failed", f"profiling_{outcome.result}", "The files couldn't be measured inside the time and memory limits.")
-        profile = json.loads((self.out / "profile.json").read_text())
+        profile = {**json.loads((self.out / "profile.json").read_text()), **({"shape": shape} if shape else {})}
+        if shape:
+            profile["suspicious"] += columns.notes(tables, chosen)
         self.records.advance(profile, "generating_rules")
         return {"profile": profile}
 
     def propose(self, state: State) -> State:
         profile, asked = state["profile"], self.run.questions
         settled, mappings = plans.approved(self.run.batch_id, self.run.revision, self.run.files, profile)
-        if asked is None and (open_ones := questions.ask(profile, settled)):
+        shape = profile.get("shape", {"formats": {}, "rules": []})
+        settled = [*settled, *(plans.Rule(**r) for r in shape["rules"])]
+        if asked != [] and not any(q["body"]["subject"] not in ("format", "column") for q in asked or []) and (open_ones := questions.ask(profile, settled)):
             self.records.ask(open_ones)
             return {"status": "awaiting_answers"}
         about = {**self.about(), "columns": {d: [*data["columns"]] for d, data in profile["datasets"].items()},
-                 "answers": {q["key"]: q["decision"] for q in asked or []}}
+                 **({"formats": shape["formats"]} if shape["formats"] else {}), "answers": {q["key"]: q["decision"] for q in asked or []}}
         version = self.run.plan["version"] + 1 if self.run.plan else 1
         frozen = plans.build(profile, [], [], [*settled, *questions.rules(asked or [], profile)], mappings, version, about)
         log.info("run %s: %s", self.run.run_id, AI_OFF)
@@ -149,6 +181,8 @@ class Preparation:
         plan = self.approved_plan()
         code = plans.render(plan)
         plans.inspect(code)
+        if plan.get("formats"):
+            self.read(plan["formats"])
         (self.code / "clean.py").write_text(code)
         (self.rules / "plan.json").write_text(json.dumps(plan))
         self.records.advance({"code": code, "codeSha256": hashlib.sha256(code.encode()).hexdigest(), "planSha256": self.run.plan_hash}, "executing")
@@ -165,7 +199,7 @@ class Preparation:
 
     def execute(self, state: State) -> State:
         # No /rules here: the cleaning code never sees the checks it will be judged by.
-        outcome = self.job("clean.py", {self.inputs: "/in"}, self.out)
+        outcome = self.job("clean.py", {self.tables: "/in"}, self.out)
         ran = {"planVersion": self.run.plan["version"], "outcome": outcome.result, "seconds": outcome.seconds, "image": self.sandbox.image}
         if outcome.result != "ok":
             raise Stop("failed", f"cleaning_{outcome.result}", "The cleaning code didn't finish inside the sandbox's limits. Nothing was kept.", ran)
@@ -173,7 +207,7 @@ class Preparation:
 
     def review(self, state: State) -> State:
         """Audit the result, store it once, and hand over its exact description. What a person approves is that description's fingerprint."""
-        audit = self.judge("audit_job.py", {self.inputs: "/in", self.out: "/out", self.rules: "/rules"})
+        audit = self.judge("audit_job.py", {**({self.inputs: "/original"} if self.tables != self.inputs else {}), self.tables: "/in", self.out: "/out", self.rules: "/rules"})
         if failed := [c["check"] for c in audit["checks"] if not c["passed"]]:  # broken code, never the data: nothing here can be repaired or approved
             raise Stop("failed", "validation_failed", f"The cleaned files failed checks that can't be repaired safely: {', '.join(failed[:5])}.", {"passed": False, **audit})
         artifacts = []
@@ -197,7 +231,7 @@ class Preparation:
         bound = {"run": self.run.run_id, **self.about(), "planVersion": self.run.plan["version"], "planSha256": self.run.plan_hash}
         if plans.digest(manifest) != output["hash"] or any(manifest.get(k) != v for k, v in bound.items()) \
            or [{k: f[k] for k in f if k != "path"} for f in artifacts] != manifest["files"] \
-           or [f["name"] for f in artifacts] != sorted(f"{d}.{kind}.csv" for d in self.datasets for kind in ("clean", "set_aside")):
+           or [f["name"] for f in artifacts] != sorted(f"{d}.{kind}.csv" for d in self.datasets for kind in ("clean", "set_aside", *(["source"] if d in self.run.plan.get("formats", {}) else []))):
             raise Stop("failed", "output_changed", "The approved result no longer matches its fingerprint, so it wasn't checked.")
         self.out.mkdir()
         for f in artifacts:
@@ -278,7 +312,7 @@ class Preparation:
         result, plan, output = state["result"], self.run.plan, self.run.approval["output"]
         manifest = output["manifest"]
         totals = {k: sum(t[k] for t in result["totals"].values()) for k in ("received", "clean", "set_aside", "duplicates")}
-        rules = [{**r, "changed": manifest["changes"].get(r["id"], 0)} for r in plan["rules"] if r["op"] in ("map_values", "parse_dates")]
+        rules = [{**r, "changed": manifest["changes"].get(r["id"], 0)} for r in plan["rules"] if r["op"] in ("map_values", "parse_dates", "read_numbers", "take_id", "convert_unit")]
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": [],
             "suspicious": state["profile"]["suspicious"], "repairs": plan.get("repairs", 0),
@@ -297,7 +331,7 @@ class Preparation:
         g.add_edge(START, "verify")
         g.add_conditional_edges("verify", lambda _: ("reopen" if self.run.approval.get("output") else "write_code") if self.run.approval
                                 else "propose" if self.run.profile else "profile", ["reopen", "write_code", "propose", "profile"])
-        g.add_edge("profile", "propose")
+        g.add_conditional_edges("profile", lambda s: END if s.get("status") else "propose", [END, "propose"])
         g.add_edge("propose", END)
         g.add_edge("write_code", "execute")
         g.add_edge("execute", "review")

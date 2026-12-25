@@ -1,18 +1,23 @@
 """Measures the raw files. Trusted code, but it runs in the sandbox too, because it reads untrusted CSVs.
 
-In: /in/<dataset>.csv, /rules/context.json {checks, datasets, as_of}. Out: /out/profile.json.
+In: /in/<dataset>.csv, /rules/context.json {checks, datasets, as_of, shape}. Out: /out/profile.json.
 The same files always give the same profile: no sampling, no clock, no random numbers.
 """
 import json
 from pathlib import Path
 
-from cleaning import DATE_FORMATS, ROW, as_date, problem, read_csv, spark_session
+from cleaning import DATE_FORMATS, NUMBERS, ROW, SIGN, Job, as_date, ids_in, problem, read_csv, read_number, spark_session
 from pyspark.sql import functions as F
 
 context = json.loads(Path("/rules/context.json").read_text())
 specs = {d: context["checks"]["datasets"][d] for d in context["datasets"]}
 spark = spark_session()
-frames = {d: read_csv(spark, f"/in/{d}.csv").cache() for d in specs}
+shaped = Job()  # an unfamiliar file is measured as its columns will be used, with the same operations that clean it later
+for d, steps in context.get("shape", {}).items():
+    shaped.load(d)
+    for op, args, extra in steps:
+        getattr(shaped, op)(*args, **extra)
+frames = {d: (shaped.frames[d].select(ROW, *specs[d]["columns"]) if d in shaped.frames else read_csv(spark, f"/in/{d}.csv")).cache() for d in specs}
 MOST_VALUES = 50
 
 
@@ -39,6 +44,17 @@ def profile_column(df, column: str, spec: dict) -> dict:
         if s[0] is not None:
             low, high, mean, q1, median, q3 = [round(x, 2) for x in s]
             out["numbers"] = {"min": low, "p25": q1, "median": median, "p75": q3, "max": high, "mean": mean}
+        if spec["kind"] == "number" and "bad_format" in out["problems"]:
+            bad = problem(column, "bad_format", spec)
+            point, comma = [bad & c.rlike(NUMBERS[style]) for style in NUMBERS]
+            one, other = [read_number(column, style) for style in NUMBERS]
+            written = counted(df, {"point_only": point & ~comma, "comma_only": comma & ~point, "either": point & comma & (one != other), "same": point & comma & (one == other)})
+            signs = df.where(point | comma).select(F.regexp_extract(c, SIGN, 0).alias("s")).where("s != ''").distinct().orderBy("s").limit(4).collect()
+            if any(written.values()):
+                out["written"] = {**written, "signs": [r["s"] for r in signs]}
+    elif spec["kind"] == "id" and "bad_format" in out["problems"]:
+        if inside := counted(df, {"n": problem(column, "bad_format", spec) & (F.size(ids_in(column, spec["pattern"])) == 1)})["n"]:
+            out["inside"] = inside
     elif spec["kind"] == "category":
         counts = df.where(c.isNotNull()).groupBy(c.alias("v")).count().orderBy(F.desc("count"), "v").limit(MOST_VALUES).collect()
         out["values"] = [{"value": r["v"][:80], "count": r["count"]} for r in counts]

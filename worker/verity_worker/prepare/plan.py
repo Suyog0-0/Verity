@@ -15,7 +15,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,7 +64,8 @@ class Rule(BaseModel):
     origin: Literal["system", "model", "approved", "person"]
     dataset: Dataset
     column: str | None = None
-    op: Literal["drop_duplicates", "map_values", "parse_dates", "set_aside", "set_aside_conflicting_ids", "set_aside_wrong_order", "set_aside_unmatched"]
+    op: Literal["take_column", "split_column", "join_columns", "fill_constant", "convert_unit", "read_numbers", "take_id",
+                "drop_duplicates", "map_values", "parse_dates", "set_aside", "set_aside_conflicting_ids", "set_aside_wrong_order", "set_aside_unmatched"]
     category: str  # the kind of error it answers
     detects: str
     does: str
@@ -80,6 +81,12 @@ class Rule(BaseModel):
     formats: list[DateFormat] | None = None
     sure: bool | None = None  # a person said which way round these dates are, so 03/04/2020 may be read too
     check: str | None = None
+    sources: list[Annotated[str, Field(pattern="^c[1-9][0-9]?$")]] | None = None  # columns of the table read_job.py made, never a name from the file
+    separator: Literal["", "/", "|", ";", ",", "-", " "] | None = None
+    part: Literal[1, 2] | None = None
+    value: str | None = None
+    factor: Literal[2, 4, 12] | None = None
+    style: Literal["1,234.50", "1.234,50"] | None = None
     suggestions: dict[str, str] | None = None
 
 
@@ -261,11 +268,14 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
         spec, mine = CHECKS["datasets"][d], [r for r in [*settled, *model_rules] if r.dataset == d]
         system(d, "drop_duplicates", None, "duplicate_row", "every column is identical to an earlier row", "an exact copy adds no information",
                data["duplicate_rows"], "duplicates_are_real")
-        rules += mine
+        # First where each column comes from, then the copies, then what its values mean. A unit is converted last, once its numbers can be read.
+        rules[-1:-1] = [r for r in mine if r.op in COLUMN_OPS]
+        rules += [r for r in mine if r.op not in (*COLUMN_OPS, "convert_unit")] + [r for r in mine if r.op == "convert_unit"]
         for column, p in data["columns"].items():
-            for check, count in p["problems"].items():
+            numbers = {"out_of_range": 0} if any(r.op == "read_numbers" and r.column == column for r in mine) else {}  # known only once they are read
+            for check, count in {**numbers, **p["problems"]}.items():
                 left = count - sum(r.expected for r in mine if r.column == column and r.validated_by.endswith(check))
-                read = check == "bad_format" and any(r.origin == "person" and r.op == "parse_dates" and r.column == column for r in mine)
+                read = check in numbers or check == "bad_format" and any(r.origin == "person" and r.op in ("parse_dates", "read_numbers") and r.column == column for r in mine)
                 if left > 0 or read:  # a date can have a known shape and still not exist, such as 31/02/2020
                     n += 1
                     ideas = {k: v for r in refused if (r.dataset, r.column) == (d, column) for k, v in r.suggests.items()}
@@ -305,12 +315,15 @@ def repair(plan: dict, failed: list[dict]) -> dict | None:
         new = set_aside(sum(r.origin == "system" for r in rules) + 1, dataset, *rest, expected=f["unexpected"])
         # After that dataset's last value rule, before its id and relationship rules.
         rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op == "set_aside_conflicting_ids"), new)
-    about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "answers") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
+    about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "formats", "answers") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
     return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings"), about) if about["repairs"] <= MAX_REPAIRS else None
 
 
 # ---------- From plan to PySpark script ----------
-def call(rule: Rule) -> str:
+COLUMN_OPS = ("take_column", "split_column", "join_columns", "fill_constant")
+
+
+def arguments(rule: Rule) -> tuple[list, dict]:
     spec = CHECKS["datasets"][rule.dataset]
     args: list = [rule.dataset]
     if rule.op == "map_values":
@@ -325,9 +338,28 @@ def call(rule: Rule) -> str:
         args += spec["order"]
     elif rule.op == "set_aside_unmatched":
         args += [rule.column, spec["parent"]["dataset"], spec["parent"]["column"]]
+    elif rule.op == "take_column":
+        args += [rule.column, *rule.sources]
+    elif rule.op == "split_column":
+        args += [rule.column, *rule.sources, rule.separator, rule.part]
+    elif rule.op == "join_columns":
+        args += [rule.column, rule.sources, rule.separator]
+    elif rule.op == "fill_constant":
+        args += [rule.column, rule.value]
+    elif rule.op == "convert_unit":
+        args += [rule.column, rule.factor]
+    elif rule.op == "read_numbers":
+        args += [rule.column, rule.style]
+    elif rule.op == "take_id":
+        args += [rule.column, spec["columns"][rule.column]["pattern"]]
     extra = {"rule": rule.id, "suggestions": rule.suggestions, "sure": rule.sure, "dates": spec.get("not_before_parent") if rule.op == "set_aside_unmatched" else None}
+    return args, {k: v for k, v in extra.items() if v is not None}
+
+
+def call(rule: Rule) -> str:
+    args, extra = arguments(rule)
     # repr() of plain strings, numbers, lists and dicts: a value from a file can only ever be a quoted literal.
-    return f"job.{rule.op}({', '.join([*map(repr, args), *(f'{k}={v!r}' for k, v in extra.items() if v is not None)])})"
+    return f"job.{rule.op}({', '.join([*map(repr, args), *(f'{k}={v!r}' for k, v in extra.items())])})"
 
 
 def render(plan: dict) -> str:

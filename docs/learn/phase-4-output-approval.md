@@ -104,8 +104,7 @@ Existing batches keep their state. A finished one isn't asked about again. **To 
 
 ## Limits
 
-- The other parts of phase 4 aren't built: more operations, column matching, and type and schema checks for unfamiliar files. [The roadmap](../development.md#what-comes-next) names them, but not yet which operations.
-- The files of a rejected or replaced result stay in storage, as older results already do.
+- The files of a rejected or replaced result stay in private storage, as older results already do. How long they should be kept hasn't been decided, so nothing deletes them. **Open decision:** a retention period, and who may delete.
 - If nothing was asked, a result can only be approved or rejected.
 - No email says that a result waits for you. The batch list and Activity do.
 - Workers aren't hosted. On the live site a batch moves on only when the owner starts one.
@@ -114,4 +113,4 @@ Existing batches keep their state. A finished one isn't asked about again. **To 
 
 `./scripts/workers.sh try` sends one invented batch through both approvals. If your local test database is older, the script says so. `reset` deletes its test data and starts a new one.
 
-**Related:** [Questions, plans and the first approval](phase-3-approvals.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md) · [API](technical/api.md)
+**Related:** [Files with other columns](phase-4-columns.md) · [Questions, plans and the first approval](phase-3-approvals.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md) · [API](technical/api.md)

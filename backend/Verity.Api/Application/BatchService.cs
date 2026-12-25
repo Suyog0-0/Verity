@@ -93,12 +93,12 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
             """
             select status, started_at, finished_at, case
                      when detail is null or detail ? 'stopped' then null
+                     when detail ? 'questions' then jsonb_build_object('questions', detail -> 'questions')
                      when status = 'profiling' then jsonb_build_object(
                        'rows', (select sum(v::int) from jsonb_path_query(detail, '$.datasets.*.rows') v),
                        'problems', (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.columns.*.problems.*') v)
                                  + (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.relationships.*') v)
                                  + (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.duplicate_rows') v))
-                     when detail ? 'questions' then jsonb_build_object('questions', detail -> 'questions')
                      when status = 'generating_rules' then jsonb_build_object('rules', jsonb_array_length(detail #> '{plan,rules}'),
                        'refused', jsonb_array_length(detail -> 'refused'), 'model', detail #> '{model,model}')
                      when status = 'validating_outputs' then jsonb_build_object('checks', jsonb_array_length(detail -> 'checks'),
@@ -226,7 +226,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         }, ct);
 
         // Reading 50 MB takes a while, so it happens outside any transaction. The state is checked again below.
-        var problem = upload.Status == "receiving" ? await InspectAsync(upload, ct) : null;
+        var (problem, layout) = upload.Status == "receiving" ? await InspectAsync(upload, ct) : default;
 
         return await db.RunAsync(user, async c =>
         {
@@ -248,7 +248,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 
             await c.ExecuteAsync("update app.uploads set status = 'superseded', superseded_by = $3 where batch_id = $1 and dataset = $2 and status = 'valid'",
                 ct, batchId, current.Dataset, uploadId);
-            await c.ExecuteAsync("update app.uploads set status = 'valid', header_valid = true, validated_at = now() where id = $1", ct, uploadId);
+            await c.ExecuteAsync("update app.uploads set status = 'valid', header_valid = true, validated_at = now(), layout = $2 where id = $1", ct, uploadId, layout is null ? new NpgsqlParameter { Value = DBNull.Value, NpgsqlDbType = NpgsqlDbType.Jsonb } : Json(layout));
 
             var view = await ViewAsync(c, batch, ct);
             var details = new
@@ -268,7 +268,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         }, ct);
     }
 
-    private async Task<CsvCheck.Problem?> InspectAsync(PendingUpload upload, CancellationToken ct)
+    private async Task<(CsvCheck.Problem? Problem, object? Layout)> InspectAsync(PendingUpload upload, CancellationToken ct)
     {
         await using var stored = await store.OpenAsync(upload.ObjectPath, ct)
             ?? throw ApiException.Conflict("file_not_arrived", "The file hasn't reached storage yet. Upload it again.");
@@ -279,16 +279,16 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         for (int read; (read = await stored.ReadAsync(buffer, ct)) > 0;)
         {
             if (copy.Length + read > upload.SizeBytes)
-                return new("size_mismatch", "The stored file is bigger than the file you selected.");
+                return (new("size_mismatch", "The stored file is bigger than the file you selected."), null);
             hash.AppendData(buffer, 0, read);
             await copy.WriteAsync(buffer.AsMemory(0, read), ct);
         }
         if (copy.Length != upload.SizeBytes)
-            return new("size_mismatch", "The stored file is smaller than the file you selected.");
+            return (new("size_mismatch", "The stored file is smaller than the file you selected."), null);
         if (Convert.ToHexStringLower(hash.GetHashAndReset()) != upload.Sha256)
-            return new("sha256_mismatch", "The stored file isn't identical to the file you selected. Upload it again.");
+            return (new("sha256_mismatch", "The stored file isn't identical to the file you selected. Upload it again."), null);
         copy.Position = 0;
-        return CsvCheck.Run(copy, Datasets.Find(upload.Dataset)!);
+        return (CsvCheck.Run(copy, Datasets.Find(upload.Dataset)!, out var layout), layout);
     }
 
     // ---------- Notifications ----------
@@ -330,7 +330,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     /// <summary>True or false once the header was read; null when the check stopped before that.</summary>
     private static bool? HeaderVerdict(string code) => code switch
     {
-        "duplicate_column" or "missing_column" or "unexpected_column" or "wrong_dataset" => false,
+        "duplicate_column" or "missing_column" or "wrong_dataset" or "no_header" or "unnamed_column" or "invalid_header" => false,
         _ => null,
     };
 
@@ -396,11 +396,11 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     {
         var uploads = await c.QueryAsync(
             """
-            select id, dataset, revision, file_name, size_bytes, sha256, status, reject_code, reject_reason, superseded_by, created_at, validated_at
+            select id, dataset, revision, file_name, size_bytes, sha256, status, reject_code, reject_reason, superseded_by, created_at, validated_at, layout::text
               from app.uploads where batch_id = $1 order by created_at desc
             """,
             r => new UploadView(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetString(3), r.GetInt64(4), r.GetString(5), r.GetString(6),
-                NullableText(r, 7), NullableText(r, 8), r.IsDBNull(9) ? null : r.GetGuid(9), r.GetDateTime(10), NullableDate(r, 11)), ct, batch.Id);
+                NullableText(r, 7), NullableText(r, 8), r.IsDBNull(9) ? null : r.GetGuid(9), r.GetDateTime(10), NullableDate(r, 11), NullableJson(r, 12)), ct, batch.Id);
         var loaded = await c.QueryAsync("select distinct unnest(expected_datasets) from app.batches where status = 'loaded'", r => r.GetString(0), ct);
 
         var states = StatesOf(batch, uploads.Select(u => (u.Dataset, u.Status, u.Revision)).ToArray(), loaded);

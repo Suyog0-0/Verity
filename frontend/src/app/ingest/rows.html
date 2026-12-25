@@ -32,9 +32,9 @@
       <!-- The roles are written out, because on a phone these are not laid out as a table. -->
       <table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Row</th><th role="columnheader" scope="col">Result</th>@for (c of r.columns; track c) { <th role="columnheader" scope="col">{{ c }}</th> }<th role="columnheader" scope="col">Why</th></tr></thead>
         <tbody role="rowgroup">@for (x of r.rows; track x.row) {
-          <tr role="row"><td role="cell">{{ x.row }}</td><td role="cell"><span class="tag {{ x.kind }}">{{ labels[x.kind] }}</span></td>
+          <tr role="row"><td role="cell">{{ x.row }}@if (x.line) { <span class="block text-xs whitespace-nowrap text-muted">line {{ x.line }}</span> }</td><td role="cell"><span class="tag {{ x.kind }}">{{ labels[x.kind] }}</span></td>
             @for (c of r.columns; track c) { <td role="cell" [attr.data-column]="c" [class]="c === x.column ? 'bg-red-tint font-medium text-red' : ''">
-              @if (x.after && x.after[$index] !== x.before[$index]) { <span class="sr-only">Original: </span><del>{{ x.before[$index] }}</del><span class="sr-only"> Prepared: </span><ins>{{ x.after[$index] }}</ins> } @else { {{ x.before[$index] || '(blank)' }} }</td> }
+              @if (x.after && x.after[$index] !== x.before[$index]) { <span class="sr-only">Original: </span><del>{{ x.before[$index] }}</del><span class="sr-only"> Prepared: </span><ins>{{ x.after[$index] }}</ins> } @else { {{ x.before[$index] || '(blank)' }} }@if (x.lines && x.lines[$index] && x.lines[$index] !== x.line) { <span class="block text-xs whitespace-nowrap text-muted">line {{ x.lines[$index] }}</span> }</td> }
             <td role="cell" class="reason text-muted">{{ whyRow(x) }}</td></tr> }</tbody></table>
     </div>
   }

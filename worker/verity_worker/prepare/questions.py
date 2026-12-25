@@ -29,6 +29,10 @@ def ask(profile: dict, settled: list[Rule]) -> list[dict]:
                 asked += spellings(d, column, p["values"], CHECKS["datasets"][d]["columns"][column]["values"], {v for r in fixed for v in r.values or []})
             if p.get("readable"):
                 asked += dates(d, column, p, {f for r in fixed for f in r.formats or []})
+            if p.get("written"):
+                asked += numbers(d, column, p["written"])
+            if p.get("inside"):
+                asked.append(ids(d, column, p["inside"]))
     asked.sort(key=lambda q: (-q["body"]["count"], q["key"]))
     return asked[:MOST]
 
@@ -97,6 +101,34 @@ def dates(d: str, column: str, p: dict, read: set[str]) -> list[dict]:
     return out
 
 
+def numbers(d: str, column: str, w: dict) -> list[dict]:
+    """Currency signs and separators. With two different signs there are two kinds of money, and Verity can't tell what one is worth in the other."""
+    count = w["point_only"] + w["comma_only"] + w["either"] + w["same"]
+    if not count or len(w["signs"]) > 1:
+        return []
+    sign = f" The sign {w['signs'][0]} is dropped." if w["signs"] else ""
+    return [question(d, column, "numbers", count, subject="number", kind="single", found=[], title="How are these numbers written?",
+                     why=f"Numbers in “{column}” must be written like 1234.50. {rows(w['point_only'])} can only have a decimal point, {rows(w['comma_only'])} can only have a decimal comma, and {rows(w['either'])} can be read both ways.",
+                     effect=f"Every number in the column is read the way you choose, also one such as 1.234.{sign} One that doesn’t fit is set aside.",
+                     choices=[{"value": "1,234.50", "label": "With a decimal point", "detail": "1,234.50 becomes 1234.50", "suggested": not w["comma_only"] and (w["point_only"] > 0 or not w["either"]), "says": "Numbers have a decimal point: 1,234.50 becomes 1234.50."},
+                              {"value": "1.234,50", "label": "With a decimal comma", "detail": "1.234,50 becomes 1234.50", "suggested": w["comma_only"] > 0 == w["point_only"], "says": "Numbers have a decimal comma: 1.234,50 becomes 1234.50."},
+                              {"value": "set_aside", "label": "I can't tell", "detail": "Set these rows aside", "suggested": False, "says": "These numbers aren't changed, and their rows will be set aside."}])]
+
+
+def ids(d: str, column: str, count: int) -> dict:
+    one = example(CHECKS["datasets"][d]["columns"][column]["pattern"])
+    return question(d, column, "inside", count, subject="id", kind="single", found=[], title=f"Take the {column} out of the text around it?",
+                    why=f"In {rows(count)}, “{column}” holds an id and something else with it.", effect=f"Only the id is kept, such as {one}. A text with two ids is set aside.",
+                    choices=[{"value": "take", "label": "Yes, take the id", "detail": f"“No. {one}” becomes {one}", "suggested": True, "says": f"The id is taken out of the text around it: “No. {one}” becomes {one}."},
+                             {"value": "set_aside", "label": "No", "detail": "Set these rows aside", "suggested": False, "says": "These ids aren't changed, and their rows will be set aside."}])
+
+
+def example(pattern: str) -> str:
+    """An invented id of the right form: ^P[0-9]{6,}$ gives P000001."""
+    letters, digits = re.fullmatch(r"\^([A-Z]+)\[0-9\]\{(\d+),\}\$", pattern).groups()
+    return f"{letters}{'1'.zfill(int(digits))}"
+
+
 def rules(asked: list[dict], profile: dict) -> list[Rule]:
     """The answers as rules. Checked again here, because this is where a decision starts to change data."""
     out: list[Rule] = []
@@ -118,6 +150,17 @@ def rules(asked: list[dict], profile: dict) -> list[Rule]:
             for becomes, values in groups.items():
                 add(q, op="map_values", category="inconsistent_category", detects=f"{q['column']} is one of: {', '.join(values)}", does=f"change it to {becomes}",
                     expected=sum(found[v] for v in values), validated_by=f"{name}.unknown_category", values=values, becomes=becomes)
+        elif q["subject"] == "number":
+            if (style := decision["choice"]) == "set_aside":
+                continue
+            w = p["written"]
+            add(q, op="read_numbers", category="number_format", detects=f"{q['column']} is written like {style}", does="rewrite it as a plain number, such as 1234.50; leave it if it isn't one",
+                expected=w["point_only" if style == "1,234.50" else "comma_only"] + w["either"] + w["same"], validated_by=f"{name}.bad_format", style=style)
+        elif q["subject"] == "id":
+            if decision["choice"] == "take":
+                add(q, op="take_id", category="text_around_id", detects=f"{q['column']} has other text around its id", does="keep only the id", expected=p["inside"], validated_by=f"{name}.bad_format")
+        elif q["subject"] in ("format", "column"):
+            continue  # they decided how the file was read, before anything was measured
         elif formats := decision["formats"]:
             if not set(formats) <= set(q["allowed"]) & set(p["readable"]):
                 raise ValueError("an answer names a date format that wasn't offered")

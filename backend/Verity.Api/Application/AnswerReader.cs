@@ -50,7 +50,7 @@ public static partial class AnswerReader
         if (text.Any(c => c is '«' or '»' || char.IsControl(c) && c is not ('\n' or '\r' or '\t'))) return new(null, "Your answer contains a character that can't be read here.");
         var clean = Spaces().Replace(text.Replace('’', '\'').Replace("\n", ", ").Trim(), " ");
         clean = Regex.Replace(clean, @"\b(it|that|they)'(?:s|re)\b", m => m.Groups[1].Value.StartsWith("they", StringComparison.OrdinalIgnoreCase) ? "they are" : m.Groups[1].Value + " is", Loose, TimeSpan.FromSeconds(1));
-        return question.GetProperty("subject").GetString() == "spelling" ? Spelling(question, clean) : Dates(question, clean);
+        return question.GetProperty("subject").GetString() switch { "spelling" => Spelling(question, clean), "date" => Dates(question, clean), _ => Choice(question, clean) };
     }
 
     private static AnswerReading Spelling(JsonElement q, string text)
@@ -99,6 +99,22 @@ public static partial class AnswerReader
         return text;
     }
 
+    [GeneratedRegex(@"^(?:(?:it is|use|take|read|choose|pick|that is) )?(?:the )?(?:column )?(?<name>.+?)(?: column)?$", Loose)]
+    private static partial Regex Named();
+
+    /// <summary>One of the offered choices, by its name. A name that two choices share is not certain, so it's refused.</summary>
+    private static AnswerReading Choice(JsonElement q, string text)
+    {
+        text = text.Trim(' ', '.', '!');
+        var names = new[] { text, Named().Match(text).Groups["name"].Value }.Select(n => n.Trim(' ', '"', '\'', '“', '”')).ToArray();
+        var choices = q.GetProperty("choices").EnumerateArray().ToArray();
+        var named = names.Select(n => choices.Where(c => string.Equals(c.GetProperty("label").GetString(), n, StringComparison.OrdinalIgnoreCase)
+                                                      || string.Equals(c.GetProperty("value").GetString(), n, StringComparison.OrdinalIgnoreCase)).ToArray()).FirstOrDefault(c => c.Length == 1);
+        if (named is null) return new(null, $"Verity couldn't match that to one choice, so nothing was saved. Write a choice as it is shown, such as “{choices[0].GetProperty("label").GetString()}”.");
+        var decision = new JsonObject { ["choice"] = named[0].GetProperty("value").GetString() };
+        return new(decision, Describe(q, JsonSerializer.SerializeToElement(decision)));
+    }
+
     private static AnswerReading Dates(JsonElement q, string text)
     {
         var allowed = Strings(q, "allowed");
@@ -123,6 +139,8 @@ public static partial class AnswerReader
         if (q.GetProperty("subject").GetString() == "spelling")
             return string.Join(" ", Found(q).Select(f => decision.GetProperty("map").GetProperty(f.Value) is { ValueKind: JsonValueKind.String } to
                 ? $"“{f.Value}” becomes {to.GetString()} in {Rows(f.Count)}." : $"“{f.Value}” isn't changed, and {Rows(f.Count)} will be set aside."));
+        if (q.GetProperty("subject").GetString() != "date")
+            return q.GetProperty("choices").EnumerateArray().Single(c => c.GetProperty("value").GetString() == decision.GetProperty("choice").GetString()).GetProperty("says").GetString()!;
         var formats = Strings(decision, "formats");
         if (formats.Length == 0) return "These dates aren't changed, and their rows will be set aside.";
         if (q.GetProperty("kind").GetString() == "single") return $"The {(formats[0].StartsWith("DD", StringComparison.Ordinal) ? "day" : "month")} is read first. A date that doesn't exist that way is set aside.";

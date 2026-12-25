@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Verity.Api.Domain;
 
 namespace Verity.Api.Application;
@@ -6,14 +7,19 @@ namespace Verity.Api.Application;
 /// <summary>
 /// Checks a CSV's encoding, header and shape. It never judges the values (that is Phase 4) and never changes the
 /// file. Messages don't quote the file: in a CSV without a header, the first line is somebody's record.
+/// Columns may have other names than Verity's: which one is which is asked during the preparation, never guessed here.
 /// </summary>
-public static class CsvCheck
+public static partial class CsvCheck
 {
     public sealed record Problem(string Code, string Reason);
 
+    private const int MaxColumns = 60, MaxNameBytes = 100;
+
+    /// <param name="layout">How the file was read, for the worker. Null for a file with exactly Verity's own columns.</param>
     /// <returns>null when the file is acceptable.</returns>
-    public static Problem? Run(Stream csv, Datasets.Definition dataset)
+    public static Problem? Run(Stream csv, Datasets.Definition dataset, out object? layout)
     {
+        layout = null;
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
         using var reader = new StreamReader(csv, utf8, detectEncodingFromByteOrderMarks: false);
         try
@@ -33,7 +39,10 @@ public static class CsvCheck
                 if (fields.Any(f => f.Contains('\0')))
                     return new("invalid_csv", "The file contains binary data, so it isn't a CSV text file.");
             }
-            return rows == 0 ? new("empty_file", "The file has a header but no data rows.") : null;
+            if (rows == 0) return new("empty_file", "The file has a header but no data rows.");
+            if (header.Length != dataset.Columns.Length || dataset.Columns.Except(header).Any())
+                layout = new { formats = new[] { new { kind = "delimited", separator = ",", records = rows, columns = header.Length } } };
+            return null;
         }
         catch (CsvReader.RowTooLongException)
         {
@@ -49,8 +58,12 @@ public static class CsvCheck
         }
     }
 
+    [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
+    private static partial Regex Data();
+
     private static Problem? CheckHeader(string[] header, Datasets.Definition dataset)
     {
+        header = [.. header.Select(h => h.Trim())];
         var duplicates = dataset.Columns.Where(c => header.Count(h => h == c) > 1).ToArray();
         if (duplicates.Length > 0)
             return new("duplicate_column", $"These columns appear more than once: {string.Join(", ", duplicates)}.");
@@ -62,8 +75,20 @@ public static class CsvCheck
         var other = Datasets.All.FirstOrDefault(d => d != dataset && d.Columns.ToHashSet().SetEquals(header));
         if (other is not null)
             return new("wrong_dataset", $"This looks like a {other.Name} file, not {dataset.Name}.");
-        return missing.Length > 0
-            ? new("missing_column", $"The header is missing: {string.Join(", ", missing)}.")
-            : new("unexpected_column", $"The header has {header.Length - dataset.Columns.Length} column(s) that a {dataset.Name} file shouldn't have.");
+
+        if (header.Any(Data().IsMatch))
+            return new("no_header", "The first line looks like a record, not like the names of the columns. Add a line with the names.");
+        if (Array.IndexOf(header, "") is >= 0 and var unnamed)
+            return new("unnamed_column", $"Column {unnamed + 1} has no name in the first line.");
+        if (header.Length > MaxColumns || header.Any(h => Encoding.UTF8.GetByteCount(h) > MaxNameBytes || h.Any(char.IsControl)))
+            return new("invalid_header", $"A file can have at most {MaxColumns} columns, and each name has to be short text on one line.");
+        if (header.GroupBy(h => h).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            return new("duplicate_column", $"Columns {Array.IndexOf(header, twice.Key) + 1} and {Array.LastIndexOf(header, twice.Key) + 1} have the same name.");
+
+        // A person can say that every row has one category, such as motor. Everything else has to be somewhere in the file.
+        var needed = missing.Except(dataset.Categories).ToArray();
+        return needed.Length > 0 && header.All(dataset.Columns.Contains)
+            ? new("missing_column", $"The header is missing: {string.Join(", ", needed)}. No other column could hold it.")
+            : null;
     }
 }

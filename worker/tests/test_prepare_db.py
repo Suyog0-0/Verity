@@ -556,6 +556,56 @@ def test_changing_an_answer_withdraws_the_approval(admin, worker):
     assert claim(worker)["approval"]["planVersion"] == 2
 
 
+def choice(subject, key, *values):
+    return {"key": f"customers.{key}", "required": True, "body": {"dataset": "customers", "column": key, "count": 4, "subject": subject, "kind": "single", "found": [], "title": "Which?",
+            "why": "w", "effect": "e", "choices": [{"value": v, "label": v, "detail": None, "suggested": False, "says": v} for v in values]}}
+
+
+def test_questions_about_the_columns_come_first_and_a_new_answer_retires_what_followed(admin, worker):
+    """Columns, then values. Another column means other values: the old questions leave, and come back with their answer if they are asked again."""
+    owner, batch = seal(admin)
+    admin.execute("update app.uploads set layout = '{\"formats\": []}' where batch_id = %s", (batch,))
+    ask_now = lambda run, *asked: worker.execute("select worker_api.ask_questions(%s, %s, %s) as r", (run["run_id"], run["claim_token"], Jsonb(asked))).fetchone()["r"]
+    question = lambda run, key: admin.execute("select id from app.questions where run_id = %s and key = %s and retired_at is null", (run["run_id"], f"customers.{key}")).fetchone()
+    say = lambda run, key, decision, user=owner: person(user, "answer_question", batch, question(run, key)[0], Jsonb(decision), None)
+    hand_in = lambda run: person(owner, "submit_answers", batch, run["run_id"])
+    column, value = choice("column", "age", "c1", "c2"), choice("number", "premium", "1,234.50", "set_aside")
+
+    run = claim(worker)
+    assert run["files"][0]["layout"] == {"formats": []} and move(worker, run, "profiling") == "ok"
+    with pytest.raises(psycopg.errors.RaiseException, match="while it is measured"):
+        ask_now(run, value)  # a question about values, before anything was measured
+    assert ask_now(run, column) == "ok" and row(admin, run) == ("awaiting_answers",) and claim(worker) is None
+    assert say(run, "age", {"choice": "c1"}, user=uuid.uuid4()) == "not_found"
+    for wrong in ({"choice": "c3"}, {"choice": 1}, {"choice": "c1", "more": 1}, {}, {"choice": None}, {"map": {}}):
+        assert say(run, "age", wrong) == "invalid_answer", wrong
+    assert hand_in(run) == "unanswered" and say(run, "age", {"choice": "c1"}) == "ok" and hand_in(run) == "ok"
+
+    run = claim(worker)
+    assert run["profile"] is None and [q["decision"] for q in run["questions"]] == [{"choice": "c1"}]  # nothing was measured yet
+    for s in ("profiling", "generating_rules"):
+        assert move(worker, run, s, {"datasets": {}}) == "ok"
+    with pytest.raises(psycopg.errors.RaiseException, match="while it is measured"):
+        ask_now(run, column)
+    assert ask_now(run, value) == "ok" and say(run, "premium", {"choice": "1,234.50"}) == "ok" and hand_in(run) == "ok"
+
+    run = claim(worker)
+    assert run["profile"] is not None and propose(worker, run) == "ok" and decide_plan(admin, run) == "ok"
+    assert say(run, "age", {"choice": "c2"}) == "ok" and row(admin, run) == ("awaiting_answers",)  # the approval is gone
+    assert question(run, "premium") is None and question(run, "age") and hand_in(run) == "ok"
+    old = admin.execute("select id from app.questions where run_id = %s and key = 'customers.premium'", (run["run_id"],)).fetchone()[0]
+    assert person(owner, "answer_question", batch, old, Jsonb({"choice": "set_aside"}), None) == "stale"
+
+    run = claim(worker)
+    assert run["profile"] is None and [q["key"] for q in run["questions"]] == ["customers.age"]
+    for s in ("profiling", "generating_rules"):
+        assert move(worker, run, s, {"datasets": {}}) == "ok"
+    assert ask_now(run, value) == "ok" and question(run, "premium")[0] == old and hand_in(run) == "ok"  # the same question again, still answered
+    run = claim(worker)
+    assert {q["key"]: q["decision"] for q in run["questions"]} == {"customers.age": {"choice": "c2"}, "customers.premium": {"choice": "1,234.50"}}
+    assert propose(worker, run, 2) == "ok"
+
+
 def test_asking_for_changes_goes_back_to_the_questions(admin, worker):
     owner, batch = seal(admin)
     plan(worker, run := claim(worker))
@@ -623,12 +673,13 @@ def test_nobody_can_rewrite_history_or_decide_around_the_functions(admin, worker
             for right in ("insert", "update", "delete"):
                 assert not admin.execute("select has_table_privilege(%s, %s, %s)", (role, f"app.{table}", right)).fetchone()[0], (role, table, right)
         assert not admin.execute("select has_table_privilege('verity_fn_owner', %s, 'delete')", (f"app.{table}",)).fetchone()[0]
-        assert admin.execute("select has_any_column_privilege('verity_fn_owner', %s, 'update')", (f"app.{table}",)).fetchone()[0] is (table == "approvals")  # to withdraw one
+        assert admin.execute("select has_any_column_privilege('verity_fn_owner', %s, 'update')", (f"app.{table}",)).fetchone()[0] is (table in ("approvals", "questions"))  # to withdraw one, or to retire one
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             worker.execute(f"select * from app.{table}")
+    assert admin.execute("select array_agg(attname::text) from pg_attribute where attrelid = 'app.questions'::regclass and attnum > 0 and has_column_privilege('verity_fn_owner', attrelid, attnum, 'update')").fetchone()[0] == ["retired_at"]
     with psycopg.connect(url("verity_api")) as api, pytest.raises(psycopg.errors.InsufficientPrivilege):
         api.execute("select artifacts from app.outputs")  # storage paths
-    for name in ("valid_answer(jsonb,jsonb)", "unanswered(uuid)", "plan_approval(app.runs)", "output_approval(app.runs)", "withdraw_approval(uuid,text)", "wait_for_person(uuid,text,jsonb)", "claim_run(uuid)"):
+    for name in ("valid_answer(jsonb,jsonb)", "unanswered(uuid)", "plan_approval(app.runs)", "output_approval(app.runs)", "withdraw_approval(uuid,text)", "wait_for_person(uuid,text,jsonb)", "claim_run(uuid)", "profile_of(uuid)", "question_round(jsonb)"):
         for role in ("verity_api", "verity_worker", "anon", "authenticated", "service_role"):
             assert not admin.execute("select has_function_privilege(%s, %s, 'execute')", (role, f"app.{name}")).fetchone()[0], (role, name)
     for name in ("answer_question(uuid,uuid,jsonb,text)", "submit_answers(uuid,uuid)", "decide_plan(uuid,uuid,int,text,text,text)", "decide_output(uuid,uuid,text,text,text)"):

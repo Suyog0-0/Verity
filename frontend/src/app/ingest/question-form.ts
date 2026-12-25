@@ -62,12 +62,14 @@ export class QuestionForm {
   protected readonly reads = signal(false);
   protected readonly example = computed(() => {
     const { subject, found, choices, becomes } = this.body();
+    if (!['spelling', 'date'].includes(subject)) return choices[0].label;
     return subject === 'spelling' ? `${found[0].value} means ${becomes ?? choices[0].value}` : this.many() ? 'all of them' : 'day first';
   });
 
   private saved(): string[] {
     const decision = this.q().answers[0]?.decision;
     if (!decision) return [];
+    if ('choice' in decision) return [decision.choice];
     if ('formats' in decision) return decision.formats.length || this.many() ? decision.formats : [ASIDE];
     const { found, becomes } = this.body();
     return this.many() ? found.filter((f) => decision.map[f.value] === becomes).map((f) => f.value) : [decision.map[found[0].value] ?? ASIDE];
@@ -80,6 +82,7 @@ export class QuestionForm {
     const picked = this.picked();
     if (!this.many() && !picked.length) return;
     const decision: Decision = subject === 'date' ? { formats: choices.map((c) => c.value).filter((v) => v !== ASIDE && picked.includes(v)) }
+      : subject !== 'spelling' ? { choice: picked[0] }
       : { map: Object.fromEntries(found.map((f) => [f.value, this.many() ? (picked.includes(f.value) ? becomes! : null) : picked[0] === ASIDE ? null : picked[0]])) };
     this.answered.emit({ decision, typed: null });
   }

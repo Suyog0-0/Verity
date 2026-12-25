@@ -64,7 +64,10 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         async Task<Stream> Open(string path) => await store.OpenAsync(path, ct)
             ?? throw ApiException.Conflict("result_missing", "The stored result couldn't be found, so its rows can't be shown.");
 
-        var opening = new[] { Path("inputs", "dataset", dataset), Path("outputs", "name", $"{dataset}.clean.csv"), Path("outputs", "name", $"{dataset}.set_aside.csv") }.Select(Open).ToArray();
+        // A file with other columns: the worker also stored what each column was taken from, and from which line.
+        var traced = files.GetProperty("outputs").EnumerateArray().Any(f => f.GetProperty("name").GetString() == $"{dataset}.source.csv");
+        var first = traced ? Path("outputs", "name", $"{dataset}.source.csv") : Path("inputs", "dataset", dataset);
+        var opening = new[] { first, Path("outputs", "name", $"{dataset}.clean.csv"), Path("outputs", "name", $"{dataset}.set_aside.csv") }.Select(Open).ToArray();
         try
         {
             await Task.WhenAll(opening);
@@ -84,8 +87,9 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
         using var removed = Rows(aside, [.. columns, "source_row", "reason", "failed_check", "proposed"]).GetEnumerator();
         var (moreKept, moreRemoved) = (kept.MoveNext(), removed.MoveNext());
         var (counts, values, number, rows) = (new int[Kinds.Length], 0, 0, new List<PreparedRow>());
-        foreach (var before in Rows(original, columns))
+        foreach (var source in Rows(original, traced ? [.. columns, "source_line", "value_lines"] : columns))
         {
+            var before = source[..columns.Length];
             ct.ThrowIfCancellationRequested();
             number++;
             PreparedRow row;
@@ -104,6 +108,7 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
                 moreRemoved = removed.MoveNext();
             }
             else throw Unaccounted();
+            if (traced) row = row with { Line = int.Parse(source[^2]), Lines = [.. source[^1].Split(' ').Select(int.Parse)] };
             var kind = Array.IndexOf(Kinds, row.Kind);
             counts[kind]++;
             var position = show is null ? number : show == row.Kind ? counts[kind] : 0;

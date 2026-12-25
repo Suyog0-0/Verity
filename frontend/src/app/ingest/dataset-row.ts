@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Icon } from '../ui/icon';
 import { DATASET_INFO, DatasetState, fileSize, fileState, Upload, UploadStep } from './batch-api';
+import { readAs } from './rules';
 import { StatusChip, statusOf } from './status-chip';
 
 export type Sending = UploadStep & { file: File };
@@ -37,6 +38,7 @@ export class DatasetRow {
   readonly chosen = output<File[]>();
   readonly include = output<boolean>();
 
+  protected readonly readAs = readAs;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   protected readonly over = signal(false);

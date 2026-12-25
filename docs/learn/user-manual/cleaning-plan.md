@@ -16,6 +16,8 @@ When a batch says **Questions for you**, open it.
 
 Not sure? Choose **None of these** or **I can't tell**. Those rows are set aside with their original values.
 
+**If your file names a column differently,** Verity first asks which column is which, for example that `Cust No` is `customer_id`. All of these need an answer. Select **Go on with these columns**. Verity then looks at the values and may have a few more questions. If you change one of these answers later, the questions that followed from it may be asked again.
+
 **In your own words:** select **Answer in your own words** and write, for example, "Mid means Central". Select **Check my answer**, read how Verity understood it, then select **Yes, save this answer**. If Verity isn't certain, it saves nothing and says so.
 
 ## Approve the plan
@@ -24,6 +26,7 @@ When the batch says **Plan to approve**, the page shows a preview. Nothing has b
 
 | Part | Shows |
 |---|---|
+| **Where each column comes from** | Only for a file with other column names: how it was read, and which of its columns is used for what |
 | **What would be rewritten** | Each change, before and after |
 | **What would be held back** | Rows that can't be corrected, and why |
 | **Your answers** | What you said, with a button to change it |

@@ -4,7 +4,7 @@ namespace Verity.Api.Application;
 
 public sealed record UploadView(
     Guid Id, string Dataset, int Revision, string FileName, long SizeBytes, string Sha256, string Status,
-    string? RejectCode, string? RejectReason, Guid? SupersededBy, DateTime CreatedAt, DateTime? ValidatedAt);
+    string? RejectCode, string? RejectReason, Guid? SupersededBy, DateTime CreatedAt, DateTime? ValidatedAt, JsonElement? Layout = null);
 
 /// <param name="State">missing, invalid (a file was rejected in this revision and nothing valid exists) or valid.</param>
 /// <param name="WaitingFor">Parent datasets that are neither accepted in this batch nor already loaded.</param>
@@ -80,4 +80,5 @@ public sealed record RowCounts(int Unchanged, int Changed, int SetAside, int Dup
 /// <param name="After">Null for a row that isn't in the clean result.</param>
 /// <param name="Column">The column that failed its check. Null for an exact copy, which is about the whole row.</param>
 /// <param name="Proposed">A value the model suggested but wasn't sure enough about, which was not used. For an exact copy: the row it repeats.</param>
-public sealed record PreparedRow(int Row, string Kind, string[] Before, string[]? After = null, string? Reason = null, string? Column = null, string? Proposed = null);
+/// <param name="Line">Where the record starts in the uploaded file, when that isn't simply its row. Lines says it for each value; 0 means the file doesn't hold it.</param>
+public sealed record PreparedRow(int Row, string Kind, string[] Before, string[]? After = null, string? Reason = null, string? Column = null, string? Proposed = null, int? Line = null, int[]? Lines = null);

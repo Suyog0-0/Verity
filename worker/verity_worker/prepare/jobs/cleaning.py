@@ -4,6 +4,7 @@ Every row keeps its line number and its original values from start to finish. A 
 either kept, or marked with the first reason it was set aside. The output is /out/<dataset>/{kept,removed}.
 """
 import json
+import re
 
 from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
@@ -18,6 +19,14 @@ DATE_FORMATS = {
     "MM/DD/YYYY": (r"^\d{2}/\d{2}/\d{4}$", "MM/dd/yyyy"),
     "DD-MM-YYYY": (r"^\d{2}-\d{2}-\d{4}$", "dd-MM-yyyy"),
     "MM-DD-YYYY": (r"^\d{2}-\d{2}-\d{4}$", "MM-dd-yyyy"),
+}
+
+
+# How a number may be written: with these separators, one currency sign or none. Everything but the digits, the sign and the decimals is dropped.
+SIGN = "[£$€]"
+NUMBERS = {
+    "1,234.50": rf"^-?{SIGN}? ?([0-9]{{1,3}}(,[0-9]{{3}})+|[0-9]+)([.][0-9]+)? ?{SIGN}?$",
+    "1.234,50": rf"^-?{SIGN}? ?([0-9]{{1,3}}([.][0-9]{{3}})+|[0-9]+)(,[0-9]+)? ?{SIGN}?$",
 }
 
 
@@ -44,6 +53,19 @@ def as_date(column) -> F.Column:
     return F.when(c.rlike(r"^\d{4}-\d{2}-\d{2}$"), F.try_to_date(c, "yyyy-MM-dd"))
 
 
+def read_number(column, style: str) -> F.Column:
+    """The number a text stands for in this style, or null."""
+    c = F.col(column)
+    bare = F.regexp_replace(c, f"{SIGN}| ", "")
+    bare = F.regexp_replace(bare, ",", "") if style == "1,234.50" else F.translate(F.regexp_replace(bare, "[.]", ""), ",", ".")
+    return F.when(c.rlike(NUMBERS[style]), bare)
+
+
+def ids_in(column, pattern: str) -> F.Column:
+    """Every id of this form that stands on its own in the text."""
+    return F.regexp_extract_all(F.col(column), F.lit(f"(?<![A-Za-z0-9])({pattern.strip('^$')})(?![A-Za-z0-9])"), 1)
+
+
 def problem(column: str, check: str, spec: dict) -> F.Column:
     """True where a value breaks one fixed check. Missing values only ever break "missing"."""
     c = F.col(column)
@@ -66,11 +88,16 @@ class Job:
 
     def __init__(self, source: str = "/in", out: str = "/out"):
         self.spark, self.source, self.out, self.frames = spark_session(), source, out, {}
+        self.taken: dict[str, list[str]] = {}  # for a table made by read_job.py: the columns that were taken from it
 
     def load(self, dataset: str) -> None:
         df = read_csv(self.spark, f"{self.source}/{dataset}.csv")
         columns = [c for c in df.columns if c != ROW]
-        df = df.withColumn("_original", F.struct(*columns))
+        if columns[:2] == ["line", "at"]:
+            columns, self.taken[dataset] = columns[2:], []
+            df = df.select(ROW, F.struct(*columns).alias("_original"))
+        else:
+            df = df.withColumn("_original", F.struct(*columns))
         self.frames[dataset] = df.withColumn(WHY, F.lit(None).cast(f"struct<{','.join(f'{f}:string' for f in WHY_FIELDS)}>"))
 
     def _mark(self, dataset: str, where, reason: str, check: str, rule: str, proposed=None, drop=()) -> None:
@@ -79,10 +106,50 @@ class Job:
         df = self.frames[dataset]
         self.frames[dataset] = df.withColumn(WHY, F.when(F.col(WHY).isNull() & where, why).otherwise(F.col(WHY))).drop(*drop)
 
+    # ---------- Where a column comes from ----------
+    def _take(self, dataset: str, column: str, value) -> None:
+        self.frames[dataset] = self.frames[dataset].withColumn(column, F.nullif(F.trim(value), F.lit("")))
+        self.taken[dataset].append(column)
+
+    def take_column(self, dataset: str, column: str, source: str, rule: str) -> None:
+        self._take(dataset, column, F.col(f"_original.{source}"))
+
+    def split_column(self, dataset: str, column: str, source: str, separator: str, part: int, rule: str) -> None:
+        """One side of a text with exactly one separator. Any other text stays whole, so a check catches it."""
+        c = F.col(f"_original.{source}")
+        halves = F.split(c, re.escape(separator), -1)
+        self._take(dataset, column, F.when(F.size(halves) == 2, halves[part - 1]).otherwise(c))
+
+    def join_columns(self, dataset: str, column: str, sources: list, separator: str, rule: str) -> None:
+        """The filled ones, one after the other. Joined by "-" they are parts of a date, so 3 is written 03."""
+        parts = [F.col(f"_original.{s}") for s in sources]
+        self._take(dataset, column, F.concat_ws(separator, *[F.when(c.rlike("^[0-9]$"), F.concat(F.lit("0"), c)).otherwise(c) for c in parts] if separator == "-" else parts))
+
+    def fill_constant(self, dataset: str, column: str, value: str, rule: str) -> None:
+        self._take(dataset, column, F.lit(value))
+
+    # ---------- What a value means ----------
+    def _rewrite(self, dataset: str, column: str, value) -> None:
+        self.frames[dataset] = self.frames[dataset].withColumn(column, F.coalesce(value, F.col(column)))
+
+    def read_numbers(self, dataset: str, column: str, style: str, rule: str) -> None:
+        self._rewrite(dataset, column, read_number(column, style))
+
+    def convert_unit(self, dataset: str, column: str, factor: int, rule: str) -> None:
+        """Multiplies exactly, without the rounding of floating point. A text that isn't a number stays, so a check catches it."""
+        exact = (F.col(column).cast("decimal(28,10)") * F.lit(factor)).cast("decimal(38,10)").cast("string")
+        self._rewrite(dataset, column, F.when(F.col(column).rlike(r"^-?[0-9]{1,12}(\.[0-9]+)?$"), F.regexp_replace(exact, r"\.?0+$", "")))
+
+    def take_id(self, dataset: str, column: str, pattern: str, rule: str) -> None:
+        """The id out of the text around it, if the text holds exactly one."""
+        found = ids_in(column, pattern)
+        self._rewrite(dataset, column, F.when(F.size(found) == 1, found[0]))
+
     def drop_duplicates(self, dataset: str, rule: str) -> None:
         """Every column identical: keep the first, and record which row it repeats."""
         df = self.frames[dataset]
-        same = Window.partitionBy(*[F.col(f"_original.{c}") for c in df.schema["_original"].dataType.names]).orderBy(ROW)
+        columns = self.taken.get(dataset) or [f"_original.{c}" for c in df.schema["_original"].dataType.names]
+        same = Window.partitionBy(*columns).orderBy(ROW)
         self.frames[dataset] = df.withColumn("_first", F.first(ROW).over(same))
         self._mark(dataset, F.col("_first") != F.col(ROW), "exact_duplicate", f"{dataset}.duplicate_row", rule,
                    F.concat(F.lit("same as row "), F.col("_first")), ["_first"])
@@ -136,7 +203,7 @@ class Job:
             columns = df.schema["_original"].dataType.names
             write = lambda part, name: (part.repartition(1).sortWithinPartitions(ROW).write.mode("overwrite")
                                         .csv(f"{self.out}/{dataset}/{name}", header=True, escape='"', emptyValue="", nullValue=""))
-            write(df.where(F.col(WHY).isNull()).select(ROW, *columns), "kept")
+            write(df.where(F.col(WHY).isNull()).select(ROW, *(self.taken.get(dataset) or columns)), "kept")
             write(df.where(F.col(WHY).isNotNull()).select(ROW, *[F.col(f"_original.{c}") for c in columns], f"{WHY}.*"), "removed")
         with open(f"{self.out}/done.json", "w") as f:
             json.dump({"datasets": list(self.frames)}, f)

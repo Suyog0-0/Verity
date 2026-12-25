@@ -1,0 +1,24 @@
+{
+  "customers": {
+    "customer_id": ["customer id", "customer no", "customer nr", "customer number", "customer ref", "customer reference", "customer code", "customer", "cust id", "cust no", "cust number", "client id", "client no", "client number", "client ref", "client", "member id", "member no", "id"],
+    "age": ["age", "age years", "age in years", "years old", "customer age", "client age"],
+    "gender": ["gender", "sex", "m f"],
+    "region": ["region", "area", "territory", "zone", "customer region", "sales region"],
+    "join_date": ["join date", "joined", "joined on", "joining date", "date joined", "customer since", "member since", "client since", "registered", "registration date", "sign up date", "signup date"]
+  },
+  "policies": {
+    "policy_id": ["policy id", "policy no", "policy nr", "policy number", "policy ref", "policy reference", "policy code", "policy", "pol no", "pol id", "id"],
+    "customer_id": ["customer id", "customer no", "customer nr", "customer number", "customer ref", "customer reference", "customer code", "customer", "cust id", "cust no", "cust number", "client id", "client no", "client number", "client ref", "client", "holder id", "policyholder", "policy holder", "policyholder id"],
+    "type": ["type", "policy type", "product", "product type", "cover", "cover type", "line of business", "category"],
+    "premium": ["premium", "policy premium", "premium amount", "price"],
+    "start_date": ["start date", "start", "starts", "starts on", "policy start", "policy start date", "inception", "inception date", "effective date", "effective from", "valid from", "from"],
+    "end_date": ["end date", "end", "ends", "ends on", "policy end", "policy end date", "expiry", "expiry date", "expires", "expires on", "expiration date", "valid to", "valid until", "until", "to"]
+  },
+  "claims": {
+    "claim_id": ["claim id", "claim no", "claim nr", "claim number", "claim ref", "claim reference", "claim code", "claim", "id"],
+    "policy_id": ["policy id", "policy no", "policy nr", "policy number", "policy ref", "policy reference", "policy code", "policy", "pol no", "pol id"],
+    "claim_date": ["claim date", "date", "date of claim", "claimed on", "loss date", "date of loss", "incident date", "date of incident", "reported on"],
+    "amount": ["amount", "claim amount", "claimed amount", "amount claimed", "value", "claim value", "loss amount", "total"],
+    "status": ["status", "claim status", "state", "outcome", "decision"]
+  }
+}

@@ -1,15 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BatchApi, Dataset, read, Rule } from './batch-api';
+import { BatchApi, Dataset, Format, read, Rule } from './batch-api';
 
-/** What each found value becomes (null: it stays, and its rows are set aside), or how dates are read. */
-export type Decision = { map: Record<string, string | null> } | { formats: string[] };
+/** What each found value becomes (null: it stays, and its rows are set aside), how dates are read, or one of the choices as it was offered. */
+export type Decision = { map: Record<string, string | null> } | { formats: string[] } | { choice: string };
 export interface Question {
   id: string;
   required: boolean;
   body: {
-    dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date'; kind: 'single' | 'multiple'; becomes?: string;
+    dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date' | 'column' | 'number' | 'id'; kind: 'single' | 'multiple'; becomes?: string;
     title: string; why: string; effect: string; found: { value: string; count: number }[];
     choices: { value: string; label: string; detail: string | null; suggested: boolean }[];
   };
@@ -50,7 +50,7 @@ export interface PlanState {
   questions: Question[];
   /** The newest version, whole. */
   plan: (PlanVersion & {
-    plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[] };
+    plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[]; formats?: Partial<Record<Dataset, Omit<Format, 'columns'> & { columns: string[]; unused: string[] }>> };
     facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[] };
   }) | null;
   /** Newest first. */
