@@ -30,7 +30,10 @@ They go in this order. Each needs the one before it.
 
 ## What was rehearsed
 
-On a local copy restored from the backup of 25 December, brought to the live schema:
+On a local copy. **It didn't come from a backup of today's database:** the newest one is from 25 December 2026, 10:25, just before phase 2, and holds six migrations. The two phase 2 migrations were added to the copy by hand.
+
+Compared with the live database afterwards, the copy had the same tables, columns, functions, rules and rights, and the same rows in every Verity, analytics and storage table. Only sign-in records and the list of applied migrations differed. That makes it a good stand-in, not a full rehearsal. Still to do is the same rehearsal on a new backup, in step 2.
+
 
 | Tried | Result |
 |---|---|
@@ -44,7 +47,7 @@ On a local copy restored from the backup of 25 December, brought to the live sch
 ## Order
 
 1. **Check.** `main` is what you want to release, the tests have passed, and no worker is connected to the live project.
-2. **Back up** the database, as below.
+2. **Back up** the database and rehearse the three migrations on the restored copy, as below. Stop if anything differs.
 3. **Look at what would be applied.** It has to list exactly the three files.
 
    ```bash
@@ -61,7 +64,7 @@ On a local copy restored from the backup of 25 December, brought to the live sch
    npx supabase migration list --remote
    ```
 
-5. **API.** In Render, open `verity-api-suyog`, press **Manual Deploy**, then **Deploy latest commit**. Open `/health`, which only shows that it runs, then sign in and open a batch.
+5. **API.** Render builds it from `backend/Dockerfile`. That image wasn't built on a computer first, only its publish step, so the build on Render is its first full test. In Render, open `verity-api-suyog`, press **Manual Deploy**, then **Deploy latest commit**. Open `/health`, which only shows that it runs, then sign in and open a batch.
 6. **Website.** From `frontend/` in a clean checkout that is linked to the Vercel project:
 
    ```bash
@@ -80,7 +83,7 @@ Supabase's free plan keeps no backups. The backup of 25 December was taken befor
 - `pg_dump -Fc` with the schemas `app`, `analytics`, `worker_api`, `ask`, `supabase_migrations`, `auth`, `storage` and `public`
 - `pg_dumpall --roles-only --no-role-passwords`
 
-Restore it into a local container and compare the row counts before going on. It doesn't hold the uploaded files, but the migrations don't touch those.
+Restore it into a local container. It has to show eight migrations and the same rows as the live database. Apply the three migrations to that copy, and open every batch with both the live and the new API, before going on. It doesn't hold the uploaded files, but the migrations don't touch those.
 
 ### The prepare worker
 
