@@ -1,7 +1,5 @@
 # Asking questions
 
-> **Partly released.** Ask without an AI model is live. The longer explanations below an answer, the titles for each kind of refusal and more ways to word a question come with the next release.
-
 You can ask about batches that are **Loaded**. Verity can't see any other data.
 
 ## Ask a question
@@ -56,7 +54,7 @@ Most answers take a moment. Select **Stop** if you change your mind.
 *The answer to "What share of claims is rejected in each region?"*
 
 1. **The large sentence** is the result. The most important numbers are highlighted.
-2. **The text below it** says how your question was understood. Check that it matches what you meant.
+2. **Verity read this as** says how your question was understood. Check that it matches what you meant.
 3. **The chart and the table** show the details. See [Charts and tables](charts-and-tables.md).
 4. **How it was worked out** names the data, the number, the groups and the limits.
 5. **What to keep in mind** says what the number doesn't tell you.

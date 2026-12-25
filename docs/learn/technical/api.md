@@ -52,15 +52,15 @@ Every address the API offers. When you run it on your own computer, Swagger at `
 | Method and path | Purpose | Answer |
 |---|---|---|
 | `GET /api/batches/{id}/notifications` | The batch's emails and their state | 200 list |
-| `GET /api/emails` | All your emails, 25 a page, with a count for each status. Takes `search`, `status`, `type`, `batch`, `sort` and `page`. Not on the live site yet | 200 `{ emails, total, page, pageSize, counts }` |
-| `GET /api/emails/{id}` | One email with its attempts, the last problem, and whether it can be sent again. Not on the live site yet | 200 |
+| `GET /api/emails` | All your emails, 25 a page, with a count for each status. Takes `search`, `status`, `type`, `batch`, `sort` and `page` | 200 `{ emails, total, page, pageSize, counts }` |
+| `GET /api/emails/{id}` | One email with its attempts, the last problem, and whether it can be sent again | 200 |
 | `POST /api/notifications/{id}/requeue` | Send a failed email again | 204, or 409 `already_sent`, `not_dead` or `refused_for_good` |
 
-The website has no screen for these two yet.
+"Sent" means that the mail server accepted the email. [Activity and emails](../../activity.md#emails) explains each status and when an email can be sent again.
 
 ## Activity
 
-Not on the live site yet. [Activity and emails](../../activity.md) explains where each entry comes from.
+[Activity and emails](../../activity.md) explains where each entry comes from. A worker's `state` is `running`, `idle`, `offline` or `unknown`.
 
 | Method and path | Purpose | Answer |
 |---|---|---|
@@ -101,13 +101,13 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 
 | Status | Codes | Meaning |
 |---|---|---|
-| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question` | The request itself is wrong |
+| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question`, `bad_cursor` | The request itself is wrong |
 | 400 | `question_refused` | The question seems to hold an id, a contact detail or an exact day |
 | 401 | | No token, or it has expired |
 | 403 | `not_approver` | The account may not decide |
 | 404 | `not_found` | It doesn't exist or belongs to someone else |
 | 409 | `missing_files`, `missing_dependencies`, `dataset_not_expected`, `file_not_arrived`, `upload_superseded` | The batch's files aren't ready for this |
-| 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `not_failed`, `not_dead` | Something changed first, or the step doesn't fit the current state |
+| 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `not_failed`, `not_dead`, `already_sent`, `refused_for_good` | Something changed first, or the step doesn't fit the current state |
 | 409 | `result_missing`, `result_inconsistent` | A prepared file is missing or can't be accounted for |
 | 422 | `no_valid_query` | The database refused or stopped the query |
 | 429 | `too_many_questions` | More than 20 questions in a minute |
@@ -123,7 +123,7 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 | PostgreSQL | All records, through two limited logins |
 | Supabase Storage | Signing upload links, reading files to check and review them |
 
-It calls no AI model. The live API still does until the next release: see [How Ask works](ask.md).
+It calls no AI model: see [How Ask works](ask.md#privacy).
 
 ## Related
 

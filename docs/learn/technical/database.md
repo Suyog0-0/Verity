@@ -172,12 +172,12 @@ The owner is part of every key and every link here. Two people can both have a c
 | `app.uploads` | Every file sent, with its fingerprint and result | Uploading |
 | `app.events` | What happened, only ever added to | History, starting the prepare worker |
 | `app.email_outbox` | Emails to send, with retries | Notices |
-| `app.email_attempts` | One line for each attempt to send an email. Not in the live database yet | Activity |
+| `app.email_attempts` | One line for each attempt to send an email, written by a trigger on `app.email_outbox` | Activity |
 | `app.runs`, `app.run_steps` | One preparation for each revision, and its steps | Preparation |
 | `app.approvers` | Who may approve | Review |
 | `app.reviews` | The decision and what it was made on | Review |
 | `app.loads`, `app.staging` | Each load, and rows waiting to be loaded | Loading |
-| `app.workers` | When each worker started and was last seen. Not in the live database yet | Worker monitoring |
+| `app.workers` | When each worker started and was last seen | Worker monitoring |
 | `analytics.customers`, `policies`, `claims` | Approved rows | Ask |
 | `analytics.load_log` | One line for each loaded batch | Loading |
 
@@ -205,6 +205,7 @@ The owner is part of every key and every link here. Two people can both have a c
 | `events (owner_id, batch_id, id)` | A batch's events |
 | `email_outbox (next_attempt_at)`, open emails only | Finding the next email |
 | `email_outbox (owner_id, batch_id)` | A batch's emails |
+| `email_attempts (email_id, id)` | The attempts of an email |
 | `runs (created_at)`, unfinished only | Finding the next run |
 | `run_steps (run_id, id)` | The steps of a run |
 | `reviews (owner_id, batch_id)`, `loads (owner_id, batch_id, created_at)` | The review and its loads |
@@ -219,6 +220,7 @@ Primary keys and unique rules add their own indexes.
 | Functions | Called by | Do |
 |---|---|---|
 | `app.review_files`, `decide_review`, `retry_load` | API | Read what to review, decide, try a load again |
+| `app.worker_status`, `email_subject` | API | Read whether the workers are there, write an email's subject for a list |
 | `worker_api.claim_…`, `finish_…`, `next_…_at` | Workers | Take a piece of work, end it, say when the next is due |
 | `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step |
 | `worker_api.stage_rows`, `load_batch` | Load worker | Send rows, then load them in one transaction |
@@ -239,10 +241,10 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261222190000_batch_scoped_claim.sql` | Preparing exactly one batch | [4](../phase-4.md) |
 | `20261222210000_review_and_load.sql` | Approvers, reviews, loads, `analytics` | [5](../phase-5.md) |
 | `20261222230000_ask.sql` | Views, the tenant function, the read-only login | [6](../phase-6.md) |
-| `20261223200000_worker_status.sql` | The workers' sign of life and the overview. **Not applied to the live database yet** | [7](../phase-7.md) |
-| `20261225120000_activity.sql` | Attempts to send emails, and what the website may read about workers. Needs the file above. **Not applied to the live database yet** | [Activity](../../activity.md) |
+| `20261223200000_worker_status.sql` | `app.workers`, the workers' sign of life and the overview of their jobs | [7](../phase-7.md) |
+| `20261225120000_activity.sql` | `app.email_attempts` with its trigger, and what the API may read about workers and emails. Needs the file above | [Activity](../../activity.md) |
 
-A file that has been applied is never edited. A change gets a new file.
+All eight are applied to the live database, the last two on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
 
 ## Related
 

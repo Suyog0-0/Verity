@@ -1,13 +1,15 @@
 # Activity and emails
 
-The Activity pages show what the workers, Verity and you did. **They aren't on the live site yet.**
+The Activity pages show what the workers, Verity and you did. They have been live since 25 December 2026. **The workers themselves aren't hosted:** the pages show work, they don't start any.
 
 | Page | Shows |
 |---|---|
 | `/activity` | The three workers, batches that aren't finished, email counts, and everything that happened, with filters |
 | `/activity/batches/{id}` | Where one batch is, each stage, its emails and its history. The batch page links here |
-| `/activity/emails` | All emails, with search, filters, order and pages |
+| `/activity/emails` | All emails, with search by subject or batch, filters, order and pages |
 | `/activity/emails/{id}` | One email, each attempt, and sending it again if that can work |
+
+An email links to its batch's activity, and that page links back to the batch's emails and to the batch itself.
 
 ## Where it comes from
 
@@ -23,7 +25,7 @@ Nothing is written just for these pages, except attempts to send an email. Every
 | Each attempt to send | `app.email_attempts`, written by a database trigger in the same transaction that changes the email |
 | Workers | `app.workers`, and jobs that a worker is holding now |
 
-The pages ask again every 5 seconds while something is running and every 30 seconds otherwise, and only while someone is looking at them. A refresh, a restart of the API or a missed database notification loses nothing, because the next question reads the same records.
+The pages ask again every 5 seconds while something is running or will be tried again, and every 30 seconds otherwise. They stop while the tab is hidden. A refresh, a restart of the API or a missed database notification loses nothing, because the next question reads the same records.
 
 ## What the words mean
 
@@ -36,18 +38,49 @@ The pages ask again every 5 seconds while something is running and every 30 seco
 | Failed | It broke, or every attempt was used |
 | Not needed | This batch didn't need that stage, such as a repair |
 | Not reached | An earlier stage ended the work |
-| Offline | The worker isn't connected now. It may simply be switched off |
-| Unknown | No worker of that name has ever reported to this database |
-| Sent | **The mail server accepted the email.** Gmail doesn't report delivery, so Verity never says "delivered" |
 
 There are no percentages, because nothing measures them. The pages show the stage, how long it has taken and the worker's last sign of life.
 
-## Sending an email again
+## Workers
+
+| Worker | Does |
+|---|---|
+| Prepare worker | Cleans and checks a finished batch |
+| Load worker | Saves the approved rows for Ask |
+| Email worker | Sends the waiting notices |
+
+A worker that is waiting for work reports a sign of life about once a minute. A busy one can't, so the job it holds counts instead.
+
+| Status | Meaning |
+|---|---|
+| Running | It is working on a job now |
+| Idle | It reported in the last 3 minutes and waits for work |
+| Offline | It reported before, but not in the last 3 minutes. It may simply be switched off |
+| Unknown | No worker of that name has ever reported to this database |
+| Unavailable | The page couldn't read the status, for example because the API didn't answer |
+
+None of them says why a worker isn't there.
+
+**What to expect on the live site:** no worker is hosted, so Unknown or Offline is normal, and a finished batch or an email waits. The workers that [`scripts/workers.sh`](development.md#5-run-the-workers-on-your-computer) starts use a test database of their own, so they never appear on the live site. See them with `./scripts/workers.sh status`. A worker that the owner [allows for one live batch](development.md#workers-and-the-live-data) shows as Running while it holds that batch. It sends no sign of life, so the status goes back afterwards.
+
+## Emails
+
+| Status | Meaning |
+|---|---|
+| Queued | Saved, and waiting for the email worker. Nothing has been tried yet |
+| Sending | The email worker holds it now |
+| Will try again | An attempt failed or was cut off. The next one is due after a pause of 1, 5, 30, then 120 minutes, once the worker runs |
+| Sent | **The mail server accepted the email.** Gmail doesn't report delivery, so Verity never says "delivered" |
+| Failed | All five attempts were used. Verity doesn't try again by itself |
+
+### Sending an email again
 
 The API decides, and the website only shows the answer:
 
 - Only an email that failed five times can go back in the queue. It then gets five more attempts.
-- An email that was sent can't be sent again. Neither can one whose address was refused for good.
+- An email that was sent can't be sent again, because the mail server already has it.
+- An email that the mail server refused for good can't either, because the same email would be refused again.
+- An email that is queued, being sent or due for another attempt is still on its way, so there is nothing to press.
 - Two presses at once queue it once.
 - It goes out only when the email worker runs. Queueing sends nothing by itself.
 
@@ -57,17 +90,11 @@ Each person sees only their own batches, emails and history. The database enforc
 
 ## Not here yet
 
-- **Two approvals**, one before cleaning and one before the final checks. The batch page names them as planned.
+- **Two approvals**, one before cleaning and one before the final checks. Today there is one, after the checks.
 - **AI activity.** Nothing calls an AI model while preparing data, so none is shown. When that changes, a call can be one more type of entry: provider, model, kind of task, start, end, result, and whether another model took over. Never store the prompt, the reply, rows, personal details or keys.
-- Attempts made before this version. They are in the count, but not one by one.
+- Attempts made before 25 December 2026. They are in the count, but not one by one.
 - Each attempt to load. Only the start and the end are recorded.
 
-## Putting it live
+## Going back
 
-Each step needs the one before it:
-
-1. Back up the database. Apply `20261223200000_worker_status.sql`, then `20261225120000_activity.sql`. Both only add things, and the present API keeps working.
-2. Release the API.
-3. Release the website.
-
-To go back, do it in the opposite order. The two database files can stay.
+Return the website to its earlier version first, then the API. The two [migrations](learn/technical/database.md#migrations) stay: they only added things, and the earlier API works with them.

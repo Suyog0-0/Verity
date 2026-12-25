@@ -48,7 +48,7 @@ Each worker is a container of its own from one shared image, on the owner's comp
 | Part | Built with | Responsible for | Code |
 |---|---|---|---|
 | Website | Angular 22, TypeScript, Tailwind CSS 4, ECharts 6 | Every screen, uploading files, showing progress | `frontend/src/app/` |
-| API | ASP.NET Core on .NET 10, Npgsql | Who may do what, batches, file checks, reviews, Ask | `backend/Verity.Api/` |
+| API | ASP.NET Core on .NET 10, Npgsql | Who may do what, batches, file checks, reviews, activity, emails, Ask | `backend/Verity.Api/` |
 | Database | PostgreSQL 17 on Supabase | All records, and the last word on every rule | `supabase/migrations/` |
 | File storage | Supabase Storage, S3-compatible | Uploaded files and prepared results, in one private bucket | `verity-data` bucket |
 | Prepare worker | Python 3.12, LangGraph, Pydantic | Measuring, planning, cleaning and checking a finished batch | `worker/verity_worker/prepare/` |
@@ -62,7 +62,7 @@ Each worker is a container of its own from one shared image, on the owner's comp
 
 ```mermaid
 flowchart LR
-    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>AskService, AskReader, AskSql,<br/>SqlCheck, CsvCheck"]
+    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>ActivityService,<br/>AskService, AskReader, AskSql,<br/>SqlCheck, CsvCheck"]
     P --> T["Infrastructure<br/>TenantDb, AskDb,<br/>object store"]
     P --> O["Domain<br/>datasets, errors"]
     T --> DB[("PostgreSQL")]
@@ -93,7 +93,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 
 ## Where AI is used
 
-Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-4.md#what-changed-later) since phase 4. Ask reads questions with [fixed rules](ask.md) since 24 December 2026. Until that is released, the live website still asks Google Gemini to write the query for a question.
+Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-4.md#what-changed-later) since phase 4. Ask reads questions with [fixed rules](ask.md), live since 25 December 2026. Outside models may come back later for other tasks, under [strict limits](../../development.md#what-comes-next).
 
 ## How the parts communicate
 
@@ -104,6 +104,7 @@ Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-
 | Database | Workers | `NOTIFY` as a wake-up call. The saved row is the truth, and each worker also looks once a minute, so a missed call loses nothing |
 | Workers | Database | Functions that hand out a claim with a secret token and a time limit |
 | Batch page | API | Asks again every 4 seconds, only while work is running and the page is visible |
+| Activity pages | API | Ask again [every 5 or 30 seconds](../../activity.md#where-it-comes-from), only while the page is visible |
 
 ## Security boundaries
 

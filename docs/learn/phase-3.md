@@ -215,13 +215,13 @@ The first version of Verity that a person could use, with the batch rules every 
 
 - Three file types with fixed columns, 50 MB each.
 - An email may arrive twice, but it is never lost silently.
-- The app has no screen for failed emails. The API can list them and send them again.
 - The email worker isn't hosted, so emails wait until someone starts it.
 
 ## What changed later
 
 - The original brief checked the storage every 30 seconds. This phase replaced that with events, as section 2 explains.
 - The screens were redesigned several times. See [Phase 7](phase-7.md).
+- Emails got their own pages on 25 December 2026, where a failed one can be sent again: [Activity and emails](../activity.md).
 
 ## Related
 

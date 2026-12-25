@@ -203,7 +203,7 @@ Copy `.env.example` to `.env` (it's git-ignored), then fill in each value. Never
 | `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | Storage → S3 Configuration (copy the endpoint shown there) | No |
 | `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | Storage → S3 Configuration → New access key | **Yes** |
 | `GEMINI_API_KEY` | Google AI Studio → Get API key. Use a project **without** a billing account so it stays on the free tier. | **Yes** |
-| `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Keep the defaults | No |
+| `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Leave them out. Only this phase's setup check reads them, and the key above. Verity needs no AI model and no Ollama now | No |
 | `SMTP_USER`, `SMTP_APP_PASSWORD` | Your Gmail address, plus an App Password (Google Account → Security → 2-Step Verification → App passwords) | **Yes** (the password) |
 | `NOTIFY_EMAIL_TO` | Where Verity sends notices (used from a later phase) | Personal |
 | `VERITY_EVAL_DIR` | A folder **outside** the repo for the private answer key (used from a later phase) | No |
@@ -273,7 +273,7 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 
 | Open at the end of Phase 0 | Since then |
 |---|---|
-| `gemini-3.8-flash` had only answered `503` or `504` | It stays second in the worker's chain. The live API uses other models ([Phase 2](phase-2.md#what-changed-later)) |
+| `gemini-3.8-flash` had only answered `503` or `504` | Verity doesn't call a model any more ([Phase 2](phase-2.md#what-changed-later)) |
 | A separate GitHub Actions budget | Not needed. No workflow has been added |
 | Testing that users are kept apart in the database | Done in [Phase 3](phase-3.md) and extended in Phases 4 to 6. `scripts/test_db.sh` runs these tests |
 

@@ -163,7 +163,7 @@ Approval is the only way for data to become usable, and every loaded row can be 
 ## What changed later
 
 - The original brief wanted a rejected result to go back to the AI with the comment. Here a rejection is final for that result, and the person revises the batch.
-- The brief's live activity screen became a status list that asks for news every 4 seconds. Live progress was built for Ask in [Phase 7](phase-7.md).
+- The brief's live activity screen became a status list that asks for news every 4 seconds. Live progress was built for Ask in [Phase 7](phase-7.md). The [Activity pages](../activity.md) followed on 25 December 2026.
 
 ## Related
 

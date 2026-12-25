@@ -7,6 +7,8 @@
 | **Status** | Completed |
 | **Built** | 21 December 2026, commit `5da1ff0` |
 
+> **Not in use now.** Neither the API nor a worker calls an AI model any more, and you don't need Ollama or a key to run Verity. This page describes the module as it was built: see [what changed later](#what-changed-later).
+
 ## Goals and requirements
 
 **Goals**
@@ -203,7 +205,7 @@ One dependable module, used by the setup check and the prepare worker.
 ## What changed later
 
 - [Phase 6](phase-6.md#5-which-model-answers) repeated the same rules in C#, because Ask runs in the API and not in the Python worker.
-- The live API has its own chain: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, then `gemini-helium`. The chain shown below is the worker's.
+- Preparing a batch stopped using a model in [Phase 4](phase-4.md#what-changed-later), and Ask did on 24 December 2026, live since the 25th. Only `scripts/check_setup.py` still uses the module.
 
 ## Related
 

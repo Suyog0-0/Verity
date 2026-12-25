@@ -16,7 +16,7 @@ The [architecture](learn/technical/architecture.md) shows the parts and the tech
 
 ## Run it locally
 
-You need macOS or Linux, [Docker Desktop](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) 24.15 or later, [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.405, [uv](https://docs.astral.sh/uv/), and a free [Supabase](https://supabase.com) project of your own. Preparing files also needs a free [Gemini API key](https://aistudio.google.com/apikey) or a local [Ollama](https://ollama.com) model.
+You need macOS or Linux, [Docker Desktop](https://www.docker.com/products/docker-desktop/), [Node.js](https://nodejs.org) 24.15 or later, [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.405, [uv](https://docs.astral.sh/uv/), and a free [Supabase](https://supabase.com) project of your own. You need no AI key and no local model.
 
 ### 1. Get the code
 
@@ -48,7 +48,7 @@ Open `.env` and fill in your own values. The guide explains [where to find each 
 | `DATABASE_URL` | Setup scripts only | **Yes** |
 | `VERITY_API_DB`, `VERITY_WORKER_DB`, `VERITY_READER_DB` | Limited database logins, filled in by step 3 | **Yes** |
 | `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
-| `GEMINI_API_KEY`, `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Nothing in the API or the workers. Only `scripts/check_setup.py` reads them | **Yes**, the key |
+| `GEMINI_API_KEY`, `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Nothing in the API or the workers, so you can leave them out. Only the old setup check, `scripts/check_setup.py`, reads them | **Yes**, the key |
 | `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | **Yes**, the password |
 | `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | **Yes**, the seed |
 
@@ -69,7 +69,7 @@ npx supabase link
 ```
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 Create the limited database logins. They are saved straight into `.env`:
@@ -149,7 +149,7 @@ flowchart LR
 
 **Good to know**
 
-- **They only see test data.** A batch you finish on the website stays in the live database, and these workers don't touch it.
+- **They only see test data.** A batch you finish on the website stays in the live database, and these workers don't touch it. The other way round, the website's [Activity page](activity.md#workers) doesn't show these workers.
 - They don't start with macOS or Docker Desktop. After a crash, Docker starts a worker again.
 - A worker you stop puts its batch back at once. If one is killed, its batch waits up to 20 minutes for the next try.
 - When the computer sleeps or Docker Desktop closes, the work pauses. The jobs wait in the test database.
@@ -191,7 +191,27 @@ These need no credentials and never touch your Supabase project. The worker test
 - **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
-- **Three file types only.** Customers, policies and claims, with fixed columns.
+- **Three file types only.** Customers, policies and claims, as CSV with fixed columns.
+- **One approval.** It comes after cleaning and checking.
+
+## What comes next
+
+The next version grows in phases of its own, which aren't the [phases 0 to 7](learn/README.md) Verity was built in. It has eight requirements:
+
+| Requirement | Phase | State |
+|---|---|---|
+| Email management | 2 | [Live](activity.md#emails) |
+| Worker activity and progress | 2 | [Live](activity.md). The workers aren't hosted |
+| Premium questions and explained answers in Ask | 1 | [Live](learn/technical/ask.md) |
+| Questions back to the person while preparing, with choices, checkboxes and free text | 3 | Planned |
+| First approval, of the cleaning plan, before PySpark runs | 3 | Planned |
+| Second approval, of the cleaned copy, after PySpark and before Great Expectations | Designed in 3, enforced in 4 | Planned |
+| AI-assisted transformations for unfamiliar files | 4 | Planned |
+| Text files: other separators, JSON, `Label: value` | 5 | Planned |
+
+Phase 6, small AI-written functions, happens only if phase 4 shows a need. Phases 0B and 0C are live: they took the AI model out of Ask.
+
+**AI models.** Phase 0D, several providers with one taking over from another, is postponed. The order would be Groq, Cloudflare Workers AI, then Gemini, on free plans only, and without any personal or customer data. No local model is planned. Ask stays without AI.
 
 ## More documentation
 

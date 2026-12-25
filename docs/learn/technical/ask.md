@@ -2,7 +2,7 @@
 
 What happens between a typed question and its answer, including what can go wrong. Why it was built this way is in [Phase 6](../phase-6.md). How to use it is in the [user manual](../user-manual/asking-questions.md).
 
-> **Partly released.** Ask without an AI model has been live since 25 December 2026. The wider wording, the explanation in parts and the titles for each kind of refusal are in the code, but not live yet.
+> Everything on this page has been live since 25 December 2026.
 
 ## One question, message by message
 

@@ -7,7 +7,7 @@
 | **Status** | Completed |
 | **Built** | 22 December 2026, commits `955a4b1` to `63704f8`. Fully live since 23 December 2026 |
 
-> **Changed on 24 December 2026 (phase 0C), not released yet.** The code no longer asks an AI model. Fixed rules read the question, and trusted code writes the SQL: see [How Ask works](technical/ask.md). The rest of this page describes the version from 22 December, which is still live. Whose data is read (section 2) and the layers around the SQL (section 3) are the same in both.
+> **Changed on 24 December 2026 (phase 0C), live since 25 December.** Ask no longer asks an AI model. Fixed rules read the question, and trusted code writes the SQL: see [How Ask works](technical/ask.md). The rest of this page describes the version from 22 December. Whose data is read (section 2) and the layers around the SQL (section 3) are the same in both.
 
 ## Goals and requirements
 
@@ -179,7 +179,6 @@ Ask is live and answers from the approved data only.
 - A safe query can still misread a question, so the app shows how it was understood.
 - No history is kept.
 - The check before sending works word by word. It can't recognise every name, and it refuses some harmless questions.
-- It depends on free Gemini models. If all are busy, there is no answer.
 - The limit of 20 questions a minute is counted in the API's memory, so a restart resets it.
 
 ## What changed later

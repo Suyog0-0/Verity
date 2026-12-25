@@ -23,6 +23,7 @@ After signing in you see **Batches**, the starting page.
 |---|---|
 | **Batches** | Shows all your sets of files |
 | **Ask** | Opens the page for questions |
+| **Activity** | Shows what happened, what still waits, and [your emails](../../activity.md) |
 | **Sign out** | Ends your visit |
 
 You see only your own batches and data.

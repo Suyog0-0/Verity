@@ -33,6 +33,7 @@ flowchart TB
 | `/` | Batches | Yes |
 | `/batches/:id` | One batch: files, preparation, review, load | Yes |
 | `/ask` | Ask | Yes |
+| `/activity` | Activity: workers, unfinished batches, history. [Its other pages](../../activity.md) show one batch, all emails and one email | Yes |
 | Anything else | Goes to Batches | |
 
 If the API answers 401, the website returns to the sign-in page and says that the session ended.
@@ -127,7 +128,7 @@ flowchart TB
     Q --> B["Browser"]
 ```
 
-*Files and rows follow the lines. Nothing goes to an AI model: [how Ask works](ask.md#privacy). The live website still sends the question to one until the next release.*
+*Files and rows follow the lines. Nothing goes to an AI model: [how Ask works](ask.md#privacy).*
 
 | Data | Kept in | Changed later? |
 |---|---|---|

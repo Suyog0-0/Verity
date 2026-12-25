@@ -43,12 +43,38 @@ flowchart LR
 Every release needs the owner's approval. Pushing code to GitHub doesn't deploy it.
 
 1. Run the [tests](development.md#testing), and start from a clean checkout, because the website is built from the files on your computer.
-2. If there is a new migration, back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
+2. If there is a new [migration](#database-migrations), back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
 3. Deploy the [API](#api) in Render, then open `/health`.
 4. Deploy the [website](#website) with Vercel, then the [workers](#new-version-stopping-and-going-back) once they are hosted.
 5. Sign in, open a batch and look at some rows. That checks sign-in, the database and the storage. Ask one question if Ask changed.
 
 To go back, return the website to its earlier version first, then the API. This has never been practised.
+
+### Database migrations
+
+A push doesn't apply a migration. For each new one:
+
+1. Back up the database with `pg_dump`. Supabase's free plan keeps no backups. The dump doesn't hold the uploaded files, which are in the storage.
+2. Restore the backup into a temporary local database, and apply the migration there first.
+3. See what is waiting. This changes nothing:
+
+   ```bash
+   npx supabase db push --remote --dry-run
+   ```
+
+4. Apply it, then compare the list with the files:
+
+   ```bash
+   npx supabase db push --remote
+   ```
+
+   ```bash
+   npx supabase migration list --remote
+   ```
+
+5. Release the API, then the website.
+
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied.
 
 ## Website
 
@@ -97,7 +123,7 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 ## Workers
 
-> **On hold since 23 December 2026.** The owner decided against any extra hosting for now, paid or free. The workers run [on your own computer](development.md#5-run-the-workers-on-your-computer), which costs nothing. No server exists, and the live database doesn't have the workers' migration.
+> **On hold since 23 December 2026.** The owner decided against any extra hosting for now, paid or free. The workers run [on your own computer](development.md#5-run-the-workers-on-your-computer), which costs nothing. No server exists. The live database has the workers' migrations, because the [Activity pages](activity.md) read from them, but no worker is connected to it.
 >
 > The rest of this section is the finished plan for a server, kept for the day the owner asks for it. **Don't follow it before that.**
 
@@ -180,7 +206,7 @@ docker compose build sandbox prepare
 > [!WARNING]
 > A worker starts with everything that is already waiting. On 23 December 2026 that was **17 emails**, **one approved batch** that would be loaded for good, and **one finished batch** that would be prepared. Decide about each of them first.
 
-1. Back up the database and apply `20261223200000_worker_status.sql` and then `20261225120000_activity.sql`, unless the [Activity pages](activity.md#putting-it-live) are live already. They only add things.
+1. Back up the database. The migrations the workers need are already applied.
 2. Look at the queue. This changes nothing:
 
    ```bash
@@ -199,7 +225,7 @@ docker compose build sandbox prepare
 
 ### Is it working
 
-`verity_worker.status` (step 2) shows for each worker when it was last seen and how many jobs wait, are being worked on, were done or failed. It ends with an error if a worker has been silent for five minutes.
+The [Activity page](activity.md#workers) shows whether each worker is there. `verity_worker.status` (step 2) shows for each worker when it was last seen and how many jobs wait, are being worked on, were done or failed. It ends with an error if a worker has been silent for five minutes.
 
 | Look at | It tells you |
 |---|---|
@@ -224,7 +250,7 @@ To stop everything at once:
 docker compose --profile "*" stop
 ```
 
-To go back, check out the earlier commit, build and start again. The migration can stay: the website and the API don't use it. After stopping the workers, Verity is as it is today, and any worker can be [started for one batch](development.md#workers-and-the-live-data). Data that was already loaded or emails that were already sent stay.
+To go back, check out the earlier commit, build and start again. The migrations must stay: the Activity pages use them. After stopping the workers, Verity is as it is today, and any worker can be [started for one batch](development.md#workers-and-the-live-data). Data that was already loaded or emails that were already sent stay.
 
 ### Database connections
 

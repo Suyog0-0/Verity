@@ -24,6 +24,8 @@
 | **A file was rejected** | Read the reason beside the file. Often a column is missing or has a different name. Correct the file and upload it again |
 | **Finish batch can't be selected** | A file is missing or not valid yet. The text above the button says which |
 | **The batch isn't moving** | Cleaning and loading are started by hand, so it may wait a while. Ask the person who runs Verity |
+| **A worker says Unknown or Offline** | That's normal. The workers are started by hand ([more](../../activity.md#workers)) |
+| **An email is Queued for a long time** | It goes out when the email worker is started. It isn't lost ([more](../../activity.md#emails)) |
 | **You can't approve** | Your account isn't on the list of people who can decide. Ask your administrator |
 | **Loading failed** | Read the reason. Select **Try the load again**, or correct the files with **Revise batch** |
 
