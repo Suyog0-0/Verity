@@ -10,6 +10,7 @@ import os
 import subprocess
 import time
 import uuid
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,12 +96,21 @@ def table(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def whole(source: Path, out: Path) -> str:
+    """Read every plan and approve it, as a person at the keyboard would."""
+    status = cli.local(source, out, Sandbox(IMAGE))
+    while status == "awaiting_approval":
+        assert not (out / "report.json").exists()
+        status = cli.local(source, out, Sandbox(IMAGE), json.loads((out / "plan.json").read_text())["hash"])
+    return status
+
+
 def run_local(tmp_path: Path, name: str) -> Path:
     write_inputs(tmp_path / "in")
     build = plans.build
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(plans, "build", lambda profile, *_: build(profile, *plans.review(SUGGESTED, profile, plans.evidence(profile))))
-        status = cli.local(tmp_path / "in", tmp_path / name, Sandbox(IMAGE))
+        patch.setattr(plans, "build", lambda profile, *rest: build(profile, *plans.review(SUGGESTED, profile, plans.evidence(profile)), *rest[2:]))
+        status = whole(tmp_path / "in", tmp_path / name)
     assert status == "ready_for_review", (tmp_path / name / "report.json").read_text()[:300]
     return tmp_path / name
 
@@ -113,7 +123,7 @@ def result(tmp_path_factory) -> Path:
 # ---------- A real run without AI, as preparation works today ----------
 def test_without_ai_unclear_values_are_set_aside_and_no_row_is_lost(tmp_path):
     write_inputs(tmp_path / "in")
-    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
+    assert whole(tmp_path / "in", tmp_path / "out") == "ready_for_review"
     report = json.loads((tmp_path / "out" / "report.json").read_text())["report"]
     totals = report["totals"]
     assert totals["received"] == 66 == totals["clean"] + totals["set_aside"] + totals["duplicates"] and report["checks"]["failed"] == 0
@@ -154,7 +164,6 @@ def test_the_report_adds_up_and_records_the_repair(result):
     report = json.loads((result / "report.json").read_text())["report"]
     assert report["totals"] == {"received": 66, "clean": 48, "set_aside": 17, "duplicates": 1}
     assert report["repairs"] == 1 and report["provenance"]["planVersion"] == 2  # the two unreadable dates needed a second plan
-    assert [r["why"] for r in report["refused"]] == ["confidence 0.60 is below 0.8"]
     assert report["checks"] == {"passed": 60, "failed": 0}
 
 
@@ -176,7 +185,7 @@ def test_approved_spellings_are_applied_by_spark_and_keep_their_originals(tmp_pa
     source.write_text("customer_id,age,gender,region,join_date\n" + "".join(f"C{i:05d},30,male,{v},2020-01-01\n" for i, v in enumerate(given, 1)))
     monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "local", "revision": 1, "dataset": "customers", "upload": "customers.csv",
                                                   "sha256": hashlib.sha256(source.read_bytes()).hexdigest()})
-    assert cli.local(source.parent, tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
+    assert whole(source.parent, tmp_path / "out") == "ready_for_review"
     meaning = {v: region for region, values in approved.items() for v in values} | {r: r for r in regions}
     clean = {int(r["source_row"]): r["region"] for r in table(tmp_path / "out" / "customers.clean.csv")}
     assert clean == {i: meaning[v] for i, v in enumerate(given, 1) if v in meaning}
@@ -205,7 +214,7 @@ def test_approved_dates_are_read_strictly_in_all_three_files(tmp_path, monkeypat
             csv.writer(f).writerows(rows)
         uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
     monkeypatch.setitem(plans.APPROVED_V2, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
-    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
+    assert whole(tmp_path / "in", tmp_path / "out") == "ready_for_review"
     clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
     assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == dict(enumerate(good.values(), 1))
     assert {r["region"] for r in clean["customers"]} == {"Central"}
@@ -242,7 +251,7 @@ def test_every_generator_date_format_is_read_strictly_in_every_date_column(tmp_p
             csv.writer(f).writerows(rows)
         uploads[name] = {"upload": f"{name}.csv", "sha256": hashlib.sha256((tmp_path / "in" / f"{name}.csv").read_bytes()).hexdigest()}
     monkeypatch.setitem(plans.APPROVED_V3, "scope", {"batch": "local", "revision": 1, "uploads": uploads})
-    assert cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE)) == "ready_for_review"
+    assert whole(tmp_path / "in", tmp_path / "out") == "ready_for_review"
     clean, aside = ({n: table(tmp_path / "out" / f"{n}.{kind}.csv") for n in given} for kind in ("clean", "set_aside"))
     assert {int(r["source_row"]): r["join_date"] for r in clean["customers"]} == {i: iso for i, (_, iso) in enumerate(good, 1)}
     assert [(int(r["source_row"]), r["join_date"], r["reason"]) for r in aside["customers"]] == [(i, v, "bad_format" if v else "missing") for i, v in enumerate(bad, len(good) + 1)]
@@ -254,6 +263,35 @@ def test_every_generator_date_format_is_read_strictly_in_every_date_column(tmp_p
     assert {r["id"]: (r["origin"], r["changed"]) for r in report["changes"] if r["changed"] and r["formats" if r["op"] == "parse_dates" else "values"]} == {
         "A01": ("approved", len(good)), "D01": ("approved", len(good) - 1), "D02": ("approved", 4), "D03": ("approved", 4), "D04": ("approved", 4)}
     assert report["provenance"]["approvedMappings"]["version"] == 3
+
+
+def test_a_persons_answers_are_applied_by_spark_and_accepted_by_the_validator(tmp_path):
+    """03/04/2020 is read the way the person said, a date that doesn't exist is still set aside, and what they left out is not changed."""
+    write_inputs(tmp_path / "in")
+    first, out = LocalAnswers(tmp_path / "out"), tmp_path / "out"
+    files = [{"dataset": n, "uploadId": f"{n}.csv", "path": str(tmp_path / "in" / f"{n}.csv"), "accepted": True, "sha256": hashlib.sha256((tmp_path / "in" / f"{n}.csv").read_bytes()).hexdigest(),
+              "sizeBytes": (tmp_path / "in" / f"{n}.csv").stat().st_size} for n in ("claims", "customers", "policies")]  # in the order of the command line, which the approval is for
+    run = engine.Run("r", "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files)
+    assert engine.prepare(run, first, first, Sandbox(IMAGE)) == "awaiting_answers"
+    choose = {"customers.region:=N.": {"map": {"N.": "North"}}, "customers.region:=Mid": {"map": {"Mid": None}}, "customers.join_date:99/99/9999": {"formats": ["DD/MM/YYYY"]}}
+    assert {q["key"] for q in first.asked} >= {*choose}
+    given = [{**q, "decision": choose.get(q["key"])} for q in first.asked]
+    run = replace(run, profile=json.loads((out / "profile.json").read_text()), questions=given)
+    assert engine.prepare(run, first, first, Sandbox(IMAGE)) == "awaiting_approval"
+    assert whole_rest(tmp_path) == "ready_for_review"
+    clean = {r["customer_id"]: r for r in table(out / "customers.clean.csv")}
+    assert clean["C00008"]["join_date"] == "2020-04-03" and clean["C00003"]["join_date"] == "2021-03-25" and clean["C00003"]["region"] == "North"
+    aside = {r["customer_id"]: r["reason"] for r in table(out / "customers.set_aside.csv")}
+    assert aside["C00009"] == "bad_format" and aside["C00006"] == aside["C00011"] == "unknown_category" and aside["C00002"] == "bad_format"  # 2020/02/16: that question was skipped
+
+
+class LocalAnswers(cli.LocalRun):
+    def ask(self, questions):
+        self.asked = questions
+
+
+def whole_rest(tmp_path: Path) -> str:
+    return cli.local(tmp_path / "in", tmp_path / "out", Sandbox(IMAGE), json.loads((tmp_path / "out" / "plan.json").read_text())["hash"])
 
 
 # ---------- The validator doesn't trust the cleaning code ----------

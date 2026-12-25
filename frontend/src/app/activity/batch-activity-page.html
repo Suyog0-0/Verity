@@ -13,7 +13,7 @@
           @if (d.now.retryAt) { <div><dt class="text-xs text-quiet">Tries again from</dt><dd class="text-xl font-bold"><app-when [at]="d.now.retryAt" /></dd></div> }
           @if (d.now.attempt > 1 || d.now.state === 'retry_scheduled') { <div><dt class="text-xs text-quiet">Attempt</dt><dd class="text-xl font-bold tabular-nums">{{ d.now.attempt }} of 3</dd></div> }
         </dl>
-        <a class="btn {{ turn() === '' ? 'btn-secondary' : 'btn-primary' }} mt-6 max-sm:w-full" [routerLink]="['/batches', id()]">{{ d.now.state === 'waiting_person' && d.now.stage === 'review' ? 'Review the result' : 'Open the batch' }}</a>
+        <a class="btn {{ turn() === '' ? 'btn-secondary' : 'btn-primary' }} mt-6 max-sm:w-full" [routerLink]="['/batches', id()]">{{ d.now.state !== 'waiting_person' ? 'Open the batch' : d.now.stage === 'review' ? 'Review the result' : d.now.stage === 'questions' ? 'Answer the questions' : d.now.stage === 'approve' ? 'Read the plan' : 'Open the batch' }}</a>
       </div>
     </div>
   </section>
@@ -41,7 +41,7 @@
         }
       </ol>
       <!-- Not among the stages: nothing in Verity does this yet. -->
-      <p class="mt-4 max-w-[85ch] text-muted"><span class="font-semibold">Planned, not built yet:</span> approving the cleaning plan before anything runs, and approving the cleaned copy before its final checks. Today the one approval is the review above.</p>
+      <p class="mt-4 max-w-[85ch] text-muted"><span class="font-semibold">Planned, not built yet:</span> approving the cleaned copy before its final checks. Today you approve the plan before anything is cleaned, and the checked result before anything is loaded.</p>
     </section>
 
     <section class="section" aria-labelledby="mails">

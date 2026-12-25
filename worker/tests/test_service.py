@@ -14,10 +14,11 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from psycopg.rows import dict_row
 
 from test_load import ALL, Files, decide, loads, prepared, rows
 from test_notify import queue, state
-from test_prepare_db import DB, admin, seal, url, worker  # noqa: F401 (fixtures)
+from test_prepare_db import DB, admin, decide_plan, seal, url, worker  # noqa: F401 (fixtures)
 from test_prepare_engine import FakeSandbox, Folder, verdict
 from verity_worker import load, notify, service, status
 from verity_worker.prepare import __main__ as prepare
@@ -44,7 +45,7 @@ def quiet(admin):
 
 
 def overview(conn):
-    return {r["worker"]: r for r in conn.execute("select * from worker_api.overview()").fetchall()}
+    return {r["worker"]: r for r in conn.cursor(row_factory=dict_row).execute("select * from worker_api.overview()").fetchall()}
 
 
 def until(true, seconds=10):
@@ -165,7 +166,7 @@ def test_stopping_during_preparation_puts_the_run_back(quiet, worker, tmp_path):
     service.stopping.clear()
     quiet.execute("update app.runs set lease_until = now() where batch_id = %s", (batch,))
     assert prepare.drain(worker, lambda _: Folder(tmp_path), FakeSandbox(verdict())) == 1
-    assert quiet.execute(look, (batch,)).fetchone()[:2] == ("ready_for_review", 2)
+    assert quiet.execute(look, (batch,)).fetchone()[:2] == ("awaiting_answers", 2)
 
 
 @needs_db
@@ -214,12 +215,12 @@ def test_a_real_process_stops_when_asked_and_a_killed_one_loses_nothing(quiet, w
 
 # ---------- All three together ----------
 @needs_db
-def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_connections(quiet, worker, tmp_path):
+def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_connections(quiet, worker, tmp_path, monkeypatch):
     """Two copies of each, as during a careless release. Every step is read back from the database."""
+    monkeypatch.setattr("verity_worker.prepare.questions.ask", lambda *_: [])
     outbox, store = [], Files()
     batch = a_file(quiet, tmp_path)
     owner = quiet.execute("select owner_id from app.batches where id = %s", (batch,)).fetchone()[0]
-    quiet.execute("insert into app.approvers (user_id) values (%s)", (owner,))
     body = b"customer_id,age,gender,region,join_date,source_row\nC00001,34,female,North,2020-01-15,1\n"
 
     class Result(Folder):
@@ -230,7 +231,10 @@ def test_the_three_workers_carry_a_batch_from_finished_to_loaded_within_their_co
             "email": lambda c: notify.drain(c, "v@example.com", lambda m: outbox.append((m["Message-ID"], m["Subject"])))}
     threads = [running(name, work[name]) for name in ("prepare", "load", "email", "prepare", "load")]  # five is all the login allows
     step = lambda sql: quiet.execute(sql, (batch,)).fetchone()
-    until(lambda: (step("select status from app.runs where batch_id = %s") or [""])[0] == "ready_for_review")
+    until(lambda: (step("select status from app.runs where batch_id = %s") or [""])[0] == "awaiting_approval")
+    assert overview(quiet)["prepare"]["waiting"] == overview(quiet)["prepare"]["working"] == 0 == len(outbox)  # it is a person's turn, and nobody is emailed
+    assert decide_plan(quiet, {"batch_id": batch, "run_id": step("select id from app.runs where batch_id = %s")[0]}) == "ok"
+    until(lambda: step("select status from app.runs where batch_id = %s")[0] == "ready_for_review")
     until(lambda: len(outbox) == 1)
     time.sleep(1.5)
     assert step("select count(*) from app.loads where batch_id = %s")[0] == 0 and rows(quiet, owner) == (0, 0, 0, 0)  # it waits for a person

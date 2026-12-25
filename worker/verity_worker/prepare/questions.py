@@ -1,0 +1,126 @@
+"""What only a person can decide: which questions a profile raises, and what the answers mean as cleaning rules.
+
+Fixed rules write every question, from counts the profile already holds. No AI is asked. A guess is never applied: a look-alike is
+offered as a suggestion, and whatever a person leaves out is set aside with its original values.
+"""
+from __future__ import annotations
+
+import re
+
+from .plan import CHECKS, SAFE_VALUE, Rule, covered, similar
+
+MOST = 30  # more questions than anyone would answer; what is left is set aside. The database refuses more than 40.
+ONE_WAY = ("YYYY/MM/DD", "DD Mon YYYY", "Mon DD, YYYY")  # a date written like this has one meaning only
+TWO_WAYS = {"99/99/9999": ("DD/MM/YYYY", "MM/DD/YYYY"), "99-99-9999": ("DD-MM-YYYY", "MM-DD-YYYY")}
+ASIDE = "The rest is set aside with its original values, and is never loaded."
+
+
+def rows(n: int) -> str:
+    return f"{n:,} row{'' if n == 1 else 's'}"
+
+
+def ask(profile: dict, settled: list[Rule]) -> list[dict]:
+    """Every open question, the biggest first. Questions about a single row may be skipped; the others need an answer."""
+    asked = []
+    for d, data in profile["datasets"].items():
+        for column, p in data["columns"].items():
+            fixed = [r for r in settled if (r.dataset, r.column) == (d, column)]
+            if p.get("values") is not None:
+                asked += spellings(d, column, p["values"], CHECKS["datasets"][d]["columns"][column]["values"], {v for r in fixed for v in r.values or []})
+            if p.get("readable"):
+                asked += dates(d, column, p, {f for r in fixed for f in r.formats or []})
+    asked.sort(key=lambda q: (-q["body"]["count"], q["key"]))
+    return asked[:MOST]
+
+
+def question(d: str, column: str, key: str, count: int, **body) -> dict:
+    return {"key": f"{d}.{column}:{key}", "required": count > 1, "body": {"dataset": d, "column": column, "count": count, **body}}
+
+
+def spellings(d: str, column: str, values: list[dict], allowed: list[str], known: set[str]) -> list[dict]:
+    """Look-alikes of one allowed value make one question together. Anything else that occurs more than once gets its own.
+
+    A value that isn't a short word, or that occurs once and looks like nothing known, may be somebody's data in the wrong column.
+    It isn't shown here. Its row is set aside.
+    """
+    like: dict[str, dict[str, int]] = {}
+    alone: list[tuple[str, int, str | None]] = []
+    for v, n in ((v["value"], v["count"]) for v in values):
+        if v in allowed or v in known or not SAFE_VALUE.fullmatch(v):
+            continue
+        close = [a for a in allowed if similar(v, a)]
+        if len(close) == 1:
+            like.setdefault(close[0], {})[v] = n
+        elif n > 1:
+            alone.append((v, n, None))
+    for target, group in [*like.items()]:
+        if len(group) == 1:
+            alone += [(v, n, target) for v, n in like.pop(target).items()]
+
+    why = f"“{column}” may only hold {', '.join(allowed[:-1])} or {allowed[-1]}."
+    out = [question(d, column, target, sum(group.values()), subject="spelling", kind="multiple", allowed=allowed, becomes=target,
+                    found=[{"value": v, "count": n} for v, n in group.items()], title=f"Which of these mean “{target}”?",
+                    why=f"{why} These look like “{target}”, but Verity doesn't change a value on looks alone.",
+                    effect=f"What you tick becomes “{target}”. {ASIDE}",
+                    choices=[{"value": v, "label": v, "detail": rows(n), "suggested": True} for v, n in group.items()])
+           for target, group in like.items()]
+    return out + [question(d, column, f"={v}", n, subject="spelling", kind="single", allowed=allowed, found=[{"value": v, "count": n}],
+                           title=f"What does “{v}” mean?", why=f"{why} “{v}” is none of them" + (f", though it looks like “{target}”." if target else "."),
+                           effect=f"{rows(n).capitalize()} with “{v}” {'gets' if n == 1 else 'get'} the value you choose.",
+                           choices=[*({"value": a, "label": a, "detail": None, "suggested": a == target} for a in allowed),
+                                    {"value": "set_aside", "label": "None of these", "detail": "Set these rows aside", "suggested": False}])
+                  for v, n, target in alone]
+
+
+def dates(d: str, column: str, p: dict, read: set[str]) -> list[dict]:
+    out = []
+    plain = {f: n for f in ONE_WAY if (n := p["readable"].get(f)) and f not in read}
+    if plain:
+        out.append(question(d, column, "written", sum(plain.values()), subject="date", kind="multiple", allowed=[*plain], found=[{"value": f, "count": n} for f, n in plain.items()],
+                            title="Which of these dates should be rewritten?", why=f"Dates in “{column}” must be written as YYYY-MM-DD, and these are written another way.",
+                            effect=f"Only the way a ticked date is written changes. {ASIDE}",
+                            choices=[{"value": f, "label": f, "detail": rows(n), "suggested": True} for f, n in plain.items()]))
+    for shape, (day, month) in TWO_WAYS.items():
+        n, s = p["readable"].get(day), next((s for s in p["other_shapes"] if s["shape"] == shape), None)
+        if not n or not s or read & {day, month}:
+            continue
+        # A part above 12 can only be the day, so such dates show how the column is written. If both kinds occur, nothing is suggested.
+        first, second = s["first_over_12"], s["second_over_12"]
+        sample = day.replace("DD", "03").replace("MM", "04").replace("YYYY", "2020")
+        out.append(question(d, column, shape, n, subject="date", kind="single", allowed=[day, month], found=[{"value": shape.replace("9", "0"), "count": n}],
+                            title="Is the day or the month written first?",
+                            why=f"A date such as {sample} can be read two ways. In “{column}”, {rows(first)} can only be day first and {rows(second)} can only be month first.",
+                            effect=f"Every date of this shape is read the way you choose. One that doesn't fit is set aside.",
+                            choices=[{"value": day, "label": "Day first", "detail": f"{sample} is 3 April 2020", "suggested": first > 0 == second},
+                                     {"value": month, "label": "Month first", "detail": f"{sample} is 4 March 2020", "suggested": second > 0 == first},
+                                     {"value": "set_aside", "label": "I can't tell", "detail": "Set these rows aside", "suggested": False}]))
+    return out
+
+
+def rules(asked: list[dict], profile: dict) -> list[Rule]:
+    """The answers as rules. Checked again here, because this is where a decision starts to change data."""
+    out: list[Rule] = []
+
+    def add(q: dict, **fields) -> None:
+        out.append(Rule(id=f"Q{len(out) + 1:02d}", origin="person", dataset=q["dataset"], column=q["column"], confidence=1, severity="low", quarantines=False, reason="your answer", **fields))
+
+    for q, decision in ((x["body"], x["decision"]) for x in asked if x["decision"]):
+        p, spec = profile["datasets"][q["dataset"]]["columns"][q["column"]], CHECKS["datasets"][q["dataset"]]["columns"][q["column"]]
+        name = f"{q['dataset']}.{q['column']}"
+        if q["subject"] == "spelling":
+            found = {v["value"]: v["count"] for v in p["values"]}
+            groups: dict[str, list[str]] = {}
+            for v, becomes in sorted(decision["map"].items()):
+                if v not in found or v in spec["values"] or becomes is not None and becomes not in spec["values"]:
+                    raise ValueError("an answer names a value that wasn't offered")
+                if becomes is not None:
+                    groups.setdefault(becomes, []).append(v)
+            for becomes, values in groups.items():
+                add(q, op="map_values", category="inconsistent_category", detects=f"{q['column']} is one of: {', '.join(values)}", does=f"change it to {becomes}",
+                    expected=sum(found[v] for v in values), validated_by=f"{name}.unknown_category", values=values, becomes=becomes)
+        elif formats := decision["formats"]:
+            if not set(formats) <= set(q["allowed"]) & set(p["readable"]):
+                raise ValueError("an answer names a date format that wasn't offered")
+            add(q, op="parse_dates", category="mixed_date_format", detects=f"{q['column']} is written as {' or '.join(formats)}", does="rewrite it as YYYY-MM-DD; leave it if it isn't a real date",
+                expected=covered(p["readable"], formats), validated_by=f"{name}.bad_format", formats=formats, sure=True if q["kind"] == "single" else None)
+    return out

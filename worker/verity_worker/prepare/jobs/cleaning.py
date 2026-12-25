@@ -91,13 +91,13 @@ class Job:
         self.frames[dataset] = self.frames[dataset].withColumn(
             column, F.when(F.col(column).isin(values), F.lit(becomes)).otherwise(F.col(column)))
 
-    def parse_dates(self, dataset: str, column: str, formats: list, rule: str) -> None:
-        """Rewrites a date as YYYY-MM-DD. One that could be read two ways (03/04/2020) is left as it is."""
+    def parse_dates(self, dataset: str, column: str, formats: list, rule: str, sure: bool = False) -> None:
+        """Rewrites a date as YYYY-MM-DD. One that could be read two ways (03/04/2020) is left as it is, unless a person said which way is right."""
         c, parsed = F.col(column), []
         for name in formats:
             shape, pattern = DATE_FORMATS[name]
             ok = c.rlike(shape)
-            if name[:2] in ("DD", "MM") and name[2] in "/-":
+            if not sure and name[:2] in ("DD", "MM") and name[2] in "/-":
                 first, second = F.substring(c, 1, 2), F.substring(c, 4, 2)
                 ok = ok & ((first > "12") | (second > "12") | (first == second))
             parsed.append(F.when(ok, F.date_format(F.try_to_date(c, pattern), "yyyy-MM-dd")))

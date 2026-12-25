@@ -1,24 +1,33 @@
 import { Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
 import { Icon, IconName } from '../ui/icon';
 import { BatchApi, messageFrom, num, OUTDATED, Preparation } from './batch-api';
+import { PlanPanel } from './plan-panel';
 import { Review, ReviewApi } from './review-api';
 import { ReviewPanel } from './review-panel';
 import { StatusChip } from './status-chip';
 
 const REFRESH_MS = 4000;
-const FINAL = ['ready_for_review', 'failed', 'blocked', 'superseded'];
+const FINAL = ['ready_for_review', 'failed', 'blocked', 'superseded', 'plan_rejected'];
+/** What the page around this says while it's a person's turn. */
+const YOURS: Record<string, string> = {
+  awaiting_answers: 'Verity measured your files and found values that only you can explain. Nothing is cleaned until you’ve approved a plan.',
+  awaiting_approval: 'Read what Verity would do. Nothing is cleaned until you approve it.',
+};
 /** What a person needs to know about each stage, and the run statuses that belong to it. */
 const STAGES = [
   { label: 'Check the files haven’t changed', statuses: ['verifying_inputs'] },
   { label: 'Measure the data and find problems', statuses: ['profiling'] },
-  { label: 'Agree on cleaning rules, then freeze them', statuses: ['generating_rules', 'plan_frozen'] },
-  { label: 'Clean a copy in an isolated sandbox', statuses: ['executing'] },
+  { label: 'Answer what only you can know', statuses: ['awaiting_answers'] },
+  { label: 'Write the cleaning plan', statuses: ['generating_rules', 'plan_frozen'] },
+  { label: 'Approve the plan', statuses: ['awaiting_approval', 'plan_rejected'] },
+  { label: 'Clean a copy in an isolated sandbox', statuses: ['checking_approval', 'executing'] },
   { label: 'Check every row of the result', statuses: ['validating_outputs', 'repairing'] },
   { label: 'Save the result for review', statuses: ['storing'] },
 ];
-type Mark = 'done' | 'now' | 'stopped' | 'later';
+const [ASK, PLAN, APPROVE, CLEAN] = [2, 3, 4, 5];
+type Mark = 'done' | 'now' | 'you' | 'stopped' | 'later';
 const MARKS: Record<Mark, [icon: IconName, tone: string, word: string]> = {
-  done: ['valid', 'text-teal', 'Done'], now: ['busy', 'text-ink', 'In progress'], stopped: ['alert', 'text-red', 'Stopped here'], later: ['empty', 'text-edge', 'Not started'],
+  done: ['valid', 'text-teal', 'Done'], now: ['busy', 'text-ink', 'In progress'], you: ['clock', 'text-ink', 'Your turn'], stopped: ['alert', 'text-red', 'Stopped here'], later: ['empty', 'text-edge', 'Not started'],
 };
 
 /** What was already asked for, or null where that failed. */
@@ -27,7 +36,7 @@ export interface Ahead { run: Promise<Preparation | null>; review: Promise<Revie
 /** Shows only what the database recorded. There is no percentage, because nobody knows one. */
 @Component({
   selector: 'app-preparation',
-  imports: [Icon, ReviewPanel, StatusChip],
+  imports: [Icon, PlanPanel, ReviewPanel, StatusChip],
   templateUrl: './preparation-panel.html',
 })
 export class PreparationPanel implements OnInit {
@@ -50,24 +59,28 @@ export class PreparationPanel implements OnInit {
   protected early?: Promise<Review | null>;
 
   protected readonly final = computed(() => FINAL.includes(this.run()?.status ?? ''));
-  protected readonly chip = computed(() => { const s = this.run()!.status; return s === 'ready_for_review' ? 'prepared' : s === 'queued' || this.final() ? s : 'running'; });
+  protected readonly chip = computed(() => { const s = this.run()!.status; return s === 'ready_for_review' ? 'prepared' : s === 'queued' || s in YOURS || this.final() ? s : 'running'; });
   protected readonly stages = computed(() => {
     const run = this.run()!;
-    const steps = run.steps.filter((s) => s.attempt === run.attempt);
-    const last = steps.at(-1)?.status ?? '';
-    const current = run.status === 'queued' ? -1 : STAGES.findIndex((s) => s.statuses.includes(last));
+    const queued = run.status === 'queued';
+    const at = (status: string) => STAGES.findIndex((s) => s.statuses.includes(status));
+    const current = queued ? (run.approved ? CLEAN : this.talked() ? PLAN : -1) : at(run.status) >= 0 ? at(run.status) : at(run.steps.at(-1)?.status ?? '');
     return STAGES.map(({ label, statuses }, i) => {
-      const mark: Mark = run.status === 'ready_for_review' || i < current ? 'done' : i > current ? 'later' : this.final() ? 'stopped' : 'now';
-      const facts = [...steps].reverse().find((s) => statuses.includes(s.status) && s.facts)?.facts;
+      const mark: Mark = run.status === 'ready_for_review' || i < current ? 'done' : i > current || queued ? 'later' : this.final() ? 'stopped' : run.status in YOURS ? 'you' : 'now';
+      const facts = [...run.steps].reverse().find((s) => (i === ASK ? s.facts?.['questions'] : statuses.includes(s.status) && s.facts && !s.facts['questions']))?.facts;
       return { label, mark, note: mark === 'later' || !facts ? '' : this.note(facts) };
-    });
+      // A person's stage that this batch didn't need isn't shown as done.
+    }).filter(({ mark }, i) => mark !== 'done' || (i === ASK ? this.asked() : i !== APPROVE || run.approved));
   });
-  protected readonly repairs = computed(() => this.run()!.steps.filter((s) => s.attempt === this.run()!.attempt && s.status === 'repairing').length);
+  private readonly asked = computed(() => this.run()!.steps.some((s) => s.facts?.['questions']));
+  /** There were questions or a plan, so there is something to show about them. */
+  protected readonly talked = computed(() => this.asked() || !!this.run()!.planVersion);
+  protected readonly repairs = computed(() => this.run()!.steps.filter((s) => s.status === 'repairing').length);
 
   constructor() {
     this.gone.onDestroy(() => clearTimeout(this.timer));
     // With a result, the review knows more: it may already be decided or loaded.
-    effect(() => { const run = this.run(); if (run && !run.report) { this.stage.emit(run.status); this.outcome.emit(run.outcomeMessage ?? ''); } });
+    effect(() => { const run = this.run(); if (run && !run.report) { this.stage.emit(run.status); this.outcome.emit(YOURS[run.status] ?? run.outcomeMessage ?? ''); } });
   }
 
   ngOnInit() {
@@ -95,6 +108,7 @@ export class PreparationPanel implements OnInit {
     if ('problems' in f) return `${n(f['rows'], 'row')}, ${n(f['problems'], 'problem')} found`;
     // A repair adds rules, so the count comes from the plan in use and not from the stage that wrote the first one.
     if ('rules' in f) return `${n(this.run()!.rules?.length ?? f['rules'], 'rule')} frozen${this.run()!.planVersion ? ` in plan version ${this.run()!.planVersion}` : ''}${f.model ? `, with ideas from ${f.model}` : ', without AI'}${f['refused'] ? `. ${n(f['refused'], 'idea')} not used` : ''}`;
+    if ('questions' in f) return n(f['questions'], 'question');
     if ('checks' in f) return f['failed'] ? `${f['failed']} of ${n(f['checks'], 'check')} failed` : `All ${n(f['checks'], 'check')} passed`;
     return '';
   }

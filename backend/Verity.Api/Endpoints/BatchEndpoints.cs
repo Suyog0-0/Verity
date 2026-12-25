@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Nodes;
 using Verity.Api.Application;
 
 namespace Verity.Api.Endpoints;
@@ -8,6 +9,10 @@ public static class BatchEndpoints
     public sealed record SaveBatch(string[]? ExpectedDatasets);
     public sealed record AtRevision(int Revision);
     public sealed record Decide(int Revision, Guid RunId, string? Decision, string? Comment);
+    public sealed record ReadAnswer(string? Text);
+    public sealed record Answer(JsonNode? Decision, string? Typed);
+    public sealed record SubmitAnswers(Guid RunId);
+    public sealed record DecidePlan(Guid RunId, int Version, string? Hash, string? Decision, string? Comment);
     public sealed record RequestUpload(string? Dataset, string? FileName, long SizeBytes, string? Sha256);
 
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder app)
@@ -35,6 +40,20 @@ public static class BatchEndpoints
             .WithSummary("Email delivery status for a batch");
         batches.MapGet("/{id:guid}/preparation", (Guid id, ClaimsPrincipal user, BatchService service, CancellationToken ct) => service.PreparationAsync(user.Id(), id, ct))
             .WithSummary("How a finished batch is being prepared: stages, counts and the result");
+
+        batches.MapGet("/{id:guid}/plan", (Guid id, ClaimsPrincipal user, PlanService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
+            .WithSummary("The questions about a batch, their answers, and every version of its cleaning plan");
+        batches.MapPost("/{id:guid}/questions/{questionId:guid}/read", (Guid id, Guid questionId, ReadAnswer body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
+                service.ReadAsync(user.Id(), id, questionId, body.Text, ct))
+            .WithSummary("What a typed answer would do. Saves nothing and asks no AI");
+        batches.MapPost("/{id:guid}/questions/{questionId:guid}/answer", (Guid id, Guid questionId, Answer body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
+                service.AnswerAsync(user.Id(), id, questionId, body.Decision, body.Typed, ct))
+            .WithSummary("Answer a question, or change the answer. A change withdraws the plan's approval").ProducesProblem(400);
+        batches.MapPost("/{id:guid}/questions/submit", (Guid id, SubmitAnswers body, ClaimsPrincipal user, PlanService service, CancellationToken ct) => service.SubmitAsync(user.Id(), id, body.RunId, ct))
+            .WithSummary("Hand the answers to the worker, which writes the next version of the plan");
+        batches.MapPost("/{id:guid}/plan", (Guid id, DecidePlan body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
+                service.DecideAsync(user.Id(), id, body.RunId, body.Version, body.Hash, body.Decision, body.Comment, ct))
+            .WithSummary("Approve, reject or send back one exact version of the plan. Nothing is cleaned without an approval").ProducesProblem(400).ProducesProblem(403);
 
         batches.MapGet("/{id:guid}/review", (Guid id, ClaimsPrincipal user, ReviewService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
             .WithSummary("Every prepared revision with its decision and loads");

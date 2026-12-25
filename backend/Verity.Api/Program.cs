@@ -25,6 +25,7 @@ builder.Services.AddSingleton<TenantDb>();
 builder.Services.AddSingleton<IObjectStore, SupabaseObjectStore>();
 builder.Services.AddSingleton<BatchService>();
 builder.Services.AddSingleton<ReviewService>();
+builder.Services.AddSingleton<PlanService>();
 builder.Services.AddSingleton<ActivityService>();
 builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();

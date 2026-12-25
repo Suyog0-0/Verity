@@ -66,7 +66,7 @@ case $command in
     done
     echo "$report"
     echo; echo "Working on now"
-    sql "select 'prepare', batch_id, status, 'try ' || attempt from app.runs where lease_until > now() and status <> 'queued' and finished_at is null
+    sql "select 'prepare', batch_id, status, 'try ' || attempt - tries_from from app.runs where lease_until > now() and status <> 'queued' and finished_at is null
          union all select 'load', batch_id, status, 'try ' || attempt from app.loads where lease_until > now() and status <> 'queued' and finished_at is null
          union all select 'email', id, event_type, 'try ' || attempts from app.email_outbox where lock_until > now() and status = 'sending'"
     echo; echo "Recent problems"

@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
-from test_prepare_db import DB, STAGES, admin, claim_batch, end, move, seal, url, worker  # noqa: F401 (fixtures)
+from test_prepare_db import DB, STAGES, admin, approve_first_plan, claim_batch, end, move, seal, url, worker  # noqa: F401 (fixtures)
 from verity_worker import load, notify
 
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
@@ -35,13 +35,14 @@ def store():
 def prepared(admin, worker, store, files=ALL, owner=None, approver=True):
     """A batch whose checked result is waiting for a decision."""
     owner, batch = seal(admin, datasets=tuple(files), owner=owner)
-    if approver:
-        admin.execute("insert into app.approvers (user_id) values (%s) on conflict do nothing", (owner,))
-    return owner, batch, prepare_again(admin, worker, store, batch, files)
+    run = prepare_again(admin, worker, store, batch, files)
+    if not approver:
+        admin.execute("delete from app.approvers where user_id = %s", (owner,))  # the plan needed one, and now they are off the list
+    return owner, batch, run
 
 
 def prepare_again(admin, worker, store, batch, files):
-    run = claim_batch(worker, batch)
+    run = approve_first_plan(admin, worker, batch)
     for stage in STAGES:
         move(worker, run, stage)
     artifacts = []

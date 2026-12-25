@@ -1,0 +1,141 @@
+@if (state(); as s) {
+@if (s.questions.length || s.plan) {
+<section class="section" aria-labelledby="conversation">
+  <div class="section-head">
+    <h2 id="conversation" tabindex="-1" class="outline-none">{{ asking() ? 'Verity needs to know' : toDecide() ? 'The cleaning plan' : 'Questions and plan' }}</h2>
+    @if (asking()) { <p role="status" class="text-muted">{{ answered() }} of {{ s.questions.length }} answered{{ needed() ? ', ' + needed() + ' still needed' : '' }}</p> }
+  </div>
+  <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
+  @if (loadError()) { <p class="notice mt-3 bg-marker-tint" role="status"><app-icon name="clock" /><span>This may be out of date. {{ loadError() }} <button class="link cursor-pointer" (click)="load()">Try again</button></span></p> }
+
+  @if (asking()) {
+    <p class="mt-3 max-w-[70ch] text-muted">These values can’t be settled by a fixed rule, and Verity doesn’t guess. Your files stay as they are: the answers only go into a plan, which you approve before anything is cleaned.</p>
+    @if (sentBack(); as why) { <p class="notice mt-4 bg-marker-tint"><app-icon name="clock" /><span>You asked for another version: “{{ why }}”. Change the answers it’s about, then hand them over again.</span></p> }
+  }
+
+  @if (toDecide() && plan(); as p) {
+    <p class="mt-3 max-w-[70ch]"><span class="font-semibold">This is a preview.</span> Nothing has been cleaned yet. The numbers were counted in your files, and a row with two problems counts under both. Version {{ p.version }}, {{ made(p) }}.</p>
+    <dl class="mt-6 flex flex-wrap gap-x-12 gap-y-4">@for (r of rows(); track r.name) { <div class="border-t-2 border-ink pt-2"><dt class="capitalize">{{ r.name }}</dt><dd class="display text-4xl leading-none!">{{ num(r.count) }}</dd><dd class="text-sm text-muted">rows received</dd></div> }</dl>
+
+    <h3 class="mt-10 text-xl font-bold">What would be rewritten</h3>
+    @if (rewrites().length) {
+      <ul class="mt-2 divide-y divide-line border-y border-line">@for (r of rewrites(); track r.id) {
+        <li class="grid gap-x-8 gap-y-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)_auto]"><span class="font-medium first-letter:uppercase">{{ r.where }}</span>
+          <span class="wrap-anywhere">@if (r.date) { <span class="text-muted">For example </span> }<span class="sr-only">Before: </span><del>{{ r.from.join(', ') }}</del>&ngsp;<span aria-hidden="true">→ </span><span class="sr-only">After: </span><ins class="font-semibold no-underline">{{ r.to }}</ins></span>
+          <span class="text-muted tabular-nums sm:text-right">{{ r.date ? 'Up to ' : '' }}{{ num(r.count) }} {{ r.count === 1 ? 'value' : 'values' }}<span class="block text-sm">{{ r.who }}</span></span></li>
+      }</ul>
+    } @else { <p class="mt-2 text-muted">No value. Only spaces around values are removed.</p> }
+
+    <h3 class="mt-10 text-xl font-bold">What would be held back</h3>
+    <p class="mt-1 max-w-[70ch] text-muted">These rows aren’t corrected. They are kept with their original values and never loaded.</p>
+    @if (removed().length) {
+      <ul class="mt-2 divide-y divide-line border-y border-line">@for (r of removed(); track r.id) {
+        <li class="grid gap-x-8 gap-y-0.5 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"><span class="first-letter:uppercase">{{ r.text }}<span class="block text-sm text-muted first-letter:uppercase">{{ r.does }}</span></span><span class="text-muted tabular-nums">{{ num(r.count) }}</span></li>
+      }</ul>
+    } @else { <p class="mt-2">None that could be found in advance.</p> }
+    @if (unmet().length) { <details class="border-b border-line"><summary>{{ unmet().length }} more {{ unmet().length === 1 ? 'check' : 'checks' }} that found nothing so far</summary><ul class="list-disc space-y-1 pb-4 pl-5 text-muted marker:text-muted">@for (r of unmet(); track r.id) { <li><span class="capitalize">{{ r.dataset }}</span>: {{ r.detects }}</li> }</ul></details> }
+
+    @if (p.facts.warnings.length) {
+      <h3 class="mt-10 text-xl font-bold">Unusual, but left as they are</h3>
+      <ul class="mt-2 text-muted">@for (w of p.facts.warnings; track $index) { <li><span class="capitalize">{{ w.dataset }}</span>, {{ w.column }}: {{ num(w.count) }} {{ w.what }}</li> }</ul>
+    }
+    <details class="mt-8 border-y border-line"><summary>Files and fingerprints</summary>
+      <p class="max-w-[75ch] text-muted">Your approval is for these exact files and this exact plan. If either changes, it no longer counts. Every column keeps its name.</p>
+      <dl class="space-y-2 pt-2 pb-4">@for (f of p.plan.inputs; track f.dataset) { <div><dt>Uploaded {{ f.dataset }}</dt><dd class="font-mono text-xs break-all text-muted">{{ f.sha256 }}</dd></div> }<div><dt>Plan, version {{ p.version }}</dt><dd class="font-mono text-xs break-all text-muted">{{ p.hash }}</dd></div></dl></details>
+
+    <div class="band is-you mt-10 rounded-control px-5 py-5 sm:px-7">
+      @if (s.canDecide) {
+        <p class="text-lg font-semibold">Is this the right way to clean your files?</p>
+        <p class="mt-1 text-quiet">{{ s.questions.length ? 'You can change an answer below, or say what should be different.' : 'No question was needed, so there’s no answer to change. If the files are wrong, choose Revise batch.' }}</p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve this plan</app-doing></button>
+          @if (s.questions.length) { <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); returning.open()"><app-doing [busy]="doing() === 'revision_requested'" now="Saving…">Ask for changes</app-doing></button> }
+          <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
+        </div>
+      } @else { <p>Your account isn’t on the list of people who can approve or reject plans.</p> }
+    </div>
+  }
+
+  @if (s.questions.length) {
+    @if (!asking()) { <h3 class="mt-10 text-xl font-bold">Your answers</h3>
+      @if (s.canAnswer) { <p class="mt-1 max-w-[70ch] text-muted">You can still change them. Verity then writes a new version of the plan, and that one needs its own approval.</p> } }
+    <!-- One open question at a time. The others are a line each, with what was said. -->
+    <ol class="mt-5 divide-y divide-line border-y border-line" aria-label="Questions">
+      @for (q of s.questions; track q.id; let n = $index) {
+        <li class="py-4">
+          <div class="flex items-start gap-3.5">
+            <app-icon [name]="q.answers.length ? 'valid' : open() === q.id ? 'clock' : 'empty'" class="mt-1 size-5! {{ q.answers.length ? 'text-teal' : open() === q.id ? 'text-ink' : 'text-edge' }}" />
+            <div class="min-w-0 grow">
+              <p class="text-sm text-muted">Question {{ n + 1 }} of {{ s.questions.length }}: <span class="wrap-anywhere">{{ q.body.dataset }}, {{ q.body.column }}, {{ num(q.body.count) }} {{ q.body.count === 1 ? 'row' : 'rows' }}</span>{{ q.required ? '' : '. Optional' }}</p>
+              <h4 tabindex="-1" class="font-semibold wrap-anywhere outline-none" [class.text-xl]="open() === q.id" [attr.data-question]="q.id">{{ q.body.title }}</h4>
+              @if (q.answers[0]; as a) { <p class="mt-1 max-w-[75ch] wrap-anywhere"><span class="sr-only">Your answer: </span>{{ a.says }}@if (a.typed) { <span class="block text-sm text-muted">You wrote: “{{ a.typed }}”</span> }</p> }
+              @else if (open() !== q.id) { <p class="mt-1 text-muted">{{ q.required ? 'Needs an answer' : 'Without an answer, this row is set aside' }}</p> }
+            </div>
+            @if (s.canAnswer && (q.answers.length || open() !== q.id)) { <button class="btn btn-quiet -my-1.5 shrink-0 underline underline-offset-4" [attr.aria-expanded]="open() === q.id" [disabled]="busy()" (click)="toggle(q)">{{ open() === q.id ? 'Close' : q.answers.length ? 'Change' : 'Answer' }}<span class="sr-only">: {{ q.body.title }}</span></button> }
+          </div>
+          @if (s.canAnswer && open() === q.id) {
+            <div class="mt-4 sm:ml-8.5">
+              @if (!asking()) { <p class="notice mb-4 bg-marker-tint"><app-icon name="alert" /><span>Saving a different answer withdraws {{ s.status === 'queued' ? 'your approval of this plan' : 'this plan' }}{{ affects(q).length ? ' and replaces its rule ' + affects(q).join(', ') : '' }}. You’ll approve the new version instead.</span></p> }
+              <app-question-form [batch]="batch()" [q]="q" [busy]="doing() === 'answer'" (answered)="answer(q, $event)" />
+              @if (q.answers.length > 1) { <details class="border-t border-line"><summary>Earlier answers</summary><ul class="space-y-1 pb-3 text-muted">@for (a of q.answers.slice(1); track a.version) { <li>{{ a.answeredAt | date: 'd MMM y, HH:mm' }}: {{ a.says }}</li> }</ul></details> }
+            </div>
+          }
+        </li>
+      }
+    </ol>
+    @if (asking()) {
+      <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <button id="hand-over" class="btn btn-primary min-h-12 px-7 max-sm:w-full" aria-describedby="hand-over-why" [disabled]="busy() || needed() > 0" (click)="submit()"><app-doing [busy]="doing() === 'submit'" now="Handing over…">Write the plan from my answers</app-doing></button>
+        <p id="hand-over-why" class="text-muted">{{ needed() ? 'Answer ' + (needed() === 1 ? 'the last required question' : 'the ' + needed() + ' required questions') + ' first.' : 'The preparation worker writes the plan. You’ll see it here before anything is cleaned.' }}</p>
+      </div>
+    }
+  }
+
+  @if (s.versions.length) {
+    <details class="mt-8 border-y border-line"><summary>Versions of the plan ({{ s.versions.length }})</summary>
+      <ul class="space-y-3 pb-4">@for (v of s.versions; track v.version) {
+        <li><span class="font-medium">Version {{ v.version }}</span><span class="text-muted">, {{ made(v) }}, {{ v.createdAt | date: 'd MMM y, HH:mm' }}</span>
+          <span class="block wrap-anywhere text-muted">{{ outcome(v) }}@if (v.decision) {, {{ v.decision.decidedAt | date: 'd MMM y, HH:mm' }}{{ v.decision.comment ? ': “' + v.decision.comment + '”' : '' }}}</span></li>
+      }</ul></details>
+  }
+</section>
+}
+} @else if (loadError()) {
+  <p class="section" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="load()">Try again</button></p>
+} @else {
+  <div class="section space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading the questions and the plan…</span><span class="skeleton block h-7 max-w-72"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
+}
+
+<app-dialog #approving heading="Approve this plan?">
+  <ul class="list-disc space-y-1 pl-5 marker:text-muted">
+    <li>Verity cleans copies of your files with exactly this plan, version {{ plan()?.version }}. Your uploads don’t change.</li>
+    <li>If a check fails afterwards, the changed plan comes back to you first.</li>
+    <li>Nothing is loaded yet. You review the result before that.</li>
+  </ul>
+  <label class="mt-4 block font-medium" for="plan-note">Note <span class="font-normal text-muted">(optional)</span></label>
+  <textarea id="plan-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
+  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    <button class="btn btn-secondary" (click)="approving.close()">Keep reading</button>
+    <button class="btn btn-primary" (click)="approving.close(); decide('approved')">Approve version {{ plan()?.version }}</button>
+  </div>
+</app-dialog>
+<app-dialog #returning heading="What should change?">
+  <p class="mt-1.5 text-muted">The questions open again, so you can change your answers. Then Verity writes a new version.</p>
+  <label class="mt-4 block font-medium" for="return-note">What’s not right yet?</label>
+  <textarea id="return-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="return-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
+  <p id="return-why" class="mt-1 text-muted">Required. It’s a note for the record: only your answers change the plan.</p>
+  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    <button class="btn btn-secondary" (click)="returning.close()">Keep reading</button>
+    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="returning.close(); decide('revision_requested')">Open the questions</button>
+  </div>
+</app-dialog>
+<app-dialog #rejecting heading="Reject this plan?">
+  <p class="mt-1.5 text-muted">Nothing is cleaned, and this preparation ends. You can still revise the batch and finish it again.</p>
+  <label class="mt-4 block font-medium" for="refuse-note">What’s wrong with it?</label>
+  <textarea id="refuse-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="refuse-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
+  <p id="refuse-why" class="mt-1 text-muted">Required. It’s saved with your decision.</p>
+  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    <button class="btn btn-secondary" (click)="rejecting.close()">Keep reading</button>
+    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide('rejected')">Reject plan</button>
+  </div>
+</app-dialog>

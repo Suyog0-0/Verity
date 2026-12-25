@@ -15,6 +15,9 @@ const STATUSES: Record<string, Status> = {
   // Preparation
   queued: ['Waiting to start', WAIT, 'clock'],
   running: ['In progress', INK, 'busy'],
+  awaiting_answers: ['Questions for you', WAIT, 'clock'],
+  awaiting_approval: ['Plan to approve', WAIT, 'clock'],
+  plan_rejected: ['Plan rejected', BAD, 'none'],
   prepared: ['Prepared', OK, 'valid'],
   ready_for_review: ['Awaiting review', WAIT, 'clock'],
   // Review and loading

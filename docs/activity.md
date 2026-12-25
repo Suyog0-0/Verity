@@ -19,6 +19,8 @@ Nothing is written just for these pages, except attempts to send an email. Every
 |---|---|
 | Batch created, finished, reopened. Files accepted or rejected | `app.batches`, `app.events`, `app.uploads` |
 | Preparation and its stages | `app.runs`, `app.run_steps` |
+| Questions asked, answered and changed. Only the file and column are named, never a value or an answer | `app.questions`, `app.answers` |
+| Plans written, revised, approved, rejected or sent back, and approvals that stopped counting | `app.plans`, `app.approvals` |
 | Decisions | `app.reviews` |
 | Loading | `app.loads` |
 | Emails | `app.email_outbox` |
@@ -90,7 +92,7 @@ Each person sees only their own batches, emails and history. The database enforc
 
 ## Not here yet
 
-- **Two approvals**, one before cleaning and one before the final checks. Today there is one, after the checks.
+- **The second approval**, of the cleaned copy before Great Expectations. It is [designed](learn/phase-3-approvals.md#the-second-approval) and shown as planned. Questions and the approval of the plan are built, but not on the live site yet.
 - **AI activity.** Nothing calls an AI model while preparing data, so none is shown. When that changes, a call can be one more type of entry: provider, model, kind of task, start, end, result, and whether another model took over. Never store the prompt, the reply, rows, personal details or keys.
 - Attempts made before 25 December 2026. They are in the count, but not one by one.
 - Each attempt to load. Only the start and the end are recorded.

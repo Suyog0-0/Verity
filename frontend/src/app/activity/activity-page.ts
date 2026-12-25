@@ -10,6 +10,9 @@ import { ActivityTabs } from './activity-tabs';
 import { Timeline } from './timeline';
 import { When, zone } from './when';
 
+/** What waits for a person, by stage. */
+const YOURS: Record<string, string> = { questions: 'Verity has questions only you can answer', approve: 'The cleaning plan is waiting for your approval', review: 'The result is ready for you to review' };
+
 /** What a worker's state means. None of them can say why a worker isn't there. */
 const ABOUT: Record<WorkerState['state'], string> = {
   running: 'Working on a job now', idle: 'Connected and waiting for work', offline: 'Not connected now. Work waits until it is.', unknown: 'Has never reported here', unavailable: 'Its state couldn’t be read',
@@ -121,6 +124,6 @@ export class ActivityPage implements OnInit {
     return t.state === 'running' ? `${stageOf(t.stage)}, for ${between(t.since!)}`
       : t.state === 'retry_scheduled' ? `${WORKERS[t.worker!]}: attempt ${t.attempt} didn’t finish`
       : t.state === 'waiting_worker' ? `Waiting for the ${WORKERS[t.worker!].toLowerCase()}${t.since ? ` for ${between(t.since)}` : ''}`
-      : t.state === 'waiting_person' ? 'The result is ready for you to review' : t.message ?? stageOf(t.stage);
+      : t.state === 'waiting_person' ? YOURS[t.stage] : t.message ?? stageOf(t.stage);
   }
 }

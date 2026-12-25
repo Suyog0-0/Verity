@@ -16,7 +16,7 @@ export interface Entry {
   status: string;
   attempt: number | null;
   message: string | null;
-  detail: { revision?: number; stage?: string; dataset?: string; subject?: string; rows?: number } | null;
+  detail: { revision?: number; stage?: string; dataset?: string; subject?: string; rows?: number; count?: number; column?: string; version?: number; reason?: string; origin?: string } | null;
 }
 export interface EntryPage { entries: Entry[]; next: string | null }
 export interface WorkerState { name: WorkerName; state: 'running' | 'idle' | 'offline' | 'unknown' | 'unavailable'; startedAt: string | null; seenAt: string | null }
@@ -108,13 +108,13 @@ export function merged(shown: EntryPage | null, newest: EntryPage): EntryPage {
 export const WORKERS: Record<WorkerName, string> = { prepare: 'Prepare worker', load: 'Load worker', email: 'Email worker' };
 export const STAGES: Record<string, string> = {
   files: 'Upload the files and finish the batch',
-  verify: 'Check the files haven’t changed', profile: 'Measure the data and find problems', plan: 'Match the values to rules and freeze the plan', clean: 'Clean a copy in an isolated sandbox',
+  verify: 'Check the files haven’t changed', profile: 'Measure the data and find problems', questions: 'Answer what only you can know', plan: 'Write the cleaning plan', approve: 'Approve the cleaning plan', clean: 'Clean a copy in an isolated sandbox',
   check: 'Check every row of the result', repair: 'Repair the plan and try again', save: 'Save the result for review',
   review: 'Review the result and decide', load: 'Load the approved rows',
 };
 /** The run's own statuses, as the stage each belongs to. */
 const RUN_STAGES: Record<string, string> = {
-  verifying_inputs: 'verify', profiling: 'profile', generating_rules: 'plan', plan_frozen: 'plan', executing: 'clean', validating_outputs: 'check', repairing: 'repair', storing: 'save', prepare: 'verify',
+  verifying_inputs: 'verify', profiling: 'profile', generating_rules: 'plan', plan_frozen: 'plan', checking_approval: 'clean', executing: 'clean', validating_outputs: 'check', repairing: 'repair', storing: 'save', prepare: 'verify',
 };
 export const stageOf = (stage: string) => STAGES[RUN_STAGES[stage] ?? stage] ?? stage.replaceAll('_', ' ');
 export const EMAIL_TYPES: Record<string, string> = { upload_accepted: 'File received', preparation_finished: 'Preparation result', load_finished: 'Loading result' };
@@ -127,8 +127,13 @@ export function said(e: Entry): string {
     batch_created: 'Batch created', batch_finished: 'Batch finished and its files locked', batch_reopened: `Batch reopened as revision ${e.detail?.revision ?? ''}`,
     upload_accepted: `${file} checked and accepted`, upload_rejected: `${file} rejected`,
     prepare_started: (e.attempt ?? 1) > 1 ? `Preparation started again, attempt ${e.attempt}` : 'Preparation started',
-    prepare_stage: e.detail?.stage === 'generating_rules' ? 'Match the values to rules' : e.detail?.stage === 'plan_frozen' ? 'Freeze the plan' : stageOf(e.detail?.stage ?? ''),
+    prepare_stage: e.detail?.stage === 'generating_rules' ? 'Match the values to rules' : e.detail?.stage === 'plan_frozen' ? 'Freeze the plan' : e.detail?.stage === 'checking_approval' ? 'Check your approval of the plan' : stageOf(e.detail?.stage ?? ''),
     prepare_finished: { completed: 'Result ready for review', failed: 'Preparation failed', blocked: 'Preparation stopped', cancelled: 'Preparation dropped, because the batch was reopened' },
+    questions_asked: `${e.detail?.count ?? ''} ${e.detail?.count === 1 ? 'question' : 'questions'} for you`.trim(),
+    question_answered: `Question about ${e.detail?.dataset}, ${e.detail?.column} answered`, answer_changed: `Answer about ${e.detail?.dataset}, ${e.detail?.column} changed`,
+    plan_proposed: 'Cleaning plan ready for approval', plan_revised: `Cleaning plan version ${e.detail?.version}${e.detail?.origin === 'repair' ? ', after a failed check,' : ''} ready for approval`,
+    plan_approved: `Cleaning plan version ${e.detail?.version} approved`, plan_rejected: `Cleaning plan version ${e.detail?.version} rejected`, plan_revision_requested: 'Another version of the cleaning plan requested',
+    approval_withdrawn: `Approval of plan version ${e.detail?.version} withdrawn, because ${e.detail?.reason === 'answer_changed' ? 'an answer changed' : 'the plan changed'}`,
     review_approved: 'Result approved', review_rejected: 'Result rejected',
     load_requested: 'Load requested', load_started: 'Loading started',
     load_finished: { completed: rows === undefined ? 'Rows loaded' : `${num(rows)} new ${rows === 1 ? 'row' : 'rows'} loaded`, failed: 'Loading failed', cancelled: 'Load dropped, because the batch was reopened' },
@@ -138,7 +143,7 @@ export function said(e: Entry): string {
   const word = words[e.type];
   return (typeof word === 'string' ? word : word?.[e.status]) ?? e.type.replaceAll('_', ' ');
 }
-const BY_A_PERSON = ['batch_created', 'batch_finished', 'batch_reopened', 'review_approved', 'review_rejected', 'load_requested', 'email_requeued'];
+const BY_A_PERSON = ['question_answered', 'answer_changed', 'plan_approved', 'plan_rejected', 'plan_revision_requested', 'batch_created', 'batch_finished', 'batch_reopened', 'review_approved', 'review_rejected', 'load_requested', 'email_requeued'];
 export const whoDid = (e: Entry) => e.worker && e.type !== 'email_queued' ? WORKERS[e.worker] : BY_A_PERSON.includes(e.type) ? 'You' : 'Verity';
 
 /** "3 min 4 s" */

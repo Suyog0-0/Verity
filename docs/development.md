@@ -153,7 +153,7 @@ flowchart LR
 - They don't start with macOS or Docker Desktop. After a crash, Docker starts a worker again.
 - A worker you stop puts its batch back at once. If one is killed, its batch waits up to 20 minutes for the next try.
 - When the computer sleeps or Docker Desktop closes, the work pauses. The jobs wait in the test database.
-- Prepare never asks an AI model. A spelling or date format it doesn't know is set aside for you. To clean your own files without a database, use [`--local`](learn/phase-4.md#try-it).
+- Prepare never asks an AI model. It asks you about a spelling or date format it doesn't know, and cleans nothing before you [approve its plan](learn/phase-3-approvals.md). `try` answers and approves by itself, for its own test batch only. To clean your own files without a database, use [`--local`](learn/phase-4.md#try-it).
 - **Don't run a large local model next to Docker on 16 GB.** On 23 December 2026, Ollama with `mimo-v2.6:9b` took 8 GB beside Docker, and the MacBook ran out of memory and restarted.
 - The status lists recent problems with a short code. It never shows rows or passwords.
 - After you pull a new database migration, run `reset` once, then `start`.
@@ -192,7 +192,8 @@ These need no credentials and never touch your Supabase project. The worker test
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims, as CSV with fixed columns.
-- **One approval.** It comes after cleaning and checking.
+- **One approval on the live site.** It comes after cleaning and checking. The approval of the plan before cleaning is built, but not released. The approval of the cleaned copy before Great Expectations is only designed.
+- **Questions cover spellings and dates.** Files must still have the exact column names, so nothing is asked about columns.
 
 ## What comes next
 
@@ -203,15 +204,22 @@ The next version grows in phases of its own, which aren't the [phases 0 to 7](le
 | Email management | 2 | [Live](activity.md#emails) |
 | Worker activity and progress | 2 | [Live](activity.md). The workers aren't hosted |
 | Premium questions and explained answers in Ask | 1 | [Live](learn/technical/ask.md) |
-| Questions back to the person while preparing, with choices, checkboxes and free text | 3 | Planned |
-| First approval, of the cleaning plan, before PySpark runs | 3 | Planned |
-| Second approval, of the cleaned copy, after PySpark and before Great Expectations | Designed in 3, enforced in 4 | Planned |
+| Questions back to the person while preparing, with choices, checkboxes and free text | 3 | [Built](learn/phase-3-approvals.md), not released |
+| First approval, of the cleaning plan, before PySpark runs | 3 | [Built and enforced](learn/phase-3-approvals.md#what-stops-an-unapproved-plan), not released |
+| Second approval, of the cleaned copy, after PySpark and before Great Expectations | Designed in 3, enforced in 4 | [Designed](learn/phase-3-approvals.md#the-second-approval), not enforced |
 | AI-assisted transformations for unfamiliar files | 4 | Planned |
 | Text files: other separators, JSON, `Label: value` | 5 | Planned |
 
-Phase 6, small AI-written functions, happens only if phase 4 shows a need. Phases 0B and 0C are live: they took the AI model out of Ask.
+Phases 0B and 0C are live: they took the AI model out of Ask. What the open phases contain:
 
-**AI models.** Phase 0D, several providers with one taking over from another, is postponed. The order would be Groq, Cloudflare Workers AI, then Gemini, on free plans only, and without any personal or customer data. No local model is planned. Ask stays without AI.
+| Phase | Contains | Needs |
+|---|---|---|
+| 4. Unfamiliar files and the second approval | The [second approval](learn/phase-3-approvals.md#the-second-approval), checked by the backend right before Great Expectations. More operations from the allowed list, column matching, type and schema checks, previews and execution records. Optional AI suggestions, as entries for a plan. A model never runs code | 3. Works without AI |
+| 5. Text files | Other separators first, then JSON, then `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
+| 0D. Several AI providers | See below | Only for the suggestions in 4, and only if they prove necessary |
+| 6. Small AI-written functions | Only if 4 shows a need. First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
+
+**AI models.** Phase 0D, several providers with one taking over from another, is postponed. The order would be Groq, Cloudflare Workers AI, then Gemini, on free plans only, and without any personal or customer data. Before it starts, their terms, limits, privacy rules and whether they ask for a card are checked again. It would bring one place that chooses the model, counts the quota, stops asking a failing provider, checks each answer's form, records provider and model, and says truthfully when another model took over. It never rotates keys or accounts. No local model is planned. Ask stays without AI.
 
 ## More documentation
 

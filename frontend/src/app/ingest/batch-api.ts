@@ -63,11 +63,13 @@ export interface Preparation {
   attempt: number;
   outcomeMessage: string | null;
   finishedAt: string | null;
-  steps: { status: string; attempt: number; finishedAt: string | null; facts: Record<string, number> & { model?: string } | null }[];
+  steps: { status: string; finishedAt: string | null; facts: Record<string, number> & { model?: string } | null }[];
   report: Report | null;
   /** The plan the run is using now. A repair replaces the first one. */
   rules: Rule[] | null;
   planVersion: number | null;
+  /** A person approved that plan, and nothing withdrew it. */
+  approved?: boolean;
 }
 export interface Report {
   totals: Ledger;
@@ -92,8 +94,10 @@ export interface Rule {
   reason: string;
   severity: 'low' | 'medium' | 'high';
   confidence: number;
-  /** 'approved': a person approved these spellings in advance, for this exact file only. */
-  origin?: 'system' | 'model' | 'approved';
+  /** 'approved': a person approved these spellings in advance, for this exact file only. 'person': their answer to a question about this batch. */
+  origin?: 'system' | 'model' | 'approved' | 'person';
+  /** How many values or rows it was expected to touch when the files were measured. */
+  expected?: number;
 }
 interface Ledger {
   received: number;
@@ -113,7 +117,7 @@ export const shownStatus = (b: { status: BatchStatus; datasets: DatasetSummary[]
   !isFinished(b.status) && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected'
     : b.stage === 'rejected' ? 'result_rejected' // "rejected" alone is about a file
     : b.stage && SHOWN_STAGES.includes(b.stage) ? b.stage : b.status;
-const SHOWN_STAGES = ['ready_for_review', 'approved', 'loading', 'load_failed', 'failed', 'blocked'];
+const SHOWN_STAGES = ['awaiting_answers', 'awaiting_approval', 'plan_rejected', 'ready_for_review', 'approved', 'loading', 'load_failed', 'failed', 'blocked'];
 
 // Not Angular's number pipe: that would add 6 kB to the app's first load.
 export const num = (value: number) => value.toLocaleString('en');

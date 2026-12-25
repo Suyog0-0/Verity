@@ -55,8 +55,8 @@ def explained(old: str, new: str, rules: list[dict]) -> str | None:
                 except ValueError:
                     pass
             numeric = re.fullmatch(r"(\d\d)[/-](\d\d)[/-]\d{4}", old)
-            if numeric and numeric[1] <= "12" and numeric[2] <= "12" and numeric[1] != numeric[2]:
-                continue  # two possible dates, so no reading is allowed
+            if numeric and not rule.get("sure") and numeric[1] <= "12" and numeric[2] <= "12" and numeric[1] != numeric[2]:
+                continue  # two possible dates and nobody said which, so no reading is allowed
             if new in readings.values():
                 return rule["id"]
     return None

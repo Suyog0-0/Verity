@@ -9,7 +9,7 @@ import uuid
 import psycopg
 from psycopg.types.json import Jsonb
 from test_load import decide, rows
-from test_prepare_db import seal, url
+from test_prepare_db import decide_plan, person, seal, url
 
 STORE = os.environ["STAND_INS"]
 ROWS = 200
@@ -36,18 +36,28 @@ with psycopg.connect(url("supabase_admin"), autocommit=True) as db:
     wait("all three workers are alive", lambda: one("select count(*) from app.workers where seen_at > now() - interval '2 minutes'") == 3, 90)
 
     body = ("customer_id,age,gender,region,join_date\n" + "".join(f"C1{i:04d},4{i % 10},female,West,2020-01-01\n" for i in range(ROWS))
-            + "C10000,40,female,West,2020-01-01\nC19999,250,male,South,2020-01-01\n").encode()  # one exact copy and one impossible age
+            + "C10000,40,female,West,2020-01-01\nC19999,250,male,South,2020-01-01\n"
+            + "C18888,40,male,N.,2020-01-01\nC18889,41,male,N.,2020-01-01\n").encode()  # one exact copy, one impossible age and one spelling only a person can explain
     path = f"incoming/{uuid.uuid4()}/customers.csv"
     urllib.request.urlopen(urllib.request.Request(f"{STORE}/verity-data/{path}", body, method="PUT")).close()
     owner, batch = seal(db, hashlib.sha256(body).hexdigest(), path=path, size=len(body))
-    db.execute("insert into app.approvers (user_id) values (%s)", (owner,))
     db.execute("select pg_notify('verity_prepare', '')")
     print(f"    test batch {batch}")
 
-    run = wait("prepare finished", lambda: one("select id from app.runs where batch_id = %s and finished_at is not null", batch))
-    assert one("select status from app.runs where id = %s", run) == "ready_for_review", one("select outcome_code from app.runs where id = %s", run)
+    run = one("select id from app.runs where batch_id = %s", batch) or wait("prepare claimed the batch", lambda: one("select id from app.runs where batch_id = %s", batch))
+    now = lambda: one("select status from app.runs where id = %s", run)
+    wait("prepare asked what “N.” means", lambda: now() == "awaiting_answers")
+    question = one("select id from app.questions where run_id = %s", run)
+    assert person(owner, "answer_question", batch, question, Jsonb({"map": {"N.": "North"}}), None) == person(owner, "submit_answers", batch, run) == "ok"
+    wait("prepare proposed a plan", lambda: now() == "awaiting_approval")
+    time.sleep(3)
+    assert now() == "awaiting_approval" and not one("select count(*) from app.run_steps where run_id = %s and status = 'executing'", run)
+    print("ok  nothing is cleaned before the plan is approved")
+    assert decide_plan(db, {"batch_id": batch, "run_id": run}) == "ok"
+    wait("prepare finished after approval", lambda: one("select finished_at from app.runs where id = %s", run))
+    assert now() == "ready_for_review", one("select outcome_code from app.runs where id = %s", run)
     totals = one("select report->'totals' from app.runs where id = %s", run)
-    assert (totals["received"], totals["clean"], totals["duplicates"], totals["set_aside"]) == (ROWS + 2, ROWS, 1, 1), totals
+    assert (totals["received"], totals["clean"], totals["duplicates"], totals["set_aside"]) == (ROWS + 4, ROWS + 2, 1, 1), totals
     print(f"ok  the prepared result is right: {totals}")
 
     time.sleep(3)
@@ -55,8 +65,8 @@ with psycopg.connect(url("supabase_admin"), autocommit=True) as db:
     print("ok  nothing is loaded before approval")
     assert decide(owner, batch, run) == "ok"
     wait("load finished after approval", lambda: one("select status from app.loads where batch_id = %s and finished_at is not null", batch) == "loaded", 90)
-    assert rows(db, owner) == (ROWS, 0, 0, 1), rows(db, owner)
-    print(f"ok  analytics holds exactly {ROWS} rows, loaded once")
+    assert rows(db, owner) == (ROWS + 2, 0, 0, 1), rows(db, owner)
+    print(f"ok  analytics holds exactly {ROWS + 2} rows, loaded once")
 
     db.execute("insert into app.email_outbox (owner_id, batch_id, event_type, dedupe_key, recipient, payload) values (%s, %s, 'upload_accepted', %s, 'owner@example.com', %s)",
                (owner, batch, f"arrival:{uuid.uuid4()}", Jsonb({"dataset": "customers", "batchId": str(batch), "revision": 1, "sizeBytes": len(body),

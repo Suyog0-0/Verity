@@ -22,6 +22,9 @@ The small tally mark fills up as a batch goes through five steps: **Upload, Fini
 | **Ready to finish** | Every file is fine | Select **Finish batch** |
 | **Finished** | The files are locked, and a cleaned copy comes next | Wait |
 | **Waiting to start**, **In progress** | The cleaned copy is waiting its turn or being made | Wait |
+| **Questions for you** | Verity found values that only you can explain | [Answer them](cleaning-plan.md#answer-the-questions) |
+| **Plan to approve** | Verity wrote down what it would change | [Read and approve it](cleaning-plan.md#approve-the-plan) |
+| **Plan rejected** | Someone turned the plan down | Correct the files with **Revise batch** |
 | **Awaiting review** | The cleaned copy is ready | [Review it](reviewing-a-batch.md) |
 | **Approved**, **Loading** | The clean rows are about to be saved for use | Wait |
 | **Loaded** | The clean rows are in use | [Ask about them](asking-questions.md) |
@@ -49,4 +52,4 @@ You can save a spreadsheet as a CSV file in Excel, Numbers or Google Sheets.
 
 This works until the batch is loaded. After that it can't be changed.
 
-**Next:** [Reviewing a batch](reviewing-a-batch.md)
+**Next:** [Questions and the cleaning plan](cleaning-plan.md)

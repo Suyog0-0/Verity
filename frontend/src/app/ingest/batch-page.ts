@@ -65,7 +65,7 @@ export class BatchPage implements OnInit {
   protected readonly title = computed(() => {
     const status = this.status();
     return this.uploading() ? 'Wait for the upload to end' : this.open() ? this.needed() || 'Finish this batch'
-      : status === 'ready_for_review' ? 'Review the result' : status === 'loading' ? 'Loading the clean rows' : status !== 'ready_for_processing' ? statusOf(status)[0]
+      : status === 'awaiting_answers' ? 'Answer Verity’s questions' : status === 'awaiting_approval' ? 'Approve the cleaning plan' : status === 'ready_for_review' ? 'Review the result' : status === 'loading' ? 'Loading the clean rows' : status !== 'ready_for_processing' ? statusOf(status)[0]
       : !this.stage() || this.stage() === 'queued' ? 'Files are locked' : 'Preparing your files';
   });
   /** The status, where the title doesn't already say it. */

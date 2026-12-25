@@ -6,7 +6,7 @@ import { PreparationPanel } from './preparation-panel';
 import { REPORT, RULES } from './review-panel.fixture';
 
 const URL = '/api/batches/b1/preparation';
-const step = (status: string, facts: Record<string, unknown> | null = null, attempt = 1) => ({ status, attempt, finishedAt: null, facts }) as Preparation['steps'][number];
+const step = (status: string, facts: Record<string, unknown> | null = null) => ({ status, finishedAt: null, facts }) as Preparation['steps'][number];
 const run = (change: Partial<Preparation>): Preparation => ({ status: 'queued', attempt: 1, outcomeMessage: null, finishedAt: null, steps: [], report: null, rules: null, planVersion: null, ...change });
 const DONE = [step('verifying_inputs'), step('profiling', { rows: 17952, problems: 745 }), step('generating_rules', { rules: 25, refused: 1, model: 'test-model' }), step('plan_frozen'),
   step('executing'), step('validating_outputs', { checks: 60, failed: 1 }), step('repairing'), step('plan_frozen'), step('executing'), step('validating_outputs', { checks: 60, failed: 0 }), step('storing')];
@@ -28,7 +28,7 @@ describe('PreparationPanel', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
-    http.match((r) => r.url.includes('/review')); // asked for early, and only some tests answer it
+    http.match((r) => /\/(review|plan)/.test(r.url)); // asked for along the way, and only some tests answer them
     http.verify();
   });
   const answer = async (body: Preparation) => {
@@ -46,8 +46,8 @@ describe('PreparationPanel', () => {
   it('shows the recorded stage, without a percentage, and asks again while it can still change', async () => {
     await answer(run({ status: 'generating_rules', steps: DONE.slice(0, 2).concat(step('generating_rules')) }));
     expect(stages()[1]).toContain('17,952 rows, 745 problems found');
-    expect(stages()[2]).toContain('In progress');
-    expect(stages()[3]).toContain('Not started');
+    expect(stages()[2]).toContain('In progress'); // no question was asked, so that stage isn't here
+    expect(stages()[4]).toContain('Not started');
     expect(text()).not.toContain('%');
     await vi.advanceTimersByTimeAsync(4000);
     await answer(run({ status: 'failed', outcomeMessage: 'It broke.', steps: DONE.slice(0, 5) }));
@@ -56,8 +56,30 @@ describe('PreparationPanel', () => {
     await vi.advanceTimersByTimeAsync(60_000); // afterEach fails if it asked again
   });
 
+  it('shows whose turn it is, and only the stages of a person that this batch needed', async () => {
+    const asked = [...DONE.slice(0, 2), step('generating_rules', { questions: 3 })];
+    const marks = () => stages().map((s) => s.match(/: (Done|In progress|Your turn|Stopped here|Not started)/)![1]);
+    await answer(run({ status: 'awaiting_answers', steps: asked }));
+    expect(marks()).toEqual(['Done', 'Done', 'Your turn', 'Not started', 'Not started', 'Not started', 'Not started', 'Not started']);
+    expect(stages()[2]).toContain('3 questions');
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(run({ status: 'queued', attempt: 0, steps: asked }));
+    expect(text()).toContain('Your answers are saved.');
+    await vi.advanceTimersByTimeAsync(4000);
+    const planned = [...asked, step('generating_rules', { rules: 25, refused: 0 })];
+    await answer(run({ status: 'awaiting_approval', steps: planned, planVersion: 1 }));
+    expect(marks().slice(2, 6)).toEqual(['Done', 'Done', 'Your turn', 'Not started']);
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(run({ status: 'queued', attempt: 0, steps: planned, planVersion: 1, approved: true }));
+    expect(marks().slice(2, 6)).toEqual(['Done', 'Done', 'Done', 'Not started']);
+    expect(text()).toContain('The plan is approved.');
+    await vi.advanceTimersByTimeAsync(4000);
+    await answer(run({ status: 'plan_rejected', steps: planned, planVersion: 1, outcomeMessage: 'You rejected the plan.' }));
+    expect(marks()[4]).toBe('Stopped here');
+  });
+
   it('starts over when a second worker takes the run', async () => {
-    await answer(run({ status: 'profiling', attempt: 2, steps: [...DONE.slice(0, 5), step('verifying_inputs', null, 2), step('profiling', null, 2)] }));
+    await answer(run({ status: 'profiling', attempt: 2, steps: [step('verifying_inputs'), step('profiling')] }));
     expect(stages()[1]).toContain('In progress');
     expect(stages()[3]).toContain('Not started');
   });

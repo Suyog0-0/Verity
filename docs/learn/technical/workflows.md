@@ -15,7 +15,9 @@ flowchart TB
     D -->|"select a batch"| F
     F --> G["Upload files"]
     G --> H["Finish batch"]
-    H --> I["Verity prepares a copy"]
+    H --> P["Answer questions,<br/>if there are any"]
+    P --> Q["Approve the cleaning plan"]
+    Q --> I["Verity prepares a copy"]
     I --> J["Look at the rows"]
     J -->|approve| K["Verity loads the clean rows"]
     J -->|reject| L["Revise batch"]
@@ -31,7 +33,7 @@ flowchart TB
 |---|---|---|
 | `/sign-in` | Sign in | No. Signed-in people go on to Batches |
 | `/` | Batches | Yes |
-| `/batches/:id` | One batch: files, preparation, review, load | Yes |
+| `/batches/:id` | One batch: files, questions, plan, preparation, review, load | Yes |
 | `/ask` | Ask | Yes |
 | `/activity` | Activity: workers, unfinished batches, history. [Its other pages](../../activity.md) show one batch, all emails and one email | Yes |
 | Anything else | Goes to Batches | |
@@ -45,8 +47,13 @@ flowchart TB
     A["Collecting files"] -->|"Finish batch"| B["Finished<br/>files are locked"]
     B --> C["Check that files are unchanged"]
     C --> D["Measure the data"]
-    D --> E["Freeze the cleaning rules"]
-    E --> F["Clean a copy in the sandbox"]
+    D -->|"something only you know"| Q["Questions for you"]
+    Q -->|"answers"| E["Write the cleaning plan"]
+    D -->|"nothing to ask"| E
+    E --> P{"Plan approved?"}
+    P -->|"ask for changes"| Q
+    P -->|reject| PR["Plan rejected"]
+    P -->|approve| F["Clean a copy in the sandbox"]
     F --> G{"Do all checks pass?"}
     G -->|"no, at most two repairs"| E
     G -->|"still no"| X["Failed"]
@@ -60,7 +67,7 @@ flowchart TB
     Z -->|"try the load again"| I
 ```
 
-*The states of a batch. From Stopped, Failed, Rejected or Loading failed, **Revise batch** goes back to Collecting files.*
+*The states of a batch. From Stopped, Failed, Plan rejected, Rejected or Loading failed, **Revise batch** goes back to Collecting files.*
 
 Only **Loaded** is final. A revision has a higher number and keeps the history.
 
@@ -75,7 +82,7 @@ Only **Loaded** is final. A revision has a higher number and keeps the history.
 
 ### Preparing
 
-The worker claims the batch for 20 minutes at a time and extends the claim while it works. It then goes through the steps in the diagram. Every row ends up in exactly one group, and the counts must add up: received = clean + set aside + exact copies. Details are in [Phase 4](../phase-4.md).
+The worker claims the batch for 20 minutes at a time and extends the claim while it works. It then goes through the steps in the diagram. While a person has to answer or approve, no worker holds the batch: it lets go, and claims it again afterwards. Every version of the plan needs its own approval, also after a repair. See [Questions and the first approval](../phase-3-approvals.md). Every row ends up in exactly one group, and the counts must add up: received = clean + set aside + exact copies. Details are in [Phase 4](../phase-4.md).
 
 ### Reviewing and loading
 

@@ -1,7 +1,8 @@
 """Cleaning rules: how a plan is made, checked, frozen and turned into code.
 
-Spellings and date formats a person approved for exact files run first. Everything else is a fixed system rule. A
-value that nothing can safely correct is set aside for a person, never guessed.
+Spellings and date formats a person approved for exact files run first, then a person's answers (questions.py). Everything else is
+a fixed system rule. A value that nothing can safely correct is set aside for a person, never guessed. No plan runs before a person
+approved that exact version: the engine checks it, and the database checks it again.
 
 No model is asked: what is found in a file never leaves for one. `evidence` and `review` describe and judge
 suggestions, and nothing calls them while AI is turned off for preparation.
@@ -23,7 +24,7 @@ CHECKS = json.loads((RULES / "checks.json").read_text())
 # Each list is for the exact uploads in its scope, never a general rule. A scope with empty ids matches nothing.
 APPROVED, APPROVED_V2, APPROVED_V3 = (json.loads((RULES / f"approved_mappings{v}.json").read_text()) for v in ("", "_v2", "_v3"))
 MIN_CONFIDENCE = 0.8
-MAX_PLAN_VERSION = 3  # the first plan plus two repairs; the database enforces the same limit
+MAX_REPAIRS = 2  # of one plan; each is a new version that needs its own approval
 Dataset = Literal["customers", "policies", "claims"]
 DateFormat = Literal["YYYY/MM/DD", "DD Mon YYYY", "Mon DD, YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MM-YYYY", "MM-DD-YYYY"]
 
@@ -60,7 +61,7 @@ class Proposal(BaseModel):
 class Rule(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str
-    origin: Literal["system", "model", "approved"]
+    origin: Literal["system", "model", "approved", "person"]
     dataset: Dataset
     column: str | None = None
     op: Literal["drop_duplicates", "map_values", "parse_dates", "set_aside", "set_aside_conflicting_ids", "set_aside_wrong_order", "set_aside_unmatched"]
@@ -77,6 +78,7 @@ class Rule(BaseModel):
     values: list[str] | None = None
     becomes: str | None = None
     formats: list[DateFormat] | None = None
+    sure: bool | None = None  # a person said which way round these dates are, so 03/04/2020 may be read too
     check: str | None = None
     suggestions: dict[str, str] | None = None
 
@@ -241,7 +243,8 @@ def set_aside(number: int, dataset: str, column: str, check: str, expected: int,
                 quarantines=True, validated_by=f"{dataset}.{column}.{check}", check=check, suggestions=suggestions or None)
 
 
-def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settled: list[Rule] = [], mappings: dict | None = None) -> dict:
+def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settled: list[Rule] = [], mappings: dict | None = None,
+          version: int = 1, about: dict | None = None) -> dict:
     """The approved rules, the model's accepted rules and the fixed system rules, in the order they will run."""
     rules: list[Rule] = []
     n = 0
@@ -262,10 +265,11 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
         for column, p in data["columns"].items():
             for check, count in p["problems"].items():
                 left = count - sum(r.expected for r in mine if r.column == column and r.validated_by.endswith(check))
-                if left > 0:
+                read = check == "bad_format" and any(r.origin == "person" and r.op == "parse_dates" and r.column == column for r in mine)
+                if left > 0 or read:  # a date can have a known shape and still not exist, such as 31/02/2020
                     n += 1
                     ideas = {k: v for r in refused if (r.dataset, r.column) == (d, column) for k, v in r.suggests.items()}
-                    rules.append(set_aside(n, d, column, check, left, ideas if check == "unknown_category" else None))
+                    rules.append(set_aside(n, d, column, check, max(left, 0), ideas if check == "unknown_category" else None))
         system(d, "set_aside_conflicting_ids", spec["id"], "duplicate_id", f"the same {spec['id']} has different details", "nobody can tell which row is right",
                data["conflicting_ids"], f"{spec['id']}.duplicate_id")
         if "order" in spec:
@@ -277,12 +281,12 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
             system(d, "set_aside_unmatched", key, "broken_relationship", f"{key} matches no clean row in {spec['parent']['dataset']}"
                    + (f", or {spec['not_before_parent'][0]} is before its {spec['not_before_parent'][1]}" if "not_before_parent" in spec else ""),
                    "a row needs a valid parent", sum(v for k, v in data["relationships"].items() if not k.endswith("wrong_order")), f"{key}.orphan")
-    return freeze(1, rules, refused, mappings)
+    return freeze(version, rules, refused, mappings, about)
 
 
-def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None) -> dict:
-    """Fix the plan. Its hash covers every rule and the checks it will be judged by."""
-    plan = {"version": version, "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules],
+def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None, about: dict | None = None) -> dict:
+    """Fix the plan. Its hash covers every rule, the checks it will be judged by, and which files it is for (`about`)."""
+    plan = {"version": version, **(about or {}), "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules],
             **({"approved_mappings": mappings} if mappings else {})}
     return {"plan": plan, "version": version, "hash": digest(plan), "refused": [r.model_dump() for r in refused]}
 
@@ -301,7 +305,8 @@ def repair(plan: dict, failed: list[dict]) -> dict | None:
         new = set_aside(sum(r.origin == "system" for r in rules) + 1, dataset, *rest, expected=f["unexpected"])
         # After that dataset's last value rule, before its id and relationship rules.
         rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op == "set_aside_conflicting_ids"), new)
-    return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings")) if plan["version"] < MAX_PLAN_VERSION else None
+    about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "answers") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
+    return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings"), about) if about["repairs"] <= MAX_REPAIRS else None
 
 
 # ---------- From plan to PySpark script ----------
@@ -320,7 +325,7 @@ def call(rule: Rule) -> str:
         args += spec["order"]
     elif rule.op == "set_aside_unmatched":
         args += [rule.column, spec["parent"]["dataset"], spec["parent"]["column"]]
-    extra = {"rule": rule.id, "suggestions": rule.suggestions, "dates": spec.get("not_before_parent") if rule.op == "set_aside_unmatched" else None}
+    extra = {"rule": rule.id, "suggestions": rule.suggestions, "sure": rule.sure, "dates": spec.get("not_before_parent") if rule.op == "set_aside_unmatched" else None}
     # repr() of plain strings, numbers, lists and dicts: a value from a file can only ever be a quoted literal.
     return f"job.{rule.op}({', '.join([*map(repr, args), *(f'{k}={v!r}' for k, v in extra.items() if v is not None)])})"
 

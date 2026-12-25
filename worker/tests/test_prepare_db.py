@@ -19,7 +19,10 @@ from verity_worker.prepare import __main__ as cli, engine
 DB = os.environ.get("VERITY_TEST_DB")
 pytestmark = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
 RETAINED = uuid.UUID("7e57e3a1-0000-4000-8000-000000000003")
-STAGES = ["profiling", "generating_rules", "plan_frozen", "executing", "validating_outputs", "storing"]
+STAGES = ["executing", "validating_outputs", "storing"]  # from an approved plan to its result
+QUESTION = {"key": "customers.region:=N.", "required": True, "body": {"dataset": "customers", "column": "region", "count": 2, "subject": "spelling", "kind": "single",
+                                                                     "allowed": ["North", "South"], "found": [{"value": "N.", "count": 2}], "title": "What does “N.” mean?"}}
+NORTH, SOUTH, ASIDE = ({"map": {"N.": becomes}} for becomes in ("North", "South", None))
 
 
 def url(role: str) -> str:
@@ -63,11 +66,61 @@ def claim(conn):
 
 
 def move(conn, run, following, result=None, token=None):
-    if following == "plan_frozen" and result is None:
-        result = {"plan": {"rules": []}, "version": 1, "hash": "b" * 64}
     if following == "storing" and result is None:
         result = {"passed": True}
+    if following == "executing" and result is None:
+        result = {"planSha256": run["plan_hash"]}
     return conn.execute("select worker_api.advance_run(%s, %s, %s, %s) as r", (run["run_id"], token or run["claim_token"], Jsonb(result or {}), following)).fetchone()["r"]
+
+
+def ask(conn, run, *asked):
+    """Measure the files, then ask."""
+    for s in ("profiling", "generating_rules"):
+        assert move(conn, run, s, {"datasets": {}}) == "ok"
+    return conn.execute("select worker_api.ask_questions(%s, %s, %s) as r", (run["run_id"], run["claim_token"], Jsonb(asked or [QUESTION]))).fetchone()["r"]
+
+
+def propose(conn, run, version=1, **changes):
+    plan = {"batch": str(run["batch_id"]), "revision": run["revision"], "inputs": [{k: f[k] for k in ("dataset", "uploadId", "sha256")} for f in run["files"]],
+            "version": version, "rules": [], **changes}
+    return conn.execute("select worker_api.propose_plan(%s, %s, %s, '{}') as r", (run["run_id"], run["claim_token"], Jsonb({"plan": plan, "version": version, "hash": engine.plans.digest(plan)}))).fetchone()["r"]
+
+
+def plan(conn, run, version=1):
+    """Measure the files and propose a plan without asking anything."""
+    for s in ("profiling", "generating_rules"):
+        assert move(conn, run, s, {"datasets": {}}) == "ok"
+    assert propose(conn, run, version) == "ok"
+
+
+def person(user, function, *args):
+    """What the API does for a signed-in person: their id comes from the token, and the function decides."""
+    with psycopg.connect(url("verity_api")) as api:
+        api.execute("select set_config('app.user_id', %s, true)", (str(user),))
+        return api.execute(f"select app.{function}({', '.join(['%s'] * len(args))})", args).fetchone()[0]
+
+
+def approver(admin, user):
+    admin.execute("insert into app.approvers (user_id) values (%s) on conflict do nothing", (user,))
+
+
+def decide_plan(admin, run, decision="approved", user=None, comment=None, **changes):
+    version, digest, owner = row(admin, run, "plan_version, plan_hash, owner_id")
+    approver(admin, owner)
+    given = {"batch": run["batch_id"], "version": version, "hash": digest, **changes}
+    return person(user or owner, "decide_plan", given["batch"], run["run_id"], given["version"], given["hash"], decision, comment if decision == "approved" else comment or "Because")
+
+
+def approved(admin, worker, **sealed):
+    """A batch whose first plan was approved, claimed again by a worker."""
+    owner, batch = seal(admin, **sealed)
+    return owner, batch, approve_first_plan(admin, worker, batch)
+
+
+def approve_first_plan(admin, worker, batch):
+    plan(worker, run := claim_batch(worker, batch))
+    assert decide_plan(admin, run) == "ok"
+    return claim_batch(worker, batch)
 
 
 def end(conn, run, status, report=None, artifacts=None, code=None, message=None):
@@ -227,17 +280,14 @@ def test_only_the_worker_may_ask_and_only_through_its_own_functions(admin, worke
 
 # ---------- Who may write ----------
 def test_a_stopped_worker_is_replaced_and_can_no_longer_write(admin, worker):
-    seal(admin)
-    first = claim(worker)
-    for s in STAGES[:3]:
-        assert move(worker, first, s) == "ok"
-    admin.execute("update app.runs set lease_until = now() - interval '1 second' where id = %s", (first["run_id"],))
+    _, batch, first = approved(admin, worker)
+    assert first["attempt"] == 2 and first["approval"]["planHash"] == first["plan_hash"]
+    expire(admin, first)
     assert move(worker, first, "executing") == "lost_claim"
     second = claim(worker)
-    assert second["run_id"] == first["run_id"] and second["attempt"] == 2 and second["plan_hash"] == "b" * 64  # the frozen plan is kept
-    assert move(worker, first, "profiling") == "lost_claim" and end(worker, first, "failed") == "lost_claim"
-    assert move(worker, second, "profiling") == "ok" and move(worker, second, "plan_frozen", {}) == "ok"
-    assert row(admin, second, "plan_version")[0] == 1
+    assert second["run_id"] == first["run_id"] and second["attempt"] == 3 and second["plan_hash"] == first["plan_hash"]  # the approved plan is kept
+    assert move(worker, first, "executing") == "lost_claim" and end(worker, first, "failed") == "lost_claim"
+    assert row(admin, second, "status, plan_version") == ("checking_approval", 1) and move(worker, second, "executing") == "ok"
 
 
 def test_three_stops_and_the_run_fails(admin, worker):
@@ -272,7 +322,7 @@ def test_revising_the_batch_stops_its_run(admin, worker):
 def test_stages_cannot_be_skipped(admin, worker):
     seal(admin)
     run = claim(worker)
-    for wrong in ("executing", "storing", "ready_for_review", "plan_frozen", "nonsense"):
+    for wrong in ("executing", "storing", "ready_for_review", "plan_frozen", "awaiting_approval", "nonsense"):
         with pytest.raises(psycopg.errors.RaiseException):
             move(worker, run, wrong)
     with pytest.raises(psycopg.errors.RaiseException):
@@ -280,9 +330,8 @@ def test_stages_cannot_be_skipped(admin, worker):
 
 
 def test_only_a_validated_stored_result_is_ready_for_review(admin, worker):
-    _, batch = seal(admin)
-    run = claim(worker)
-    for s in STAGES[:5]:
+    _, batch, run = approved(admin, worker)
+    for s in STAGES[:2]:
         move(worker, run, s)
     for result in ({"passed": False}, {}):
         with pytest.raises(psycopg.errors.RaiseException, match="only a validated result"):
@@ -297,20 +346,264 @@ def test_only_a_validated_stored_result_is_ready_for_review(admin, worker):
         assert admin.execute(f"select count(*) from {table} where batch_id = %s", (batch,)).fetchone()[0] == 0
 
 
-def test_a_changed_plan_needs_the_next_version_and_there_are_at_most_three(admin, worker):
+def test_a_changed_plan_needs_the_next_version_and_its_own_approval(admin, worker):
+    _, batch, run = approved(admin, worker)
+    for s in (*STAGES[:2], "repairing"):
+        move(worker, run, s, {"planSha256": run["plan_hash"], "passed": False})
+    for wrong in (1, 3):
+        with pytest.raises(psycopg.errors.RaiseException, match="next version"):
+            propose(worker, run, wrong)
+    assert propose(worker, run, 2) == "ok" and claim(worker) is None and row(admin, run) == ("awaiting_approval",)
+    assert admin.execute("select plan_version, invalidated_by from app.approvals where run_id = %s", (run["run_id"],)).fetchall() == [(1, "new_plan")]
+    assert decide_plan(admin, run) == "ok"
+    again = claim(worker)
+    assert (again["plan_version"], again["approval"]["planVersion"]) == (2, 2) and move(worker, again, "executing") == "ok"
+    assert [v for v, in admin.execute("select version from app.plans where run_id = %s order by 1", (run["run_id"],))] == [1, 2]  # both are kept
+
+
+# ---------- No approval, no cleaning ----------
+def test_no_worker_can_start_cleaning_without_the_approval(admin, worker):
+    owner, _ = seal(admin)
+    run = claim(worker)
+    with pytest.raises(psycopg.errors.RaiseException):
+        move(worker, run, "checking_approval")
+    plan(worker, run)
+    assert row(admin, run, "status, claim_token, lease_until") == ("awaiting_approval", None, None) and claim(worker) is None
+    assert move(worker, run, "executing") == "lost_claim" and worker.execute("select worker_api.next_run_at() as t").fetchone()["t"] is None
+    # Even a worker that got hold of the run, whatever put it there.
+    token = uuid.uuid4()
+    admin.execute("update app.runs set status = 'checking_approval', claim_token = %s, lease_until = now() + interval '1 hour' where id = %s", (token, run["run_id"]))
+    with pytest.raises(psycopg.errors.RaiseException, match="no valid approval"):
+        move(worker, run, "executing", {"planSha256": row(admin, run, "plan_hash")[0]}, token)
+
+
+@pytest.mark.parametrize("spoil", [
+    "update app.approvals set invalidated_at = now(), invalidated_by = 'new_plan' where run_id = %s",
+    "update app.approvals set decision = 'rejected', comment = 'x' where run_id = %s",
+    "update app.approvals set plan_hash = repeat('0', 64) where run_id = %s",
+    "update app.approvals set inputs = '[]' where run_id = %s",
+    "update app.approvals set revision = 2 where run_id = %s",
+    "update app.runs set files = jsonb_set(files, '{0,sha256}', '\"changed\"') where id = %s",
+    "update app.runs set plan = plan || '{\"rules\": [1]}' where id = %s",
+    "delete from app.approvals where run_id = %s",
+])
+def test_an_approval_that_does_not_fit_exactly_is_worth_nothing(admin, worker, spoil):
+    """A worker that already believes it may start is still stopped at the last moment."""
+    _, _, run = approved(admin, worker)
+    admin.execute(spoil, (run["run_id"],))
+    with pytest.raises(psycopg.errors.RaiseException, match="no valid approval"):
+        move(worker, run, "executing")
+
+
+def test_an_approval_belongs_to_one_batch(admin, worker):
+    _, _, mine = approved(admin, worker)
+    owner, batch = seal(admin)
+    plan(worker, other := claim_batch(worker, batch))
+    assert decide_plan(admin, other, batch=mine["batch_id"]) == "not_found"
+    assert decide_plan(admin, other, hash=mine["plan_hash"]) == "stale"  # the right run, somebody else's fingerprint
+    assert claim_batch(worker, batch) is None
+
+
+def test_the_worker_cannot_run_another_plan_than_the_approved_one(admin, worker):
+    _, _, run = approved(admin, worker)
+    with pytest.raises(psycopg.errors.RaiseException, match="no valid approval"):
+        move(worker, run, "executing", {"planSha256": "0" * 64})
+
+
+def test_a_plan_for_other_files_or_another_batch_is_refused(admin, worker):
     seal(admin)
     run = claim(worker)
-    plan = lambda v: {"plan": {"rules": [v]}, "version": v, "hash": str(v) * 64}
-    for s in STAGES[:2]:
-        move(worker, run, s)
+    for s in ("profiling", "generating_rules"):
+        move(worker, run, s, {"datasets": {}})
+    for wrong in ({"batch": str(uuid.uuid4())}, {"revision": 2}, {"inputs": []}):
+        with pytest.raises(psycopg.errors.RaiseException, match="not for this batch"):
+            propose(worker, run, **wrong)
+
+
+def test_a_plan_starts_once_even_when_approved_twice(admin, worker):
+    _, batch = seal(admin)
+    plan(worker, run := claim(worker))
+    assert [decide_plan(admin, run), decide_plan(admin, run)] == ["ok", "ok"]
+    assert admin.execute("select count(*) from app.approvals where run_id = %s", (run["run_id"],)).fetchone()[0] == 1
+    first = claim(worker)
+    assert claim(worker) is None and move(worker, first, "executing") == "ok"
     with pytest.raises(psycopg.errors.RaiseException):
-        move(worker, run, "plan_frozen", plan(2))
-    for v in (1, 2, 3):
-        assert move(worker, run, "plan_frozen", plan(v)) == "ok"
-        for s in ("executing", "validating_outputs", "repairing"):
-            move(worker, run, s, {"passed": False})
-    with pytest.raises(psycopg.errors.CheckViolation):
-        move(worker, run, "plan_frozen", plan(4))
+        move(worker, first, "executing")
+    assert decide_plan(admin, run, "rejected") == "already_decided"
+
+
+# ---------- What a person decides ----------
+def test_a_plan_is_decided_by_its_owner_who_is_on_the_list(admin, worker):
+    owner, _ = seal(admin)
+    plan(worker, run := claim(worker))
+    version, digest = row(admin, run, "plan_version, plan_hash")
+    assert person(owner, "decide_plan", run["batch_id"], run["run_id"], version, digest, "approved", None) == "not_approver"
+    stranger = uuid.uuid4()
+    approver(admin, stranger)
+    assert decide_plan(admin, run, user=stranger) == "not_found"
+    assert decide_plan(admin, run, version=2) == decide_plan(admin, run, hash="0" * 64) == "stale" and row(admin, run) == ("awaiting_approval",)
+    assert person(None or uuid.uuid4(), "decide_plan", run["batch_id"], uuid.uuid4(), version, digest, "approved", None) == "not_found"
+
+
+def test_a_rejected_plan_never_runs_and_sends_no_email(admin, worker):
+    _, batch = seal(admin)
+    plan(worker, run := claim(worker))
+    with pytest.raises(psycopg.errors.CheckViolation):  # a reason is required
+        decide_plan(admin, run, "rejected", comment=" ")
+    assert decide_plan(admin, run, "rejected") == "ok" and row(admin, run, "status, finished_at is not null") == ("plan_rejected", True)
+    assert claim(worker) is None and decide_plan(admin, run) == "already_decided"
+    assert admin.execute("select count(*) from app.email_outbox where batch_id = %s and event_type = 'preparation_finished'", (batch,)).fetchone()[0] == 0
+
+
+def test_revising_a_batch_ends_a_run_that_waits_for_a_person(admin, worker):
+    owner, batch = seal(admin)
+    plan(worker, run := claim(worker))
+    admin.execute("update app.batches set status = 'collecting', sealed_at = null, revision = 2 where id = %s", (batch,))
+    assert decide_plan(admin, run) == "stale" and claim(worker) is None and row(admin, run) == ("superseded",)
+
+
+def the_question(admin, run):
+    return admin.execute("select id from app.questions where run_id = %s order by position", (run["run_id"],)).fetchone()[0]
+
+
+def answer(admin, run, decision, user=None, typed=None):
+    return person(user or row(admin, run, "owner_id")[0], "answer_question", run["batch_id"], the_question(admin, run), Jsonb(decision), typed)
+
+
+def test_a_run_waits_for_its_answers_and_goes_on_with_them(admin, worker):
+    owner, batch = seal(admin)
+    assert ask(worker, run := claim(worker)) == "ok" and row(admin, run) == ("awaiting_answers",) and claim(worker) is None
+    submit = lambda user=owner: person(user, "submit_answers", batch, run["run_id"])
+    assert submit() == "unanswered" and submit(uuid.uuid4()) == "not_found" and answer(admin, run, NORTH, uuid.uuid4()) == "not_found"
+    assert answer(admin, run, NORTH, typed="N. means North") == "ok" and answer(admin, run, NORTH) == "ok"  # the second changes nothing
+    assert answer(admin, run, SOUTH) == "ok"
+    assert admin.execute("select version, decision, typed from app.answers where question_id = %s order by 1", (the_question(admin, run),)).fetchall() == [(1, NORTH, "N. means North"), (2, SOUTH, None)]
+    assert [submit(), submit()] == ["ok", "ok"]
+    again = claim(worker)
+    assert row(admin, again) == ("generating_rules",) and again["questions"][0]["decision"] == SOUTH and again["profile"] == {"datasets": {}} and again["approval"] is None
+    assert answer(admin, run, NORTH) == "too_late"  # a worker is using them
+    assert propose(worker, again) == "ok" and decide_plan(admin, run) == "ok"
+
+
+@pytest.mark.parametrize("decision", [
+    {}, {"map": {}}, {"map": {"N.": "Atlantis"}}, {"map": {"N.": "North", "X": "South"}}, {"map": {"S.": "South"}}, {"map": {"N.": 1}}, {"map": [], "x": 1}, [], "North", None,
+    {**NORTH, "sql": "drop table app.runs"}, {"formats": ["DD/MM/YYYY"]}, {"map": {"N.": "North'); drop table app.runs; --"}}, {"map": {"N.": ["North"]}}, {"map": "N."}])
+def test_an_answer_holds_only_what_the_question_offered(admin, worker, decision):
+    seal(admin)
+    ask(worker, run := claim(worker))
+    assert answer(admin, run, decision) == "invalid_answer"
+    assert admin.execute("select count(*) from app.answers where question_id = %s", (the_question(admin, run),)).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("kind, decision, good", [
+    ("single", {"formats": ["DD/MM/YYYY"]}, True), ("single", {"formats": []}, True), ("single", {"formats": ["DD/MM/YYYY", "MM/DD/YYYY"]}, False),
+    ("multiple", {"formats": ["DD/MM/YYYY", "MM/DD/YYYY"]}, True), ("multiple", {"formats": ["eval()"]}, False), ("multiple", {"formats": "DD/MM/YYYY"}, False)])
+def test_date_answers_choose_from_the_offered_formats(admin, kind, decision, good):
+    body = {"subject": "date", "kind": kind, "allowed": ["DD/MM/YYYY", "MM/DD/YYYY"]}
+    assert admin.execute("select app.valid_answer(%s, %s)", (Jsonb(body), Jsonb(decision))).fetchone()[0] is good
+
+
+def test_changing_an_answer_withdraws_the_approval(admin, worker):
+    owner, batch = seal(admin)
+    ask(worker, run := claim(worker))
+    submit = lambda: person(owner, "submit_answers", batch, run["run_id"])
+    answer(admin, run, NORTH), submit(), propose(worker, claim(worker))
+    assert decide_plan(admin, run) == "ok" and row(admin, run) == ("queued",)
+    assert answer(admin, run, ASIDE) == "ok" and row(admin, run) == ("awaiting_answers",) and claim(worker) is None
+    assert admin.execute("select invalidated_by from app.approvals where run_id = %s", (run["run_id"],)).fetchall() == [("answer_changed",)]
+    assert decide_plan(admin, run) == "already_decided"  # version 1 can't be approved a second time
+    assert submit() == "ok" and propose(worker, claim(worker), 2) == "ok" and decide_plan(admin, run) == "ok"
+    assert claim(worker)["approval"]["planVersion"] == 2
+
+
+def test_asking_for_changes_goes_back_to_the_questions(admin, worker):
+    owner, batch = seal(admin)
+    plan(worker, run := claim(worker))
+    assert decide_plan(admin, run, "revision_requested") == "nothing_to_change"  # no question was asked, so no answer can change it
+    owner, batch = seal(admin)
+    ask(worker, run := claim_batch(worker, batch))
+    answer(admin, run, NORTH), person(owner, "submit_answers", batch, run["run_id"]), propose(worker, claim_batch(worker, batch))
+    assert decide_plan(admin, run, "revision_requested", comment="Mid is wrong") == "ok" and row(admin, run) == ("awaiting_answers",)
+
+
+def test_a_plan_cannot_be_proposed_over_an_open_question(admin, worker):
+    seal(admin)
+    ask(worker, run := claim(worker))
+    token = uuid.uuid4()
+    admin.execute("update app.runs set status = 'generating_rules', claim_token = %s, lease_until = now() + interval '1 hour' where id = %s", (token, run["run_id"]))
+    with pytest.raises(psycopg.errors.RaiseException, match="no answer"):
+        propose(worker, {**run, "claim_token": token})
+
+
+def test_waiting_for_a_person_uses_up_no_tries(admin, worker):
+    owner, batch = seal(admin)
+    ask(worker, run := claim(worker))
+    for i in range(1, 6):
+        answer(admin, run, NORTH if i % 2 else SOUTH), person(owner, "submit_answers", batch, run["run_id"])
+        assert propose(worker, claim(worker), i) == "ok"
+    assert decide_plan(admin, run) == "ok"
+    for expected in ("queued", "queued", "failed"):  # and a problem still gets three
+        again = claim(worker)
+        assert end(worker, again, "queued", code="worker_error", message="x") == expected
+        admin.execute("update app.runs set lease_until = now() where id = %s and finished_at is null", (run["run_id"],))
+
+
+def test_an_answer_and_a_starting_worker_cannot_overlap(admin, worker):
+    """Either the change wins and the worker finds nothing to do, or the worker wins and the change is refused. Never both."""
+    seen = set()
+    for _ in range(12):
+        owner, batch = seal(admin)
+        ask(worker, run := claim_batch(worker, batch))
+        answer(admin, run, NORTH), person(owner, "submit_answers", batch, run["run_id"]), propose(worker, claim_batch(worker, batch)), decide_plan(admin, run)
+        got, start = {}, threading.Barrier(2)
+
+        def work():
+            with notify.connect(url("verity_worker")) as conn:
+                start.wait(10)
+                got["claim"] = claim_batch(conn, batch)
+
+        def change():
+            start.wait(10)
+            got["answer"] = answer(admin2, run, SOUTH)
+
+        with psycopg.connect(url("supabase_admin"), autocommit=True) as admin2:
+            threads = [threading.Thread(target=f) for f in (work, change)]
+            [t.start() for t in threads], [t.join(30) for t in threads]
+        assert (got["claim"] is None) == (got["answer"] == "ok") and got["answer"] in ("ok", "too_late")
+        if got["claim"]:
+            assert got["claim"]["approval"] and move(worker, got["claim"], "executing") == "ok"
+        seen.add(got["answer"])
+    assert seen
+
+
+def test_nobody_can_rewrite_history_or_decide_around_the_functions(admin, worker):
+    owner, _, run = approved(admin, worker)
+    for table in ("questions", "answers", "plans", "approvals"):
+        for role in ("verity_api", "verity_worker", "anon", "authenticated", "service_role"):
+            for right in ("insert", "update", "delete"):
+                assert not admin.execute("select has_table_privilege(%s, %s, %s)", (role, f"app.{table}", right)).fetchone()[0], (role, table, right)
+        assert not admin.execute("select has_table_privilege('verity_fn_owner', %s, 'delete')", (f"app.{table}",)).fetchone()[0]
+        assert admin.execute("select has_any_column_privilege('verity_fn_owner', %s, 'update')", (f"app.{table}",)).fetchone()[0] is (table == "approvals")  # to withdraw one
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            worker.execute(f"select * from app.{table}")
+    for name in ("valid_answer(jsonb,jsonb)", "unanswered(uuid)", "plan_approval(app.runs)", "withdraw_approval(uuid,text)", "wait_for_person(uuid,text,jsonb)", "claim_run(uuid)"):
+        for role in ("verity_api", "verity_worker", "anon", "authenticated", "service_role"):
+            assert not admin.execute("select has_function_privilege(%s, %s, 'execute')", (role, f"app.{name}")).fetchone()[0], (role, name)
+    for name in ("answer_question(uuid,uuid,jsonb,text)", "submit_answers(uuid,uuid)", "decide_plan(uuid,uuid,int,text,text,text)"):
+        for role in ("verity_worker", "anon", "authenticated", "service_role"):  # a worker can't approve its own plan
+            assert not admin.execute("select has_function_privilege(%s, %s, 'execute')", (role, f"app.{name}")).fetchone()[0], (role, name)
+    with psycopg.connect(url("verity_api")) as api:
+        for user, plans in ((owner, 1), (uuid.uuid4(), 0)):
+            api.execute("select set_config('app.user_id', %s, true)", (str(user),))
+            assert api.execute("select (select count(*) from app.plans where run_id = %s), (select count(*) from app.approvals where run_id = %s)", (run["run_id"],) * 2).fetchone() == (plans, plans)
+
+
+@pytest.mark.xfail(strict=True, reason="phase 4: the second approval has a place in the database, but nothing waits for it yet")
+def test_phase_4_great_expectations_cannot_start_without_an_approved_output(admin, worker):
+    _, _, run = approved(admin, worker)
+    move(worker, run, "executing")
+    with pytest.raises(psycopg.errors.RaiseException):
+        move(worker, run, "validating_outputs", {"outputSha256": "c" * 64})
 
 
 # ---------- One email, and tenant isolation ----------
@@ -345,14 +638,27 @@ def test_the_whole_workflow_against_the_database(admin, worker, tmp_path):
     _, batch = seal(admin, sha, path=str(source), size=source.stat().st_size)
     prefixes = []
     files = lambda prefix: prefixes.append(prefix) or Folder(tmp_path)
-    assert cli.drain(worker, files, FakeSandbox(verdict("customers.gender.missing"), verdict())) == 1
+    sandbox = FakeSandbox(verdict("customers.gender.missing"), verdict())
+    now = lambda: admin.execute("select id as run_id, batch_id, status, plan_version from app.runs where batch_id = %s", (batch,)).fetchone()
+    assert cli.drain(worker, files, sandbox) == 1 and now()[2] == "awaiting_answers" and cli.drain(worker, files, sandbox) == 0
+    run = {"run_id": now()[0], "batch_id": batch}
+    owner = row(admin, run, "owner_id")[0]
+    for q, body in admin.execute("select id, body from app.questions where run_id = %s", (run["run_id"],)).fetchall():
+        decision = {"map": dict.fromkeys((f["value"] for f in body["found"]), "North")} if body["subject"] == "spelling" else {"formats": body["allowed"][:1]}
+        assert person(owner, "answer_question", batch, q, Jsonb(decision), None) == "ok"
+    assert person(owner, "submit_answers", batch, run["run_id"]) == "ok"
+    assert cli.drain(worker, files, sandbox) == 1 and now()[2:] == ("awaiting_approval", 1) and "/code/clean.py" not in sandbox.ran
+    assert decide_plan(admin, run) == "ok" and cli.drain(worker, files, sandbox) == 1 and now()[2:] == ("awaiting_approval", 2)  # repaired, so it asks again
+    assert decide_plan(admin, run) == "ok" and cli.drain(worker, files, sandbox) == 1
     status, version, report, artifacts, finished = admin.execute(
         "select status, plan_version, report, artifacts, finished_at is not null from app.runs where batch_id = %s", (batch,)).fetchone()
     assert (status, version, finished) == ("ready_for_review", 2, True) and report["repairs"] == 1 and artifacts[0]["sha256"]
     steps = [s for s, in admin.execute("select s.status from app.run_steps s join app.runs r on r.id = s.run_id where r.batch_id = %s and s.finished_at is not null order by s.id", (batch,))]
-    assert steps == ["verifying_inputs", *STAGES[:5], "repairing", *STAGES[2:]]
+    assert steps == ["verifying_inputs", "profiling", "generating_rules", "generating_rules", "checking_approval", *STAGES[:2], "repairing", "checking_approval", *STAGES]
+    assert sandbox.ran.count("/code/profile_job.py") == 1  # measured once
     assert prefixes[0].startswith("preparation/") and f"/{batch}/r1/" in prefixes[0]
     assert "worker_api" not in json.dumps(report) and str(source) not in json.dumps(report)
+    assert [o for o, in admin.execute("select origin from app.plans where run_id = %s order by version", (run["run_id"],))] == ["answers", "repair"]
 
     # A file that changed after it was accepted is refused, and the sandbox never starts.
     other = tmp_path / "changed.csv"
@@ -363,7 +669,7 @@ def test_the_whole_workflow_against_the_database(admin, worker, tmp_path):
     assert admin.execute("select status, outcome_code from app.runs where batch_id = %s", (batch,)).fetchone() == ("blocked", "sha256_mismatch") and sandbox.ran == []
 
 
-def test_a_batch_revised_mid_run_writes_no_result(admin, worker, tmp_path):
+def test_a_batch_revised_mid_run_writes_no_result(admin, worker, tmp_path, monkeypatch):
     source = tmp_path / "customers.csv"
     source.write_bytes(b"customer_id\nC00001\n")
     _, batch = seal(admin, hashlib.sha256(source.read_bytes()).hexdigest(), path=str(source), size=source.stat().st_size)
@@ -373,6 +679,9 @@ def test_a_batch_revised_mid_run_writes_no_result(admin, worker, tmp_path):
             if script.endswith("clean.py"):
                 admin.execute("update app.batches set status = 'collecting', sealed_at = null, revision = 2 where id = %s", (batch,))
             return super().run(script, *rest)
+    monkeypatch.setattr(engine.questions, "ask", lambda *_: [])
+    cli.drain(worker, lambda _: Folder(tmp_path), FakeSandbox())
+    assert decide_plan(admin, dict(zip(("run_id", "batch_id"), admin.execute("select id, batch_id from app.runs where batch_id = %s", (batch,)).fetchone()))) == "ok"
     cli.drain(worker, lambda _: Folder(tmp_path), Revising(verdict()))
     assert admin.execute("select status, report, artifacts from app.runs where batch_id = %s", (batch,)).fetchone() == ("superseded", None, None)
 
@@ -415,7 +724,7 @@ def test_the_batch_command_prepares_that_batch_and_exits(admin, worker, command,
     before = everything_about(admin, other)
     if breaks:
         monkeypatch.setattr(command.sandbox, "run", lambda *a, **k: 1 / 0)
-    result = "queued" if breaks else "ready_for_review"
+    result = "queued" if breaks else "awaiting_answers"
     assert command("--batch", str(wanted)) == (1 if breaks else 0) and f"{wanted}: {result}" in capsys.readouterr().out
     assert command("--batch", str(wanted)) == 1 and "No other batch was touched" in capsys.readouterr().out  # asking again changes nothing
     assert command.result(wanted) == [(result, 1)]
@@ -425,7 +734,7 @@ def test_the_batch_command_prepares_that_batch_and_exits(admin, worker, command,
 def test_once_still_prepares_everything_waiting_then_stops(command, capsys):
     first, second = command.seal(), command.seal()
     assert command("--once") == 0 and "2 run(s) finished" in capsys.readouterr().out
-    assert command.result(first) == command.result(second) == [("ready_for_review", 1)]
+    assert command.result(first) == command.result(second) == [("awaiting_answers", 1)]
 
 
 def test_listening_prepares_what_waits_then_wakes_for_the_next_batch(command, monkeypatch):
@@ -448,4 +757,4 @@ def test_listening_prepares_what_waits_then_wakes_for_the_next_batch(command, mo
     finally:
         give_up.cancel()
         signal.signal(signal.SIGINT, before)
-    assert [command.result(b) for b in batches] == [[("ready_for_review", 1)]] * 2
+    assert [command.result(b) for b in batches] == [[("awaiting_answers", 1)]] * 2

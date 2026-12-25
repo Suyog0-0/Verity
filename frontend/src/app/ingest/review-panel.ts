@@ -225,7 +225,7 @@ export class ReviewPanel implements OnInit {
   protected explain = (r: Rule) => {
     const changed = this.report().changes.find((c) => c.id === r.id)?.changed ?? 0;
     return !r.becomes && !r.formats ? `${r.does}.`
-      : `${r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, ${r.origin === 'approved' ? `rule ${r.id}, ${r.formats ? r.reason + ', ' : ''}approved in advance for this file only, not suggested by the model` : `suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence`}.`;
+      : `${r.formats && r.origin === 'person' ? 'Only the way a date is written changed, read the way you answered. A date that doesn’t exist that way was not corrected: its row was set aside with its original values' : r.formats ? 'Only the way a date is written changed, and only where it can be read one way. A date that could be read two ways, or that doesn’t exist, was not guessed or corrected: its row was set aside with its original values' : r.reason.replace(/\.$/, '')}. ${num(changed)} ${changed === 1 ? 'value' : 'values'}, ${r.origin === 'approved' ? `rule ${r.id}, ${r.formats ? r.reason + ', ' : ''}approved in advance for this file only, not suggested by the model` : r.origin === 'person' ? `rule ${r.id}, from your answer` : `suggested by the model with ${(r.confidence * 100).toFixed(0)}% confidence`}.`;
   };
 
   private reason(column: string, before: string, after: string): string {

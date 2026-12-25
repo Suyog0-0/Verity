@@ -13,10 +13,11 @@ Verity cleans insurance files, shows you what happened to every row, and answers
 
 1. [Getting started](getting-started.md): sign in and find your way around
 2. [Batches](batches.md): find a batch, read its status, add your own files
-3. [Reviewing a batch](reviewing-a-batch.md): check the rows, then approve or reject
-4. [Asking questions](asking-questions.md): ask, follow the progress, read the answer
-5. [Charts and tables](charts-and-tables.md): find exact values
-6. [Troubleshooting](troubleshooting.md): what to do when something doesn't work
+3. [Questions and the cleaning plan](cleaning-plan.md): say what a value means, approve what will be changed
+4. [Reviewing a batch](reviewing-a-batch.md): check the rows, then approve or reject
+5. [Asking questions](asking-questions.md): ask, follow the progress, read the answer
+6. [Charts and tables](charts-and-tables.md): find exact values
+7. [Troubleshooting](troubleshooting.md): what to do when something doesn't work
 
 > [!IMPORTANT]
 > Verity is a learning project and all its data is invented. Please don't upload real personal or insurance data.

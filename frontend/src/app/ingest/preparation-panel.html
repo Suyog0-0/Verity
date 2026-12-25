@@ -1,5 +1,10 @@
 @if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" [early]="early" (stage)="stage.emit($event)" (outcome)="outcome.emit($event)" (loaded)="loaded.emit()" /> }
 
+@if (run() && talked()) {
+  @if (run()!.report) { <details class="fold"><summary><h2>Questions and plan</h2></summary><app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /></details> }
+  @else { <app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /> }
+}
+
 @if (!run() && !error()) {
   <!-- As tall as the window, so nothing on screen jumps when the review arrives above the rest. -->
   <div class="section min-h-dvh space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading how far the preparation is…</span><span class="skeleton block h-7 max-w-40"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
@@ -14,7 +19,7 @@
   @if (run(); as r) {
     <div role="status">@if (error()) { <p class="notice mt-2 bg-marker-tint"><app-icon name="clock" />{{ outdated }}</p> }</div>
     @if (r.status === 'queued') {
-      <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
+      <p class="mt-1 text-muted">{{ r.attempt ? 'The worker had a problem and will try again shortly.' : r.approved ? 'The plan is approved. Cleaning starts when the preparation worker picks this batch up.' : talked() ? 'Your answers are saved. The plan is written when the preparation worker picks this batch up.' : 'Nothing is running yet. It starts when the preparation worker picks this batch up.' }}</p>
     } @else if (r.outcomeMessage) {
       <p class="mt-3 max-w-[75ch]">{{ r.outcomeMessage }} Your uploaded files are unchanged. To try again, choose Revise batch, then finish it again.</p>
     }

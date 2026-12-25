@@ -19,6 +19,8 @@ interface Row extends BatchSummary {
 
 /** Where a finished batch still waits for a person: what to do, and why. */
 const STUCK: Record<string, [next: string, why: string]> = {
+  awaiting_answers: ['Answer the questions', 'Verity found values only you can explain'],
+  awaiting_approval: ['Read the cleaning plan', 'Nothing is cleaned until you approve the plan'],
   ready_for_review: ['Review the result', 'Cleaned, checked and waiting for a decision'],
   load_failed: ['Try the load again', 'Approved, but nothing was loaded'],
   failed: ['See why it failed', 'Preparation failed. The uploaded files are unchanged'],

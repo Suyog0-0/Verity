@@ -54,10 +54,26 @@ public sealed class ActivityService(TenantDb db)
                s.started_at, s.attempt, null, jsonb_build_object('revision', r.revision, 'stage', s.status)
           from app.runs r join app.run_steps s on s.run_id = r.id
         union all
+        select min(q.created_at), 'f-ask:' || q.run_id, r.batch_id, null, 'prepare', 'questions_asked', 'completed', null, null, null,
+               jsonb_build_object('revision', r.revision, 'count', count(*)) from app.questions q join app.runs r on r.id = q.run_id group by q.run_id, r.batch_id, r.revision
+        union all  -- which column, never which value or answer
+        select a.answered_at, 'e-answer:' || lpad(a.id::text, 19, '0'), r.batch_id, null, null, case when a.version = 1 then 'question_answered' else 'answer_changed' end, 'completed', null, null, null,
+               jsonb_build_object('revision', r.revision, 'dataset', q.body ->> 'dataset', 'column', q.body ->> 'column')
+          from app.answers a join app.questions q on q.id = a.question_id join app.runs r on r.id = q.run_id
+        union all
+        select p.created_at, 'f-plan:' || p.id, r.batch_id, null, 'prepare', case when p.version = 1 then 'plan_proposed' else 'plan_revised' end, 'completed', null, null, null,
+               jsonb_build_object('revision', r.revision, 'version', p.version, 'origin', p.origin) from app.plans p join app.runs r on r.id = p.run_id
+        union all
+        select decided_at, 'g-approval:' || id, batch_id, null, null, 'plan_' || decision, 'completed', null, null, null, jsonb_build_object('revision', revision, 'version', plan_version)
+          from app.approvals where stage = 'plan'
+        union all
+        select invalidated_at, 'e-withdrawn:' || id, batch_id, null, null, 'approval_withdrawn', 'cancelled', null, null, null,
+               jsonb_build_object('revision', revision, 'version', plan_version, 'reason', invalidated_by) from app.approvals where invalidated_at is not null
+        union all
         select finished_at, 'f-run:' || id, batch_id, null, 'prepare', 'prepare_finished',
-               case status when 'ready_for_review' then 'completed' when 'superseded' then 'cancelled' else status end, started_at, attempt, outcome_message,
+               case status when 'ready_for_review' then 'completed' when 'superseded' then 'cancelled' else status end, started_at, attempt - tries_from, outcome_message,
                jsonb_build_object('revision', revision)
-          from app.runs where finished_at is not null
+          from app.runs where finished_at is not null and status <> 'plan_rejected'  -- the decision itself says that
         union all
         select decided_at, 'g-review:' || id, batch_id, null, null, 'review_' || decision, 'completed', null, null, null, jsonb_build_object('revision', revision) from app.reviews
         union all
@@ -91,14 +107,14 @@ public sealed class ActivityService(TenantDb db)
         return db.RunAsync(user, c => PageAsync(c, filter, before, null, PageSize, ct), ct);
     }
 
-    /// <summary>The stages of a preparation are left out unless a batch or that type was asked for: eight per batch would hide the rest.</summary>
+    /// <summary>The stages of a preparation and single answers are left out unless a batch or that type was asked for: there are so many per batch that they would hide the rest.</summary>
     private static async Task<ActivityPage> PageAsync(NpgsqlConnection c, Filter f, (DateTime At, string Key)? before, Guid? email, int size, CancellationToken ct)
     {
         var rows = await c.QueryAsync(
             $"""
             select key, at, started_at, batch_id, email_id, worker, type, status, attempt, message, jsonb_strip_nulls(detail) from ({Entries}) e
              where ($1::uuid is null or batch_id = $1) and ($2::uuid is null or email_id = $2) and ($3::text is null or worker = $3)
-               and case when $4::text is null then $1::uuid is not null or type <> 'prepare_stage' else type = $4 end
+               and case when $4::text is null then $1::uuid is not null or type not in ('prepare_stage', 'question_answered', 'answer_changed') else type = $4 end
                and ($5::text is null or status = $5) and ($6::timestamptz is null or at >= $6) and ($7::timestamptz is null or at < $7)
                and ($8::timestamptz is null or (at, key collate "C") < ($8, $9::text collate "C"))
              order by at desc, key collate "C" desc limit $10
@@ -134,9 +150,11 @@ public sealed class ActivityService(TenantDb db)
     private static Task<List<Job>> JobsAsync(NpgsqlConnection c, string where, CancellationToken ct, params object?[] args) => c.QueryAsync(
         $"""
         select b.id, b.status, b.revision, b.created_at, b.sealed_at, v.decision, v.decided_at,
-               r.id, r.status, r.attempt, r.created_at, r.started_at, r.finished_at, r.lease_until, coalesce(r.lease_until > now(), false), r.outcome_message,
+               r.id, r.status, r.attempt - r.tries_from, r.created_at, r.started_at, r.finished_at, r.lease_until, coalesce(r.lease_until > now(), false), r.outcome_message,
                l.status, l.attempt, l.created_at, l.started_at, l.finished_at, l.lease_until, coalesce(l.lease_until > now(), false), l.outcome_message,
-               (select max(s.started_at) from app.run_steps s where s.run_id = r.id)
+               greatest((select max(coalesce(s.finished_at, s.started_at)) from app.run_steps s where s.run_id = r.id),
+                        (select max(a.decided_at) from app.approvals a where a.run_id = r.id and a.stage = 'plan'),
+                        (select max(a.answered_at) from app.answers a join app.questions q on q.id = a.question_id where q.run_id = r.id))
           from app.batches b
           left join app.runs r on r.batch_id = b.id and r.revision = b.revision
           left join app.reviews v on v.run_id = r.id
@@ -168,10 +186,22 @@ public sealed class ActivityService(TenantDb db)
     public Task<BatchActivity> BatchAsync(Guid user, Guid batch, CancellationToken ct) => db.RunAsync(user, async c =>
     {
         var job = (await JobsAsync(c, "b.id = $1", ct, batch)).FirstOrDefault() ?? throw ApiException.NotFound();
+        // Without the tries that were cut off, except the newest. Those are in the history.
         var steps = job.Run is null ? [] : await c.QueryAsync(
-            "select status, started_at, finished_at, extract(epoch from coalesce(finished_at, now()) - started_at)::float8 from app.run_steps where run_id = $1 and attempt = $2 order by id",
-            r => new Step(r.GetString(0), r.GetDateTime(1), Date(r, 2), r.GetDouble(3)), ct, job.Run.Id, job.Run.Attempt);
-        return new BatchActivity(Now(job), Stages(job, steps), await EmailCountsAsync(c, batch, ct), await PageAsync(c, new Filter(batch), null, null, PageSize, ct));
+            """
+            select status, started_at, finished_at, extract(epoch from coalesce(finished_at, now()) - started_at)::float8 from app.run_steps s
+             where run_id = $1 and (not coalesce(detail ? 'stopped', false) or id = (select max(id) from app.run_steps where run_id = $1)) order by id
+            """,
+            r => new Step(r.GetString(0), r.GetDateTime(1), Date(r, 2), r.GetDouble(3)), ct, job.Run.Id);
+        var person = job.Run is null ? new Person(false, null, null, null, null) : (await c.QueryAsync(
+            """
+            select exists (select 1 from app.questions where run_id = $1), (select min(created_at) from app.questions where run_id = $1),
+                   (select max(a.answered_at) from app.answers a join app.questions q on q.id = a.question_id where q.run_id = $1),
+                   (select max(created_at) from app.plans where run_id = $1),
+                   (select max(decided_at) from app.approvals where run_id = $1 and stage = 'plan' and decision = 'approved' and invalidated_at is null)
+            """,
+            r => new Person(r.GetBoolean(0), Date(r, 1), Date(r, 2), Date(r, 3), Date(r, 4)), ct, job.Run.Id)).Single();
+        return new BatchActivity(Now(job), Stages(job, steps, person), await EmailCountsAsync(c, batch, ct), await PageAsync(c, new Filter(batch), null, null, PageSize, ct));
     }, ct);
 
     private static TaskView Now(Job j)
@@ -184,7 +214,9 @@ public sealed class ActivityService(TenantDb db)
         if (j.Run is not { } run) return View("prepare", "prepare", "waiting_worker", j.SealedAt);
         if (run.Status == "queued") return run is { Attempt: > 0, Held: true } // while queued, the lease is when the next try may start
             ? View("prepare", "prepare", "retry_scheduled", run.CreatedAt, run.Attempt, run.Lease, message: run.Message)
-            : View("prepare", "prepare", "waiting_worker", run.CreatedAt, run.Attempt, message: run.Message);
+            : View("prepare", "prepare", "waiting_worker", j.StepAt ?? run.CreatedAt, run.Attempt, message: run.Message);
+        if (run.Status is "awaiting_answers" or "awaiting_approval") return View(null, run.Status == "awaiting_answers" ? "questions" : "approve", "waiting_person", j.StepAt);
+        if (run.Status == "plan_rejected") return View(null, "approve", "cancelled", run.FinishedAt, message: run.Message);
         if (run.FinishedAt is null) return run.Held
             ? View("prepare", run.Status, "running", j.StepAt, run.Attempt, last: run.Lease - TimeSpan.FromMinutes(20)) // each renewal of the claim is a sign of life
             : View("prepare", run.Status, "waiting_worker", j.StepAt, run.Attempt, message: "The worker stopped during this stage. The next one starts it again.");
@@ -206,19 +238,30 @@ public sealed class ActivityService(TenantDb db)
     }
 
     private sealed record Step(string Status, DateTime StartedAt, DateTime? FinishedAt, double Seconds);
+    /// <summary>What a person was asked during the preparation, and when they answered.</summary>
+    private sealed record Person(bool Asked, DateTime? AskedAt, DateTime? AnsweredAt, DateTime? PlannedAt, DateTime? ApprovedAt);
 
-    /// <summary>The preparation stages in the order of app's own state machine (worker_api.advance_run).</summary>
+    /// <summary>The preparation stages in the order of the run's own state machine. The two without a worker's step are a person's.</summary>
     private static readonly (string Key, string[] Statuses)[] Preparation =
     [
-        ("verify", ["verifying_inputs"]), ("profile", ["profiling"]), ("plan", ["generating_rules", "plan_frozen"]), ("clean", ["executing"]),
+        ("verify", ["verifying_inputs"]), ("profile", ["profiling"]), ("questions", []), ("plan", ["generating_rules", "plan_frozen"]), ("approve", []),
+        ("clean", ["checking_approval", "executing"]),
         ("check", ["validating_outputs"]), ("repair", ["repairing"]), ("save", ["storing"]),
     ];
 
-    private static StageView[] Stages(Job j, List<Step> steps)
+    private static StageView[] Stages(Job j, List<Step> steps, Person person)
     {
         var now = Now(j);
         var stopped = now.State is "failed" or "blocked" or "cancelled";
-        var current = steps.Count == 0 ? -1 : Array.FindIndex(Preparation, p => p.Statuses.Contains(steps[^1].Status));
+        var here = j.Run?.Status switch
+        {
+            "awaiting_answers" => "questions",
+            "awaiting_approval" or "plan_rejected" => "approve",
+            "queued" when person.ApprovedAt is not null => "clean",
+            "queued" when person.Asked => "plan",
+            _ => steps.Count == 0 ? null : Preparation.First(p => p.Statuses.Contains(steps[^1].Status)).Key,
+        };
+        var current = Array.FindIndex(Preparation, p => p.Key == here);
         var prepared = j.Run?.Status == "ready_for_review";
         var ahead = stopped ? "not_reached" : "pending";
 
@@ -226,13 +269,17 @@ public sealed class ActivityService(TenantDb db)
         foreach (var (index, (key, statuses)) in Preparation.Index())
         {
             var mine = steps.Where(s => statuses.Contains(s.Status)).ToArray();
-            var state = prepared ? mine.Length > 0 ? "completed" : "not_needed"
+            var done = mine.Length > 0 || (key == "questions" ? person.Asked : key == "approve" && person.ApprovedAt is not null);
+            var state = prepared ? done ? "completed" : "not_needed"
                 : j.Run is null ? index == 0 && now.State == "waiting_worker" ? now.State : ahead
                 : index == current ? now.State // running, or whatever stopped it here
-                : mine.Length > 0 && (index < current || key == "repair") ? "completed" // a repair goes back to an earlier stage
+                : index < current ? done ? "completed" : "not_needed"
+                : key == "repair" && done ? "completed" // a repair goes back to an earlier stage
                 : current < 0 && index == 0 ? now.State
                 : ahead;
-            stages.Add(new(key, "prepare", state, mine.FirstOrDefault()?.StartedAt, mine.LastOrDefault()?.FinishedAt, mine.Length == 0 ? null : mine.Sum(s => s.Seconds)));
+            if (statuses.Length == 0) stages.Add(new(key, null, state, state is "pending" or "not_reached" ? null : key == "questions" ? person.AskedAt : person.PlannedAt,
+                state == "completed" ? key == "questions" ? person.AnsweredAt : person.ApprovedAt : null, null));
+            else stages.Add(new(key, "prepare", state, mine.FirstOrDefault()?.StartedAt, mine.LastOrDefault()?.FinishedAt, mine.Length == 0 ? null : mine.Sum(s => s.Seconds)));
         }
         stages.Add(new("review", null, !prepared ? ahead : j.Decision is null ? "waiting_person" : j.Decision == "approved" ? "completed" : "cancelled", prepared ? j.Run!.FinishedAt : null, j.DecidedAt, null));
         stages.Add(new("load", "load", now.Stage == "load" ? now.State : j.Decision == "rejected" ? "not_needed" : ahead, j.Load?.StartedAt, j.Load?.FinishedAt,

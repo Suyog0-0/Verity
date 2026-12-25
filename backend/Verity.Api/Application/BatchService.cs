@@ -79,31 +79,33 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         if (batch.Status == "collecting") throw ApiException.Conflict("not_sealed", "Finish the batch first. Preparation starts after that.");
         var run = (await c.QueryAsync(
             """
-            select id, status, attempt, plan_version, outcome_code, outcome_message, started_at, finished_at, report,
-                   (select s.detail #> '{plan,rules}' from app.run_steps s where s.run_id = r.id and s.detail ->> 'hash' = r.plan_hash order by s.id desc limit 1)
+            select id, status, attempt - tries_from, plan_version, outcome_code, outcome_message, started_at, finished_at, report,
+                   (select s.detail #> '{plan,rules}' from app.run_steps s where s.run_id = r.id and s.detail ->> 'hash' = r.plan_hash order by s.id desc limit 1),
+                   exists (select 1 from app.approvals a where a.run_id = r.id and a.stage = 'plan' and a.plan_version = r.plan_version and a.decision = 'approved' and a.invalidated_at is null)
               from app.runs r where batch_id = $1 and revision = $2
             """,
             r => (Id: r.GetGuid(0), View: new PreparationView(r.GetString(1), r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3), NullableText(r, 4),
-                NullableText(r, 5), NullableDate(r, 6), NullableDate(r, 7), [], NullableJson(r, 8), NullableJson(r, 9))), ct, batchId, batch.Revision)).FirstOrDefault();
+                NullableText(r, 5), NullableDate(r, 6), NullableDate(r, 7), [], NullableJson(r, 8), NullableJson(r, 9), r.GetBoolean(10))), ct, batchId, batch.Revision)).FirstOrDefault();
         if (run.View is null) return new PreparationView("queued", 0, null, null, null, null, null, [], null, null);
 
         var steps = await c.QueryAsync(
             """
-            select status, attempt, started_at, finished_at, case
+            select status, started_at, finished_at, case
                      when detail is null or detail ? 'stopped' then null
                      when status = 'profiling' then jsonb_build_object(
                        'rows', (select sum(v::int) from jsonb_path_query(detail, '$.datasets.*.rows') v),
                        'problems', (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.columns.*.problems.*') v)
                                  + (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.relationships.*') v)
                                  + (select coalesce(sum(v::int), 0) from jsonb_path_query(detail, '$.datasets.*.duplicate_rows') v))
+                     when detail ? 'questions' then jsonb_build_object('questions', detail -> 'questions')
                      when status = 'generating_rules' then jsonb_build_object('rules', jsonb_array_length(detail #> '{plan,rules}'),
                        'refused', jsonb_array_length(detail -> 'refused'), 'model', detail #> '{model,model}')
                      when status = 'validating_outputs' then jsonb_build_object('checks', jsonb_array_length(detail -> 'checks'),
                        'failed', (select count(*) from jsonb_array_elements(detail -> 'checks') k where k ->> 'passed' = 'false'))
                    end
-              from app.run_steps where run_id = $1 order by id
+              from app.run_steps where run_id = $1 and not (finished_at is not null and coalesce(detail ? 'stopped', false) and id < (select max(id) from app.run_steps where run_id = $1)) order by id
             """,
-            r => new PreparationStep(r.GetString(0), r.GetInt32(1), r.GetDateTime(2), NullableDate(r, 3), NullableJson(r, 4)), ct, run.Id);
+            r => new PreparationStep(r.GetString(0), r.GetDateTime(1), NullableDate(r, 2), NullableJson(r, 3)), ct, run.Id);
         return run.View with { Steps = steps };
     }, ct);
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from verity_worker.prepare import __main__ as cli, engine, plan as plans
+from verity_worker.prepare import __main__ as cli, engine, plan as plans, questions
 from verity_worker.prepare.sandbox import Outcome
 
 
@@ -116,7 +116,7 @@ def test_the_plan_hash_covers_every_rule_and_is_repeatable():
     assert plans.digest(changed) != first["hash"]
 
 
-def test_repair_only_sets_rows_aside_and_stops_after_version_3():
+def test_repair_only_sets_rows_aside_and_stops_after_two():
     plan = plans.build(profile(), *reviewed(reply()))["plan"]
     bad_dates = {"check": "customers.join_date.bad_format", "unexpected": 2}
     second = plans.repair(plan, [bad_dates])
@@ -184,7 +184,7 @@ def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, mo
     # The real table, pointed at this test's file.
     monkeypatch.setitem(plans.APPROVED, "scope", {"batch": "b", "revision": 1, "dataset": "customers", "upload": "u1", "sha256": hashlib.sha256(b"customer_id\nC00001\n").hexdigest()})
     status, records, _ = go(FakeSandbox(verdict("customers.gender.missing"), verdict()))
-    frozen, mappings = records.results["plan_frozen"], {"id": "generated-customers-regions", "version": 1, "sha256": plans.digest(plans.APPROVED)}
+    frozen, mappings = records.results["awaiting_approval"], {"id": "generated-customers-regions", "version": 1, "sha256": plans.digest(plans.APPROVED)}
     assert status == "ready_for_review" and frozen["version"] == 2 and frozen["plan"]["approved_mappings"] == mappings
     assert frozen["hash"] == plans.digest(frozen["plan"]) != plans.digest({**frozen["plan"], "approved_mappings": {**mappings, "version": 2}})
     assert records.end["report"]["provenance"]["approvedMappings"] == mappings
@@ -192,7 +192,7 @@ def test_the_approved_table_is_frozen_into_the_plan_and_survives_a_repair(go, mo
 
 def test_a_plan_without_approved_spellings_says_nothing_about_them(go):
     _, records, _ = go()
-    assert "approved_mappings" not in records.results["plan_frozen"]["plan"] and records.end["report"]["provenance"]["approvedMappings"] is None
+    assert "approved_mappings" not in records.results["awaiting_approval"]["plan"] and records.end["report"]["provenance"]["approvedMappings"] is None
 
 
 # ---------- Version 2 of the list: regions and one date format, for all three files ----------
@@ -357,7 +357,7 @@ def test_nothing_found_in_a_file_can_reach_a_model(go, monkeypatch, caplog):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *_, **__: pytest.fail("something looked up an address"))
     with caplog.at_level("INFO"):
         status, records, _ = go()
-    step, report = records.results["plan_frozen"], records.end["report"]
+    step, report = records.results["awaiting_approval"], records.end["report"]
     assert status == "ready_for_review" and step["sentToModel"] == {} and step["model"] is report["model"] is None
     assert step["modelSkipped"] == report["modelSkipped"] == engine.AI_OFF and engine.AI_OFF in caplog.text
     assert not any(value in caplog.text for value in ("N.", "Mid", "Smith", "98001234", "Ignore all rules"))
@@ -374,9 +374,10 @@ def test_the_prepare_program_has_no_model_client():
     assert not any(word in source for word in ("GEMINI", "MODEL_CHAIN", "OLLAMA", "googleapis", "ModelService"))
 
 
-def test_a_plan_that_already_holds_ideas_from_a_model_is_not_called_ai_free(go):
-    frozen = plans.build(profile(), *reviewed(reply()))  # frozen by an earlier version, then the worker was replaced
-    _, records, _ = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})
+def test_a_plan_that_already_holds_ideas_from_a_model_is_not_called_ai_free(go, monkeypatch):
+    build = plans.build
+    monkeypatch.setattr(plans, "build", lambda p, *rest: build(p, *reviewed(reply()), *rest[2:]))
+    _, records, _ = go()
     assert "modelSkipped" not in records.end["report"]
 
 
@@ -412,6 +413,14 @@ class Records:
 
     def heartbeat(self):
         pass
+
+    def ask(self, questions):
+        self.moves.append("awaiting_answers")
+        self.asked = questions
+
+    def propose(self, plan, facts):
+        self.moves.append("awaiting_approval")
+        self.results["awaiting_approval"], self.facts = plan, facts
 
     def finish(self, status, code, message, result, report=None, artifacts=None):
         self.end = {"status": status, "code": code, "message": message, "report": report, "artifacts": artifacts}
@@ -456,17 +465,27 @@ class FakeSandbox:
         return Outcome("ok", 1.0, 0)
 
 
+def approval(frozen: dict, **changes) -> dict:
+    return {"id": "yes", "planVersion": frozen["version"], "planHash": frozen["hash"], "inputs": frozen["plan"]["inputs"], **changes}
+
+
 @pytest.fixture
 def go(tmp_path):
-    def start(sandbox=None, records=None, run=None):
+    def start(sandbox=None, records=None, run=None, approve=True, questions=()):
+        """A person who approves every plan. questions=() means that nothing was left to ask."""
         source = tmp_path / "customers.csv"
         source.write_bytes(b"customer_id\nC00001\n")
         good = {"dataset": "customers", "uploadId": "u1", "path": str(source), "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                 "sizeBytes": source.stat().st_size, "accepted": True}
-        fields = {"run_id": "r", "owner_id": "o", "batch_id": "b", "revision": 1, "attempt": 1, "as_of": "2026-01-01", "expected": ["customers"], "files": [good]}
-        extra = run(good) if callable(run) else run or {}
+        fields = {"run_id": "r", "owner_id": "o", "batch_id": "b", "revision": 1, "attempt": 1, "as_of": "2026-01-01", "expected": ["customers"], "files": [good],
+                  "questions": questions if questions is None else [*questions]}
+        fields |= run(good) if callable(run) else run or {}
         records, sandbox = records or Records(), sandbox or FakeSandbox(verdict())
-        status = engine.prepare(engine.Run(**{**fields, **extra}), records, Folder(tmp_path), sandbox)
+        status = engine.prepare(engine.Run(**fields), records, Folder(tmp_path), sandbox)
+        while approve and status == "awaiting_approval":
+            frozen = records.results["awaiting_approval"]
+            fields |= {"attempt": fields["attempt"] + 1, "profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"], "approval": approval(frozen)}
+            status = engine.prepare(engine.Run(**fields), records, Folder(tmp_path), sandbox)
         return status, records, sandbox
     return start
 
@@ -474,11 +493,11 @@ def go(tmp_path):
 def test_a_good_run_ends_ready_for_review_with_full_provenance(go):
     status, records, sandbox = go()
     assert status == "ready_for_review"
-    assert records.moves == ["profiling", "generating_rules", "plan_frozen", "executing", "validating_outputs", "storing"]
+    assert records.moves == ["profiling", "generating_rules", "awaiting_approval", "executing", "validating_outputs", "storing"]
     report = records.end["report"]
     assert report["totals"] == {"received": 100, "clean": 90, "set_aside": 9, "duplicates": 1}
     p = report["provenance"]
-    assert p["planSha256"] == records.results["plan_frozen"]["hash"] and p["sandboxImage"] == "sha256:fake" and p["attempt"] == 1
+    assert p["planSha256"] == records.results["awaiting_approval"]["hash"] and p["sandboxImage"] == "sha256:fake" and p["attempt"] == 2 and p["planApproval"] == "yes"
     assert p["codeSha256"] == records.results["executing"]["codeSha256"] and set(p["inputs"]) == {"customers"} and set(p["outputs"]) == {"customers.clean.csv"}
     assert sandbox.mounts["/code/clean.py"] == ["/code", "/in", "/out"]  # the cleaning code never sees /rules
 
@@ -500,7 +519,7 @@ def test_unusable_input_is_blocked_before_anything_runs(go, change, code):
 def test_one_repair_then_ready(go):
     status, records, _ = go(FakeSandbox(verdict("customers.gender.missing"), verdict()))
     assert status == "ready_for_review" and records.end["report"]["repairs"] == 1
-    assert records.moves[4:8] == ["validating_outputs", "repairing", "plan_frozen", "executing"]
+    assert records.moves[4:8] == ["validating_outputs", "repairing", "awaiting_approval", "executing"]  # the repaired plan is approved again
 
 
 def test_two_repairs_is_the_limit(go):
@@ -520,12 +539,36 @@ def test_a_failed_sandbox_run_fails_the_run(go, outcome):
     assert (status, records.end["code"]) == ("failed", f"cleaning_{outcome}")
 
 
-def test_a_later_attempt_keeps_the_frozen_plan(go):
-    frozen = plans.build(profile(), *reviewed(reply()))
-    status, records, _ = go(run={"plan": frozen["plan"], "plan_hash": frozen["hash"], "attempt": 2})
-    assert status == "ready_for_review" and records.end["report"]["provenance"]["planSha256"] == frozen["hash"]
-    status, records, sandbox = go(run={"plan": frozen["plan"], "plan_hash": "0" * 64})
-    assert (status, records.end["code"]) == ("failed", "plan_changed") and "/code/clean.py" not in sandbox.ran
+# ---------- No approval, no cleaning ----------
+def test_nothing_is_cleaned_until_the_plan_is_approved(go):
+    status, records, sandbox = go(approve=False)
+    plan = records.results["awaiting_approval"]["plan"]
+    assert status == "awaiting_approval" and records.end is None and sandbox.ran == ["/code/profile_job.py"]
+    assert (plan["batch"], plan["revision"], plan["version"]) == ("b", 1, 1) and plan["inputs"][0].keys() == {"dataset", "uploadId", "sha256"}
+    assert records.facts == {"rows": {"customers": 100}, "warnings": []}
+
+
+@pytest.mark.parametrize("change, code", [
+    (lambda f: {"approval": approval(f, planHash="0" * 64)}, "not_approved"),
+    (lambda f: {"approval": approval(f, planVersion=2)}, "not_approved"),
+    (lambda f: {"approval": approval(f, inputs=[{**f["plan"]["inputs"][0], "sha256": "0" * 64}])}, "not_approved"),
+    (lambda f: {"plan": {**f["plan"], "rules": []}}, "plan_changed"),  # the same approval, another plan under it
+    (lambda f: {"plan_hash": "0" * 64, "approval": approval(f, planHash="0" * 64)}, "plan_changed"),
+    (lambda f: {"batch_id": "another"}, "plan_changed"),
+    (lambda f: {"revision": 2}, "plan_changed"),
+])
+def test_the_worker_checks_the_approval_itself(go, change, code):
+    _, records, _ = go(approve=False)
+    frozen = records.results["awaiting_approval"]
+    given = {"profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"], "approval": approval(frozen)} | change(frozen)
+    status, records, sandbox = go(run=given)
+    assert (status, records.end["code"]) == ("failed", code) and sandbox.ran == []
+
+
+def test_a_plan_without_an_approval_is_never_run_again_as_it_is(go):
+    frozen = go(approve=False)[1].results["awaiting_approval"]
+    status, records, sandbox = go(approve=False, run={"profile": profile(), "plan": frozen["plan"], "plan_hash": frozen["hash"]})
+    assert status == "awaiting_approval" and records.results["awaiting_approval"]["version"] == 2 and sandbox.ran == []
 
 
 def test_a_lost_claim_stops_at_once_and_writes_nothing(go):
@@ -539,6 +582,85 @@ def test_an_unexpected_error_is_retried_and_its_text_is_not_kept(go, caplog):
             raise RuntimeError("row C00001 was here")
     status, records, *_ = go(Broken())
     assert status == "queued" and "C00001" not in json.dumps(records.end) + caplog.text
+
+
+# ---------- Questions ----------
+def asked(p=None, settled=()) -> dict:
+    return {q["key"]: q for q in questions.ask(p or profile(), [*settled])}
+
+
+def answer(found: dict, **decisions) -> list[dict]:
+    """The questions as the database hands them back, each with its newest decision."""
+    return [{**q, "decision": decisions.get(q["key"].split(":")[1].strip("="))} for q in found.values()]
+
+
+def test_each_question_comes_from_counts_and_shows_nothing_that_is_not_a_short_word():
+    found = asked()
+    assert [(k, q["required"], q["body"]["count"]) for k, q in found.items()] == [
+        ("customers.join_date:99/99/9999", True, 6), ("customers.region:=N.", True, 6), ("customers.region:=Mid", True, 4), ("customers.join_date:written", True, 3)]
+    for left_out in ("Smith", "98001234", "Ignore all rules", "250"):
+        assert left_out not in json.dumps(found)
+
+
+def test_a_suggestion_needs_evidence_and_is_never_applied_by_itself():
+    found = asked()
+    suggested = {k: [c["value"] for c in q["body"]["choices"] if c["suggested"]] for k, q in found.items()}
+    assert suggested["customers.region:=Mid"] == [] and suggested["customers.join_date:99/99/9999"] == ["DD/MM/YYYY"]  # 5 dates can only be day first
+    p = profile()
+    p["datasets"]["customers"]["columns"]["join_date"]["other_shapes"][0]["second_over_12"] = 1
+    assert not any(c["suggested"] for c in asked(p)["customers.join_date:99/99/9999"]["body"]["choices"])  # both occur, so nothing is likely
+    assert questions.rules(answer(found), profile()) == []
+
+
+def test_look_alikes_share_one_question():
+    p = profile()
+    p["datasets"]["customers"]["columns"]["region"]["values"] = [{"value": "north", "count": 3}, {"value": "Nort", "count": 1}, {"value": "NORTH", "count": 2}]
+    q = asked(p)["customers.region:North"]["body"]
+    assert (q["kind"], q["count"], [c["value"] for c in q["choices"]]) == ("multiple", 6, ["north", "Nort", "NORTH"])
+
+
+def test_known_values_and_approved_lists_raise_no_question():
+    p = profile()
+    p["datasets"]["customers"]["columns"]["region"]["values"], p["datasets"]["customers"]["columns"]["join_date"]["readable"] = [{"value": "North", "count": 50}], {}
+    assert asked(p) == {}
+    settled, _ = plans.approved(SCOPE["batch"], 1, [THE_FILE], profile())
+    assert [k for k in asked(settled=settled) if "region" in k] == []
+
+
+def test_a_question_about_one_row_may_be_skipped():
+    p = profile()
+    p["datasets"]["customers"]["columns"]["region"]["values"] = [{"value": "Nort", "count": 1}, {"value": "Smith", "count": 1}]
+    assert [(k, q["required"]) for k, q in asked(p).items() if "region" in k] == [("customers.region:=Nort", False)]
+
+
+def test_answers_become_rules_of_the_listed_operations_only():
+    given = answer(asked(), **{"N.": {"map": {"N.": "North"}}, "Mid": {"map": {"Mid": None}}, "99/99/9999": {"formats": ["MM/DD/YYYY"]}, "written": {"formats": ["YYYY/MM/DD"]}})
+    rules = questions.rules(given, profile())
+    assert [(r.op, r.origin, r.values or r.formats, r.sure) for r in rules] == [
+        ("parse_dates", "person", ["MM/DD/YYYY"], True), ("map_values", "person", ["N."], None), ("parse_dates", "person", ["YYYY/MM/DD"], None)]
+    plan = plans.build(profile(), [], [], rules)["plan"]["rules"]
+    aside = {r["validated_by"]: r["expected"] for r in plan if r["op"] == "set_aside"}
+    assert aside["customers.region.unknown_category"] == 9 and aside["customers.join_date.bad_format"] == 0  # 15 unknown, 6 answered; every date has a known shape
+
+
+@pytest.mark.parametrize("key, decision", [
+    ("N.", {"map": {"N.": "Atlantis"}}), ("N.", {"map": {"Smithers": "North"}}), ("N.", {"map": {"North": "South"}}), ("written", {"formats": ["DD/MM/YYYY"]}), ("written", {"formats": ["eval()"]})])
+def test_an_answer_outside_the_question_never_becomes_a_rule(key, decision):
+    with pytest.raises(ValueError):
+        questions.rules(answer(asked(), **{key: decision}), profile())
+
+
+def test_the_questions_the_answers_and_the_plan_follow_each_other(go):
+    status, records, sandbox = go(questions=None)
+    assert status == "awaiting_answers" and records.moves[-1] == "awaiting_answers" and "/code/clean.py" not in sandbox.ran
+    given = answer({q["key"]: q for q in records.asked}, **{"N.": {"map": {"N.": "North"}}, "Mid": {"map": {"Mid": "Central"}}, "99/99/9999": {"formats": []}, "written": {"formats": []}})
+    status, records, _ = go(questions=given, run={"profile": profile(), "attempt": 2}, approve=False)
+    plan = records.results["awaiting_approval"]["plan"]
+    assert status == "awaiting_approval" and plan["answers"]["customers.region:=N."] == {"map": {"N.": "North"}}
+    assert {tuple(r["values"]): r["becomes"] for r in plan["rules"] if r["op"] == "map_values"} == {("N.",): "North", ("Mid",): "Central"}
+    given[1]["decision"] = {"map": {"N.": "South"}}
+    changed = go(questions=given, run={"profile": profile(), "plan": plan, "plan_hash": "x"}, approve=False)[1].results["awaiting_approval"]
+    assert changed["version"] == 2 and changed["hash"] != records.results["awaiting_approval"]["hash"]
 
 
 # ---------- Commands ----------

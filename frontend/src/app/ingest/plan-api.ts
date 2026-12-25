@@ -1,0 +1,59 @@
+import { HttpClient } from '@angular/common/http';
+import { DestroyRef, inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { BatchApi, Dataset, read, Rule } from './batch-api';
+
+/** What each found value becomes (null: it stays, and its rows are set aside), or how dates are read. */
+export type Decision = { map: Record<string, string | null> } | { formats: string[] };
+export interface Question {
+  id: string;
+  required: boolean;
+  body: {
+    dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date'; kind: 'single' | 'multiple'; becomes?: string;
+    title: string; why: string; effect: string; found: { value: string; count: number }[];
+    choices: { value: string; label: string; detail: string | null; suggested: boolean }[];
+  };
+  /** Newest first. The first one counts. */
+  answers: { version: number; decision: Decision; says: string; typed: string | null; answeredAt: string }[];
+}
+export type PlanAnswer = 'approved' | 'rejected' | 'revision_requested';
+export interface PlanVersion {
+  version: number;
+  hash: string;
+  origin: 'first' | 'answers' | 'repair';
+  createdAt: string;
+  decision: { decision: PlanAnswer; comment: string | null; decidedAt: string; invalidatedBy: 'answer_changed' | 'new_plan' | null } | null;
+}
+export interface PlanState {
+  runId: string | null;
+  status: string | null;
+  canDecide: boolean;
+  canAnswer: boolean;
+  questions: Question[];
+  /** The newest version, whole. */
+  plan: (PlanVersion & {
+    plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[] };
+    facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[] };
+  }) | null;
+  /** Newest first. */
+  versions: PlanVersion[];
+}
+/** What a typed answer would do. Without a decision, it says what to write instead. */
+export interface Reading { decision: Decision | null; says: string }
+
+@Injectable({ providedIn: 'root' })
+export class PlanApi {
+  private readonly http = inject(HttpClient);
+  private readonly batches = inject(BatchApi);
+  private readonly send = <T>(path: string, body: object) => firstValueFrom(this.http.post<T>(`/api/batches/${path}`, body));
+
+  get = (batch: string, reader: DestroyRef) => read(this.http.get<PlanState>(`/api/batches/${batch}/plan`), reader);
+  /** Read by fixed rules in Verity's own API. No AI is asked and nothing is saved. */
+  read = (batch: string, question: string, text: string) => this.send<Reading>(`${batch}/questions/${question}/read`, { text });
+  answer = (batch: string, question: string, decision: Decision, typed: string | null) =>
+    this.send<PlanState>(`${batch}/questions/${question}/answer`, { decision, typed }).finally(this.batches.changed);
+  submit = (batch: string, runId: string) => this.send<PlanState>(`${batch}/questions/submit`, { runId }).finally(this.batches.changed);
+  /** The version and fingerprint on screen, so a plan that changed meanwhile can't be approved by mistake. */
+  decide = (batch: string, runId: string, plan: PlanVersion, decision: PlanAnswer, comment: string) =>
+    this.send<PlanState>(`${batch}/plan`, { runId, version: plan.version, hash: plan.hash, decision, comment }).finally(this.batches.changed);
+}

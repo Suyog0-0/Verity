@@ -83,6 +83,19 @@ public class DatabaseSecurityTests
         await DeniedAsync("verity_worker", "select app.decide_review(gen_random_uuid(), 1, gen_random_uuid(), 'approved', '')");
         await DeniedAsync("verity_worker", "select app.retry_load(gen_random_uuid(), 1)");
         await DeniedAsync("verity_worker", "select app.review_files(gen_random_uuid())");
+        // Answers and approvals are only written by the functions that check them, never directly and never by a worker.
+        foreach (var table in new[] { "questions", "answers", "plans", "approvals" })
+        {
+            await DeniedAsync("verity_api", $"insert into app.{table} default values", user);
+            await DeniedAsync("verity_api", $"delete from app.{table}", user);
+            await DeniedAsync("verity_worker", $"select * from app.{table}");
+        }
+        await DeniedAsync("verity_api", "update app.approvals set decision = 'approved', invalidated_at = null", user);
+        await DeniedAsync("verity_api", "update app.runs set plan_hash = ''", user);
+        await DeniedAsync("verity_api", "select app.withdraw_approval(gen_random_uuid(), 'new_plan')", user);
+        await DeniedAsync("verity_worker", "select app.answer_question(gen_random_uuid(), gen_random_uuid(), '{}', null)");
+        await DeniedAsync("verity_worker", "select app.submit_answers(gen_random_uuid(), gen_random_uuid())");
+        await DeniedAsync("verity_worker", "select app.decide_plan(gen_random_uuid(), gen_random_uuid(), 1, '', 'approved', '')");
         await DeniedAsync("verity_worker", "select app.close_run(gen_random_uuid(), 'failed', '', '')");
     }
 
@@ -90,8 +103,8 @@ public class DatabaseSecurityTests
     public async Task Every_table_forces_rls_and_every_privileged_function_is_locked_down()
     {
         const string tables = "select count(*) from pg_class where relnamespace in ('app'::regnamespace, 'analytics'::regnamespace) and relkind = 'r'";
-        Assert.Equal(17L, await ApiFixture.ScalarAsync<long>(tables));
-        Assert.Equal(17L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
+        Assert.Equal(21L, await ApiFixture.ScalarAsync<long>(tables));
+        Assert.Equal(21L, await ApiFixture.ScalarAsync<long>(tables + " and relrowsecurity and relforcerowsecurity"));
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>(
             """
             select count(*) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'worker_api'::regnamespace, 'ask'::regnamespace, 'analytics'::regnamespace)

@@ -42,6 +42,11 @@ Every address the API offers. When you run it on your own computer, Swagger at `
 | Method and path | Purpose | Request | Answer |
 |---|---|---|---|
 | `GET /api/batches/{id}/preparation` | Status, steps, rules and report | | 200, or 409 `not_sealed` |
+| `GET /api/batches/{id}/plan` | Questions, answers, the newest plan and all its versions | | 200 `{ runId, status, canDecide, canAnswer, questions, plan, versions }` |
+| `POST /api/batches/{id}/questions/{questionId}/read` | How would Verity read this typed answer? Saves nothing | `{ text }` | 200 `{ decision, says }`. `decision` is null if it isn't certain |
+| `POST /api/batches/{id}/questions/{questionId}/answer` | Save an answer, or a new version of it | `{ decision, typed }` | 200 plan state |
+| `POST /api/batches/{id}/questions/submit` | Hand the answers over, so the plan is written | `{ runId }` | 200 plan state, or 409 `unanswered` |
+| `POST /api/batches/{id}/plan` | Decide on one version: `approved`, `rejected` or `revision_requested` | `{ runId, version, hash, decision, comment }` | 200 plan state, or 403 `not_approver` |
 | `GET /api/batches/{id}/review` | All results, decisions and loads | | 200 `{ canDecide, runs }` |
 | `GET /api/batches/{id}/review/{runId}/{dataset}` | Rows before and after, 50 a page | `?show=unchanged\|changed\|set_aside\|duplicate&page=1` | 200 `{ columns, page, pageSize, total, counts, rows }` |
 | `POST /api/batches/{id}/review` | Approve or reject | `{ revision, runId, decision, comment }` | 200 review, or 403 `not_approver` |
@@ -101,13 +106,13 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 
 | Status | Codes | Meaning |
 |---|---|---|
-| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question`, `bad_cursor` | The request itself is wrong |
+| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question`, `invalid_answer`, `bad_cursor` | The request itself is wrong |
 | 400 | `question_refused` | The question seems to hold an id, a contact detail or an exact day |
 | 401 | | No token, or it has expired |
 | 403 | `not_approver` | The account may not decide |
 | 404 | `not_found` | It doesn't exist or belongs to someone else |
 | 409 | `missing_files`, `missing_dependencies`, `dataset_not_expected`, `file_not_arrived`, `upload_superseded` | The batch's files aren't ready for this |
-| 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `not_failed`, `not_dead`, `already_sent`, `refused_for_good` | Something changed first, or the step doesn't fit the current state |
+| 409 | `batch_sealed`, `not_sealed`, `stale_revision`, `stale`, `already_decided`, `not_ready`, `unanswered`, `too_late`, `nothing_to_change`, `not_failed`, `not_dead`, `already_sent`, `refused_for_good` | Something changed first, or the step doesn't fit the current state |
 | 409 | `result_missing`, `result_inconsistent` | A prepared file is missing or can't be accounted for |
 | 422 | `no_valid_query` | The database refused or stopped the query |
 | 429 | `too_many_questions` | More than 20 questions in a minute |

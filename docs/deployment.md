@@ -74,7 +74,11 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied.
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql` is **not**. For that one:
+
+- The order is migration, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migration, but can't clean it.
+- Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions and the plan first.
+- To go back, return the website, then the API, and leave the migration. It only adds things. Batches that wait for an answer stay as they are, but the older website can't show their questions, so finish them first or revise them afterwards.
 
 ## Website
 

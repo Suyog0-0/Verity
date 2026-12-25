@@ -63,6 +63,10 @@ erDiagram
 erDiagram
     batches ||--o{ runs : "one per revision"
     runs ||--o{ run_steps : logs
+    runs ||--o{ questions : asks
+    questions ||--o{ answers : "every version kept"
+    runs ||--o{ plans : "every version kept"
+    plans ||--o| approvals : "decided once"
     runs ||--o| reviews : "decided once"
     reviews ||--o{ loads : allows
     loads ||--o{ staging : fills
@@ -174,7 +178,9 @@ The owner is part of every key and every link here. Two people can both have a c
 | `app.email_outbox` | Emails to send, with retries | Notices |
 | `app.email_attempts` | One line for each attempt to send an email, written by a trigger on `app.email_outbox` | Activity |
 | `app.runs`, `app.run_steps` | One preparation for each revision, and its steps | Preparation |
-| `app.approvers` | Who may approve | Review |
+| `app.questions`, `app.answers` | What only a person can know about a file, and each answer they gave. Never overwritten | Preparation |
+| `app.plans`, `app.approvals` | Each version of a cleaning plan with its fingerprint, and what was decided about it | Preparation |
+| `app.approvers` | Who may approve | First approval, review |
 | `app.reviews` | The decision and what it was made on | Review |
 | `app.loads`, `app.staging` | Each load, and rows waiting to be loaded | Loading |
 | `app.workers` | When each worker started and was last seen | Worker monitoring |
@@ -190,7 +196,9 @@ The owner is part of every key and every link here. Two people can both have a c
 | One valid file, and one upload in progress, for each dataset in a batch | Two partial unique indexes on `uploads` |
 | One run for each revision, one decision for each run | `unique (batch_id, revision)` and `unique (run_id)` |
 | One active or finished load for each batch | Partial unique index on `loads` |
-| A rejection has a comment | `check` on `reviews` |
+| A rejection has a comment | `check` on `reviews` and `approvals` |
+| No cleaning without an approval of exactly that plan and those files | `worker_api.advance_run`, in the transaction that starts it |
+| Questions, answers and plans never change | No role the app uses may update them |
 | No event or email is saved twice | Unique `dedupe_key` |
 | A revision number never goes down, and a loaded batch never changes | Triggers on `batches` |
 | Only valid values are loaded | `check` rules on age, gender, region, type, amounts, status and dates |
@@ -220,9 +228,11 @@ Primary keys and unique rules add their own indexes.
 | Functions | Called by | Do |
 |---|---|---|
 | `app.review_files`, `decide_review`, `retry_load` | API | Read what to review, decide, try a load again |
+| `app.answer_question`, `submit_answers`, `decide_plan` | API | Save an answer, hand the answers over, decide on one version of a plan |
 | `app.worker_status`, `email_subject` | API | Read whether the workers are there, write an email's subject for a list |
 | `worker_api.claim_…`, `finish_…`, `next_…_at` | Workers | Take a piece of work, end it, say when the next is due |
-| `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step |
+| `worker_api.heartbeat_run`, `advance_run` | Prepare worker | Keep the claim, save a step. Cleaning is refused without an approval that counts |
+| `worker_api.ask_questions`, `propose_plan` | Prepare worker | Hand a run to a person |
 | `worker_api.stage_rows`, `load_batch` | Load worker | Send rows, then load them in one transaction |
 | `worker_api.report_alive`, `overview` | Workers | Save a sign of life, count the jobs that wait, run, failed or are done |
 | `ask.set_tenant`, `analytics.current_tenant` | Ask | Fix whose data one question may read |
@@ -243,8 +253,9 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261222230000_ask.sql` | Views, the tenant function, the read-only login | [6](../phase-6.md) |
 | `20261223200000_worker_status.sql` | `app.workers`, the workers' sign of life and the overview of their jobs | [7](../phase-7.md) |
 | `20261225120000_activity.sql` | `app.email_attempts` with its trigger, and what the API may read about workers and emails. Needs the file above | [Activity](../../activity.md) |
+| `20261225200000_questions_and_plan_approval.sql` | Questions, answers, plans and approvals, and the functions that enforce them. **Not applied to the live database** | [Next version, 3](../phase-3-approvals.md) |
 
-All eight are applied to the live database, the last two on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
+The first eight are applied to the live database, the last two of them on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
 
 ## Related
 

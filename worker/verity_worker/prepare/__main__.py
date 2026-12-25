@@ -3,7 +3,10 @@
     python -m verity_worker.prepare                     stay running; Postgres wakes it when a batch is finished
     python -m verity_worker.prepare --once              prepare what's waiting now, then stop
     python -m verity_worker.prepare --batch BATCH_ID    prepare that one batch or nothing at all, then stop
-    python -m verity_worker.prepare --local IN OUT      prepare a folder of CSVs without any database or Storage
+    python -m verity_worker.prepare --local IN OUT      plan a folder of CSVs without any database or Storage, and write OUT/plan.json
+    python -m verity_worker.prepare --local IN OUT --approve HASH    run the plan in OUT/plan.json, if that is its fingerprint
+
+A run stops when it needs a person: for answers, then for approval of the exact plan. Nothing is cleaned before that.
 
 Between runs it sleeps until Postgres wakes it or a retry is due, and looks once a minute in case a wake-up was lost.
 """
@@ -29,6 +32,7 @@ from .sandbox import Sandbox
 
 log = logging.getLogger("verity.prepare")
 BUCKET = "verity-data"
+FINE = ("ready_for_review", "awaiting_answers", "awaiting_approval")
 SERVER_SETTINGS = ("VERITY_WORKER_DB", "SUPABASE_S3_ENDPOINT", "SUPABASE_S3_REGION", "SUPABASE_S3_ACCESS_KEY_ID", "SUPABASE_S3_SECRET_ACCESS_KEY")
 
 
@@ -62,6 +66,12 @@ class DbRecords:
     def heartbeat(self):
         self._call("heartbeat_run")
 
+    def ask(self, questions):
+        self._call("ask_questions", Jsonb(questions))
+
+    def propose(self, plan, facts):
+        self._call("propose_plan", Jsonb(plan), Jsonb(facts))
+
     def finish(self, status, code, message, result, report=None, artifacts=None):
         optional = [None if x is None else Jsonb(x) for x in (result, report, artifacts)]
         try:
@@ -93,7 +103,7 @@ class S3Files:
 
 def prepare_claimed(conn: psycopg.Connection, row: dict, files_for, sandbox: Sandbox) -> str:
     run = Run(str(row["run_id"]), str(row["owner_id"]), str(row["batch_id"]), row["revision"], row["attempt"], row["sealed_on"].isoformat(),
-              row["expected_datasets"], row["files"] or [], row["plan"], row["plan_hash"])
+              row["expected_datasets"], row["files"] or [], row["plan"], row["plan_hash"], row["profile"], row["questions"], row["approval"])
     # The owner first, so every user's results sit under their own prefix. The attempt keeps a stopped worker's files apart.
     prefix = f"preparation/{run.owner_id}/{run.batch_id}/r{run.revision}/{run.run_id}/{run.attempt}"
     log.info("run %s: batch %s revision %s, attempt %s", run.run_id, run.batch_id, run.revision, run.attempt)
@@ -125,10 +135,16 @@ class LocalRun:
         out.mkdir(parents=True, exist_ok=True)
 
     def advance(self, result, following):
+        if following == "generating_rules":
+            (self.out / "profile.json").write_text(json.dumps(result))
         print(f"→ {following}")
 
     def heartbeat(self):
         pass
+
+    def propose(self, plan, facts):
+        (self.out / "plan.json").write_text(json.dumps(plan, indent=2))
+        print(f"→ awaiting_approval: read {self.out / 'plan.json'}, then run the same command with --approve {plan['hash']}")
 
     def finish(self, status, code, message, result, report=None, artifacts=None):
         (self.out / "report.json").write_text(json.dumps({"status": status, "code": code, "message": message, "report": report}, indent=2))
@@ -144,11 +160,15 @@ class LocalRun:
         return str(shutil.copy(source, self.out / name))
 
 
-def local(source: Path, out: Path, sandbox: Sandbox) -> str:
+def local(source: Path, out: Path, sandbox: Sandbox, approve: str | None = None) -> str:
+    """Nobody can answer here, so nothing is asked and every unclear value is set aside. Approving names the plan by its fingerprint."""
     files = [{"dataset": p.stem, "uploadId": p.name, "path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
               "sizeBytes": p.stat().st_size, "accepted": True} for p in sorted(source.glob("*.csv")) if p.stem in ("customers", "policies", "claims")]
-    run = Run(str(uuid.uuid4()), "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files)
     folder = LocalRun(out)
+    seen = json.loads((out / "profile.json").read_text()) if approve else None
+    plan = json.loads((out / "plan.json").read_text())["plan"] if approve else None
+    approval = {"planHash": approve, "planVersion": plan["version"], "inputs": plan["inputs"]} if plan else None
+    run = Run(str(uuid.uuid4()), "local", "local", 1, 1, date.today().isoformat(), [f["dataset"] for f in files], files, plan, approve, seen, [], approval)
     return prepare(run, folder, folder, sandbox)
 
 
@@ -163,9 +183,9 @@ def main() -> int:
             batch = uuid.UUID(args[1])
         except ValueError:
             sys.exit("--batch needs a full batch ID, such as 123e4567-e89b-12d3-a456-426614174000. Nothing was claimed.")
-    elif args[:1] == ["--local"] and len(args) == 3:
-        status = local(Path(args[1]), Path(args[2]), Sandbox())
-        return 0 if status == "ready_for_review" else 1
+    elif args[:1] == ["--local"] and (len(args) == 3 or len(args) == 5 and args[3] == "--approve"):
+        status = local(Path(args[1]), Path(args[2]), Sandbox(), args[4] if len(args) == 5 else None)
+        return 0 if status in FINE else 1
     elif args not in ([], ["--once"]):
         sys.exit(__doc__)
     env = settings(SERVER_SETTINGS)
@@ -175,8 +195,8 @@ def main() -> int:
             with connect(env["VERITY_WORKER_DB"]) as conn:
                 status = prepare_batch(conn, batch, lambda prefix: S3Files(env, prefix), sandbox)
             print(f"Batch {batch}: {status}" if status else f"Batch {batch} has nothing to prepare now: it doesn't exist, isn't finished, "
-                  "is already being prepared, is waiting to retry, or already has a result. No other batch was touched.")
-            return 0 if status == "ready_for_review" else 1
+                  "is already being prepared, is waiting for you or to retry, or already has a result. No other batch was touched.")
+            return 0 if status in FINE else 1
         if args:
             with connect(env["VERITY_WORKER_DB"]) as conn:
                 print(f"{drain(conn, lambda prefix: S3Files(env, prefix), sandbox)} run(s) finished")

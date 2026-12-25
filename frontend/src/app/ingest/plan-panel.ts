@@ -1,0 +1,115 @@
+import { DatePipe } from '@angular/common';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
+import { Dialog } from '../ui/dialog';
+import { Doing } from '../ui/doing';
+import { Icon } from '../ui/icon';
+import { DATASETS, messageFrom, num, Rule } from './batch-api';
+import { Decision, PlanAnswer, PlanApi, PlanState, PlanVersion, Question } from './plan-api';
+import { QuestionForm } from './question-form';
+
+const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
+/** The same made-up day in any format, to show what a date rule does. */
+const written = (format: string) => format.replace(/YYYY|MM|DD|Mon/g, (part) => DAY[part]);
+const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'Rejected', revision_requested: 'Another version requested' };
+
+/**
+ * The conversation about one batch: what Verity can't know, what the person said, and the plan that follows from it.
+ * Everything here is what the database holds, so it can be left and picked up again. The database also decides what is allowed.
+ */
+@Component({
+  selector: 'app-plan',
+  imports: [DatePipe, Dialog, Doing, Icon, QuestionForm],
+  templateUrl: './plan-panel.html',
+})
+export class PlanPanel {
+  private readonly api = inject(PlanApi);
+  private readonly gone = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly batch = input.required<string>();
+  /** The run's status as it was read last. A new one means that there may be something new to read here. */
+  readonly status = input.required<string>();
+  /** Something was handed over or decided here, so the page around this should look again. */
+  readonly changed = output();
+
+  protected readonly state = signal<PlanState | null>(null);
+  protected readonly loadError = signal('');
+  protected readonly error = signal('');
+  /** What is being saved, or ''. */
+  protected readonly doing = signal<'' | 'answer' | 'submit' | PlanAnswer>('');
+  protected readonly busy = computed(() => !!this.doing());
+  protected readonly comment = signal('');
+  /** The question that was opened by hand. Otherwise it's the first one without an answer. */
+  private readonly chosen = signal<string | null>(null);
+  protected readonly num = num;
+  protected readonly decided = DECIDED;
+
+  protected readonly questions = computed(() => this.state()?.questions ?? []);
+  protected readonly answered = computed(() => this.questions().filter((q) => q.answers.length).length);
+  /** Required ones that still need an answer. */
+  protected readonly needed = computed(() => this.questions().filter((q) => q.required && !q.answers.length).length);
+  protected readonly asking = computed(() => this.state()?.status === 'awaiting_answers');
+  protected readonly open = computed(() => this.chosen() ?? (this.asking() ? this.questions().find((q) => !q.answers.length)?.id : undefined) ?? null);
+  protected readonly plan = computed(() => this.state()?.plan ?? null);
+  protected readonly toDecide = computed(() => this.state()?.status === 'awaiting_approval');
+  /** Why the questions are open again. */
+  protected readonly sentBack = computed(() => { const d = this.state()?.versions[0]?.decision; return this.asking() && d?.decision === 'revision_requested' ? d.comment : null; });
+
+  protected readonly rules = computed(() => this.plan()?.plan.rules ?? []);
+  protected readonly rows = computed(() => DATASETS.flatMap((d) => { const n = this.plan()?.facts.rows[d]; return n === undefined ? [] : [{ name: d, count: n }]; }));
+  /** What the plan rewrites, with an example each. */
+  protected readonly rewrites = computed(() => this.rules().filter((r) => r.becomes || r.formats).map((r) => ({
+    id: r.id, where: `${r.dataset}, ${r.column}`, count: r.expected ?? 0, from: r.becomes ? r.values! : r.formats!.map(written), to: r.becomes ?? '2020-04-03', date: !r.becomes,
+    who: r.origin === 'person' ? 'Your answer' : r.origin === 'approved' ? 'Your approved list' : 'Suggested by a model',
+  })));
+  private readonly others = computed(() => this.rules().filter((r) => !r.becomes && !r.formats));
+  protected readonly removed = computed(() => this.others().filter((r) => r.expected).map((r) => ({ id: r.id, text: `${r.dataset}: ${r.detects}`, does: r.does, count: r.expected! })));
+  protected readonly unmet = computed(() => this.others().filter((r) => !r.expected));
+
+  constructor() {
+    effect(() => { this.status(); untracked(() => void this.load()); });
+  }
+
+  protected async load() {
+    try {
+      this.state.set(await this.api.get(this.batch(), this.gone));
+      this.loadError.set('');
+    } catch (e) {
+      this.loadError.set(messageFrom(e));
+    }
+  }
+
+  /** The rules that came from this answer, so it's clear what a change would touch. */
+  protected affects = (q: Question) => this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column
+    && (r.becomes ? q.body.found.some((f) => r.values?.includes(f.value)) : r.formats?.some((f) => q.body.choices.some((c) => c.value === f)))).map((r) => r.id);
+  protected toggle(q: Question) { this.chosen.set(this.open() === q.id ? '' : q.id); }
+
+  protected answer = (q: Question, a: { decision: Decision; typed: string | null }) => this.send('answer', () => this.api.answer(this.batch(), q.id, a.decision, a.typed), () => {
+    this.chosen.set(null);
+    return this.open() ? `[data-question="${this.open()}"]` : '#hand-over';
+  });
+  protected submit = () => this.send('submit', () => this.api.submit(this.batch(), this.state()!.runId!), () => '#conversation');
+  protected decide = (decision: PlanAnswer) => this.send(decision, () => this.api.decide(this.batch(), this.state()!.runId!, this.plan()!, decision, this.comment()), () => '#conversation');
+
+  /** What was pressed is replaced by what comes next, so keyboard focus goes there. */
+  private async send(name: '' | 'answer' | 'submit' | PlanAnswer, action: () => Promise<PlanState>, next: () => string) {
+    if (this.busy()) return;
+    this.doing.set(name);
+    this.error.set('');
+    const before = this.state()?.status;
+    try {
+      this.state.set(await action());
+      if (this.state()!.status !== before) this.changed.emit();
+      const target = next();
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), { injector: this.injector });
+    } catch (e) {
+      this.error.set(messageFrom(e));
+      void this.load(); // it may have been refused because something changed
+    }
+    this.doing.set('');
+  }
+
+  protected outcome = (v: PlanVersion) => !v.decision ? 'No decision' : `${DECIDED[v.decision.decision]}${v.decision.invalidatedBy ? `, then withdrawn because ${v.decision.invalidatedBy === 'answer_changed' ? 'an answer changed' : 'the plan changed'}` : ''}`;
+  protected made = (v: PlanVersion) => ({ first: 'no question was needed', answers: 'from your answers', repair: 'after a check failed' })[v.origin];
+  protected title = (r: Rule) => r.becomes ? `${r.column}: ${r.values?.join(', ')} → ${r.becomes}` : r.formats ? `${r.column}: ${r.formats.join(', ')} → YYYY-MM-DD` : r.detects;
+}

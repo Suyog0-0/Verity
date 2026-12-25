@@ -76,7 +76,7 @@
       <li>Every file is valid, and nothing it depends on is missing.</li>
       @if (leftOut().length) { <li>Not included: {{ list(leftOut()) }}.</li> }
       <li>You won’t be able to upload or replace files unless you revise the batch.</li>
-      <li>Verity then prepares a cleaned copy for you to review. Nothing is loaded until it’s approved.</li>
+      <li>Verity then measures the files, asks about what it can’t know, and shows you a cleaning plan. Nothing is cleaned until you approve the plan, and nothing is loaded until you approve the result.</li>
     </ul>
     <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <button class="btn btn-secondary" (click)="finishing.close()">Keep editing</button>

@@ -8,6 +8,7 @@ const PLACES: Record<string, [at: number, turn: Turn]> = {
   collecting: [0, 'you'], waiting_for_dependencies: [0, 'you'], uploading: [0, 'verity'], rejected: [0, 'stopped'],
   ready_to_seal: [1, 'you'],
   ready_for_processing: [2, 'verity'], failed: [2, 'stopped'], blocked: [2, 'stopped'],
+  awaiting_answers: [2, 'you'], awaiting_approval: [2, 'you'], plan_rejected: [2, 'closed'],
   ready_for_review: [3, 'you'], result_rejected: [3, 'closed'],
   approved: [4, 'verity'], loading: [4, 'verity'], load_failed: [4, 'stopped'],
   loaded: [5, 'done'],
