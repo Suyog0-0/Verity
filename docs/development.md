@@ -227,7 +227,7 @@ Phases 0B and 0C are live: they took the AI model out of Ask. What the open phas
 |---|---|
 | Everything, with links | [Documentation index](learn/README.md) |
 | What was built in each phase, and what is open | [Phase summary](learn/phase-summary.md) |
-| Hosting and releases | [Deployment guide](deployment.md) |
+| Hosting and releases | [Deployment guide](deployment.md), [release plan for phases 3 to 5](release-phases-3-5.md) |
 | How the app looks, and why | [Design notes](design.md) |
 
 ## Contributing and licence

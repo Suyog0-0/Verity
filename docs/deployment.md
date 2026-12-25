@@ -74,11 +74,11 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql` and `20261226090000_output_approval.sql` are **not**. The second needs the first, and both need the new API, website and worker. For them:
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. Those up to `20261225120000_activity.sql` are applied. `20261225200000_questions_and_plan_approval.sql`, `20261226090000_output_approval.sql` and `20261227090000_unfamiliar_files.sql` are **not**. The [release plan for phases 3 to 5](release-phases-3-5.md) has the exact steps and what was rehearsed. In short:
 
-- The order is the two migrations, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
+- The order is the three migrations, API, website, then the prepare worker. The new worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
 - Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions, the plan and the [approval of the result](learn/phase-4-output-approval.md) first.
-- To go back, return the website, then the API, and leave the migration. It only adds things. Batches that wait for an answer or an approval stay as they are, but the older website can't show that, so finish them first or revise them afterwards.
+- To go back, return the website, then the API, and leave the migrations. They only add things. Batches that wait for an answer or an approval stay as they are, but the older website can't show that, so finish them first or revise them afterwards.
 
 ## Website
 
@@ -122,7 +122,7 @@ The API goes first because the website that shows Ask's progress needs `POST /ap
 
 - Treat it as a password: type it into Render only, never into a file in this repository, a log or a chat. Whoever holds the reader login can choose whose data it reads.
 - To replace the reader login, run the script again and paste the new value into Render.
-- `GEMINI_API_KEY` and `MODEL_CHAIN` do nothing any more. The API stopped reading them on 25 December 2026, because [Ask works without an AI model](learn/technical/ask.md). Remove them from Render.
+- `GEMINI_API_KEY` and `MODEL_CHAIN` do nothing any more. The API stopped reading them on 25 December 2026, because [Ask works without an AI model](learn/technical/ask.md). They were removed from Render.
 - Saving a setting in Render can redeploy the API by itself, so check the service's **Events** page before pressing **Manual Deploy**.
 
 ## Workers
