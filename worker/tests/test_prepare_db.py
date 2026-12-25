@@ -606,6 +606,26 @@ def test_questions_about_the_columns_come_first_and_a_new_answer_retires_what_fo
     assert propose(worker, run, 2) == "ok"
 
 
+def test_the_layout_comes_before_the_columns_and_changing_it_withdraws_the_approval(admin, worker):
+    owner, batch = seal(admin)
+    ask_now = lambda run, *asked: worker.execute("select worker_api.ask_questions(%s, %s, %s) as r", (run["run_id"], run["claim_token"], Jsonb(asked))).fetchone()["r"]
+    open_ones = lambda run: dict(admin.execute("select key, id from app.questions where run_id = %s and retired_at is null", (run["run_id"],)).fetchall())
+    say = lambda run, key, value: person(owner, "answer_question", batch, open_ones(run)[key], Jsonb({"choice": value}), None)
+    layout, column = choice("format", "layout", "0", "1"), choice("column", "age", "c1", "c2")
+    for asked, key, value in ((layout, "customers.layout", "1"), (column, "customers.age", "c1")):
+        run = claim(worker)
+        assert move(worker, run, "profiling") == "ok" and ask_now(run, asked) == "ok"
+        assert say(run, key, "7") == "invalid_answer" and say(run, key, value) == "ok" and person(owner, "submit_answers", batch, run["run_id"]) == "ok"
+    run = claim(worker)
+    for s in ("profiling", "generating_rules"):
+        assert move(worker, run, s, {"datasets": {}}) == "ok"
+    assert propose(worker, run) == "ok" and decide_plan(admin, run) == "ok"
+    assert say(run, "customers.layout", "0") == "ok" and row(admin, run) == ("awaiting_answers",)
+    assert [*open_ones(run)] == ["customers.layout"]  # the columns belonged to the other reading
+    assert admin.execute("select invalidated_by from app.approvals where run_id = %s", (run["run_id"],)).fetchone() == ("answer_changed",)
+    assert person(owner, "submit_answers", batch, run["run_id"]) == "ok" and claim(worker)["profile"] is None
+
+
 def test_asking_for_changes_goes_back_to_the_questions(admin, worker):
     owner, batch = seal(admin)
     plan(worker, run := claim(worker))

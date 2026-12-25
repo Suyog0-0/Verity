@@ -113,4 +113,4 @@ They are in [`test_prepare_files.py`](../../worker/tests/test_prepare_files.py).
 - A column whose name is exact but wrong isn't asked about. The plan shows it.
 - At most 36 choices are shown for a question, the best fitting first.
 
-**Related:** [Questions, plans and the first approval](phase-3-approvals.md) · [The second approval](phase-4-output-approval.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md)
+**Related:** [Text files in other formats](phase-5-text-files.md) · [Questions, plans and the first approval](phase-3-approvals.md) · [The second approval](phase-4-output-approval.md) · [Workflows](technical/workflows.md) · [Database](technical/database.md)

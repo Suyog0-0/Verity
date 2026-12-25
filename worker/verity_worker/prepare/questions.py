@@ -136,7 +136,7 @@ def rules(asked: list[dict], profile: dict) -> list[Rule]:
     def add(q: dict, **fields) -> None:
         out.append(Rule(id=f"Q{len(out) + 1:02d}", origin="person", dataset=q["dataset"], column=q["column"], confidence=1, severity="low", quarantines=False, reason="your answer", **fields))
 
-    for q, decision in ((x["body"], x["decision"]) for x in asked if x["decision"]):
+    for q, decision in ((x["body"], x["decision"]) for x in asked if x["decision"] and x["body"]["subject"] not in ("format", "column")):  # those are columns.py
         p, spec = profile["datasets"][q["dataset"]]["columns"][q["column"]], CHECKS["datasets"][q["dataset"]]["columns"][q["column"]]
         name = f"{q['dataset']}.{q['column']}"
         if q["subject"] == "spelling":

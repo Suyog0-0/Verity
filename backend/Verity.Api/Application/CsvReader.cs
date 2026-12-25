@@ -7,7 +7,7 @@ namespace Verity.Api.Application;
 /// quoted value is kept), which was the slowest part of showing a
 /// review and which re-reads a quoted value from its start for every line in it.
 /// </summary>
-public sealed class CsvReader(TextReader source)
+public sealed class CsvReader(TextReader source, char separator = ',')
 {
     public sealed class RowTooLongException : Exception;
     public sealed class MalformedException(int line) : Exception
@@ -33,7 +33,7 @@ public sealed class CsvReader(TextReader source)
             (_rowLine, _rowCharacters) = (_line, 0);
             _fields.Clear();
             var blank = ReadField();
-            while (Peek() == ',')
+            while (Peek() == separator)
             {
                 _at++;
                 ReadField();
@@ -49,7 +49,7 @@ public sealed class CsvReader(TextReader source)
     private bool ReadField()
     {
         _text.Clear();
-        while (Peek() is >= 0 and not ('\n' or '\r') and var c && char.IsWhiteSpace((char)c)) Take();
+        while (Peek() is >= 0 and not ('\n' or '\r') and var c && c != separator && char.IsWhiteSpace((char)c)) Take();
         if (Peek() == '"')
         {
             ReadQuoted();
@@ -59,7 +59,7 @@ public sealed class CsvReader(TextReader source)
         while (true)
         {
             var rest = _buffer.AsSpan(_at, _length - _at);
-            var end = rest.IndexOfAny(',', '\n', '\r');
+            var end = rest.IndexOfAny(separator, '\n', '\r');
             var part = end < 0 ? rest : rest[..end];
             Count(part.Length);
             _at += part.Length;
@@ -98,7 +98,7 @@ public sealed class CsvReader(TextReader source)
                         Take();
                         break;
                     }
-                    while (Peek() is >= 0 and not (',' or '\n' or '\r') and var c)
+                    while (Peek() is >= 0 and not ('\n' or '\r') and var c && c != separator)
                     {
                         if (!char.IsWhiteSpace((char)c)) throw new MalformedException(_rowLine);
                         _at++;

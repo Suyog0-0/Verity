@@ -9,7 +9,7 @@ export interface Question {
   id: string;
   required: boolean;
   body: {
-    dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date' | 'column' | 'number' | 'id'; kind: 'single' | 'multiple'; becomes?: string;
+    dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date' | 'format' | 'column' | 'number' | 'id'; kind: 'single' | 'multiple'; becomes?: string;
     title: string; why: string; effect: string; found: { value: string; count: number }[];
     choices: { value: string; label: string; detail: string | null; suggested: boolean }[];
   };

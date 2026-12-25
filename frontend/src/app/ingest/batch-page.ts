@@ -9,6 +9,7 @@ import { DatasetRow, Sending } from './dataset-row';
 import { Gate, placeOf, STEPS } from './gate';
 import { Ahead, PreparationPanel } from './preparation-panel';
 import { ReviewApi } from './review-api';
+import { FILE_TYPES } from './rules';
 import { StatusChip, statusOf } from './status-chip';
 
 const FIRST_UPLOADS = 5;
@@ -124,7 +125,7 @@ export class BatchPage implements OnInit {
   protected async choose(dataset: Dataset, files: File[]) {
     const [file] = files;
     const problem = files.length > 1 ? 'Drop one file at a time.'
-      : !file.name.toLowerCase().endsWith('.csv') ? `${file.name} isn’t a CSV file. Choose a file whose name ends in .csv.`
+      : !FILE_TYPES.some((t) => file.name.toLowerCase().endsWith(t)) ? `Verity can’t read ${file.name}. Choose a file whose name ends in ${FILE_TYPES.slice(0, -1).join(', ')} or ${FILE_TYPES.at(-1)}.`
       : file.size === 0 ? `${file.name} is empty. Choose a file with a header and rows.`
       : file.size > MAX_BYTES ? `${file.name} is ${fileSize(file.size)}. The limit is 50 MB.` : '';
     this.fileErrors.update((all) => ({ ...all, [dataset]: problem }));

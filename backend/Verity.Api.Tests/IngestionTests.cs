@@ -95,7 +95,7 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         var s = NewSession();
         await s.Create("customers");
         var file = Encoding.UTF8.GetBytes(Csv("customers"));
-        await Refused(HttpStatusCode.BadRequest, "not_csv", await s.Request("customers", file, "data.xlsx"));
+        await Refused(HttpStatusCode.BadRequest, "file_type", await s.Request("customers", file, "data.xlsx"));
         await Refused(HttpStatusCode.BadRequest, "file_size", await s.Request("customers", file, size: 50 * 1024 * 1024 + 1));
         await Refused(HttpStatusCode.BadRequest, "file_size", await s.Request("customers", file, size: 0));
         await Refused(HttpStatusCode.BadRequest, "unknown_dataset", await s.Request("../secrets", file));

@@ -5,7 +5,7 @@ using Verity.Api.Domain;
 namespace Verity.Api.Application;
 
 /// <summary>
-/// Checks a CSV's encoding, header and shape. It never judges the values (that is Phase 4) and never changes the
+/// Checks the encoding, header and shape of a CSV, or of text with another separator. It never judges the values (that is Phase 4) and never changes the
 /// file. Messages don't quote the file: in a CSV without a header, the first line is somebody's record.
 /// Columns may have other names than Verity's: which one is which is asked during the preparation, never guessed here.
 /// </summary>
@@ -13,21 +13,37 @@ public static partial class CsvCheck
 {
     public sealed record Problem(string Code, string Reason);
 
-    private const int MaxColumns = 60, MaxNameBytes = 100;
+    public const int MaxColumns = 60;
+    private const int MaxNameBytes = 100;
 
-    /// <param name="layout">How the file was read, for the worker. Null for a file with exactly Verity's own columns.</param>
-    /// <returns>null when the file is acceptable.</returns>
-    public static Problem? Run(Stream csv, Datasets.Definition dataset, out object? layout)
+    /// <param name="Records">How many there are, when nothing is wrong.</param>
+    /// <param name="Exact">The columns are exactly Verity's own.</param>
+    public sealed record Reading(Problem? Problem, int Columns, int Records, bool Exact);
+
+    public static StreamReader Text(Stream file) =>
+        new(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+
+    public static Reading Run(Stream csv, Datasets.Definition dataset, char separator = ',')
     {
-        layout = null;
-        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
-        using var reader = new StreamReader(csv, utf8, detectEncodingFromByteOrderMarks: false);
+        var columns = 0;
+        var problem = Check(csv, dataset, separator, ref columns, out var records, out var exact);
+        return new(problem, columns, records, exact);
+    }
+
+    private static Problem? Check(Stream csv, Datasets.Definition dataset, char separator, ref int columns, out int records, out bool exact)
+    {
+        (records, exact) = (0, false);
+        using var reader = Text(csv);
         try
         {
-            var parser = new CsvReader(reader);
+            var parser = new CsvReader(reader, separator);
             if (parser.ReadRow() is not { } header)
                 return new("empty_file", "The file is empty.");
-            if (CheckHeader(header, dataset) is { } problem)
+            columns = header.Length;
+            if (columns == 1 && separator != ',') return null; // this separator isn't used in the file
+            if (header.Any(h => Data().IsMatch(h.Trim())) && dataset.Columns.Except(header.Select(h => h.Trim())).Any())
+                return new("no_header", "The first line looks like a record, not like the names of the columns. Add a line with the names.");
+            if (CheckNames(header, dataset) is { } problem)
                 return problem;
 
             var rows = 0;
@@ -40,8 +56,7 @@ public static partial class CsvCheck
                     return new("invalid_csv", "The file contains binary data, so it isn't a CSV text file.");
             }
             if (rows == 0) return new("empty_file", "The file has a header but no data rows.");
-            if (header.Length != dataset.Columns.Length || dataset.Columns.Except(header).Any())
-                layout = new { formats = new[] { new { kind = "delimited", separator = ",", records = rows, columns = header.Length } } };
+            (records, exact) = (rows, header.Length == dataset.Columns.Length && !dataset.Columns.Except(header).Any());
             return null;
         }
         catch (CsvReader.RowTooLongException)
@@ -61,7 +76,8 @@ public static partial class CsvCheck
     [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex Data();
 
-    private static Problem? CheckHeader(string[] header, Datasets.Definition dataset)
+    /// <summary>The names of the columns, whichever format they came from.</summary>
+    public static Problem? CheckNames(string[] header, Datasets.Definition dataset)
     {
         header = [.. header.Select(h => h.Trim())];
         var duplicates = dataset.Columns.Where(c => header.Count(h => h == c) > 1).ToArray();
@@ -76,10 +92,8 @@ public static partial class CsvCheck
         if (other is not null)
             return new("wrong_dataset", $"This looks like a {other.Name} file, not {dataset.Name}.");
 
-        if (header.Any(Data().IsMatch))
-            return new("no_header", "The first line looks like a record, not like the names of the columns. Add a line with the names.");
         if (Array.IndexOf(header, "") is >= 0 and var unnamed)
-            return new("unnamed_column", $"Column {unnamed + 1} has no name in the first line.");
+            return new("unnamed_column", $"Column {unnamed + 1} has no name.");
         if (header.Length > MaxColumns || header.Any(h => Encoding.UTF8.GetByteCount(h) > MaxNameBytes || h.Any(char.IsControl)))
             return new("invalid_header", $"A file can have at most {MaxColumns} columns, and each name has to be short text on one line.");
         if (header.GroupBy(h => h).FirstOrDefault(g => g.Count() > 1) is { } twice)

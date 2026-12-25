@@ -5,6 +5,9 @@ public static class Datasets
 {
     public const long MaxFileBytes = 50 * 1024 * 1024;
 
+    /// <summary>The name only keeps obvious mistakes out. How a file is read is decided from its contents.</summary>
+    public static readonly string[] FileTypes = [".csv", ".tsv", ".txt", ".json", ".jsonl"];
+
     public sealed record Definition(string Name, string? Parent, string[] Columns, string[] Categories);
 
     // In dependency order: customers, then policies, then claims.

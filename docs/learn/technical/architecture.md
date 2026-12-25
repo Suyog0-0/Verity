@@ -62,7 +62,7 @@ Each worker is a container of its own from one shared image, on the owner's comp
 
 ```mermaid
 flowchart LR
-    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>ActivityService,<br/>AskService, AskReader, AskSql,<br/>SqlCheck, CsvCheck"]
+    E["Endpoints<br/>routes and sign-in check"] --> P["Application<br/>BatchService, ReviewService,<br/>ActivityService,<br/>AskService, AskReader, AskSql,<br/>SqlCheck, FileCheck"]
     P --> T["Infrastructure<br/>TenantDb, AskDb,<br/>object store"]
     P --> O["Domain<br/>datasets, errors"]
     T --> DB[("PostgreSQL")]

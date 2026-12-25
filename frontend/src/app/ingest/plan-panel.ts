@@ -73,7 +73,8 @@ export class PlanPanel {
     name, read: readAs({ formats: [{ ...f, columns: f.columns.length }] }), unused: listOf(f.unused.map((c) => `“${c}”`)), columns: this.rules().filter((r) => r.dataset === name && placing(r)),
   }] : []; }));
   /** Which columns are which is settled first, because the questions about values follow from it. */
-  protected readonly columnsFirst = computed(() => this.asking() && this.questions().every((q) => q.body.subject === 'column'));
+  protected readonly columnsFirst = computed(() => this.asking() && this.questions().every((q) => ['format', 'column'].includes(q.body.subject)));
+  protected readonly formatsFirst = computed(() => this.columnsFirst() && this.questions().every((q) => q.body.subject === 'format'));
   protected readonly unmet = computed(() => this.others().filter((r) => !r.expected));
 
   constructor() {

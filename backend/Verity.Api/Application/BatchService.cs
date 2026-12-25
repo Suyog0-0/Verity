@@ -176,8 +176,8 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     {
         if (Datasets.Find(dataset) is not { } definition)
             throw ApiException.Invalid("unknown_dataset", "The dataset must be customers, policies or claims.");
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 255 || fileName.Any(char.IsControl) || !fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-            throw ApiException.Invalid("not_csv", "Choose a file whose name ends in .csv.");
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 255 || fileName.Any(char.IsControl) || !Datasets.FileTypes.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
+            throw ApiException.Invalid("file_type", $"Choose a file whose name ends in {string.Join(", ", Datasets.FileTypes[..^1])} or {Datasets.FileTypes[^1]}.");
         if (sizeBytes is < 1 or > Datasets.MaxFileBytes)
             throw ApiException.Invalid("file_size", "The file must be between 1 byte and 50 MB.");
         if (sha256 is not { Length: 64 } || !sha256.All(char.IsAsciiHexDigitLower))
@@ -288,7 +288,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         if (Convert.ToHexStringLower(hash.GetHashAndReset()) != upload.Sha256)
             return (new("sha256_mismatch", "The stored file isn't identical to the file you selected. Upload it again."), null);
         copy.Position = 0;
-        return (CsvCheck.Run(copy, Datasets.Find(upload.Dataset)!, out var layout), layout);
+        return (FileCheck.Run(copy, Datasets.Find(upload.Dataset)!, out var layout), layout);
     }
 
     // ---------- Notifications ----------

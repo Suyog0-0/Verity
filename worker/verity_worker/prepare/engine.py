@@ -133,8 +133,8 @@ class Preparation:
         if outcome.result != "ok":
             raise Stop("failed", f"reading_{outcome.result}", "A file couldn't be read the way it was read when you uploaded it, so nothing was kept.")
         found = json.loads((self.out / "tables.json").read_text())
-        if any(found[d]["rows"] != how["records"] for d, how in formats.items()):
-            raise Stop("failed", "reading_differs", "A file has another number of records than when you uploaded it, so nothing was kept.")
+        if any((found[d]["rows"], len(found[d]["columns"])) != (how["records"], len(how["columns"]) if isinstance(how["columns"], list) else how["columns"]) for d, how in formats.items()):
+            raise Stop("failed", "reading_differs", "A file has other records or fields than when you uploaded it, so nothing was kept.")
         self.tables = self.inputs.with_name("tables")
         self.tables.mkdir(exist_ok=True)
         for d in self.datasets:
@@ -143,8 +143,14 @@ class Preparation:
 
     def profile(self, _: State) -> State:
         shape = {}
-        if formats := {f["dataset"]: f["layout"]["formats"][0] for f in self.run.files if f.get("layout")}:
-            tables, said = self.read(formats), self.run.questions or []
+        if layouts := {f["dataset"]: f["layout"]["formats"] for f in self.run.files if f.get("layout")}:
+            said = self.run.questions or []
+            picked = {q["key"]: int(q["decision"]["choice"]) for q in said if q["body"]["subject"] == "format" and q["decision"]}
+            if (unclear := columns.ask_formats(layouts)) and any(q["key"] not in picked for q in unclear):
+                self.records.ask(unclear)
+                return {"status": "awaiting_answers"}
+            formats = {d: ways[picked.get(f"{d}:format", 0)] for d, ways in layouts.items()}
+            tables = self.read(formats)
             if any(q["key"] not in {x["key"] for x in said if x["decision"]} for q in columns.ask(tables)):
                 self.records.ask(columns.ask(tables))
                 return {"status": "awaiting_answers"}

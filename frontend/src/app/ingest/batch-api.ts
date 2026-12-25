@@ -23,10 +23,10 @@ export interface Upload {
   status: 'receiving' | 'valid' | 'invalid' | 'superseded';
   rejectReason: string | null;
   createdAt: string;
-  /** How it was read. Missing for a CSV with exactly Verity's columns. */
+  /** Every way it can be read. Missing for a CSV with exactly Verity's columns. */
   layout?: Layout | null;
 }
-export interface Format { kind: 'delimited'; separator: string; records: number; columns: number }
+export interface Format { kind: 'delimited' | 'json' | 'labels'; separator?: string; starts?: 'blank' | 'label'; records: number; columns: number }
 export interface Layout { formats: Format[] }
 export interface DatasetSummary {
   dataset: Dataset;

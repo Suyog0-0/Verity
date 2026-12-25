@@ -8,7 +8,7 @@ public class CsvCheckTests
 {
     private const string Customers = "customer_id,age,gender,region,join_date\n";
 
-    private static string? Check(string dataset, byte[] bytes) => CsvCheck.Run(new MemoryStream(bytes), Datasets.Find(dataset)!, out _)?.Code;
+    private static string? Check(string dataset, byte[] bytes) => FileCheck.Run(new MemoryStream(bytes), Datasets.Find(dataset)!, out _)?.Code;
 
     [Theory]
     [InlineData("customers", Customers + "C1,34,F,North,2020-01-01\n")]
@@ -40,14 +40,14 @@ public class CsvCheckTests
     [InlineData("customer_id,age,gender,join_date\nC1,34,F,2020-01-01\n", 1, 4)] // every row can be given one region
     public void Accepts_other_columns_and_says_how_the_file_was_read(string csv, int records, int columns)
     {
-        Assert.Null(CsvCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(csv)), Datasets.Find("customers")!, out var layout));
+        Assert.Null(FileCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(csv)), Datasets.Find("customers")!, out var layout));
         Assert.Equal($$"""{"formats":[{"kind":"delimited","separator":",","records":{{records}},"columns":{{columns}}}]}""", System.Text.Json.JsonSerializer.Serialize(layout));
     }
 
     [Fact]
     public void A_file_with_exactly_veritys_columns_needs_no_layout()
     {
-        CsvCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(Customers + "C1,34,F,North,2020-01-01\n")), Datasets.Find("customers")!, out var layout);
+        FileCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(Customers + "C1,34,F,North,2020-01-01\n")), Datasets.Find("customers")!, out var layout);
         Assert.Null(layout);
     }
 
@@ -59,7 +59,7 @@ public class CsvCheckTests
     public void Messages_never_quote_the_file()
     {
         var headerless = "C1,34,F,SECRET-REGION,2020-01-01\n"u8.ToArray();
-        var problem = CsvCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!, out _);
+        var problem = FileCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!, out _);
         Assert.DoesNotContain("SECRET", problem!.Reason);
     }
 
@@ -70,7 +70,7 @@ public class CsvCheckTests
     {
         var csv = Encoding.UTF8.GetBytes("customer_id,age,gender,region,join_date\n\"" + (lines > 1 ? string.Concat(Enumerable.Repeat(text, lines)) : new string('a', 200_000)));
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Assert.Equal("invalid_csv", CsvCheck.Run(new MemoryStream(csv), Datasets.Find("customers")!, out _)?.Code);
+        Assert.Equal("invalid_csv", FileCheck.Run(new MemoryStream(csv), Datasets.Find("customers")!, out _)?.Code);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"{clock.Elapsed}");
     }
 
@@ -108,5 +108,5 @@ public class CsvCheckTests
 
     [Fact]
     public void A_line_break_inside_quotes_is_still_fine() =>
-        Assert.Null(CsvCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!, out _));
+        Assert.Null(FileCheck.Run(new MemoryStream("customer_id,age,gender,region,join_date\nC1,34,F,\"No\nrth\",2020-01-01\n"u8.ToArray()), Datasets.Find("customers")!, out _));
 }

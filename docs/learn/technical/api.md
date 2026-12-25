@@ -107,7 +107,7 @@ Closing the connection stops the work. Both addresses share a limit of 20 questi
 
 | Status | Codes | Meaning |
 |---|---|---|
-| 400 | `invalid_datasets`, `unknown_dataset`, `not_csv`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question`, `invalid_answer`, `bad_cursor` | The request itself is wrong |
+| 400 | `invalid_datasets`, `unknown_dataset`, `file_type`, `file_size`, `invalid_sha256`, `invalid_decision`, `comment_required`, `comment_too_long`, `invalid_comment`, `invalid_page`, `invalid_question`, `invalid_answer`, `bad_cursor` | The request itself is wrong |
 | 400 | `question_refused` | The question seems to hold an id, a contact detail or an exact day |
 | 401 | | No token, or it has expired |
 | 403 | `not_approver` | The account may not decide |

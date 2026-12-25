@@ -101,6 +101,30 @@ def offers(dataset: str, column: str, table: dict) -> dict[str, dict]:
     return {value: choice for _, value, choice in sorted(out, key=lambda o: o[0])[:MOST_CHOICES]}
 
 
+SEPARATED = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a vertical bar"}
+
+
+def described(how: dict) -> tuple[str, str]:
+    """One way to read a file, for a person: what separates its records or values, and what that gives."""
+    if how["kind"] == "delimited":
+        label = f"Values are separated by {SEPARATED[how['separator']]}"
+    elif how["kind"] == "labels":
+        label = "Labels and values: a blank line ends each record" if how["starts"] == "blank" else "Labels and values: each record starts with the file’s first label"
+    else:
+        label = "JSON"
+    return label, f"{how['records']:,} records with {how['columns']} different fields"
+
+
+def ask_formats(layouts: dict) -> list[dict]:
+    """One question for every file that can be read in more than one way. None is suggested: the file itself doesn't say which is right."""
+    return [{"key": f"{d}:format", "required": True, "body": {
+        "dataset": d, "column": "layout", "count": max(h["records"] for h in ways), "subject": "format", "kind": "single", "found": [],
+        "title": f"How is the {d} file laid out?", "why": "More than one reading fits every line of the file, and each gives other records.",
+        "effect": "It only decides how the file is read. If nothing here fits, revise the batch and upload another file.",
+        "choices": [{"value": str(i), "label": label, "detail": detail, "suggested": False, "says": f"{label}. That gives {detail}."} for i, (label, detail) in enumerate(map(described, ways))]}}
+        for d, ways in layouts.items() if len(ways) > 1]
+
+
 def open_columns(dataset: str, table: dict) -> list[str]:
     names = [c["name"] for c in table["columns"]]
     return [c for c in CHECKS["datasets"][dataset]["columns"] if c not in names]

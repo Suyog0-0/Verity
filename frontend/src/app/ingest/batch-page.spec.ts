@@ -215,11 +215,11 @@ describe('BatchPage', () => {
     expect(leave()).toBe(true);
   });
 
-  it('refuses a non-CSV file without calling the API, and shows the API’s own refusals', async () => {
+  it('refuses a file of another kind without calling the API, and shows the API’s own refusals', async () => {
     await show(batch({ status: 'ready_to_seal', datasets: [valid('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })] }));
     choose(0, new File(['x'], 'customers.xlsx'));
     await settle();
-    expect(page().textContent).toContain('Choose a file whose name ends in .csv.');
+    expect(page().textContent).toContain('Verity can’t read customers.xlsx. Choose a file whose name ends in .csv, .tsv, .txt, .json or .jsonl.');
     http.expectNone(`/api/batches/${ID}/uploads`);
 
     button('Finish batch')!.click();

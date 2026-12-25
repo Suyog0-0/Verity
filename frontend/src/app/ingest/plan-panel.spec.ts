@@ -92,6 +92,21 @@ describe('PlanPanel', () => {
     expect(root.querySelector('h3 + p')!.textContent).not.toContain('Years'); // it isn't listed as something to hold back
   });
 
+  it('asks how a file is laid out before anything else', async () => {
+    await show(state({ questions: [{ id: 'q8', required: true, answers: [], body: { dataset: 'claims', column: 'layout', count: 4, subject: 'format', kind: 'single', found: [], title: 'How is the claims file laid out?', why: 'x', effect: 'x',
+      choices: [{ value: '0', label: 'Values are separated by a comma', detail: '4 records', suggested: false }, { value: '1', label: 'Values are separated by a semicolon', detail: '2 records', suggested: false }] } }] }));
+    expect(text()).toContain('Verity doesn’t guess which is right');
+    expect(text()).not.toContain('Looks likely');
+    expect(button('Read it this way').disabled).toBe(true);
+    root.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click();
+    fixture.detectChanges();
+    await click(button('Save answer'));
+    const sent = post('questions/q8/answer');
+    expect(sent.request.body.decision).toEqual({ choice: '1' });
+    sent.flush(state({ questions: [] }));
+    await settle();
+  });
+
   it('saves a choice and moves the keyboard to the next question', async () => {
     await show(state({}));
     root.querySelectorAll<HTMLInputElement>('input[type=radio]')[2].click();

@@ -191,7 +191,7 @@ These need no credentials and never touch your Supabase project. The worker test
 - **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
-- **Three file types only.** Customers, policies and claims, as CSV. On the live site their columns need exactly Verity's names.
+- **Three file types only.** Customers, policies and claims. On the live site they have to be CSV files with exactly Verity's column names.
 - **One approval on the live site.** It comes after cleaning and checking. The approval of the plan before cleaning and the approval of the cleaned copy before Great Expectations are built, but not released.
 - **No retention rule.** The files of rejected and replaced results stay in private storage until someone [decides how long](learn/phase-4-output-approval.md#limits).
 
@@ -208,14 +208,14 @@ The next version grows in phases of its own, which aren't the [phases 0 to 7](le
 | First approval, of the cleaning plan, before PySpark runs | 3 | [Built and enforced](learn/phase-3-approvals.md#what-stops-an-unapproved-plan), not released |
 | Second approval, of the cleaned copy, after PySpark and before Great Expectations | 4 | [Built and enforced](learn/phase-4-output-approval.md), not released |
 | Transformations for unfamiliar files | 4 | [Built without AI](learn/phase-4-columns.md), not released |
-| Text files: other separators, JSON, `Label: value` | 5 | Planned |
+| Text files: other separators, JSON, `Label: value` | 5 | [Built](learn/phase-5-text-files.md), not released |
 
 Phases 0B and 0C are live: they took the AI model out of Ask. What the open phases contain:
 
 | Phase | Contains | Needs |
 |---|---|---|
 | 4. Unfamiliar files and the second approval | **Built:** the [second approval](learn/phase-4-output-approval.md), with a preview and a record of what ran, checked by the backend right before Great Expectations. Also [column matching, seven operations, and type and schema checks](learn/phase-4-columns.md). **Left out:** AI suggestions, because a fixed list of names was enough | 3. Works without AI |
-| 5. Text files | Other separators first, then JSON, then `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
+| 5. Text files | **[Built](learn/phase-5-text-files.md).** Other separators, JSON and `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
 | 0D. Several AI providers | See below | Only for the suggestions in 4, and only if they prove necessary |
 | 6. Small AI-written functions | Only if 4 shows a need. First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
 

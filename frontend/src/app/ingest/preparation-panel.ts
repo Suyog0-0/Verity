@@ -10,7 +10,7 @@ const REFRESH_MS = 4000;
 const FINAL = ['ready_for_review', 'failed', 'blocked', 'superseded', 'plan_rejected', 'output_rejected'];
 /** What the page around this says while it's a person's turn. */
 const YOURS: Record<string, string> = {
-  awaiting_answers: 'Verity measured your files and found values that only you can explain. Nothing is cleaned until you’ve approved a plan.',
+  awaiting_answers: 'Verity read your files and found something that only you can explain. Nothing is cleaned until you’ve approved a plan.',
   awaiting_approval: 'Read what Verity would do. Nothing is cleaned until you approve it.',
   awaiting_output_review: 'Your files are cleaned. Look at what came out: the final checks don’t start until you approve it.',
 };

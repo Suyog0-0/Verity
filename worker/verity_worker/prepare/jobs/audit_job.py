@@ -22,7 +22,7 @@ from pathlib import Path
 
 context = json.loads(Path("/rules/context.json").read_text())
 plan, checks = json.loads(Path("/rules/plan.json").read_text()), context["checks"]["datasets"]
-AS_WRITTEN = {"delimited": lambda text: (text.strip(), text.replace('""', '"').strip())}  # what a piece of the original can say, for each format
+AS_WRITTEN = {"delimited": lambda text: (text.strip(), text.replace('""', '"').strip()), "json": lambda text: (text, json.loads(f'"{text}"').strip()), "labels": lambda text: (text,)}  # what a piece of the original can say, for each format
 FORMATS = {"YYYY/MM/DD": "%Y/%m/%d", "DD Mon YYYY": "%d %b %Y", "Mon DD, YYYY": "%b %d, %Y", "DD/MM/YYYY": "%d/%m/%Y",
            "MM/DD/YYYY": "%m/%d/%Y", "DD-MM-YYYY": "%d-%m-%Y", "MM-DD-YYYY": "%m-%d-%Y"}
 csv.field_size_limit(10_000_000)

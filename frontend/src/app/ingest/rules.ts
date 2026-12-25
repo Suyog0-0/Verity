@@ -16,7 +16,10 @@ export const whyExact = (rules: Rule[], dataset: string, column: string) => {
 
 const SEPARATORS: Record<string, string> = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'vertical bars' };
 /** How Verity read a file that isn't a CSV with exactly its own columns. */
-export const readAs = (l: Layout) => {
-  const f = l.formats[0];
-  return `Text separated by ${SEPARATORS[f.separator]}, ${num(f.records)} ${f.records === 1 ? 'record' : 'records'}`;
+export const readAs = ({ formats: [f, ...others] }: Layout) => {
+  if (others.length) return `This file can be read in ${others.length + 1} ways. Verity asks which one is right after you finish the batch`;
+  const how = f.kind === 'json' ? 'JSON' : f.kind === 'labels' ? `Labels and values, ${f.starts === 'blank' ? 'with a blank line after each record' : 'where the first label starts a record'}` : `Text separated by ${SEPARATORS[f.separator!]}`;
+  return `${how}, ${num(f.records)} ${f.records === 1 ? 'record' : 'records'}`;
 };
+/** The endings a file's name may have. What is in the file decides how it is read. */
+export const FILE_TYPES = ['.csv', '.tsv', '.txt', '.json', '.jsonl'];

@@ -11,11 +11,15 @@ import json
 import re
 from bisect import bisect_right
 from collections import Counter
+from json.decoder import scanstring
 from pathlib import Path
 
 NUMBER = r"-?[£$€]? ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)? ?[£$€]?"
 LOOKS = {"integer": re.compile(r"-?[0-9]{1,9}"), "number": re.compile(NUMBER),
          "date": re.compile(r"[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}|[0-9]{1,2} [A-Za-z]{3} [0-9]{4}|[A-Za-z]{3} [0-9]{1,2}, [0-9]{4}|[0-9]{2}([-/])[0-9]{2}\1[0-9]{4}")}
+SPACE = re.compile(r"[ \t\r\n]*")
+PLAIN = re.compile(r"(?:true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)(?![0-9A-Za-z.+-])")
+NESTED = 8
 SPLITS = ("/", "|", ";", ",", "-", " ")
 
 
@@ -61,7 +65,103 @@ def delimited(text: str, separator: str):
             yield start, dict(zip(names, row))
 
 
-READERS = {"delimited": lambda text, how: delimited(text, how["separator"])}
+def structured(text: str):
+    """The records of a JSON file: in one list, one after another, or in a list that is all there is in one object. A nested field is named by its path."""
+    skip = lambda at: SPACE.match(text, at).end()
+
+    def expect(sign: str, at: int) -> int:
+        if text[at:at + 1] != sign:
+            refuse(text, at, "this isn't valid JSON")
+        return skip(at + 1)
+
+    def word(at: int) -> tuple[str, int]:
+        expect('"', at)
+        try:
+            return scanstring(text, at + 1)
+        except json.JSONDecodeError:
+            refuse(text, at, "this isn't valid JSON")
+
+    def fields(at: int, prefix: str, seen: set, out: dict, deep: int) -> int:
+        at = expect("{", at)
+        while text[at:at + 1] != "}":
+            name, end = word(at)
+            path = prefix + (json.dumps(name, ensure_ascii=False) if "." in name or '"' in name else name)
+            if path in seen:
+                refuse(text, at, "a field comes twice in the same record")
+            seen.add(path)
+            at = expect(":", skip(end))
+            if text[at:at + 1] == "{" and deep < NESTED:
+                at = fields(at, path + ".", seen, out, deep + 1)
+            elif text[at:at + 1] == '"':
+                value, end = word(at)
+                out[path], at = (value.strip(), at + 1, end - 1), end
+            elif m := PLAIN.match(text, at):
+                out[path], at = (m[0], at, m.end()) if m[0] != "null" else ("", 0, 0), m.end()
+            else:
+                refuse(text, at, "a field needs one value, not a list, and not more than 8 levels")
+            at = skip(at)
+            if text[at:at + 1] != "}":
+                at = expect(",", at)
+                if text[at:at + 1] == "}":
+                    refuse(text, at, "this isn't valid JSON")
+        return at + 1
+
+    def record(at: int) -> tuple[int, dict, int]:
+        out = {}
+        return at, out, skip(fields(at, "", set(), out, 0))
+
+    at, wrapped = skip(0), False
+    first = skip(at + 1)
+    if text[at:at + 1] == "{" and text[first:first + 1] == '"':  # is its first field a list? Then the object only wraps the records
+        after = expect(":", skip(word(first)[1]))
+        if text[after:after + 1] == "[":
+            at, wrapped = after, True
+    if text[at:at + 1] == "[":
+        at = expect("[", at)
+        while text[at:at + 1] != "]":
+            start, out, at = record(at)
+            yield start, out
+            if text[at:at + 1] != "]":
+                at = expect(",", at)
+                if text[at:at + 1] == "]":
+                    refuse(text, at, "this isn't valid JSON")
+        at = skip(at + 1)
+        if wrapped:
+            at = expect("}", at)
+        if at < len(text):
+            refuse(text, at, "there is more after the list of records")
+    while at < len(text):
+        start, out, at = record(at)
+        yield start, out
+
+
+def labelled(text: str, starts: str):
+    """Lines like "Label: value". A record ends at a blank line, or starts where the first label comes again, whichever a person or the file settled."""
+    begin, out, first = 0, {}, None
+    for m in re.finditer(r"([^\r\n]*)(?:\r\n|\r|\n|$)", text):
+        line, at, _ = trimmed(text, m.start(1), m.end(1))
+        if not line or re.fullmatch(r"([-=_*])\1{2,}", line):
+            if starts == "blank" and out:
+                yield begin, out
+                out = {}
+            continue
+        name, colon, _ = line.partition(":")
+        name = name.strip()
+        if not colon or not name:
+            refuse(text, at, "a line without a label")
+        first = first or name
+        if starts == "label" and name == first and out:
+            yield begin, out
+            out = {}
+        if name in out:
+            refuse(text, at, "a label comes twice in the same record")
+        begin = begin if out else at
+        out[name] = trimmed(text, at + line.index(":") + 1, at + len(line))
+    if out:
+        yield begin, out
+
+
+READERS = {"delimited": lambda text, how: delimited(text, how["separator"]), "json": lambda text, how: structured(text), "labels": lambda text, how: labelled(text, how["starts"])}
 
 
 def similar(value: str, target: str) -> bool:
