@@ -3,7 +3,7 @@
 Phase 3 of the [next version](../development.md#what-comes-next). It isn't the [Phase 3](phase-3.md) in which uploading was built.
 
 > [!IMPORTANT]
-> Live since 25 December 2026, in the database, the API and the website. So far tested only on a computer with invented data: [what was checked where](../release-phases-3-5.md#what-is-live).
+> Live since 25 December 2026, in the database, the API and the website. One invented batch passed the questions and both approvals on the live site. Asking for changes and rejecting were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).
 
 Before this phase, Verity set aside every value it didn't know, then cleaned the rest. Now it asks, writes down what it would do, and waits. **No cleaning code starts until a person has approved the exact plan.**
 

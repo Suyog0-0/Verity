@@ -11,7 +11,7 @@ import { Timeline } from './timeline';
 import { When, zone } from './when';
 
 /** What waits for a person, by stage. */
-const YOURS: Record<string, string> = { questions: 'Verity has questions only you can answer', approve: 'The cleaning plan is waiting for your approval', review: 'The result is ready for you to review' };
+const YOURS: Record<string, string> = { questions: 'Verity has questions only you can answer', approve: 'The cleaning plan is waiting for your approval', approve_output: 'The cleaned result is waiting for your approval', review: 'The result is ready for you to review' };
 
 /** What a worker's state means. None of them can say why a worker isn't there. */
 const ABOUT: Record<WorkerState['state'], string> = {

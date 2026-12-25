@@ -242,6 +242,17 @@ describe('ReviewPanel', () => {
     expect(text()).toContain('rule M01, approved in advance for this file only, not suggested by the model.');
   });
 
+  it('credits a person’s own answers to them, never to the model', async () => {
+    const mine = REPORT.changes.map((r, i) => ({ ...r, id: `Q0${i + 1}`, origin: 'person' as const, reason: 'your answer', confidence: 1 }));
+    await start(review());
+    fixture.componentRef.setInput('report', { ...REPORT, changes: mine });
+    fixture.componentRef.setInput('rules', mine);
+    await settle();
+    await click('customers');
+    expect(table()[0][5]).toBe('region: “N.” becomes North, from your answer (rule Q01). join_date: the same date, written as YYYY-MM-DD, from your answer (rule Q02)');
+    expect(text()).not.toContain('suggested by the model');
+  });
+
   it('tells an approved date rule apart from the model’s date rule on the same column', async () => {
     const [region, model] = REPORT.changes;
     const mine = { ...model, id: 'D01', origin: 'approved' as const, formats: ['Mon DD, YYYY'], reason: 'date format from approved list x v2', confidence: 1, changed: 69 };

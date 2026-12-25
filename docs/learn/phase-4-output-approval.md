@@ -3,7 +3,7 @@
 Phase 4 of the [next version](../development.md#what-comes-next), first part. It isn't the [Phase 4](phase-4.md) in which preparation was built.
 
 > [!IMPORTANT]
-> Live since 25 December 2026, in the database, the API and the website. So far tested only on a computer with invented data: [what was checked where](../release-phases-3-5.md#what-is-live).
+> Live since 25 December 2026, in the database, the API and the website. One invented batch passed this approval on the live site. Asking for changes and rejecting were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).
 
 The [first approval](phase-3-approvals.md) is for a plan. This one is for what the plan really did. **Great Expectations doesn't start until a person has approved the exact cleaned files.**
 

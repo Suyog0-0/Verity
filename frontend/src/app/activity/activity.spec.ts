@@ -84,6 +84,13 @@ describe('ActivityPage', () => {
     expect(p.text()).toContain('Batch created');
   });
 
+  it('says that a cleaned result waits for its approval', async () => {
+    const p = open(ActivityPage);
+    await p.answer('/api/activity/overview', overview({ tasks: [task({ state: 'waiting_person', stage: 'approve_output' })] }));
+    await p.answer('/api/activity', { entries: [], next: null });
+    expect(p.text()).toContain('The cleaned result is waiting for your approval');
+  });
+
   it('keeps what it knows and says so when a check fails', async () => {
     const p = open(ActivityPage);
     await p.answer('/api/activity/overview', { detail: 'The database is away.' }, 503);
@@ -144,23 +151,25 @@ describe('BatchActivityPage', () => {
     return p;
   };
 
-  it('shows each stage under whoever does it, and planned ones apart from them', async () => {
+  it('shows each stage under whoever does it, and says when you decide', async () => {
     const p = await show({}, 'completed', 'completed', 'completed', 'completed', 'running', 'pending');
     expect(p.root.querySelector('h1')!.textContent).toBe('Clean a copy in an isolated sandbox');
     expect([...p.root.querySelectorAll('.part > h3')].map((h) => h.textContent)).toEqual(['You', 'Prepare worker', 'You', 'Load worker']);
     expect(p.root.querySelectorAll('.stage-row').length).toBe(10);
     expect(p.root.querySelector('[aria-current="step"]')!.textContent).toMatch(/sandbox.*In progress/s);
-    expect(p.text()).toContain('Planned, not built yet:');
-    expect(p.root.querySelector('.part')!.parentElement!.textContent).not.toContain('Planned');
+    expect(p.text()).toContain('on the cleaned result before its final checks');
+    expect(p.text()).not.toContain('not built yet');
   });
 
   it.each([
     ['waiting_person', 'review', 'is-you', 'Waiting for your review', 'Your turn'],
+    ['waiting_person', 'approve_output', 'is-you', 'Waiting for you to approve the cleaned result', 'Your turn'],
     ['waiting_worker', 'load', '', 'Waiting for the load worker', 'Waiting for a worker'],
     ['retry_scheduled', 'prepare', '', 'The prepare worker will try again', 'Will try again'],
     ['blocked', 'prepare', 'is-stopped', 'Preparation stopped', 'Stopped'],
     ['failed', 'load', 'is-stopped', 'Loading failed', 'Failed'],
     ['cancelled', 'review', 'is-closed', 'You rejected this result', 'Dropped'],
+    ['cancelled', 'approve_output', 'is-closed', 'You rejected this result', 'Dropped'],
     ['completed', 'load', 'is-done', 'Loaded and complete', 'Done'],
   ])('tells %s (%s) apart from the rest', async (state, stage, field, title, word) => {
     const p = await show({ state, stage, worker: stage === 'load' ? 'load' : 'prepare', message: 'Told in words.' }, state, 'not_reached');

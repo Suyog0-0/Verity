@@ -175,6 +175,7 @@ export class ReviewPanel implements OnInit {
     const exact = whyExact(this.report().changes, dataset, column);
     if (exact) return exact;
     const rule = this.report().changes.find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : r.formats?.some((f) => shaped(f).test(before.trim()))));
+    if (rule?.origin === 'person') return `${rule.formats ? 'the same date, written as YYYY-MM-DD' : `“${before.trim()}” becomes ${after}`}, from your answer (rule ${rule.id})`;
     return !rule ? 'written in the standard form' : rule.formats ? `the same date, written as YYYY-MM-DD${rule.origin === 'approved' ? ` (rule ${rule.id}, ${rule.reason}, ${rule.severity} severity)` : ''}` : `${rule.reason.replace(/\.$/, '')} (${rule.origin === 'approved' ? 'approved in advance' : 'the model’s suggestion'}, ${rule.severity} severity)`;
   };
 }

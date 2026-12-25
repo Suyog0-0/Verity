@@ -1,7 +1,7 @@
 # Release of phases 3 to 5
 
 > [!IMPORTANT]
-> **Live since 25 December 2026.** Phases 3, 4 and 5 of the [next version](development.md#what-comes-next) are in the live database, API and website. The rest of this page is the plan the release followed.
+> **Live since 25 December 2026.** Phases 3, 4 and 5 of the [next version](development.md#what-comes-next) are in the live database, API and website. After [the live test](#the-live-test), this page is the plan the release followed.
 
 ## What is live
 
@@ -15,12 +15,39 @@
 | Checked | Where |
 |---|---|
 | Sign-in, older batches, Activity, Emails, Ask, the file types the upload page accepts | On the live site, without changing anything |
-| Questions, both approvals, reading the new formats | Only on a computer, with invented data |
+| Questions, both approvals, cleaning, Great Expectations and a `Label: value` text file | On the live site, with [one invented batch](#the-live-test) |
+| Other separators, JSON and JSON Lines, policies and claims in the new steps, asking for changes, rejecting a plan or a cleaned result, loading a batch prepared this way | Only on a computer, with invented data |
 | That one user can't see another's data | Only on a computer. The live project has one account |
 
-**Still open:** no batch has gone through the new steps on the live site yet.
-
 Render's settings, the Dockerfile, the packages and the sandbox image are the same as in phase 2. **No setting has to be added or changed.** Their names are in [Deployment](deployment.md). `GEMINI_API_KEY` and `MODEL_CHAIN` are gone from Render.
+
+## The live test
+
+On 25 December 2026, one invented batch went through the new steps on the live site, with the website and the API at `350d882`. The Prepare worker ran by hand on the owner's computer, for this batch only.
+
+- **Batch:** `e6c7de9a-e5d8-4eb4-a206-6b4efb711719`
+- **File:** `VERITY_SYNTHETIC_APPROVAL_TEST.txt`, two invented customers written as `Label: value`
+
+| Step | Result |
+|---|---|
+| Reading the file (phase 5) | Recognised as labels and values, two records |
+| Questions (phase 3) | Five about columns and two about values. No choice was made in advance |
+| Cleaning plan | Contained the answers as given |
+| First approval | Required: the worker cleaned nothing before it |
+| Cleaning with PySpark (phase 4) | Ran once. One row clean, one set aside because its age was missing |
+| Second approval | Required: Great Expectations didn't start before it |
+| Approved result | Matched its stored list of files, and every value pointed to its line in the uploaded file |
+| Great Expectations | All 14 checks passed. Nothing was cleaned a second time |
+| End | **Awaiting review** |
+
+**What it left behind**
+
+- **Nothing was loaded.** The Load worker didn't run, and the business tables have no invented row.
+- **No email was sent.** The Email worker didn't run. The batch added two waiting emails, so the queue went from 17 to 19. The first 17 didn't change.
+- **Every file is still there:** the uploaded one and its results. Nothing in the storage was deleted.
+- **Leave the batch at its final review.** Approving it would queue an invented customer for loading.
+
+The test also found wrong words on the website: a person's own answer was called the model's suggestion, and the Activity page didn't know the second approval. Both are corrected in the code, but **not on the live site until the next deployment**.
 
 ## The three migrations
 

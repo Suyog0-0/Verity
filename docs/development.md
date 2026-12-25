@@ -192,7 +192,7 @@ These need no credentials and never touch your Supabase project. The worker test
 - **The API sleeps.** Render's free plan stops it when idle, so the first request afterwards is slow.
 - **Loading can't be undone from the app.** Approval is the last checkpoint.
 - **Three file types only.** Customers, policies and claims. They can have [other column names](learn/phase-4-columns.md) and [other text formats](learn/phase-5-text-files.md).
-- **The newest steps are live, but not yet tried there.** Questions, the two approvals before the final review, and the new text formats passed their tests on a computer. [What was checked where](release-phases-3-5.md#what-is-live).
+- **The newest steps were tried live only once.** One invented batch passed the questions, both approvals and the final checks on the live site. It was a `Label: value` file and wasn't loaded. The other new formats passed their tests only on a computer. [What was checked where](release-phases-3-5.md#what-is-live).
 - **No retention rule.** The files of rejected and replaced results stay in private storage until someone [decides how long](learn/phase-4-output-approval.md#limits).
 
 ## What comes next

@@ -3,7 +3,7 @@
 Phase 4 of the [next version](../development.md#what-comes-next), second part. The first part is the [second approval](phase-4-output-approval.md).
 
 > [!IMPORTANT]
-> Live since 25 December 2026, in the database, the API and the website. So far tested only on a computer with invented data: [what was checked where](../release-phases-3-5.md#what-is-live).
+> Live since 25 December 2026, in the database, the API and the website. One invented customers file was matched this way on the live site. Policies and claims were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).
 
 Verity knows three files: customers, policies and claims. Until now their columns needed exactly Verity's names. Now a file may say `Cust No` instead of `customer_id`, or `£1,234.50` instead of `1234.50`. **You confirm what each column is. Verity suggests, but never decides.** No AI is involved.
 

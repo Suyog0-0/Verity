@@ -53,9 +53,9 @@ export class BatchActivityPage implements OnInit {
       case 'running': return stageOf(now.stage);
       case 'waiting_worker': return `Waiting for the ${WORKERS[now.worker!].toLowerCase()}`;
       case 'retry_scheduled': return `The ${WORKERS[now.worker!].toLowerCase()} will try again`;
-      case 'waiting_person': return { questions: 'Waiting for your answers', approve: 'Waiting for you to approve the plan', review: 'Waiting for your review' }[now.stage] ?? 'Waiting for your files';
+      case 'waiting_person': return { questions: 'Waiting for your answers', approve: 'Waiting for you to approve the plan', approve_output: 'Waiting for you to approve the cleaned result', review: 'Waiting for your review' }[now.stage] ?? 'Waiting for your files';
       case 'completed': return 'Loaded and complete';
-      case 'cancelled': return now.stage === 'review' ? 'You rejected this result' : now.stage === 'approve' ? 'You rejected this plan' : 'Nothing more will happen';
+      case 'cancelled': return now.stage === 'review' || now.stage === 'approve_output' ? 'You rejected this result' : now.stage === 'approve' ? 'You rejected this plan' : 'Nothing more will happen';
       case 'failed': return now.stage === 'load' ? 'Loading failed' : 'Preparation failed';
       default: return 'Preparation stopped';
     }
