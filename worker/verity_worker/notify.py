@@ -21,7 +21,7 @@ from email.message import EmailMessage
 from html import escape
 
 import psycopg
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
 from .service import connect, refuse_hosted, serve, stopping
 
@@ -128,7 +128,7 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     if sys.argv[1:] not in ([], ["--once"]):  # never guess: anything else, such as --batch, would send every waiting email
         sys.exit(__doc__)
-    load_dotenv()
+    load_dotenv(find_dotenv(usecwd=True))
     missing = [k for k in ("VERITY_WORKER_DB", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD") if not os.environ.get(k)]
     if missing:
         sys.exit(f"Not set: {', '.join(missing)}. See .env.example.")

@@ -149,7 +149,7 @@ def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch
     """No notification is ever replayed. Reading the table at every start and reconnect is what recovers them."""
     before, during, sent, connects = queue(admin), None, [], []
     real_drain, real_connect = notify.drain, service.connect
-    monkeypatch.setattr(notify, "load_dotenv", lambda: None)
+    monkeypatch.setattr(notify, "load_dotenv", lambda _: None)
     monkeypatch.setattr(notify, "drain", lambda conn, sender: real_drain(conn, sender, lambda m: sent.append(m["Message-ID"])))
     for name, value in {"VERITY_WORKER_DB": url("verity_worker"), "SMTP_HOST": "localhost", "SMTP_PORT": "1", "SMTP_USER": "v@example.com", "SMTP_APP_PASSWORD": "x"}.items():
         monkeypatch.setenv(name, value)
@@ -186,7 +186,7 @@ def test_emails_queued_while_offline_or_disconnected_are_sent(admin, monkeypatch
 
 @pytest.mark.parametrize("args", [["--batch", str(ROW["id"])], ["--help"], ["--once", "--batch"]])
 def test_an_unknown_argument_sends_nothing(args, monkeypatch):
-    monkeypatch.setattr(notify, "load_dotenv", lambda: pytest.fail("it went on"))
+    monkeypatch.setattr(notify, "load_dotenv", lambda _: pytest.fail("it went on"))
     monkeypatch.setattr(notify.sys, "argv", ["notify", *args])
     with pytest.raises(SystemExit, match="--once"):
         notify.main()
