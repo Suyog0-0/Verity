@@ -53,6 +53,9 @@ tmp/
 .cache/
 sandbox-io/
 
+# --- Code map: rebuilt by scripts/graph.py ---
+graphify-out/
+
 # --- OS / editors ---
 .DS_Store
 .idea/

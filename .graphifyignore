@@ -1,0 +1,22 @@
+# What the Graphify code map must not read. .gitignore applies as well
+# (.env, data/, *.csv, node_modules/, build output).
+.env*
+data/
+eval/
+verity-eval/
+worker/tests/fixtures/
+.claude/
+.playwright-mcp/
+.git/
+graphify-out/
+node_modules/
+package-lock.json
+uv.lock
+docs/assets/
+docs/demo.md
+Verity_prompt.md
+*.webp
+*.svg
+*.ico
+*.png
+*.log
