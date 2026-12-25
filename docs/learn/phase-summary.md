@@ -236,7 +236,6 @@ timeline
 
 - Workers for the live data. Hosting them is [on hold by choice](../deployment.md#workers), and comes back only if the owner asks for it.
 - The live activity feed for a running preparation. The page shows a status list instead.
-- A screen for emails that couldn't be sent.
 - The demo script from the original brief.
 - Tests that run by themselves on GitHub.
 - The items in the list of [technical debt](../technical-debt.md). None of them blocks closing the project.
