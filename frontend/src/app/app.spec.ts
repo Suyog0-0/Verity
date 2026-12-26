@@ -1,11 +1,21 @@
-import { Component, Type } from '@angular/core';
+import { Component, input, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { appConfig } from './app.config';
 import { Auth } from './core/auth';
 
 @Component({ template: 'page' })
 class Page {}
+
+/** Reads its id once, as the batch and email pages do. */
+@Component({ template: '{{ shown }}' })
+class OneBatch {
+  readonly id = input.required<string>();
+  shown = '';
+  ngOnInit() { this.shown = this.id(); }
+}
 
 describe('App', () => {
   it('shows who is signed in, and no header on the sign-in page', async () => {
@@ -48,5 +58,15 @@ describe('App', () => {
     const boot = await start(() => Promise.reject(new Error('offline')));
     expect(boot?.hasAttribute('data-failed')).toBe(true);
     expect(boot?.querySelector('form')?.getAttribute('action')).toBe('/'); // tries the page that was asked for
+  });
+
+  it('shows the other batch when the address goes straight from one to the next', async () => {
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+    TestBed.inject(Router).resetConfig([{ path: 'batches/:id', component: OneBatch }]);
+    const page = await RouterTestingHarness.create('/batches/one');
+    const first = await page.navigateByUrl('/batches/one?find=x', OneBatch);
+    expect(await page.navigateByUrl('/batches/one', OneBatch)).toBe(first); // the same batch keeps its page
+    await page.navigateByUrl('/batches/two');
+    expect(page.routeNativeElement?.textContent).toBe('two');
   });
 });

@@ -1,4 +1,4 @@
-import { ActivatedRouteSnapshot, Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, Routes } from '@angular/router';
 import { signedIn, signedOut } from './core/auth';
 import { BatchesPage } from './ingest/batches-page';
 
@@ -16,3 +16,10 @@ export const routes: Routes = [
   { path: 'activity/emails/:id', loadComponent: () => import('./activity/email-page').then((m) => m.EmailPageView), canActivate: [signedIn], title: 'Email · Verity' },
   { path: '**', redirectTo: '' },
 ];
+
+/** Opens a new page for another batch or email. Angular would keep the old one on screen under the new address. */
+export class NewPagePerId extends BaseRouteReuseStrategy {
+  override shouldReuseRoute(next: ActivatedRouteSnapshot, now: ActivatedRouteSnapshot) {
+    return super.shouldReuseRoute(next, now) && next.params['id'] === now.params['id'];
+  }
+}
