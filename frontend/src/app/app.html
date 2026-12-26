@@ -3,13 +3,14 @@
      href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
   <header class="band border-b border-rule">
     <div class="wrap flex min-h-16 items-center gap-4 max-[24rem]:gap-2.5 sm:gap-10">
-      <a routerLink="/" class="flex min-h-11 items-center"><app-brand [busy]="!!router.currentNavigation()" /></a>
+      <a routerLink="/" class="flex min-h-11 items-center"><app-brand class="max-[22rem]:w-6 max-[22rem]:overflow-hidden" [busy]="!!router.currentNavigation()" /></a>
       <nav aria-label="Main" class="min-w-0">
         <ul class="flex items-center gap-5 max-[24rem]:gap-3.5 sm:gap-7">
           <li class="flex items-center gap-2"><a routerLink="/" class="nav-link" [attr.aria-current]="part() ? null : batch() ? 'true' : 'page'">Batches</a>
-            @if (batch()) { <span class="text-quiet max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</li>
+            @if (!part()) { <ng-container [ngTemplateOutlet]="crumb" /> }</li>
           <li><a routerLink="/ask" class="nav-link" [attr.aria-current]="part() === 'ask' ? 'page' : null">Ask</a></li>
-          <li><a routerLink="/activity" class="nav-link" [attr.aria-current]="part() === 'activity' ? 'page' : null">Activity</a></li>
+          <li class="flex items-center gap-2"><a routerLink="/activity" class="nav-link" [attr.aria-current]="part() !== 'activity' ? null : batch() ? 'true' : 'page'">Activity</a>
+            @if (part()) { <ng-container [ngTemplateOutlet]="crumb" /> }</li>
         </ul>
       </nav>
       <span class="ml-auto hidden max-w-64 truncate text-quiet md:block">{{ email() }}</span>
@@ -19,6 +20,7 @@
     </div>
   </header>
 }
+<ng-template #crumb>@if (batch()) { <span class="text-quiet max-sm:hidden" aria-hidden="true">/</span><span class="font-mono text-xs max-sm:hidden" aria-current="page">{{ batch() }}</span> }</ng-template>
 <!-- Above the bar that review decisions are made on, and over the page, so nothing moves. -->
 <div role="status" class="fixed bottom-24 left-4 z-20 max-w-[min(26rem,calc(100vw-2rem))] sm:left-8 lg:left-14">
   @if (lateNote()) { <p class="arrive flex gap-2.5 rounded-panel border border-line bg-white p-4 text-ink shadow-sheet"><app-icon name="clock" class="mt-0.5 text-teal" />{{ lateNote() }}</p> }

@@ -27,13 +27,20 @@ export class SignIn {
     this.auth.prepare();
   }
 
+  private readonly odd = (email: string) => (/^\S+@\S+$/.test(email) ? '' : 'Enter a full email address, like name@company.com.');
+  /** Something half-typed is worth a word. An empty box may just not be filled in yet. */
+  protected leftEmail() {
+    const email = this.emailBox().nativeElement.value.trim();
+    if (email) this.emailError.set(this.odd(email));
+  }
+
   protected async submit() {
     if (this.busy()) return;
     const email = this.emailBox().nativeElement.value.trim();
     const password = this.passwordBox().nativeElement.value;
     this.error.set('');
     this.ended.set(false);
-    this.emailError.set(!email ? 'Enter your email address.' : !/^\S+@\S+$/.test(email) ? 'Enter a full email address, like name@company.com.' : '');
+    this.emailError.set(email ? this.odd(email) : 'Enter your email address.');
     this.passwordError.set(password ? '' : 'Enter your password.');
     if (this.emailError()) return this.emailBox().nativeElement.focus();
     if (this.passwordError()) return this.passwordBox().nativeElement.focus();

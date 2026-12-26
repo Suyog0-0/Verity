@@ -39,6 +39,9 @@ export class ActivityPage implements OnInit {
   protected readonly filters = signal<Filters>({ batch: '', worker: '', type: '', status: '', from: '', to: '' });
   protected readonly filtered = computed(() => Object.values(this.filters()).some(Boolean));
 
+  /** No day is in both, so asking would only find nothing. */
+  protected readonly backwards = computed(() => { const { from, to } = this.filters(); return !!from && !!to && from > to; });
+
   protected readonly overview = signal<Overview | null>(null);
   protected readonly overviewError = signal('');
   protected readonly log = signal<EntryPage | null>(null);
@@ -89,6 +92,7 @@ export class ActivityPage implements OnInit {
   }
 
   private async readLog(before?: string) {
+    if (this.backwards()) return;
     const asked = this.filters();
     try {
       const page = await this.api.list({ ...this.query(), before }, this.gone);
@@ -116,8 +120,8 @@ export class ActivityPage implements OnInit {
   }
   private show() {
     this.log.set(null);
-    this.location.replaceState('/activity', new HttpParams({ fromObject: filled(this.filters()) }).toString());
-    void this.readLog();
+    this.location.replaceState('/activity', new HttpParams({ fromObject: filled(this.filters()) }).toString(), this.location.getState());
+    if (!this.backwards()) void this.readLog();
   }
 
   protected told(t: Task): string {

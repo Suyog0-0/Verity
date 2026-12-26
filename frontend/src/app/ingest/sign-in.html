@@ -17,10 +17,10 @@
 
     <label class="mt-8 block font-semibold" for="email">Email</label>
     <input #emailBox id="email" class="field mt-1.5" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false"
-           (input)="emailError.set('')" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
-    <p id="email-error" class="mt-1.5 text-xs text-red empty:hidden">{{ emailError() }}</p>
+           (input)="emailError.set('')" (blur)="leftEmail()" [attr.aria-invalid]="!!emailError()" aria-describedby="email-error" />
+    <p id="email-error" class="mt-1 min-h-5 text-xs text-red" aria-live="polite">{{ emailError() }}</p>
 
-    <label class="mt-5 block font-semibold" for="password">Password</label>
+    <label class="mt-1 block font-semibold" for="password">Password</label>
     <div class="relative mt-1.5">
       <input #passwordBox id="password" class="field pr-12" [type]="visible() ? 'text' : 'password'" name="password" autocomplete="current-password"
              (input)="passwordError.set('')" [attr.aria-invalid]="!!passwordError()" aria-describedby="password-error" />
@@ -29,10 +29,10 @@
         <app-icon [name]="visible() ? 'eyeOff' : 'eye'" />
       </button>
     </div>
-    <p id="password-error" class="mt-1.5 text-xs text-red empty:hidden">{{ passwordError() }}</p>
+    <p id="password-error" class="mt-1 min-h-5 text-xs text-red" aria-live="polite">{{ passwordError() }}</p>
 
     <!-- Stays focusable while signing in, so keyboard focus isn't lost if the sign-in fails. -->
-    <button class="btn btn-primary mt-8 min-h-12! w-full" [attr.aria-disabled]="busy()">
+    <button class="btn btn-primary mt-4 min-h-12! w-full" [attr.aria-disabled]="busy()">
       <app-doing [busy]="busy()" now="Signing in…">Sign in</app-doing>
     </button>
     <!-- Under the button and always this tall, so a message never moves the form. -->

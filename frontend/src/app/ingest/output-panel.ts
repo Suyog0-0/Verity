@@ -1,5 +1,5 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { Dialog } from '../ui/dialog';
+import { Component, computed, input, output } from '@angular/core';
+import { Decision } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Dataset, DATASETS, num } from './batch-api';
 import { OutputVersion, PlanAnswer, PlanState } from './plan-api';
@@ -10,7 +10,7 @@ import { rewriting, whyExact } from './rules';
 /** What came out of the cleaning, for the second approval. Every number was counted in the stored files that the decision is about. */
 @Component({
   selector: 'app-output',
-  imports: [Dialog, Doing, Rows],
+  imports: [Decision, Doing, Rows],
   templateUrl: './output-panel.html',
 })
 export class OutputPanel {
@@ -20,7 +20,6 @@ export class OutputPanel {
   /** The decision that is being saved, or ''. */
   readonly doing = input('');
   readonly decide = output<{ decision: PlanAnswer; comment: string }>();
-  protected readonly comment = signal('');
   protected readonly num = num;
 
   protected readonly manifest = computed(() => this.output().manifest!);

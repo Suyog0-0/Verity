@@ -124,6 +124,26 @@ describe('BatchPage', () => {
     expect(page().querySelector('h1')!.textContent).toBe('Add customers to this batch');
   });
 
+  it('shows a file as left out at once, and puts it back with the reason when the server refuses', async () => {
+    await show(batch({ datasets: [valid('customers'), dataset('policies'), dataset('claims')] }));
+    const claims = () => page().querySelectorAll('app-dataset-row')[2].textContent!;
+    const press = async () => { [...page().querySelectorAll<HTMLButtonElement>('app-dataset-row button')].find((b) => /Leave out.*claims/.test(b.textContent!))!.click(); fixture.detectChanges(); };
+    await press();
+    expect(claims()).toContain('Add');
+    expect(page().querySelector('h1')!.textContent).toContain('claims'); // what it means for the batch is for the server to say
+    expect(button('Finish batch')!.disabled).toBe(true);
+    http.expectOne({ url: `/api/batches/${ID}`, method: 'PUT' }).flush({ detail: 'Verity is busy.' }, { status: 503, statusText: 'x' });
+    await settle();
+    expect(claims()).toMatch(/Leave out.*This didn’t change\. Verity is busy\./s);
+    expect(page().querySelector('.band .notice')).toBeNull();
+
+    await press();
+    http.expectOne({ url: `/api/batches/${ID}`, method: 'PUT' }).flush(batch({ datasets: [valid('customers'), dataset('policies'), dataset('claims', { expected: false })] }));
+    await settle();
+    expect(claims()).not.toContain('This didn’t change');
+    expect(page().querySelector('h1')!.textContent).toBe('Upload policies');
+  });
+
   it('asks before sealing, locks the files, then asks before revising', async () => {
     const files = [valid('customers'), valid('policies'), valid('claims')];
     await show(batch({ status: 'ready_to_seal', datasets: files }));

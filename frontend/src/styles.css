@@ -112,6 +112,7 @@
   summary h2 { @apply mr-auto; }
   .fold { @apply border-t border-line; }
   .fold:last-child { @apply border-b; }
+  app-plan + .fold { @apply mt-12; }
   .fold .section-head { @apply flex-nowrap items-center justify-between border-0 py-3.5; }
   .fold .section-head h2, .review summary { @apply text-2xl; font-stretch: 77%; font-weight: 800; letter-spacing: -0.01em; }
 
@@ -326,6 +327,22 @@
   .band .failed .stage-word { @apply text-white; }
   .setback { @apply mt-1.5 flex gap-1.5 text-ink; }
   .band .setback { @apply text-white; }
+
+  /* Every step of a batch in one line. Strokes as in the gate; on small screens they lie down as one bar until the list is opened. */
+  .path { @apply grid grid-cols-8 gap-x-1 lg:gap-x-4; }
+  .path li { @apply relative min-h-2.5 min-w-0 lg:pl-4; }
+  .path li::before { @apply absolute inset-0 lg:right-auto lg:w-1.5; background: color-mix(in srgb, currentColor 18%, var(--field)); content: ""; }
+  .path .done::before { background: currentColor; }
+  .path :is(.working, .queued, .held, .you)::before { @apply bg-white inset-ring-2 inset-ring-ink; }
+  .path .you::before { @apply bg-marker; }
+  .path .stopped::before { @apply bg-red; }
+  .path .closed::before { @apply bg-edge; }
+  .path .skipped::before { background: repeating-linear-gradient(135deg, var(--color-edge) 0 1px, transparent 1px 4px); }
+  @media (width < 64rem) {
+    .path.is-open { @apply grid-cols-1 gap-y-4; }
+    .path.is-open li { @apply pl-5; }
+    .path.is-open li::before { @apply right-auto w-1.5; }
+  }
 
   .result { @apply max-h-[36rem] max-w-full overflow-auto border-t-2 border-b border-ink border-b-line sm:w-fit; }
   .result table { @apply w-full border-separate border-spacing-0 text-left tabular-nums; }

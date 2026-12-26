@@ -92,6 +92,20 @@ describe('ActivityPage', () => {
     expect(p.text()).toContain('The cleaned result is waiting for your approval');
   });
 
+  it('explains days that are the wrong way round instead of asking for them', async () => {
+    const p = open(ActivityPage, { from: '2026-12-20' });
+    await p.answer('/api/activity/overview', overview());
+    await p.answer('/api/activity', { entries: [entry('a')], next: null });
+    await p.choose('To', '2026-12-10');
+    p.http.expectNone('/api/activity');
+    expect(p.text()).toContain('The first day is after the last one');
+    expect(p.root.querySelectorAll('[aria-invalid=true]')).toHaveLength(2);
+    expect(p.root.querySelector('.skeleton')).toBeNull();
+    await p.choose('To', '2026-12-21');
+    await p.answer('/api/activity', { entries: [entry('a')], next: null });
+    expect(p.text()).toContain('Batch created');
+  });
+
   it('keeps what it knows and says so when a check fails', async () => {
     const p = open(ActivityPage);
     await p.answer('/api/activity/overview', { detail: 'The database is away.' }, 503);

@@ -189,6 +189,10 @@ describe('PlanPanel', () => {
     await show(planned());
     await click(button('Ask for changes'));
     expect(button('Open the questions').disabled).toBe(true);
+    root.querySelector('#return-note')!.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(root.querySelector('#return-note')!.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('#return-note-why')!.textContent).toContain('Write a few words first');
     write(root.querySelector('#return-note')!, 'Mid is South');
     await click(button('Open the questions'));
     const sent = post('plan');
@@ -246,10 +250,10 @@ describe('PlanPanel', () => {
     transformationVersion: 't'.repeat(64), changes: { Q01: 38 }, empty: { customers: { age: 2 } }, checks: [{ check: 'customers.every_row_counted', passed: true }], files: [{ name: 'customers.clean.csv', sha256: 'f'.repeat(64) }],
     totals: { customers: { received: 1000, clean: 990, set_aside: 8, duplicates: 2, reasons: { missing: 3, out_of_range: 5 } } } } };
   const cleaned = (change: Partial<PlanState> = {}) => planned({ status: 'awaiting_output_review', canAnswer: false, outputs: [OUTPUT], ...change });
-  /** The counts of the file, and its changed rows, which are shown first. */
+  /** The changed rows, which are shown first, with the counts of the file. */
   const rows = (masked: boolean) => ({ flush: (page: object) => {
     const asked = http.match((r) => r.url === '/api/batches/b1/review/r1/customers' && r.params.has('masked') === masked);
-    expect(asked.map((r) => r.request.params.get('show'))).toEqual(masked ? [null, 'changed'] : ['changed']);
+    expect(asked.map((r) => r.request.params.get('show'))).toEqual(['changed']); // one answer has both the rows and the counts
     asked.forEach((r) => r.flush(page));
   } });
   const PAGE = { columns: ['customer_id', 'region'], page: 1, pageSize: 50, total: 1, counts: { unchanged: 990, changed: 0, setAside: 8, duplicate: 2, changedValues: 0 }, rows: [{ row: 1, kind: 'changed', before: ['•••', 'Mid'], after: ['•••', 'Central'], reason: null, column: null, proposed: null }] };

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DestroyRef } from '@angular/core';
@@ -89,6 +90,39 @@ describe('BatchesPage', () => {
     expect(page.textContent).toContain('No batches match');
     await press('Show all batches');
     expect(rows()).toHaveLength(2);
+  });
+
+  it('forgives how a batch is written, and finds one by its status', async () => {
+    const id = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    const { page, rows, settle } = await show([summary(id, 'ready_for_processing', ['valid', null, null]), summary('bbbb2222', 'on_hold')]);
+    const search = page.querySelector<HTMLInputElement>('input[type=search]')!;
+    for (const text of ['  3FA85F64 ', 'Batch 3fa85f64', '#3fa85f64', `https://verity.example/batches/${id}?x`, 'customers.CSV', 'on  hold']) {
+      search.value = text;
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      expect(rows(), text).toHaveLength(1);
+      expect(rows()[0], text).toContain(text.includes('hold') ? 'bbbb2222' : '3fa85f64');
+    }
+  });
+
+  it('opens narrowed as the address says, and keeps the address in step', async () => {
+    const { page, press, settle } = await show([summary('aaaa1111'), summary('bbbb2222', 'on_hold')]);
+    const address = vi.spyOn(TestBed.inject(Location), 'replaceState');
+    await press('On hold');
+    expect(address).toHaveBeenLastCalledWith('/', 'group=held', null);
+    page.querySelector('select')!.value = 'oldest';
+    page.querySelector('select')!.dispatchEvent(new Event('change'));
+    expect(address).toHaveBeenLastCalledWith('/', 'group=held&order=oldest', null);
+
+    const again = TestBed.createComponent(BatchesPage);
+    for (const [name, value] of Object.entries({ group: 'held', find: 'bbbb', order: 'oldest' })) again.componentRef.setInput(name, value);
+    again.detectChanges();
+    await settle();
+    again.detectChanges();
+    const other = again.nativeElement as HTMLElement;
+    expect(other.querySelectorAll('li.row-grid')).toHaveLength(1);
+    expect(other.querySelector('.tabs [aria-pressed=true]')!.textContent).toContain('On hold');
+    expect([other.querySelector<HTMLInputElement>('input[type=search]')!.value, other.querySelector('select')!.value]).toEqual(['bbbb', 'oldest']);
   });
 
   it('helps a new user start', async () => {

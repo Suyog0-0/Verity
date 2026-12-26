@@ -5,6 +5,7 @@ th { font-weight: 600; }
 .rows { position: relative; margin-top: 0.75rem; max-height: 32rem; overflow: auto; border-block: 1px solid var(--color-line); }
 /* Quieter while the next ones are on their way, but not for a wait that nobody notices. */
 .rows table { transition: opacity 150ms ease; }
+.rows.waiting { height: 32rem; overflow: hidden; }
 .rows[aria-busy="true"] table { opacity: 0.5; transition-delay: 200ms; }
 .rows table { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .rows th { position: sticky; top: 0; background: var(--color-sunken); }

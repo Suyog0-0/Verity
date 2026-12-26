@@ -21,6 +21,9 @@ describe('App', () => {
     expect(current()).toBe('Batches');
     expect(await go('/batches/3fa85f64-5717')).toContain('3fa85f64');
     expect(current()).toBe('3fa85f64');
+    await go('/activity/batches/3fa85f64-5717');
+    expect(current()).toBe('3fa85f64');
+    expect(fixture.nativeElement.querySelector('nav [aria-current=true]').textContent).toBe('Activity');
     await go('/ask');
     expect(current()).toBe('Ask');
     expect(await go('/sign-in')).toBeUndefined();

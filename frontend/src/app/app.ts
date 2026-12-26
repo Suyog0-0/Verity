@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -10,7 +11,7 @@ import { Doing } from './ui/doing';
 import { Icon } from './ui/icon';
 
 @Component({
-  imports: [Brand, Doing, Icon, RouterLink, RouterOutlet],
+  imports: [Brand, Doing, Icon, NgTemplateOutlet, RouterLink, RouterOutlet],
   selector: 'app-root',
   templateUrl: './app.html',
 })
@@ -33,10 +34,10 @@ export class App {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(async (e) => {
       const inside = !e.urlAfterRedirects.startsWith('/sign-in');
       // After moving between pages, start keyboard and screen-reader users at the new page, not the old link.
-      if (inside && this.signedIn()) this.main()?.nativeElement.focus();
+      if (inside && this.signedIn()) this.main()?.nativeElement.focus({ preventScroll: true }); // the router puts the page where it was, or at its top
       this.signedIn.set(inside);
       afterNextRender(bootDone, { injector }); // not before the page is drawn, or a blank one shows in between
-      this.batch.set(e.urlAfterRedirects.match(/^\/batches\/([^/?#]{1,8})/)?.[1] ?? '');
+      this.batch.set(e.urlAfterRedirects.match(/^\/(?:activity\/)?batches\/([^/?#]{1,8})/)?.[1] ?? '');
       this.part.set(e.urlAfterRedirects.match(/^\/(ask|activity)(?![^/?#])/)?.[1] ?? '');
       this.email.set(inside ? await this.auth.email().catch(() => undefined) : undefined);
     });

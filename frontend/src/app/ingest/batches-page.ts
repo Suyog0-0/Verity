@@ -1,5 +1,6 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
+import { HttpParams } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../ui/icon';
 import { BatchApi, BatchSummary, Dataset, DATASET_INFO, DATASETS, DatasetSummary, fileSize, FileState, fileState, isFinished, listOf, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
@@ -28,6 +29,11 @@ const STUCK: Record<string, [next: string, why: string]> = {
   blocked: ['See why it stopped', 'Preparation stopped. The uploaded files are unchanged'],
 };
 
+/** However it is written: capitals, spaces, dashes and underscores make no difference. */
+const plain = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+/** “Batch 3f2a…”, “#3f2a…” or a whole address all mean the reference in them. */
+const reference = (text: string) => plain(text.match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0] ?? text).replace(/^(#|batch )\s*(?=[0-9a-f])/, '');
+
 /** The one line about a file that saves opening the batch. */
 function detail(d: DatasetSummary): string {
   switch (fileState(d)) {
@@ -43,9 +49,14 @@ function detail(d: DatasetSummary): string {
   imports: [DatePipe, Gate, Icon, NewBatch, NgTemplateOutlet, RouterLink, StatusChip],
   templateUrl: './batches-page.html',
 })
-export class BatchesPage {
+export class BatchesPage implements OnInit {
   private readonly api = inject(BatchApi);
   private readonly gone = inject(DestroyRef);
+  private readonly location = inject(Location);
+  // From the address, so that a narrowed list survives a reload and the way back.
+  readonly group = input<string>();
+  readonly find = input<string>();
+  readonly order = input<string>();
   private readonly batches = signal<BatchSummary[] | null>(this.api.kept ?? null);
   /** How many needed attention last time, so that their place is kept and nothing jumps when the list arrives. Only the number is stored. */
   protected readonly places = Array.from({ length: Math.min(5, Number(localStorage.getItem(PLACES) ?? 2)) });
@@ -82,14 +93,22 @@ export class BatchesPage {
     return !this.rows()?.length ? 'Batches' : !n ? 'Nothing needs attention' : `${n} ${n === 1 ? 'batch needs' : 'batches need'} attention`;
   });
   protected readonly shown = computed(() => {
-    const wanted = this.query().trim().toLowerCase();
+    const wanted = reference(this.query());
     const rows = (this.rows() ?? []).filter((r) => (this.show() === 'all' || r.group === this.show())
-      && (r.id.startsWith(wanted) || r.datasets.some((d) => d.file?.fileName.toLowerCase().includes(wanted))));
+      && (plain(r.id).startsWith(wanted) || plain(statusOf(shownStatus(r))[0]).includes(wanted) || r.datasets.some((d) => plain(d.file?.fileName ?? '').includes(wanted))));
     return this.oldestFirst() ? rows.reverse() : rows;
   });
 
-  constructor() {
+  ngOnInit() {
+    this.show.set(this.filters().find((f) => f.id === this.group())?.id ?? 'all');
+    this.query.set(this.find() ?? '');
+    this.oldestFirst.set(this.order() === 'oldest');
     void this.load();
+  }
+
+  protected keep() {
+    const fromObject = { ...(this.show() !== 'all' && { group: this.show() }), ...(this.query().trim() && { find: this.query().trim() }), ...(this.oldestFirst() && { order: 'oldest' }) };
+    this.location.replaceState('/', new HttpParams({ fromObject }).toString(), this.location.getState()); // the state holds the place on the page
   }
 
   protected async load() {
@@ -107,6 +126,7 @@ export class BatchesPage {
   protected clear() {
     this.show.set('all');
     this.query.set('');
+    this.keep();
   }
 
   private row(b: BatchSummary): Row {

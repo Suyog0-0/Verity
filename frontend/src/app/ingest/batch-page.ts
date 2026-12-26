@@ -4,10 +4,11 @@ import { RouterLink } from '@angular/router';
 import { Dialog } from '../ui/dialog';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
-import { Batch, BatchApi, BatchSummary, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, shownStatus, whatIsNeeded } from './batch-api';
+import { Batch, BatchApi, BatchSummary, Dataset, DatasetState, fileSize, isFinished, listOf, MAX_BYTES, messageFrom, Preparation, shownStatus, whatIsNeeded } from './batch-api';
 import { DatasetRow, Sending } from './dataset-row';
-import { Gate, placeOf, STEPS } from './gate';
-import { Ahead, PreparationPanel } from './preparation-panel';
+import { Gate, placeOf } from './gate';
+import { Path } from './path';
+import { Ahead, PreparationPanel, YOURS } from './preparation-panel';
 import { ReviewApi } from './review-api';
 import { FILE_TYPES } from './rules';
 import { StatusChip, statusOf } from './status-chip';
@@ -15,7 +16,7 @@ import { StatusChip, statusOf } from './status-chip';
 const FIRST_UPLOADS = 5;
 
 @Component({
-  imports: [DatasetRow, DatePipe, Dialog, Doing, Gate, Icon, PreparationPanel, RouterLink, StatusChip],
+  imports: [DatasetRow, DatePipe, Dialog, Doing, Gate, Icon, Path, PreparationPanel, RouterLink, StatusChip],
   templateUrl: './batch-page.html',
   // A file dropped beside a row would otherwise make the browser leave the page and open it.
   host: { '(document:dragover)': '$event.preventDefault()', '(document:drop)': '$event.preventDefault()', '(window:beforeunload)': 'leaving($event)' },
@@ -39,6 +40,9 @@ export class BatchPage implements OnInit {
   protected readonly allUploads = signal(false);
   protected readonly steps = signal<Partial<Record<Dataset, Sending>>>({});
   protected readonly fileErrors = signal<Partial<Record<Dataset, string>>>({});
+  /** A file that is being added or left out. */
+  private readonly wish = signal<{ dataset: Dataset; included: boolean } | null>(null);
+  protected readonly files = computed(() => this.batch()?.datasets.map((d) => (d.dataset === this.wish()?.dataset ? { ...d, expected: this.wish()!.included } : d)) ?? []);
   protected readonly notes = signal<Partial<Record<Dataset, string>>>({});
   protected readonly size = fileSize;
   protected readonly list = listOf;
@@ -46,14 +50,16 @@ export class BatchPage implements OnInit {
   protected readonly stage = linkedSignal(() => this.batch()?.stage ?? null);
   /** What came of it, in a sentence. Null until the preparation is here. */
   protected readonly outcome = signal<string | null>(null);
+  /** Undefined until it has been read, and null if that failed. */
+  protected readonly preparation = signal<Preparation | null | undefined>(undefined);
   protected readonly status = computed(() => this.uploading() ? 'uploading' : this.stage() === 'loaded' ? 'loaded' : shownStatus({ ...this.batch()!, stage: this.stage() }));
 
   /** How far the batch is and whose turn it is, which is also the colour of the field. */
   protected readonly place = computed(() => placeOf(this.status()));
-  protected readonly life = STEPS;
   protected readonly placeOf = placeOf;
   protected readonly shownStatus = shownStatus;
   protected readonly isFinished = isFinished;
+  protected readonly waits = YOURS;
 
   protected readonly open = computed(() => !this.batch()?.sealedAt && this.batch()?.status !== 'on_hold');
   protected readonly finished = computed(() => !!this.batch() && isFinished(this.batch()!.status));
@@ -61,7 +67,7 @@ export class BatchPage implements OnInit {
   protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);
   protected readonly leftOut = computed(() => this.batch()?.datasets.filter((d) => !d.expected).map((d) => d.dataset) ?? []);
   /** The files that need something get the room. */
-  protected readonly shares = computed(() => this.batch()?.datasets.map((d) => (d.expected && !this.finished() ? 'minmax(0, 5fr)' : 'minmax(0, 3fr)')).join(' '));
+  protected readonly shares = computed(() => this.files().map((d) => (d.expected && !this.finished() ? 'minmax(0, 5fr)' : 'minmax(0, 3fr)')).join(' '));
   protected readonly needed = computed(() => (this.batch() ? whatIsNeeded(this.batch()!) : ''));
   protected readonly title = computed(() => {
     const status = this.status();
@@ -87,14 +93,22 @@ export class BatchPage implements OnInit {
   protected load = () => this.run('load', () => this.api.get(this.id(), this.gone));
   protected seal = () => this.lock('seal', () => this.api.seal(this.batch()!));
   protected revise = () => this.lock('revise', () => this.api.revise(this.batch()!));
-  protected include = (dataset: Dataset, included: boolean) => {
+  /** Shown at once, because it can be undone. The title and Finish batch wait for the server. */
+  protected include = async (dataset: Dataset, included: boolean) => {
     const names = this.batch()!.datasets.filter((d) => (d.dataset === dataset ? included : d.expected)).map((d) => d.dataset);
-    return this.run('include', () => this.api.save(this.id(), names));
+    this.wish.set({ dataset, included });
+    this.fileErrors.update((all) => ({ ...all, [dataset]: '' }));
+    await this.run('include', () => this.api.save(this.id(), names));
+    this.wish.set(null);
+    if (!this.error()) return;
+    this.fileErrors.update((all) => ({ ...all, [dataset]: `This didn’t change. ${this.error()}` })); // said beside the button that was pressed
+    this.error.set('');
   };
 
   /** The button that was pressed is replaced, so keyboard focus moves to the panel that says what happened. */
   private async lock(name: 'seal' | 'revise', action: () => Promise<Batch>) {
     this.ahead = undefined;
+    this.preparation.set(undefined); // it was about the revision before
     await this.run(name, action);
     if (!this.error()) this.outcome.set(null); // it was about the revision before
     this.panel()?.nativeElement.focus();

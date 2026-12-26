@@ -9,7 +9,7 @@ import { StatusChip } from './status-chip';
 const REFRESH_MS = 4000;
 const FINAL = ['ready_for_review', 'failed', 'blocked', 'superseded', 'plan_rejected', 'output_rejected'];
 /** What the page around this says while it's a person's turn. */
-const YOURS: Record<string, string> = {
+export const YOURS: Record<string, string> = {
   awaiting_answers: 'Verity read your files and found something that only you can explain. Nothing is cleaned until you’ve approved a plan.',
   awaiting_approval: 'Read what Verity would do. Nothing is cleaned until you approve it.',
   awaiting_output_review: 'Your files are cleaned. Look at what came out: the final checks don’t start until you approve it.',
@@ -52,6 +52,8 @@ export class PreparationPanel implements OnInit {
   readonly stage = output<string>();
   /** Why it ended the way it did, in a sentence, or nothing. */
   readonly outcome = output<string>();
+  /** Every reading of it, or null when there is none to show. */
+  readonly known = output<Preparation | null>();
   protected readonly run = signal<Preparation | null>(null);
   protected readonly error = signal('');
   protected readonly marks = MARKS;
@@ -74,6 +76,10 @@ export class PreparationPanel implements OnInit {
       // A person's stage that this batch didn't need isn't shown as done.
     }).filter(({ mark }, i) => mark !== 'done' || (i === ASK ? this.asked() : i === APPROVE ? run.approved : i !== APPROVE_OUTPUT || run.outputApproved));
   });
+  /** Nothing about the questions or the plan is left to do, so they are part of the record. */
+  protected readonly settled = computed(() => !!this.run()?.report || ['failed', 'blocked'].includes(this.run()?.status ?? ''));
+  /** Once there is a result, or while it's the person's turn, how far Verity got is a detail. */
+  protected readonly detail = computed(() => !!this.run()?.report || (this.run()?.status ?? '') in YOURS);
   private readonly asked = computed(() => this.run()!.steps.some((s) => s.facts?.['questions']));
   /** There were questions or a plan, so there is something to show about them. */
   protected readonly talked = computed(() => this.asked() || !!this.run()!.planVersion);
@@ -97,9 +103,10 @@ export class PreparationPanel implements OnInit {
       try {
         this.run.set((!this.run() && !this.error() && (await this.ahead()?.run)) || (await this.api.preparation(this.batch(), this.gone)));
         this.error.set('');
+        this.known.emit(this.run());
       } catch (e) {
         this.error.set(messageFrom(e));
-        if (!this.run()) return this.outcome.emit('');
+        if (!this.run()) { this.known.emit(null); return this.outcome.emit(''); }
       }
     }
     if (!this.final()) this.timer = setTimeout(() => void this.refresh(), REFRESH_MS);

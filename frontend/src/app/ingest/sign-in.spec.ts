@@ -28,6 +28,14 @@ describe('SignIn', () => {
     expect(page.textContent).toContain('Enter your password.');
     expect(signIn).not.toHaveBeenCalled();
 
+    const leave = async () => { page.querySelector('#email')!.dispatchEvent(new Event('blur')); await fixture.whenStable(); };
+    type('#email', '');
+    await leave();
+    expect(page.querySelector('#email-error')!.textContent).toBe(''); // an empty box may just not be filled in yet
+    type('#email', 'ana');
+    await leave();
+    expect(page.querySelector('#email-error')!.textContent).toContain('Enter a full email address');
+
     type('#email', ' ana@example.com ');
     type('#password', ' secret ');
     await submit();

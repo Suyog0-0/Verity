@@ -13,7 +13,7 @@
           @if (overview() || overviewError()) {
             <p class="mt-1 text-quiet">{{ about[w.state] }}</p>
             @if (w.seenAt) { <p class="text-xs text-quiet">Last sign of life {{ ago(w.seenAt) }}</p> }
-          } @else { <p class="mt-1"><span class="skeleton h-5 w-48 max-w-full bg-lift"></span></p> }
+          } @else { <p class="mt-1"><span class="skeleton h-5 w-48 max-w-full bg-lift"></span></p><p class="text-xs"><span class="skeleton h-3 w-32 bg-lift"></span></p> }
         </li>
       }
     </ul>
@@ -51,7 +51,8 @@
       </ul>
     </section>
   } @else if (!overviewError()) {
-    <div class="mt-10 space-y-3" role="status"><span class="sr-only">Reading the activity…</span><span class="skeleton block h-8 w-60"></span><span class="skeleton block h-14"></span><span class="skeleton block h-14"></span></div>
+    <!-- As tall as the window, so what happened isn't pushed down while someone reads it. -->
+    <div class="mt-10 min-h-dvh space-y-3" role="status"><span class="sr-only">Reading the activity…</span><span class="skeleton block h-8 w-60"></span><span class="skeleton block h-14"></span><span class="skeleton block h-14"></span></div>
   }
 
   <section class="mt-10" aria-labelledby="history">
@@ -64,9 +65,10 @@
         @for (t of types; track t[0]) { <option [value]="t[0]" [selected]="filters().type === t[0]">{{ t[1] }}</option> }</select></label>
       <label><span>Status</span><select class="field" [value]="filters().status" (change)="set('status', $any($event.target).value)">
         <option value="">Any</option><option value="completed">Done</option><option value="running">In progress</option><option value="failed">Failed</option><option value="blocked">Stopped</option><option value="interrupted">Cut off</option><option value="cancelled">Dropped</option></select></label>
-      <label><span>From</span><input type="date" class="field" [value]="filters().from" [max]="filters().to" (change)="set('from', $any($event.target).value)" /></label>
-      <label><span>To</span><input type="date" class="field" [value]="filters().to" [min]="filters().from" (change)="set('to', $any($event.target).value)" /></label>
+      <label><span>From</span><input type="date" class="field" [value]="filters().from" [max]="filters().to" [attr.aria-invalid]="backwards() || null" aria-describedby="days" (change)="set('from', $any($event.target).value)" /></label>
+      <label><span>To</span><input type="date" class="field" [value]="filters().to" [min]="filters().from" [attr.aria-invalid]="backwards() || null" aria-describedby="days" (change)="set('to', $any($event.target).value)" /></label>
     </div>
+    <p id="days" class="mt-1.5 text-red empty:hidden" role="status">{{ backwards() ? 'The first day is after the last one. Change one of them to see what happened.' : '' }}</p>
     @if (filtered()) { <p class="mt-2">@if (filters().batch) { <span class="mr-3">Only batch <span class="font-mono">{{ filters().batch.slice(0, 8) }}</span></span> }<button class="link min-h-11 cursor-pointer" (click)="clear()">Clear the filters</button></p> }
 
     <div role="status">@if (logError()) { <p class="notice mt-4 bg-marker-tint"><app-icon name="alert" /><span>{{ log() ? 'The last check failed, so this may be out of date. ' : '' }}{{ logError() }} <button class="link cursor-pointer" (click)="again()">Try again</button></span></p> }</div>
@@ -76,7 +78,7 @@
         <p class="mt-3 text-xs text-muted">Times are where you are ({{ zone }}). The record keeps them in UTC, which shows when you point at one.</p>
         @if (l.next) { <button class="btn btn-secondary mt-4" [disabled]="older()" (click)="more()">{{ older() ? 'Reading…' : 'Show older' }}</button> }
       } @else { <p class="mt-4 border-y border-line py-10"><span class="text-xl font-semibold">{{ filtered() ? 'Nothing matches these filters' : 'Nothing has happened yet' }}</span><span class="mt-1 block text-muted">{{ filtered() ? 'Choose fewer filters or a longer time.' : 'It starts with your first batch.' }}</span></p> }
-    } @else if (!logError()) {
+    } @else if (!logError() && !backwards()) {
       <div class="mt-4 space-y-3" role="status"><span class="sr-only">Reading what happened…</span>@for (i of [1, 2, 3, 4]; track i) { <span class="skeleton block h-14"></span> }</div>
     }
   </section>

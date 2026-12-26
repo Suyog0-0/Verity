@@ -58,19 +58,20 @@
         <p class="text-lg font-semibold">Is this the right way to clean your files?</p>
         <p class="mt-1 text-quiet">{{ s.questions.length ? 'You can change an answer below, or say what should be different.' : 'No question was needed, so there’s no answer to change. If the files are wrong, choose Revise batch.' }}</p>
         <div class="mt-4 flex flex-wrap gap-3">
-          <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve this plan</app-doing></button>
-          @if (s.questions.length) { <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); returning.open()"><app-doing [busy]="doing() === 'revision_requested'" now="Saving…">Ask for changes</app-doing></button> }
-          <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="comment.set(''); rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
+          <button class="btn btn-primary max-sm:w-full" [disabled]="busy()" (click)="approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve this plan</app-doing></button>
+          @if (s.questions.length) { <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="returning.open()"><app-doing [busy]="doing() === 'revision_requested'" now="Saving…">Ask for changes</app-doing></button> }
+          <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="busy()" (click)="rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
         </div>
       } @else { <p>Your account isn’t on the list of people who can approve or reject plans.</p> }
     </div>
   }
 
-  @if (output(); as o) { <app-output [batch]="batch()" [state]="s" [output]="o" [doing]="doing()" (decide)="decideOutput($event)" /> }
+  <!-- A new result starts over, so no row of the one before can stay on screen. -->
+  @for (o of output() ? [output()!] : []; track o.hash) { <app-output [batch]="batch()" [state]="s" [output]="o" [doing]="doing()" (decide)="decideOutput($event)" /> }
 
   @if (s.questions.length) {
     @if (!asking()) { <h3 class="mt-10 text-xl font-bold">Your answers</h3>
-      @if (s.canAnswer) { <p class="mt-1 max-w-[70ch] text-muted">You can still change them. Verity then writes a new version of the plan, and that one needs its own approval.</p> } }
+      @if (s.canAnswer) { <p class="mt-1 max-w-[70ch] text-muted">You can still change them. Verity then writes a new version of the plan, and that one needs its own approval.</p> } } @else { <h3 class="sr-only">Questions</h3> }
     <!-- One open question at a time. The others are a line each, with what was said. -->
     <ol class="mt-5 divide-y divide-line border-y border-line" aria-label="Questions">
       @for (q of s.questions; track q.id; let n = $index) {
@@ -116,39 +117,19 @@
 } @else if (loadError()) {
   <p class="section" role="alert">{{ loadError() }} <button class="link cursor-pointer" (click)="load()">Try again</button></p>
 } @else {
-  <div class="section space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading the questions and the plan…</span><span class="skeleton block h-7 max-w-72"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
+  <div class="section min-h-dvh space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading the questions and the plan…</span><span class="skeleton block h-7 max-w-72"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
 }
 
-<app-dialog #approving heading="Approve this plan?">
+<app-decision #approving heading="Approve this plan?" field="plan-note" cancel="Keep reading" confirm="Approve version {{ plan()?.version }}" (decided)="decide('approved', $event)">
   <ul class="list-disc space-y-1 pl-5 marker:text-muted">
     <li>Verity cleans copies of your files with exactly this plan, version {{ plan()?.version }}. Your uploads don’t change.</li>
     <li>If a check fails afterwards, the changed plan comes back to you first.</li>
     <li>The cleaned result comes back to you before anything checks or keeps it.</li>
   </ul>
-  <label class="mt-4 block font-medium" for="plan-note">Note <span class="font-normal text-muted">(optional)</span></label>
-  <textarea id="plan-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="approving.close()">Keep reading</button>
-    <button class="btn btn-primary" (click)="approving.close(); decide('approved')">Approve version {{ plan()?.version }}</button>
-  </div>
-</app-dialog>
-<app-dialog #returning heading="What should change?">
+</app-decision>
+<app-decision #returning heading="What should change?" field="return-note" label="What’s not right yet?" hint="It’s a note for the record: only your answers change the plan." cancel="Keep reading" confirm="Open the questions" (decided)="decide('revision_requested', $event)">
   <p class="mt-1.5 text-muted">The questions open again, so you can change your answers. Then Verity writes a new version.</p>
-  <label class="mt-4 block font-medium" for="return-note">What’s not right yet?</label>
-  <textarea id="return-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="return-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <p id="return-why" class="mt-1 text-muted">Required. It’s a note for the record: only your answers change the plan.</p>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="returning.close()">Keep reading</button>
-    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="returning.close(); decide('revision_requested')">Open the questions</button>
-  </div>
-</app-dialog>
-<app-dialog #rejecting heading="Reject this plan?">
+</app-decision>
+<app-decision #rejecting heading="Reject this plan?" field="refuse-note" label="What’s wrong with it?" hint="It’s saved with your decision." cancel="Keep reading" confirm="Reject plan" (decided)="decide('rejected', $event)">
   <p class="mt-1.5 text-muted">Nothing is cleaned, and this preparation ends. You can still revise the batch and finish it again.</p>
-  <label class="mt-4 block font-medium" for="refuse-note">What’s wrong with it?</label>
-  <textarea id="refuse-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="refuse-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <p id="refuse-why" class="mt-1 text-muted">Required. It’s saved with your decision.</p>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="rejecting.close()">Keep reading</button>
-    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide('rejected')">Reject plan</button>
-  </div>
-</app-dialog>
+</app-decision>

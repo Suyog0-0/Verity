@@ -12,7 +12,7 @@
           <li><a class="group" [routerLink]="['/batches', b.id]"><span class="text-xl font-bold tracking-tight decoration-2 underline-offset-4 group-hover:underline sm:text-2xl">{{ b.next }}</span><span class="text-quiet">{{ b.why }}</span>
             <span class="font-mono text-quiet max-sm:col-start-1 max-sm:text-xs"><span class="sr-only">, batch </span>{{ b.id.slice(0, 8) }}</span><app-icon name="next" class="size-6!" /></a></li>
         } @empty { @for (i of places; track $index) { <li><span class="skeleton my-4 h-18 w-72 max-w-full bg-lift sm:my-3.5 sm:h-8"></span></li> } }
-        @if (attention().length > urgent().length) { <li><button class="py-3.5 text-left font-semibold underline-offset-4 hover:underline" (click)="show.set('attention'); list.scrollIntoView()">Show all {{ attention().length }}</button></li> }
+        @if (attention().length > urgent().length) { <li><button class="py-3.5 text-left font-semibold underline-offset-4 hover:underline" (click)="show.set('attention'); keep(); list.scrollIntoView()">Show all {{ attention().length }}</button></li> }
       </ul>
     }
   </div>
@@ -28,21 +28,22 @@
     <div class="flex flex-wrap-reverse items-end justify-between gap-x-6 gap-y-4 border-b-2 border-ink">
       <div role="group" aria-label="Show batches" class="tabs">
         @for (f of filters(); track f.id) {
-          <button class="tab" [attr.aria-pressed]="show() === f.id" (click)="show.set(f.id)">{{ f.label }} <span class="font-normal tabular-nums">{{ f.count }}</span></button>
+          <button class="tab" [attr.aria-pressed]="show() === f.id" (click)="show.set(f.id); keep()">{{ f.label }} <span class="font-normal tabular-nums">{{ f.count }}</span></button>
         }
       </div>
       <div class="flex w-full gap-2.5 max-[22rem]:flex-col lg:mb-2.5 lg:w-auto">
-        <label class="relative min-w-0 grow lg:w-60"><span class="sr-only">Find a batch by reference or file name</span>
+        <label class="relative min-w-0 grow lg:w-60"><span class="sr-only">Find a batch by reference, file name or status</span>
           <app-icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input type="search" class="field pl-9 placeholder:text-muted" placeholder="Search" autocomplete="off" spellcheck="false"
-                 [value]="query()" (input)="query.set($any($event.target).value)" /></label>
+          <input type="search" class="field pl-9 placeholder:text-muted" placeholder="Batch, file or status" autocomplete="off" spellcheck="false"
+                 [value]="query()" (input)="query.set($any($event.target).value); keep()" /></label>
         <label class="shrink-0"><span class="sr-only">Sort</span>
-          <select class="field cursor-pointer" (change)="oldestFirst.set($any($event.target).value === 'oldest')">
-            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+          <select class="field cursor-pointer" (change)="oldestFirst.set($any($event.target).value === 'oldest'); keep()">
+            <option value="newest">Newest first</option><option value="oldest" [selected]="oldestFirst()">Oldest first</option>
           </select></label>
       </div>
     </div>
 
+    <p class="sr-only" role="status">{{ show() !== 'all' || query().trim() ? shown().length + (shown().length === 1 ? ' batch matches' : ' batches match') : '' }}</p>
     <ul class="divide-y divide-line border-b border-line">
       @for (b of shown(); track b.id) {
         <li class="row-grid group relative isolate grid">
@@ -75,7 +76,7 @@
       } @empty {
         <li class="py-16">
           <p class="text-xl font-semibold">No batches match</p>
-          <p class="mt-1 text-muted">Try another filter, the first characters of the reference, or part of a file name.</p>
+          <p class="mt-1 text-muted">Try another filter, the first characters of the reference, part of a file name, or a status like “on hold”.</p>
           <button class="btn btn-secondary mt-5" (click)="clear()">Show all batches</button>
         </li>
       }

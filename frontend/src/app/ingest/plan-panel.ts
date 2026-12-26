@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
-import { Dialog } from '../ui/dialog';
+import { Decision as DecisionDialog } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
@@ -20,7 +20,7 @@ const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'R
  */
 @Component({
   selector: 'app-plan',
-  imports: [DatePipe, Dialog, Doing, Icon, OutputPanel, QuestionForm],
+  imports: [DatePipe, DecisionDialog, Doing, Icon, OutputPanel, QuestionForm],
   templateUrl: './plan-panel.html',
 })
 export class PlanPanel {
@@ -40,7 +40,6 @@ export class PlanPanel {
   /** What is being saved, or ''. */
   protected readonly doing = signal<'' | 'answer' | 'submit' | PlanAnswer>('');
   protected readonly busy = computed(() => !!this.doing());
-  protected readonly comment = signal('');
   /** The question that was opened by hand. Otherwise it's the first one without an answer. */
   private readonly chosen = signal<string | null>(null);
   protected readonly num = num;
@@ -100,7 +99,7 @@ export class PlanPanel {
     return this.open() ? `[data-question="${this.open()}"]` : '#hand-over';
   });
   protected submit = () => this.send('submit', () => this.api.submit(this.batch(), this.state()!.runId!), () => '#conversation');
-  protected decide = (decision: PlanAnswer) => this.send(decision, () => this.api.decide(this.batch(), this.state()!.runId!, this.plan()!, decision, this.comment()), () => '#conversation');
+  protected decide = (decision: PlanAnswer, comment: string) => this.send(decision, () => this.api.decide(this.batch(), this.state()!.runId!, this.plan()!, decision, comment), () => '#conversation');
 
   protected decideOutput = (d: { decision: PlanAnswer; comment: string }) => this.send(d.decision, () => this.api.decideOutput(this.batch(), this.state()!.runId!, this.output()!, d.decision, d.comment), () => '#conversation');
 

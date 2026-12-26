@@ -1,9 +1,8 @@
 import { Component, computed, input } from '@angular/core';
 
-/** The life of a batch. Every status belongs to one of these, or is past the last. */
-export const STEPS = ['Upload', 'Finish', 'Prepare', 'Review', 'Load'];
 /** Whose move it is. "stopped" went wrong, "closed" was ended by a person. */
 export type Turn = 'you' | 'verity' | 'stopped' | 'closed' | 'done';
+/** The life of a batch: upload, finish, prepare, review, load. Every status belongs to one of these, or is past the last. */
 const PLACES: Record<string, [at: number, turn: Turn]> = {
   collecting: [0, 'you'], waiting_for_dependencies: [0, 'you'], uploading: [0, 'verity'], rejected: [0, 'stopped'],
   ready_to_seal: [1, 'you'], on_hold: [1, 'closed'],

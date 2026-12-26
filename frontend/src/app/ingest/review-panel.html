@@ -70,7 +70,7 @@
   } @else { <div class="mt-16 min-h-dvh space-y-3 border-t-2 border-ink pt-4" aria-hidden="true"><span class="skeleton block h-7 w-56"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div> }
 </section>
 
-<app-dialog #approving heading="Approve and load this result?">
+<app-decision #approving heading="Approve and load this result?" field="approve-note" cancel="Keep reviewing" confirm="Approve and load" (decided)="decide('approved', $event)">
   <div aria-hidden="true"><p class="mb-3 text-muted">Will be loaded:</p>
   <dl class="grid grid-cols-3 gap-x-4">@for (d of ledger(); track d.name) { <div class="border-t-2 border-ink pt-2"><dt class="capitalize">{{ d.name }}</dt><dd class="display text-4xl leading-none! sm:text-5xl">{{ num(d.clean) }}</dd></div> }</dl></div>
   <ul class="mt-6 list-disc space-y-1 pl-5 marker:text-muted">
@@ -78,24 +78,11 @@
     <li>A row that’s already loaded is never overwritten. If one has different details, nothing is loaded.</li>
     <li>Your decision is recorded and can’t be changed. A loaded batch can’t be revised.</li>
   </ul>
-  <label class="mt-4 block font-medium" for="approve-note">Note <span class="font-normal text-muted">(optional)</span></label>
-  <textarea id="approve-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="approving.close()">Keep reviewing</button>
-    <button class="btn btn-primary" (click)="approving.close(); decide('approved')">Approve and load</button>
-  </div>
-</app-dialog>
+</app-decision>
 
-<app-dialog #rejecting heading="Reject this result?">
+<app-decision #rejecting heading="Reject this result?" field="reject-note" label="What’s wrong with it?" hint="It’s saved with your decision." cancel="Keep reviewing" confirm="Reject result" (decided)="decide('rejected', $event)">
   <p class="mt-1.5 text-muted">It can never be loaded, and the decision can’t be changed. You can still revise the batch and finish it again.</p>
-  <label class="mt-4 block font-medium" for="reject-note">What’s wrong with it?</label>
-  <textarea id="reject-note" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="reject-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <p id="reject-why" class="mt-1 text-muted">Required. It’s saved with your decision.</p>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="rejecting.close()">Keep reviewing</button>
-    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide('rejected')">Reject result</button>
-  </div>
-</app-dialog>
+</app-decision>
 
 <!-- On a field of its own while there is something to decide. After that it is part of the record, signed off under the total. -->
 <ng-template #verdict>
@@ -122,8 +109,8 @@
       <div class="choice flex gap-3 max-sm:w-full">
         @if (state() === 'load_failed') { <button class="btn btn-primary" [disabled]="busy()" (click)="retry()"><app-doing [busy]="doing() === 'retry'" now="Asking for it…">Try the load again</app-doing></button> }
         @else {
-          <button class="btn btn-secondary" [disabled]="busy()" (click)="comment.set(''); rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
-          <button class="btn btn-primary" [disabled]="busy()" (click)="comment.set(''); approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve</app-doing></button>
+          <button class="btn btn-secondary" [disabled]="busy()" (click)="rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
+          <button class="btn btn-primary" [disabled]="busy()" (click)="approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve</app-doing></button>
         }
       </div>
     }

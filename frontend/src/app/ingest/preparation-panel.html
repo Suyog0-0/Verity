@@ -1,16 +1,13 @@
 @if (run()?.report; as report) { <app-review [batch]="batch()" [report]="report" [rules]="run()!.rules ?? []" [early]="early" (stage)="stage.emit($event)" (outcome)="outcome.emit($event)" (loaded)="loaded.emit()" /> }
 
-@if (run() && talked()) {
-  @if (run()!.report) { <details class="fold"><summary><h2>Questions and plan</h2></summary><app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /></details> }
-  @else { <app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /> }
-}
+@if (run() && talked() && !settled()) { <app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /> }
 
 @if (!run() && !error()) {
   <!-- As tall as the window, so nothing on screen jumps when the review arrives above the rest. -->
   <div class="section min-h-dvh space-y-3 border-t-2 border-ink pt-6" role="status"><span class="sr-only">Reading how far the preparation is…</span><span class="skeleton block h-7 max-w-40"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
 } @else {
 <!-- Once there is a result, how it was made is a detail. -->
-<details [class]="run()?.report ? 'fold' : 'section'" [open]="!run()?.report">
+<details [class]="detail() ? 'fold' : 'section'" [open]="!detail()">
   <summary class="section-head">
     <h2 id="preparation">Preparation</h2>
     <span role="status">@if (run()) { <app-status-chip [value]="chip()" /> }</span>
@@ -36,4 +33,5 @@
     <p class="mt-3" role="alert">{{ error() }} <button class="link cursor-pointer" (click)="refresh()">Try again</button></p>
   }
 </details>
+@if (run() && talked() && settled()) { <details class="fold"><summary><h2>Questions and plan</h2></summary><app-plan [batch]="batch()" [status]="run()!.status" (changed)="refresh()" /></details> }
 }

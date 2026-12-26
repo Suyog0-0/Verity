@@ -1,6 +1,6 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
-import { Dialog } from '../ui/dialog';
+import { Decision } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, OUTDATED, Report, Rule } from './batch-api';
@@ -18,7 +18,7 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 /** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Dialog, Doing, Icon, NgTemplateOutlet, Rows, StatusChip, Tally],
+  imports: [DatePipe, Decision, Doing, Icon, NgTemplateOutlet, Rows, StatusChip, Tally],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })
@@ -47,7 +47,6 @@ export class ReviewPanel implements OnInit {
   protected readonly doing = signal<'' | 'approved' | 'rejected' | 'retry'>('');
   protected readonly busy = computed(() => !!this.doing());
   protected readonly outdated = OUTDATED;
-  protected readonly comment = signal('');
   protected readonly counts = signal<Partial<Record<Dataset, ReviewRows['counts']>>>({});
   protected readonly countFailed = signal(false);
   /** The report as an account: what arrived, less what was held back, is what can be loaded. */
@@ -143,7 +142,7 @@ export class ReviewPanel implements OnInit {
     if (before && before !== 'loaded' && this.load()?.status === 'loaded') this.loaded.emit();
   }
 
-  protected decide = (decision: 'approved' | 'rejected') => this.send(decision, () => this.api.decide(this.batch(), this.run()!, decision, this.comment()));
+  protected decide = (decision: 'approved' | 'rejected', comment: string) => this.send(decision, () => this.api.decide(this.batch(), this.run()!, decision, comment));
   protected retry = () => this.send('retry', () => this.api.retryLoad(this.batch(), this.run()!.revision));
 
   /** The buttons that were pressed are replaced, so keyboard focus moves to the heading. */

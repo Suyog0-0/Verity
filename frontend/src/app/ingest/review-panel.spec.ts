@@ -186,6 +186,12 @@ describe('ReviewPanel', () => {
     await answer({ ...ROWS, page: 2 }, `${rowsUrl}?page=2`);
     expect(text()).toContain('Rows 51 to 100 of 120');
     expect(page().querySelector('.rows')!.getAttribute('aria-busy')).toBe('false');
+    await answer({ ...ROWS, page: 3 }, `${rowsUrl}?page=3`); // whoever turns pages gets the next one ahead of time
+    await click('Previous');
+    expect(text()).toContain('Rows 1 to 50 of 120'); // been there, so nothing is asked again
+    await click('Next');
+    await click('Next');
+    expect(text()).toContain('Rows 101 to 120 of 120');
     await click('Unchanged 85');
     await answer({ ...ROWS, total: 85, rows: [ROWS.rows[1]] }, `${rowsUrl}?show=unchanged`);
     expect(button('Unchanged 85')!.getAttribute('aria-pressed')).toBe('true');
@@ -199,10 +205,23 @@ describe('ReviewPanel', () => {
     expect(text()).toContain('No rows of this kind');
   });
 
+  it('gets the next page once someone points at the button, and asks again for one that failed', async () => {
+    await start(review());
+    button('Next')!.dispatchEvent(new Event('pointerenter'));
+    http.expectOne(`${rowsUrl}?page=2`).flush('', { status: 502, statusText: 'x' });
+    await settle();
+    expect(text()).toContain('Rows 1 to 50 of 120'); // nobody asked for it yet, so its failure isn't theirs to read
+    expect(page().querySelector('[role=alert] .notice')).toBeNull();
+    await click('Next');
+    await answer({ ...ROWS, total: 100, page: 2 }, `${rowsUrl}?page=2`);
+    expect(text()).toContain('Rows 51 to 100 of 100');
+  });
+
   it('opens each of the three files', async () => {
     const one = REPORT.datasets.customers!;
     fixture.componentRef.setInput('report', { ...REPORT, datasets: { customers: one, policies: one, claims: one } });
     await answer(review());
+    http.expectNone(`${URL}/r1/policies`); // the file in view comes first
     for (const d of ['customers', 'policies', 'claims']) {
       expect(text()).toContain('Counting the changed values…');
       await answer({ ...ROWS, rows: [{ ...ROWS.rows[1], before: [d, '', ''], after: [d, '', ''] }] }, `${URL}/r1/${d}`);

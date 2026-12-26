@@ -23,7 +23,7 @@
     @if (pages() > 1) {
       <div role="group" aria-label="Pages" class="flex gap-1.5">
         <button class="btn btn-secondary" [class.btn-off]="r.page === 1" [attr.aria-disabled]="r.page === 1" (click)="open(shown()!, kind(), r.page - 1)">Previous</button>
-        <button class="btn btn-secondary" [class.btn-off]="r.page === pages()" [attr.aria-disabled]="r.page === pages()" (click)="open(shown()!, kind(), r.page + 1)">Next</button>
+        <button class="btn btn-secondary" [class.btn-off]="r.page === pages()" [attr.aria-disabled]="r.page === pages()" (pointerenter)="fetchNext()" (focus)="fetchNext()" (click)="open(shown()!, kind(), r.page + 1)">Next</button>
       </div>
     }
   </div>
@@ -39,5 +39,11 @@
     </div>
   }
 } @else if (rowsError()) { <p class="mt-3" role="alert">{{ rowsError() }} <button class="link cursor-pointer" (click)="open(shown()!, kind())">Try again</button></p>
-} @else if (shown()) { <div class="mt-4 space-y-2" role="status"><span class="sr-only">Comparing the rows with the original file…</span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span><span class="skeleton block h-5"></span></div>
+} @else if (shown()) {
+  <!-- As tall as the table it stands for, so nothing below it moves when the rows arrive. -->
+  <div role="status"><span class="sr-only">Comparing the rows with the original file…</span>
+    @if (!filters().length) { <span class="mt-4 flex h-11 items-center gap-3 overflow-hidden pointer-fine:h-9">@for (i of [1, 2, 3, 4, 5]; track i) { <span class="skeleton block h-6 w-24 shrink-0"></span> }</span> }
+    <span class="mt-3 flex h-11 items-center sm:pointer-fine:h-9"><span class="skeleton block h-5 w-64"></span></span>
+    <div class="rows waiting"><span class="block h-9 bg-sunken"></span>@for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; track i) { <span class="skeleton mx-3 my-3 block h-4"></span> }</div>
+  </div>
 } @else { <p class="mt-4 text-muted">Choose a file to see all of its rows, with original values beside the prepared ones and the reason for each change.</p> }

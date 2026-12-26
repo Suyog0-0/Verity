@@ -34,7 +34,8 @@ export class Rows implements OnInit {
   private readonly counts = signal<Partial<Record<Dataset, ReviewRows['counts']>>>({});
   protected readonly labels = Object.fromEntries(KINDS) as Record<Kind, string>;
   protected readonly num = num;
-  private first: Partial<Record<Dataset, Promise<ReviewRows>>> = {};
+  /** Every page that was asked for. The files of a finished run never change, so what is kept here can't go out of date. */
+  private readonly kept = new Map<string, Promise<ReviewRows>>();
   private turn = 0;
 
   /** With values hidden, unchanged rows say nothing, so a file opens on its changed ones. */
@@ -52,21 +53,32 @@ export class Rows implements OnInit {
     : r.kind === 'duplicate' ? `an exact copy, ${r.proposed}` : r.kind === 'unchanged' ? ''
     : `${r.column}: ${r.reason === 'bad_format' && r.column?.endsWith('_date') ? 'this date can’t be read with certainty, so it wasn’t guessed' : REASONS[r.reason!] ?? r.reason}${r.proposed ? `. The model suggested “${r.proposed}” but wasn’t sure, so it wasn’t used` : ''}`;
 
-  ngOnInit() {
+  /** The file in view comes first. The others follow once it's here, because the server compares every row to answer. */
+  async ngOnInit() {
     this.masked.set(this.maskable());
-    for (const d of this.datasets()) this.firstPage(d).catch(() => this.countFailed.emit());
-    if (this.datasets().length) void this.open(this.datasets()[0], this.start());
+    const [first, ...others] = this.datasets();
+    if (!first) return;
+    await this.open(first, this.start());
+    if (this.rowsError()) this.countFailed.emit();
+    for (const d of others) this.page(d, this.start(), 1).catch(() => this.countFailed.emit());
   }
 
   protected unmask() {
     this.masked.update((m) => !m);
-    this.first = {};
     void this.open(this.shown()!, this.kind(), this.rows()?.page);
   }
 
-  /** Asked for once per file: it gives the counts, and it's the page that opens first. */
-  private firstPage(dataset: Dataset): Promise<ReviewRows> {
-    return this.first[dataset] ??= this.fetch(dataset, null, 1).catch((e) => { delete this.first[dataset]; throw e; });
+  /** Asked for once. One that failed is forgotten, so it can be tried again. */
+  private page(dataset: Dataset, show: Kind | null, page: number): Promise<ReviewRows> {
+    const key = [dataset, show, page, this.masked()].join();
+    if (!this.kept.has(key)) this.kept.set(key, this.fetch(dataset, show, page).catch((e) => { this.kept.delete(key); throw e; }));
+    return this.kept.get(key)!;
+  }
+
+  /** Whoever points at Next, or just used it, probably wants the page after this one. */
+  protected fetchNext() {
+    const page = (this.rows()?.page ?? 0) + 1;
+    if (page <= this.pages()) this.page(this.shown()!, this.kind(), page).catch(() => {}); // asked for again, and explained, when it's opened
   }
 
   private async fetch(dataset: Dataset, show: Kind | null, page: number): Promise<ReviewRows> {
@@ -86,8 +98,10 @@ export class Rows implements OnInit {
     this.rowsError.set('');
     this.turning.set(true);
     try {
-      const rows = await (show || page > 1 ? this.fetch(dataset, show, page) : this.firstPage(dataset));
-      if (turn === this.turn) this.rows.set(rows);
+      const rows = await this.page(dataset, show, page);
+      if (turn !== this.turn) return;
+      this.rows.set(rows);
+      if (page > 1) this.fetchNext();
     } catch (e) {
       if (turn !== this.turn) return;
       this.rows.set(null);

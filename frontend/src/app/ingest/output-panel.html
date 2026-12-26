@@ -1,8 +1,8 @@
 <p class="mt-3 max-w-[70ch]"><span class="font-semibold">Your files are cleaned, and the work waits for you.</span> Nothing has been loaded, and the final checks don’t start until you approve this exact result. Made by plan version {{ output().planVersion }}. Your uploads are unchanged.</p>
 
-<div class="relative mt-6 overflow-x-auto"><table class="w-full text-left tabular-nums"><caption class="sr-only">Rows in the cleaned result</caption>
-  <thead><tr class="border-b-2 border-ink text-sm text-muted"><th scope="col" class="py-2 pr-4 font-semibold">File</th><th scope="col" class="py-2 pr-4 text-right font-semibold">Received</th><th scope="col" class="py-2 pr-4 text-right font-semibold">Set aside</th><th scope="col" class="py-2 pr-4 text-right font-semibold">Copies removed</th><th scope="col" class="py-2 text-right font-semibold text-ink">Clean</th></tr></thead>
-  <tbody>@for (f of files(); track f.name) { <tr class="border-b border-line"><th scope="row" class="py-2.5 pr-4 font-bold capitalize">{{ f.name }}</th><td class="py-2.5 pr-4 text-right">{{ num(f.received) }}</td><td class="py-2.5 pr-4 text-right">{{ num(f.set_aside) }}</td><td class="py-2.5 pr-4 text-right">{{ num(f.duplicates) }}</td><td class="py-2.5 text-right font-bold">{{ num(f.clean) }}</td></tr> }</tbody></table></div>
+<div class="relative mt-6 overflow-x-auto"><table class="w-full text-left tabular-nums max-[22rem]:text-xs"><caption class="sr-only">Rows in the cleaned result</caption>
+  <thead><tr class="border-b-2 border-ink text-sm text-muted max-[22rem]:text-xs max-[22rem]:tracking-tight"><th scope="col" class="py-2 pr-2 sm:pr-4 font-semibold">File</th><th scope="col" class="py-2 pr-2 sm:pr-4 text-right font-semibold">Received</th><th scope="col" class="py-2 pr-2 sm:pr-4 text-right font-semibold">Set aside</th><th scope="col" class="py-2 pr-2 sm:pr-4 text-right font-semibold">Copies removed</th><th scope="col" class="py-2 text-right font-semibold text-ink">Clean</th></tr></thead>
+  <tbody>@for (f of files(); track f.name) { <tr class="border-b border-line"><th scope="row" class="py-2.5 pr-2 sm:pr-4 font-bold capitalize">{{ f.name }}</th><td class="py-2.5 pr-2 sm:pr-4 text-right">{{ num(f.received) }}</td><td class="py-2.5 pr-2 sm:pr-4 text-right">{{ num(f.set_aside) }}</td><td class="py-2.5 pr-2 sm:pr-4 text-right">{{ num(f.duplicates) }}</td><td class="py-2.5 text-right font-bold">{{ num(f.clean) }}</td></tr> }</tbody></table></div>
 
 <p class="mt-4 text-muted">All {{ manifest().checks.length }} first checks passed: every received row is accounted for, and every change follows a rule of the plan. The final checks come after your approval.</p>
 
@@ -37,43 +37,23 @@
     <p class="text-lg font-semibold">Is this the result you expected?</p>
     <p class="mt-1 text-quiet">{{ state().questions.length ? 'If an answer was wrong, ask for changes. The questions open again.' : 'No question was needed, so there’s no answer to change. If the result is wrong, reject it.' }}</p>
     <div class="mt-4 flex flex-wrap gap-3">
-      <button class="btn btn-primary max-sm:w-full" [disabled]="!!doing()" (click)="comment.set(''); approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve this result</app-doing></button>
-      @if (state().questions.length) { <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="!!doing()" (click)="comment.set(''); returning.open()"><app-doing [busy]="doing() === 'revision_requested'" now="Saving…">Ask for changes</app-doing></button> }
-      <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="!!doing()" (click)="comment.set(''); rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
+      <button class="btn btn-primary max-sm:w-full" [disabled]="!!doing()" (click)="approving.open()"><app-doing [busy]="doing() === 'approved'" now="Saving…">Approve this result</app-doing></button>
+      @if (state().questions.length) { <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="!!doing()" (click)="returning.open()"><app-doing [busy]="doing() === 'revision_requested'" now="Saving…">Ask for changes</app-doing></button> }
+      <button class="btn btn-secondary min-h-12 max-sm:w-full" [disabled]="!!doing()" (click)="rejecting.open()"><app-doing [busy]="doing() === 'rejected'" now="Saving…">Reject</app-doing></button>
     </div>
   } @else { <p>Your account isn’t on the list of people who can approve or reject results.</p> }
 </div>
 
-<app-dialog #approving heading="Approve this result?">
+<app-decision #approving heading="Approve this result?" field="output-note" cancel="Keep looking" confirm="Approve result" (decided)="decide.emit({ decision: 'approved', comment: $event })">
   <ul class="list-disc space-y-1 pl-5 marker:text-muted">
     <li>Verity runs its final checks on exactly these files. Nothing is cleaned again.</li>
     <li>If a check fails and the plan can be changed safely, the new plan and its result both come back to you.</li>
     <li>Nothing is loaded yet. That is a last decision, after the checks.</li>
   </ul>
-  <label class="mt-4 block font-medium" for="output-note">Note <span class="font-normal text-muted">(optional)</span></label>
-  <textarea id="output-note" class="field mt-1 py-2" rows="2" maxlength="1000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="approving.close()">Keep looking</button>
-    <button class="btn btn-primary" (click)="approving.close(); decide.emit({ decision: 'approved', comment: comment() })">Approve result</button>
-  </div>
-</app-dialog>
-<app-dialog #returning heading="What should change?">
+</app-decision>
+<app-decision #returning heading="What should change?" field="output-return" label="What’s not right yet?" hint="It’s a note for the record: only your answers change the plan." cancel="Keep looking" confirm="Open the questions" (decided)="decide.emit({ decision: 'revision_requested', comment: $event })">
   <p class="mt-1.5 text-muted">The questions open again, so you can change your answers. This result is dropped, and the new plan and its result each need your approval.</p>
-  <label class="mt-4 block font-medium" for="output-return">What’s not right yet?</label>
-  <textarea id="output-return" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="output-return-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <p id="output-return-why" class="mt-1 text-muted">Required. It’s a note for the record: only your answers change the plan.</p>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="returning.close()">Keep looking</button>
-    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="returning.close(); decide.emit({ decision: 'revision_requested', comment: comment() })">Open the questions</button>
-  </div>
-</app-dialog>
-<app-dialog #rejecting heading="Reject this result?">
+</app-decision>
+<app-decision #rejecting heading="Reject this result?" field="output-refuse" label="What’s wrong with it?" hint="It’s saved with your decision." cancel="Keep looking" confirm="Reject result" (decided)="decide.emit({ decision: 'rejected', comment: $event })">
   <p class="mt-1.5 text-muted">It is never checked or loaded, and this preparation ends. You can still revise the batch and finish it again.</p>
-  <label class="mt-4 block font-medium" for="output-refuse">What’s wrong with it?</label>
-  <textarea id="output-refuse" class="field mt-1 py-2" rows="3" maxlength="1000" required aria-describedby="output-refuse-why" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
-  <p id="output-refuse-why" class="mt-1 text-muted">Required. It’s saved with your decision.</p>
-  <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <button class="btn btn-secondary" (click)="rejecting.close()">Keep looking</button>
-    <button class="btn btn-primary" [disabled]="!comment().trim()" (click)="rejecting.close(); decide.emit({ decision: 'rejected', comment: comment() })">Reject result</button>
-  </div>
-</app-dialog>
+</app-decision>
