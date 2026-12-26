@@ -4,15 +4,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import smtplib
 import threading
 import time
 import uuid
+from html import unescape
 
 import psycopg
 import pytest
 
-from verity_worker import notify, service
+from verity_worker import emails, notify, service
 
 DB = os.environ.get("VERITY_TEST_DB")
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
@@ -201,6 +203,57 @@ def test_email_has_both_formats_and_only_metadata():
     assert list(msg.iter_attachments()) == []
     done = notify.build_email({**ROW, "payload": {**PAYLOAD, "missing": []}}, "v@example.com")
     assert "Finish batch" in done.get_body(("plain",)).get_content()
+
+
+BATCH = PAYLOAD["batchId"]
+AT, TOTALS = "2026-12-22T10:30:00+00:00", {"received": 1200, "clean": 1100, "set_aside": 90, "duplicates": 10}
+BASE = {"batchId": BATCH, "revision": 2, "finishedAt": AT, "message": "The claims file has no <policy> column."}
+SAMPLES = [  # every email Verity can write, in the order a batch would meet them
+    ("upload_accepted", PAYLOAD), ("upload_accepted", PAYLOAD | {"missing": []}),
+    ("questions_waiting", BASE | {"questions": 3, "required": 2, "datasets": ["customers", "policies"]}),
+    ("plan_waiting", BASE | {"version": 1, "fromAnswers": 2}),
+    ("result_waiting", BASE | {"totals": TOTALS}),
+    ("preparation_finished", BASE | {"status": "ready_for_review", "totals": TOTALS}), ("preparation_finished", BASE | {"status": "blocked"}),
+    ("load_finished", {"batchId": BATCH, "finishedAt": AT, "status": "loaded", "counts": {"customers": {"added": 1100, "alreadyThere": 1}}}),
+    ("load_finished", {"batchId": BATCH, "finishedAt": AT, "status": "failed", "message": "The database didn’t answer."}),
+    ("batch_reopened", BASE | {"revision": 3, "at": AT}), ("batch_held", BASE | {"reason": "Waiting for a new file", "at": AT}),
+]
+
+
+@pytest.mark.parametrize("kind, payload", SAMPLES, ids=[f"{k}-{p.get('status', len(p.get('missing', [])))}" for k, p in SAMPLES])
+def test_every_email_says_the_same_in_both_formats_and_works_in_mail_programs(kind, payload):
+    words = (emails.TEMPLATES | emails.NOT_QUEUED)[kind](payload)
+    text, html = emails.bodies(words, BATCH, "https://site.example/")
+    shown = unescape(re.sub(r"<[^>]+>", " ", html.split("<body", 1)[1]))
+    for part in (words.heading, words.about, words.next_step, words.action, BATCH, *words.facts, *words.facts.values()):
+        assert part in text and part in shown
+    link = "https://site.example" + ("/ask" if words.page == "/ask" else f"/batches/{BATCH}")
+    assert re.findall(r'href="([^"]+)"', html) == [link] and link in text
+    assert not re.search(r"<(script|style|img|link|form)\b|url\(|class=|(?<!max-)width:\d", html)  # what mail programs drop, or what would load something
+    assert "<policy>" not in html and "AI" not in text  # escaped, and no model is credited with a person's answers
+    assert contrast(*emails.FIELDS[words.turn][:2]) >= 4.5 and contrast(emails.FIELDS[words.turn][0], emails.FIELDS[words.turn][2]) >= 4.5
+    assert "http" not in "".join(emails.bodies(words, BATCH))  # no address set: no link, and no broken one
+
+
+def contrast(a: str, b: str) -> float:
+    def light(colour: str) -> float:
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    dark, bright = sorted((light(a), light(b)))
+    return (bright + 0.05) / (dark + 0.05)
+
+
+def test_a_model_is_named_only_where_one_was_asked():
+    plan = BASE | {"version": 1, "fromAnswers": 2}
+    assert "Rules from your answers: 2" in emails.bodies(emails.plan(plan), BATCH)[0]
+    assert "Rules suggested by an AI model: 1" in emails.bodies(emails.plan(plan | {"suggested": 1}), BATCH)[0]
+
+
+def test_an_event_that_nothing_queues_is_never_sent():
+    assert not set(emails.TEMPLATES) & set(emails.NOT_QUEUED)
+    with pytest.raises(ValueError):
+        notify.build_email({**ROW, "event_type": "batch_held"}, "v@example.com")
 
 
 class FakeSmtp:

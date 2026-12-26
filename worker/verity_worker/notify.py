@@ -16,77 +16,16 @@ import os
 import smtplib
 import ssl
 import sys
-from datetime import datetime
 from email.message import EmailMessage
-from html import escape
 
 import psycopg
 from dotenv import find_dotenv, load_dotenv
 
+from .emails import TEMPLATES, build_email  # noqa: F401 (TEMPLATES is compared with the website's subjects)
 from .service import connect, refuse_hosted, serve, stopping
 
 log = logging.getLogger("verity.notify")
 SMTP_TIMEOUT_S = 30
-
-
-def arrival(p: dict) -> tuple[str, str, dict, str]:
-    facts = {
-        "Dataset": p["dataset"],
-        "Batch": f"{p['batchId'][:8]} (revision {p['revision']})",
-        "Received": datetime.fromisoformat(p["uploadedAt"]).strftime("%d %b %Y, %H:%M UTC"),
-        "Size": f"{p['sizeBytes'] / 1024:,.1f} KB",
-        "Checks": "Passed: size, SHA-256, header and CSV structure",
-    }
-    next_step = (f"Still to upload: {', '.join(p['missing'])}." if p["missing"]
-                 else "Every expected file is here. Open Verity and choose Finish batch.")
-    return f"{p['dataset']} file accepted, batch {p['batchId'][:8]}", f"Your {p['dataset']} file arrived", facts, next_step
-
-
-def preparation(p: dict) -> tuple[str, str, dict, str]:
-    short, t = p["batchId"][:8], p.get("totals")
-    facts = {"Batch": f"{short} (revision {p['revision']})", "Finished": datetime.fromisoformat(p["finishedAt"]).strftime("%d %b %Y, %H:%M UTC")}
-    if p["status"] == "ready_for_review":
-        facts |= {"Rows received": f"{t['received']:,}", "Clean": f"{t['clean']:,}", "Set aside for you": f"{t['set_aside']:,}",
-                  "Exact copies removed": f"{t['duplicates']:,}"}
-        return f"batch {short} is ready for review", "Your batch is ready for review", facts, "Open the batch in Verity to see what changed. Nothing has been approved or loaded."
-    facts["What happened"] = p["message"]
-    return (f"batch {short} could not be prepared", "Your batch could not be prepared", facts,
-            "Your uploaded files are unchanged. To try again, open the batch, choose Revise batch, then Finish batch.")
-
-
-def loading(p: dict) -> tuple[str, str, dict, str]:
-    short = p["batchId"][:8]
-    facts = {"Batch": short, "Finished": datetime.fromisoformat(p["finishedAt"]).strftime("%d %b %Y, %H:%M UTC")}
-    if p["status"] == "loaded":
-        facts |= {f"{d.capitalize()} added": f"{n['added']:,}" + (f" ({n['alreadyThere']:,} were already loaded)" if n["alreadyThere"] else "")
-                  for d, n in p["counts"].items()}
-        return f"batch {short} is loaded", "Your batch is loaded", facts, "Nothing. The approved rows are saved and this batch is complete."
-    facts["What happened"] = p["message"]
-    return (f"batch {short} could not be loaded", "Your batch could not be loaded", facts,
-            "Open the batch in Verity. You can try the load again, or revise the batch to correct its files.")
-
-
-TEMPLATES = {"upload_accepted": arrival, "preparation_finished": preparation, "load_finished": loading}
-
-
-def build_email(row: dict, sender: str) -> EmailMessage:
-    """Only names, sizes, counts and times go in an email: never file contents or storage paths."""
-    if row["event_type"] not in TEMPLATES:
-        raise ValueError(f"no template for {row['event_type']}")
-    subject, heading, facts, next_step = TEMPLATES[row["event_type"]](row["payload"])
-
-    msg = EmailMessage()
-    msg["Subject"] = f"Verity: {subject}"
-    msg["From"], msg["To"] = sender, row["recipient"]
-    msg["Message-ID"] = f"<{row['id']}@verity>"  # the same on every retry, so a duplicate is easy to recognise
-    msg.set_content("\n".join([heading, "", *(f"{k}: {v}" for k, v in facts.items()), "", f"Next: {next_step}"]))
-    rows = "".join(f'<tr><td style="padding:6px 16px 6px 0;color:#5B6675">{k}</td><td style="padding:6px 0">{escape(str(v))}</td></tr>'
-                   for k, v in facts.items())
-    msg.add_alternative(
-        f'<div style="font:15px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#1F2A37;max-width:520px">'
-        f'<h1 style="font-size:20px;color:#0F1B2D">{escape(heading)}</h1><table style="border-collapse:collapse">{rows}</table>'
-        f'<p style="margin-top:20px"><b>Next:</b> {escape(next_step)}</p></div>', subtype="html")
-    return msg
 
 
 def send(msg: EmailMessage, env=os.environ) -> None:
@@ -115,7 +54,7 @@ def drain(conn: psycopg.Connection, sender: str, deliver=send) -> int:
         for row in rows:
             error = None
             try:
-                deliver(build_email(row, sender))
+                deliver(build_email(row, sender, os.environ.get("FRONTEND_ORIGIN", "")))
             except Exception as exc:  # one bad email must not stop the others; the attempt limit bounds it
                 error = safe_error(exc)
             status = conn.execute("select worker_api.finish_outbox(%s, %s, %s) as s", (row["id"], row["claim_token"], error)).fetchone()["s"]
