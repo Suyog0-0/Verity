@@ -125,6 +125,7 @@ export function said(e: Entry): string {
   const rows = e.detail?.rows;
   const words: Record<string, string | Record<string, string>> = {
     batch_created: 'Batch created', batch_finished: 'Batch finished and its files locked', batch_reopened: `Batch reopened as revision ${e.detail?.revision ?? ''}`,
+    batch_held: 'Batch put on hold', batch_released: 'Hold removed',
     upload_accepted: `${file} checked and accepted`, upload_rejected: `${file} rejected`,
     prepare_started: (e.attempt ?? 1) > 1 ? `Preparation started again, attempt ${e.attempt}` : 'Preparation started',
     prepare_stage: e.detail?.stage === 'generating_rules' ? 'Match the values to rules' : e.detail?.stage === 'plan_frozen' ? 'Freeze the plan' : e.detail?.stage === 'checking_approval' ? 'Check your approval of the plan' : e.detail?.stage === 'checking_output' ? 'Check that the approved result hasn’t changed' : stageOf(e.detail?.stage ?? ''),
@@ -146,7 +147,7 @@ export function said(e: Entry): string {
   return (typeof word === 'string' ? word : word?.[e.status]) ?? e.type.replaceAll('_', ' ');
 }
 const BY_A_PERSON = ['question_answered', 'answer_changed', 'plan_approved', 'plan_rejected', 'plan_revision_requested', 'output_approved', 'output_rejected', 'output_revision_requested', 'batch_created', 'batch_finished', 'batch_reopened', 'review_approved', 'review_rejected', 'load_requested', 'email_requeued'];
-export const whoDid = (e: Entry) => e.worker && e.type !== 'email_queued' ? WORKERS[e.worker] : BY_A_PERSON.includes(e.type) ? 'You' : 'Verity';
+export const whoDid = (e: Entry) => e.worker && e.type !== 'email_queued' ? WORKERS[e.worker] : e.type === 'batch_held' || e.type === 'batch_released' ? 'An administrator' : BY_A_PERSON.includes(e.type) ? 'You' : 'Verity';
 
 /** "3 min 4 s" */
 export function lasted(seconds: number): string {

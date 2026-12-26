@@ -6,7 +6,7 @@ export const STEPS = ['Upload', 'Finish', 'Prepare', 'Review', 'Load'];
 export type Turn = 'you' | 'verity' | 'stopped' | 'closed' | 'done';
 const PLACES: Record<string, [at: number, turn: Turn]> = {
   collecting: [0, 'you'], waiting_for_dependencies: [0, 'you'], uploading: [0, 'verity'], rejected: [0, 'stopped'],
-  ready_to_seal: [1, 'you'],
+  ready_to_seal: [1, 'you'], on_hold: [1, 'closed'],
   ready_for_processing: [2, 'verity'], failed: [2, 'stopped'], blocked: [2, 'stopped'],
   awaiting_answers: [2, 'you'], awaiting_approval: [2, 'you'], plan_rejected: [2, 'closed'], awaiting_output_review: [2, 'you'], output_rejected: [2, 'closed'],
   ready_for_review: [3, 'you'], result_rejected: [3, 'closed'],

@@ -55,6 +55,16 @@ describe('BatchPage', () => {
 
   const dialog = () => page().querySelector('dialog[open]');
 
+  it('says why a batch is on hold and offers no way to change or finish it', async () => {
+    const refused = dataset('policies', { state: 'invalid' }); // a hold matters more than what a file still needs
+    await show(batch({ status: 'on_hold', heldReason: 'Kept as test evidence.', datasets: [valid('customers'), refused, dataset('claims', { expected: false })], uploads: [upload('customers', 'valid')] }));
+    expect(page().querySelector('h1')!.textContent).toBe('On hold');
+    expect(page().querySelector('#finish-why')!.textContent).toMatch(/Kept as test evidence\..*Only an administrator can remove the hold/s);
+    for (const label of ['Finish batch', 'Revise batch', 'Leave out', 'Include', 'Replace file']) expect(button(label)).toBeUndefined();
+    expect(page().querySelector('input[type=file]')).toBeNull();
+    expect(page().textContent).toContain('customers.csv');
+  });
+
   it('keeps showing a loaded batch, but offers no way to change it', async () => {
     const files = [valid('customers'), dataset('policies', { expected: false }), dataset('claims', { expected: false })];
     await show(batch({ status: 'loaded', sealedAt: '2026-12-22T11:00:00Z', datasets: files }));

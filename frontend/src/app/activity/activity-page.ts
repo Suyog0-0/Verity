@@ -54,7 +54,7 @@ export class ActivityPage implements OnInit {
   protected readonly stageOf = stageOf;
   protected readonly emailStatuses = EMAIL_STATUSES;
   protected readonly types = Object.entries({
-    batch_created: 'Batch created', upload_accepted: 'File accepted', upload_rejected: 'File rejected', batch_finished: 'Batch finished', batch_reopened: 'Batch reopened',
+    batch_created: 'Batch created', upload_accepted: 'File accepted', upload_rejected: 'File rejected', batch_finished: 'Batch finished', batch_reopened: 'Batch reopened', batch_held: 'Batch put on hold', batch_released: 'Hold removed',
     prepare_started: 'Preparation started', prepare_stage: 'Preparation stages', prepare_finished: 'Preparation ended', review_approved: 'Result approved', review_rejected: 'Result rejected',
     load_requested: 'Load requested', load_finished: 'Loading ended', email_attempt: 'Attempts to send', email_requeued: 'Email sent again',
   });

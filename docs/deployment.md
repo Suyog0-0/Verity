@@ -74,7 +74,7 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. All 11 are applied. The last three came with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. In short:
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. The first 11 are applied, the last three of them with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. The twelfth, for [batches on hold](batch-holds.md), isn't yet. In short:
 
 - The order was the three migrations, API, then website. The new prepare worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
 - Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions, the plan and the [approval of the result](learn/phase-4-output-approval.md) first.

@@ -15,7 +15,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 {
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
 
-    private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt, string? Stage);
+    private sealed record BatchRow(Guid Id, string Status, int Revision, string[] Expected, DateTime CreatedAt, DateTime? SealedAt, string? Stage, string? HeldReason);
     private sealed record FileRow(Guid BatchId, string Dataset, string Status, int Revision, bool Recent, FileSummary File);
     private sealed record PendingUpload(Guid Id, string Dataset, int Revision, string ObjectPath, string Sha256, long SizeBytes, string Status);
 
@@ -32,7 +32,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
             """,
             r =>
             {
-                loaded = r.GetFieldValue<string[]>(7);
+                loaded = r.GetFieldValue<string[]>(8);
                 return ReadBatch(r);
             }, ct);
         // The newest file per batch, dataset and status: never more rows than that, however many were uploaded.
@@ -138,6 +138,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     {
         var batch = await BatchAsync(c, batchId, true, ct);
         RequireRevision(batch, revision);
+        RequireNoHold(batch);
         if (batch.Status != "collecting") return await ViewAsync(c, batch, ct); // already sealed: same answer, no second event
 
         var view = await ViewAsync(c, batch, ct);
@@ -309,8 +310,16 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 
     // ---------- Rules ----------
 
+    /// <summary>Only says why. The database refuses the change by itself, whoever asks.</summary>
+    private static void RequireNoHold(BatchRow batch)
+    {
+        if (batch.HeldReason is not null)
+            throw ApiException.Conflict("batch_on_hold", $"This batch is on hold, so it can't be changed or finished. Reason: {batch.HeldReason}");
+    }
+
     private static void RequireOpen(BatchRow batch)
     {
+        RequireNoHold(batch);
         if (batch.Status != "collecting")
             throw ApiException.Conflict("batch_sealed", "This batch is finished. Choose Revise batch before changing it.");
     }
@@ -336,13 +345,13 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
 
     // ---------- SQL helpers ----------
 
-    /// <summary>For <see cref="ReadBatch"/>, from app.batches b. The last one is how far a finished batch is, so the list and the batch page can't disagree.</summary>
+    /// <summary>For <see cref="ReadBatch"/>, from app.batches b. The one before the last is how far a finished batch is, so the list and the batch page can't disagree.</summary>
     private const string BatchColumns =
         """
         id, status, revision, expected_datasets, created_at, sealed_at, case when status = 'ready_for_processing' then
           (select coalesce((select case l.status when 'queued' then 'approved' when 'failed' then 'load_failed' else l.status end
                               from app.loads l where l.review_id = v.id order by l.created_at desc limit 1), v.decision, r.status)
-             from app.runs r left join app.reviews v on v.run_id = r.id where r.batch_id = b.id and r.revision = b.revision) end
+             from app.runs r left join app.reviews v on v.run_id = r.id where r.batch_id = b.id and r.revision = b.revision) end, held_reason
         """;
 
     private static async Task<BatchRow> BatchAsync(NpgsqlConnection c, Guid id, bool forUpdate, CancellationToken ct) => (await c.QueryAsync(
@@ -365,7 +374,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         ct, user, batch.Id, new NpgsqlParameter { Value = (object?)uploadId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid }, batch.Revision, type, dedupeKey, Json(payload));
 
     private static BatchRow ReadBatch(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5), NullableText(r, 6));
+        new(r.GetGuid(0), r.GetString(1), r.GetInt32(2), r.GetFieldValue<string[]>(3), r.GetDateTime(4), NullableDate(r, 5), NullableText(r, 6), NullableText(r, 7));
 
     /// <summary>
     /// The one place that decides a dataset's state, so the list and the batch page can't disagree. An accepted file
@@ -386,7 +395,8 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
     private static string StatusOf(BatchRow batch, DatasetSummary[] datasets)
     {
         var expected = datasets.Where(d => d.Expected).ToArray();
-        return batch.Status != "collecting" ? batch.Status
+        return batch.HeldReason is not null ? "on_hold"
+            : batch.Status != "collecting" ? batch.Status
             : expected.Any(d => d.State == "valid" && d.WaitingFor.Length > 0) ? "waiting_for_dependencies"
             : expected.All(d => d.State == "valid") ? "ready_to_seal"
             : "collecting";
@@ -406,7 +416,7 @@ public sealed class BatchService(TenantDb db, IObjectStore store, IConfiguration
         var states = StatesOf(batch, uploads.Select(u => (u.Dataset, u.Status, u.Revision)).ToArray(), loaded);
         var datasets = states.Select(d => new DatasetView(d.Dataset, d.Expected, d.State, d.WaitingFor,
             uploads.FirstOrDefault(u => u.Dataset == d.Dataset && u.Status == "valid"))).ToArray();
-        return new BatchView(batch.Id, StatusOf(batch, states), batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads, batch.Stage);
+        return new BatchView(batch.Id, StatusOf(batch, states), batch.Revision, batch.CreatedAt, batch.SealedAt, datasets, uploads, batch.Stage, batch.HeldReason);
     }
 
     private static NpgsqlParameter Json(object value) => new() { Value = JsonSerializer.Serialize(value, JsonSerializerOptions.Web), NpgsqlDbType = NpgsqlDbType.Jsonb };

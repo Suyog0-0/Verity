@@ -11,7 +11,7 @@ export const DATASET_INFO: Record<Dataset, { about: string; needs: Dataset | nul
   policies: { about: 'What cover each customer holds', needs: 'customers', columns: 'policy_id, customer_id, type, premium, start_date, end_date' },
   claims: { about: 'What was claimed on each policy', needs: 'policies', columns: 'claim_id, policy_id, claim_date, amount, status' },
 };
-export type BatchStatus = 'collecting' | 'waiting_for_dependencies' | 'ready_to_seal' | 'ready_for_processing' | 'loaded';
+export type BatchStatus = 'collecting' | 'waiting_for_dependencies' | 'ready_to_seal' | 'on_hold' | 'ready_for_processing' | 'loaded';
 
 export interface Upload {
   id: string;
@@ -50,6 +50,8 @@ export interface Batch {
   uploads: Upload[];
   /** As in the list. */
   stage?: string | null;
+  /** Why an administrator stopped every change to this batch. */
+  heldReason?: string | null;
 }
 export interface BatchSummary {
   id: string;
@@ -123,7 +125,7 @@ export const isFinished = (status: BatchStatus) => status === 'ready_for_process
 
 /** The status to show: a rejected file matters more than what else is missing. */
 export const shownStatus = (b: { status: BatchStatus; datasets: DatasetSummary[]; stage?: string | null }) =>
-  !isFinished(b.status) && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected'
+  !isFinished(b.status) && b.status !== 'on_hold' && b.datasets.some((d) => fileState(d) === 'invalid') ? 'rejected'
     : b.stage === 'rejected' ? 'result_rejected' // "rejected" alone is about a file
     : b.stage && SHOWN_STAGES.includes(b.stage) ? b.stage : b.status;
 const SHOWN_STAGES = ['awaiting_answers', 'awaiting_approval', 'plan_rejected', 'awaiting_output_review', 'output_rejected', 'ready_for_review', 'approved', 'loading', 'load_failed', 'failed', 'blocked'];

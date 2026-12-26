@@ -9,6 +9,7 @@ const STATUSES: Record<string, Status> = {
   collecting: ['Collecting files', INK, 'empty'],
   waiting_for_dependencies: ['Waiting for a file', WAIT, 'clock'],
   ready_to_seal: ['Ready to finish', OK, 'valid'],
+  on_hold: ['On hold', WAIT, 'lock'],
   rejected: ['File rejected', BAD, 'alert'],
   ready_for_processing: ['Finished', INK, 'lock'],
   loaded: ['Loaded', OK, 'valid'],

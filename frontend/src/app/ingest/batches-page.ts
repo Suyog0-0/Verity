@@ -8,7 +8,7 @@ import { NewBatch } from './new-batch';
 import { StatusChip, statusOf } from './status-chip';
 
 const PLACES = 'verity-places';
-type Group = 'attention' | 'open' | 'ready' | 'finished';
+type Group = 'attention' | 'open' | 'ready' | 'held' | 'finished';
 interface Row extends BatchSummary {
   group: Group;
   files: { dataset: Dataset; state: FileState; detail: string; size: string }[];
@@ -70,6 +70,7 @@ export class BatchesPage {
       { id: 'attention' as const, label: 'Needs attention', count: count('attention') },
       { id: 'open' as const, label: 'Collecting', count: count('open') },
       { id: 'ready' as const, label: 'Ready to finish', count: count('ready') },
+      { id: 'held' as const, label: 'On hold', count: count('held') },
       { id: 'finished' as const, label: 'Finished', count: count('finished') },
     ];
   });
@@ -115,10 +116,10 @@ export class BatchesPage {
     return {
       ...b,
       why: stuck ? stuck[1] : problem ? `${problem.dataset[0].toUpperCase()}${problem.dataset.slice(1)}: ${detail(problem)}` : '',
-      group: stuck ? 'attention' : done ? 'finished' : b.status === 'ready_to_seal' ? 'ready'
+      group: b.status === 'on_hold' ? 'held' : stuck ? 'attention' : done ? 'finished' : b.status === 'ready_to_seal' ? 'ready'
         : b.datasets.some((d) => ['invalid', 'waiting'].includes(fileState(d))) ? 'attention' : 'open',
       files: b.datasets.map((d) => ({ dataset: d.dataset, state: fileState(d), detail: detail(d), size: d.state === 'valid' && !d.waitingFor.length && d.file ? fileSize(d.file.sizeBytes) : '' })),
-      next: stuck ? stuck[0] : done ? 'View files' : whatIsNeeded(b) || 'Review and finish',
+      next: b.status === 'on_hold' ? 'See why it’s on hold' : stuck ? stuck[0] : done ? 'View files' : whatIsNeeded(b) || 'Review and finish',
     };
   }
 }

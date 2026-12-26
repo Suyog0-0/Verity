@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { ActivityPage } from './activity-page';
-import { BatchActivity, Email, EmailDetail, Entry, lasted, merged, Overview, said, Stage, Task } from './activity-api';
+import { BatchActivity, Email, EmailDetail, Entry, lasted, merged, Overview, said, Stage, Task, whoDid } from './activity-api';
 import { BatchActivityPage } from './batch-activity-page';
 import { EmailPageView } from './email-page';
 import { EmailsPage } from './emails-page';
@@ -64,6 +64,7 @@ describe('Activity words and merging', () => {
     expect([0.4, 12, 184, 3720, 90000].map(lasted)).toEqual(['under 1 s', '12 s', '3 min 4 s', '1 h 2 min', '1 d 1 h']);
     expect(said(entry('a', { type: 'model_call' }))).toBe('model call');
     expect(said(entry('a', { type: 'load_finished', detail: { rows: 1 } }))).toBe('1 new row loaded');
+    expect([said, whoDid].map((f) => f(entry('a', { type: 'batch_held' })))).toEqual(['Batch put on hold', 'An administrator']);
     expect(said(entry('a', { type: 'load_finished' }))).toBe('Rows loaded'); // no count was recorded, so none is made up
   });
 });
@@ -171,6 +172,7 @@ describe('BatchActivityPage', () => {
     ['cancelled', 'review', 'is-closed', 'You rejected this result', 'Dropped'],
     ['cancelled', 'approve_output', 'is-closed', 'You rejected this result', 'Dropped'],
     ['completed', 'load', 'is-done', 'Loaded and complete', 'Done'],
+    ['on_hold', 'files', 'is-closed', 'On hold', 'On hold'],
   ])('tells %s (%s) apart from the rest', async (state, stage, field, title, word) => {
     const p = await show({ state, stage, worker: stage === 'load' ? 'load' : 'prepare', message: 'Told in words.' }, state, 'not_reached');
     expect(p.root.querySelector('h1')!.textContent).toBe(title);

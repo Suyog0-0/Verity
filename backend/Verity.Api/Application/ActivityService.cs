@@ -36,7 +36,7 @@ public sealed class ActivityService(TenantDb db)
         union all
         select created_at, 'b-event:' || lpad(id::text, 19, '0'), batch_id, case when type = 'notification_requeued' then (payload ->> 'notificationId')::uuid end, null,
                case type when 'batch_ready' then 'batch_finished' when 'batch_revised' then 'batch_reopened' when 'notification_requeued' then 'email_requeued' else type end,
-               'completed', null, null, null, jsonb_build_object('revision', revision, 'dataset', payload ->> 'dataset')
+               'completed', null, null, case when type in ('batch_held', 'batch_released') then payload ->> 'reason' end, jsonb_build_object('revision', revision, 'dataset', payload ->> 'dataset')
           from app.events
         union all
         select coalesce(validated_at, created_at), 'c-upload:' || id, batch_id, null, null, 'upload_rejected', 'failed', null, null, reject_reason,
@@ -146,7 +146,7 @@ public sealed class ActivityService(TenantDb db)
 
     private sealed record Run(Guid Id, string Status, int Attempt, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, DateTime? Lease, bool Held, string? Message);
     private sealed record Load(string Status, int Attempt, DateTime CreatedAt, DateTime? StartedAt, DateTime? FinishedAt, DateTime? Lease, bool Held, string? Message);
-    private sealed record Job(Guid Batch, string Status, int Revision, DateTime CreatedAt, DateTime? SealedAt, Run? Run, string? Decision, DateTime? DecidedAt, Load? Load, DateTime? StepAt);
+    private sealed record Job(Guid Batch, string Status, int Revision, DateTime CreatedAt, DateTime? SealedAt, Run? Run, string? Decision, DateTime? DecidedAt, Load? Load, DateTime? StepAt, DateTime? HeldAt, string? HeldReason);
 
     /// <summary>A batch with the run, decision and newest load of its current revision.</summary>
     private static Task<List<Job>> JobsAsync(NpgsqlConnection c, string where, CancellationToken ct, params object?[] args) => c.QueryAsync(
@@ -156,7 +156,8 @@ public sealed class ActivityService(TenantDb db)
                l.status, l.attempt, l.created_at, l.started_at, l.finished_at, l.lease_until, coalesce(l.lease_until > now(), false), l.outcome_message,
                greatest((select max(coalesce(s.finished_at, s.started_at)) from app.run_steps s where s.run_id = r.id),
                         (select max(a.decided_at) from app.approvals a where a.run_id = r.id),
-                        (select max(a.answered_at) from app.answers a join app.questions q on q.id = a.question_id where q.run_id = r.id))
+                        (select max(a.answered_at) from app.answers a join app.questions q on q.id = a.question_id where q.run_id = r.id)),
+               b.held_at, b.held_reason
           from app.batches b
           left join app.runs r on r.batch_id = b.id and r.revision = b.revision
           left join app.reviews v on v.run_id = r.id
@@ -168,7 +169,7 @@ public sealed class ActivityService(TenantDb db)
             r.IsDBNull(7) ? null : new Run(r.GetGuid(7), r.GetString(8), r.GetInt32(9), r.GetDateTime(10), Date(r, 11), Date(r, 12), Date(r, 13), r.GetBoolean(14), Text(r, 15)),
             Text(r, 5), Date(r, 6),
             r.IsDBNull(16) ? null : new Load(r.GetString(16), r.GetInt32(17), r.GetDateTime(18), Date(r, 19), Date(r, 20), Date(r, 21), r.GetBoolean(22), Text(r, 23)),
-            Date(r, 24)), ct, args);
+            Date(r, 24), Date(r, 25), Text(r, 26)), ct, args);
 
     /// <summary>Everything that isn't finished, the batches a worker is on or could take first. Batches still collecting files are on the Batches page.</summary>
     public Task<ActivityOverview> OverviewAsync(Guid user, CancellationToken ct) => db.RunAsync(user, async c =>
@@ -214,6 +215,7 @@ public sealed class ActivityService(TenantDb db)
             new(j.Batch, j.Revision, worker, stage, state, since, attempt, retryAt, last, message);
 
         if (j.Batch == KeptTestBatch) return View(null, "prepare", "cancelled", j.SealedAt, message: "This test batch is kept as it is and is never prepared.");
+        if (j.HeldAt is not null) return View(null, "files", "on_hold", j.HeldAt, message: j.HeldReason);
         if (j.Status == "collecting") return View(null, "files", "waiting_person", j.CreatedAt);
         if (j.Run is not { } run) return View("prepare", "prepare", "waiting_worker", j.SealedAt);
         if (run.Status == "queued") return run is { Attempt: > 0, Held: true } // while queued, the lease is when the next try may start

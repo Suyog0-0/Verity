@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using Verity.Api.Application;
 
 namespace Verity.Api.Tests;
@@ -337,6 +338,59 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Ok(await s.Seal(2));
         Assert.Equal(1, await ApiFixture.ScalarAsync<long>(live, s.Batch));
         Assert.Equal(2, await s.Count("events", "type = 'batch_ready'"));
+    }
+
+    private static Task<object> Hold(Guid batch, string reason = "Kept as test evidence.") => ApiFixture.ScalarAsync<object>("select app.hold_batch($1, $2)", batch, reason);
+
+    [Fact]
+    public async Task A_batch_on_hold_says_why_and_refuses_every_change()
+    {
+        var s = NewSession();
+        await s.Create("customers", "policies");
+        await s.Upload("customers");
+        var started = await s.Ticket("policies", Csv("policies"));
+        s.Put(started, Csv("policies"));
+        await Hold(s.Batch);
+
+        var batch = await s.Get();
+        Assert.Equal(("on_hold", "Kept as test evidence.", 1), (batch.Status, batch.HeldReason, batch.Uploads.Count(u => u.Status == "valid")));
+        Assert.Equal("on_hold", (await s.Listed()).Status);
+        await Refused(HttpStatusCode.Conflict, "batch_on_hold", await s.Seal());
+        await Refused(HttpStatusCode.Conflict, "batch_on_hold", await s.Request("customers", Encoding.UTF8.GetBytes(Csv("customers", "2"))));
+        await Refused(HttpStatusCode.Conflict, "batch_on_hold", await s.Complete(started.UploadId)); // it was on its way when the hold came
+        await Refused(HttpStatusCode.Conflict, "batch_on_hold", await s.Http.PutAsJsonAsync($"/api/batches/{s.Batch}", new { expectedDatasets = new[] { "customers" } }, Ct));
+        await Refused(HttpStatusCode.Conflict, "not_sealed", await s.Revise());
+
+        var activity = (await s.Http.GetFromJsonAsync<BatchActivity>($"/api/batches/{s.Batch}/activity", Ct))!;
+        Assert.Equal(("on_hold", "files", "Kept as test evidence."), (activity.Now.State, activity.Now.Stage, activity.Now.Message));
+        Assert.Equal("on_hold", activity.Stages[0].State);
+        Assert.All(activity.Stages.Skip(1), x => Assert.Equal("pending", x.State));
+        Assert.Equal("Kept as test evidence.", Assert.Single(activity.History.Entries, e => e.Type == "batch_held").Message);
+        Assert.Equal((1, 1), (await s.Count("events", "type = 'upload_accepted'"), await s.Count("email_outbox"))); // a hold sends nothing
+
+        await ApiFixture.ScalarAsync<object>("select app.release_batch($1, 'Needed after all.')", s.Batch);
+        await Ok(await s.Complete(started.UploadId));
+        Assert.Equal("ready_for_processing", (await Ok(await s.Seal())).Status);
+    }
+
+    [Fact]
+    public async Task A_hold_and_a_finish_at_the_same_moment_never_both_win()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var s = NewSession();
+            await s.Create("customers");
+            await s.Upload("customers");
+            var held = Task.Run(async () =>
+            {
+                try { await Hold(s.Batch); return true; }
+                catch (PostgresException e) when (e.MessageText.Contains("only an open batch")) { return false; }
+            }, Ct);
+            var finished = await s.Seal();
+            if (await held) await Refused(HttpStatusCode.Conflict, "batch_on_hold", finished);
+            else await Ok(finished);
+            Assert.Equal((await held ? 1 : 0, await held ? 0 : 1), (await s.Count("events", "type = 'batch_held'"), await s.Count("events", "type = 'batch_ready'")));
+        }
     }
 
     [Fact]

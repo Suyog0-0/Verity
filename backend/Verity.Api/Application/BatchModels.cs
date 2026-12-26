@@ -12,12 +12,12 @@ public sealed record DatasetView(string Dataset, bool Expected, string State, st
 
 /// <param name="Status">
 /// collecting, waiting_for_dependencies, ready_to_seal (all three worked out from the files while the batch is
-/// open), ready_for_processing or loaded.
+/// open), on_hold (open, but an administrator stopped every change), ready_for_processing or loaded.
 /// </param>
 /// <param name="Stage">Where a finished batch is: its preparation's status, then rejected, approved, loading or load_failed. Null before a worker starts.</param>
 public sealed record BatchView(
     Guid Id, string Status, int Revision, DateTime CreatedAt, DateTime? SealedAt,
-    DatasetView[] Datasets, IReadOnlyList<UploadView> Uploads, string? Stage = null);
+    DatasetView[] Datasets, IReadOnlyList<UploadView> Uploads, string? Stage = null, string? HeldReason = null);
 
 /// <param name="State">As in <see cref="DatasetView"/>, or uploading when a file was started recently and hasn't been checked yet.</param>
 /// <param name="File">The file that state is about. Null when it's missing.</param>

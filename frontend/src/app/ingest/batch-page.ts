@@ -55,7 +55,7 @@ export class BatchPage implements OnInit {
   protected readonly shownStatus = shownStatus;
   protected readonly isFinished = isFinished;
 
-  protected readonly open = computed(() => !this.batch()?.sealedAt);
+  protected readonly open = computed(() => !this.batch()?.sealedAt && this.batch()?.status !== 'on_hold');
   protected readonly finished = computed(() => !!this.batch() && isFinished(this.batch()!.status));
   protected readonly uploading = computed(() => Object.values(this.steps()).some(Boolean));
   protected readonly expected = computed(() => this.batch()?.datasets.filter((d) => d.expected) ?? []);

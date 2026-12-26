@@ -257,6 +257,7 @@ Three wake-up channels connect the tables to the workers: `verity_prepare`, `ver
 | `20261225200000_questions_and_plan_approval.sql` | Questions, answers, plans and approvals, and the functions that enforce them. | [Next version, 3](../phase-3-approvals.md) |
 | `20261226090000_output_approval.sql` | Cleaned results and their approval. Needs the file above. | [Next version, 4](../phase-4-output-approval.md) |
 | `20261227090000_unfamiliar_files.sql` | How an upload was read, and questions about columns that later ones follow from. Needs the file above. | [Next version, 4](../phase-4-columns.md) |
+| `20261228090000_batch_holds.sql` | Holds: an open batch that nobody can finish or change. Not applied to the live database yet. | [Batches on hold](../../batch-holds.md) |
 
 The first eight are applied to the live database, the last two of them on 25 December 2026. A file that has been applied is never edited. A change gets a new file, and the [deployment guide](../../deployment.md#database-migrations) says how to apply it.
 

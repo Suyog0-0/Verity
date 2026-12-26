@@ -65,6 +65,14 @@ describe('BatchesPage', () => {
     expect(rows()[0]).toContain('aaaa1111');
   });
 
+  it('shows a batch on hold as that, never as something to do', async () => {
+    const { page, rows, press } = await show([summary('aaaa1111', 'on_hold', ['invalid', null, null]), summary('bbbb2222')]);
+    expect(rows()[0]).toMatch(/On hold.*See why it’s on hold/);
+    expect(page.querySelector('h1')!.textContent).toContain('Nothing needs attention');
+    await press('On hold');
+    expect(rows()).toHaveLength(1);
+  });
+
   it('finds a batch by reference or file name and offers a way back', async () => {
     const { page, rows, press, settle } = await show([summary('aaaa1111', 'ready_for_processing'), summary('bbbb2222', 'ready_for_processing', ['valid', null, null])]);
     const search = page.querySelector<HTMLInputElement>('input[type=search]')!;
