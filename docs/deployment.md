@@ -76,9 +76,9 @@ A push doesn't apply a migration. For each new one:
 
 The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. All 12 are applied. Numbers 9 to 11 came with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026, and the twelfth with [batches on hold](batch-holds.md) on 26 December 2026.
 
-**Live now**, since 26 December 2026: the API is at `8d4086d` and the website at `d119be1`, which adds the [page box](learn/user-manual/reviewing-a-batch.md) under **Before and after**. The code of the API is the same in both, so it wasn't released again. Neither needed a migration. The versions before them were `12ee7ca` for the API and `8d4086d` for the website.
+**Live now**, since 26 December 2026: the API is at `8d4086d` and the website at `d5864fb`, which adds the [page box](learn/user-manual/reviewing-a-batch.md) under **Before and after** (`d119be1`) and shows the right batch after a jump in the browser history. The code of the API is the same in both, so it wasn't released again. Neither needed a migration. The versions before them were `12ee7ca` for the API, and `8d4086d` and then `d119be1` for the website.
 
-**Finished, but not in use:** the new [emails](activity.md#what-an-email-says) (`37b40c0`), and the fix for a crash in the prepare worker with several files and a question (`52c058e`). They are part of the workers, which nobody hosts, so they count from the next time someone runs one from this repository. Commits after `d119be1` hold documentation only.
+**Finished, but not in use:** the new [emails](activity.md#what-an-email-says) (`37b40c0`), and the fix for a crash in the prepare worker with several files and a question (`52c058e`). They are part of the workers, which nobody hosts, so they count from the next time someone runs one from this repository. Commits after `d5864fb` hold documentation only.
 
 About the release of phases 3 to 5, in short:
 

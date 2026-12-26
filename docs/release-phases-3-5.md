@@ -12,7 +12,7 @@
 | Website on Vercel | `0b74cff` (phase 2) | `350d882` |
 | Workers | None hosted | None hosted. Nothing runs by itself, so the owner starts a worker by hand for one batch |
 
-Later releases went further: since 26 December 2026 the API is at `8d4086d`, the website at `d119be1`, and the database has 12 migrations. [Deployment](deployment.md#database-migrations) has the current state.
+Later releases went further: since 26 December 2026 the API is at `8d4086d`, the website at `d5864fb`, and the database has 12 migrations. [Deployment](deployment.md#database-migrations) has the current state.
 
 | Checked | Where |
 |---|---|

@@ -58,7 +58,7 @@ Released on 26 December 2026. The database, the API and the website all have it:
 |---|---|
 | Database | 12 migrations, the last one `20261228090000_batch_holds.sql` |
 | API on Render | Since `12ee7ca`, now `8d4086d` |
-| Website on Vercel | Since `12ee7ca`, now `d119be1` |
+| Website on Vercel | Since `12ee7ca`, now `d5864fb` |
 | Workers | None hosted, as before |
 
 [Deployment](deployment.md#database-migrations) says what is finished but not in use.

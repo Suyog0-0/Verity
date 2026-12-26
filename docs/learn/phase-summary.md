@@ -271,7 +271,7 @@ A second list of phases, built from 24 December 2026 on. Its numbers have nothin
 
 ## Verification record
 
-**Automatic tests, 26 December 2026.** GitHub ran them for commit `8d4086d`, the live API, on its own computers and with invented data ([run](https://github.com/Suyog0-0/Verity/actions/runs/51973378859)). Nothing failed or was skipped. The run deploys nothing. The live website, `d119be1`, has one more test, so 155. GitHub tests every later commit too: see [its list of runs](https://github.com/Suyog0-0/Verity/actions).
+**Automatic tests, 26 December 2026.** GitHub ran them for commit `8d4086d`, the live API, on its own computers and with invented data ([run](https://github.com/Suyog0-0/Verity/actions/runs/51973378859)). Nothing failed or was skipped. The run deploys nothing. The live website, `d5864fb`, has two more tests, so 156. GitHub tests every later commit too: see [its list of runs](https://github.com/Suyog0-0/Verity/actions).
 
 | Check | Result |
 |---|---|
