@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Partially completed. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice |
+| **Status** | Completed on 26 December 2026: everything the brief asked for in this phase is done. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice |
 | **Built** | 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md) |
 | **Workers** | [On your own computer, at no cost](#the-workers-on-your-own-computer) |
 
@@ -103,6 +103,8 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Workers on a computer | One script, a closed test setup and a guard for the live data | The commit that adds `scripts/workers.sh` |
 | Last clean-up | The Ask page loads its chart code only after a question is asked, so opening it needs 131 KB of code instead of 311 KB. Two unused or barely used packages went, the worker image is 55 MB smaller, and the email worker refuses arguments it doesn't know | The commit that adds `docs/technical-debt.md` |
 | Waiting | Pages open without asking the server first, the last list is shown at once, buttons say what they do, Ask names what is going on, and a failed check no longer ends the updates. See [every waiting state](../loading.md) | The commit that adds `docs/loading.md` |
+| Automatic tests | GitHub runs every test after each push | `e1b1ead` |
+| Several files and a question | The prepare worker crashed on such a batch, because it cleaned claims before policies. It now always cleans parent files first | `52c058e` |
 | Documentation | README for users, developer guide, and this set of guides | `e4ca242`, `092c849`, and the closeout |
 
 ### Decisions worth knowing
@@ -122,13 +124,14 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 |---|---|
 | Design polish and error handling | Done |
 | Final README with screenshots | Done |
-| A demo script | Not done. There is none in the repository |
+| A demo script | Done on 24 December 2026: a [five-minute tour](../demo.md) |
 | Running the workers without a person | On a computer with test data. Hosting is on hold, so nothing works on live batches by itself |
 | Dark mode | Not built. The current design uses fields of colour with one meaning each |
 
 ## Testing and validation
 
 - The automated tests of all parts were extended with each change. The latest results are in the [verification record](phase-summary.md#verification-record).
+- Since 26 December 2026, [GitHub runs them all](../development.md#testing) after every push. It only tests: it deploys nothing, and it isn't a host for the workers.
 - The workers have tests for waking up, stopping in the middle of each kind of job, being killed, and all three carrying one batch from finished to loaded with five connections open.
 - `./scripts/workers.sh try` sends a made-up batch through the real containers. It checks the cleaned counts, that nothing loads before approval, that every row is loaded once, and that each email arrives once in the test mailbox.
 - On the MacBook, a killed prepare worker was started again by Docker and finished its batch on the second try. The test moved the 20-minute wait forward by hand. A stop in the middle of a job took about two seconds, and the other two workers carried on. All three came back after the database cut them off.
@@ -146,13 +149,13 @@ Verity can be opened by anyone with an account, at [verity-suyog.vercel.app](htt
 
 - No worker watches the live site, so a batch finished there waits. That is a choice, not a fault.
 - The workers run only while the computer is awake and Docker Desktop is open.
-- On the computer, prepare can't ask a model, so a batch with unknown spellings ends as blocked.
+- Prepare asks no model. A batch with unknown spellings waits until a person [answers its questions](phase-3-approvals.md).
 - All three workers share one database login, so each could call the others' functions.
 - The API sleeps after 15 minutes without visitors, and the next request waits about a minute.
 - Development and the live site share one database.
 - No upload has been tested on the live site since the stricter content security policy, because that would write to the live data.
 - Going back to an earlier release has never been practised.
-- `.github/workflows/` is empty, so tests run only when someone starts them.
+- A failed test on GitHub shows beside the commit, but doesn't block a push.
 
 ## Related
 

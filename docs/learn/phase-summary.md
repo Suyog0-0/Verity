@@ -44,7 +44,7 @@ timeline
 | [4](phase-4.md) | Data preparation | Completed |
 | [5](phase-5.md) | Human review and loading | Completed, live activity feed postponed |
 | [6](phase-6.md) | Ask questions in plain English | Completed |
-| [7](phase-7.md) | Deployment and finishing touches | Partially completed |
+| [7](phase-7.md) | Deployment and finishing touches | Completed. Hosting the workers is on hold by choice |
 
 ## Phases
 
@@ -204,11 +204,11 @@ timeline
 - **Database changes:** one table and two functions for the workers' sign of life, in the live database since 25 December 2026 and shown on the [Activity page](../activity.md#workers).
 - **Design decisions:** progress is only shown when it really happens. The API is released before the website.
 - **Validation:** all automated tests, checks on the live site after the release, and the worker containers on a MacBook with crashes, stops and lost connections.
-- **Outcome:** website and API are live. The workers run on a computer. The demo script from the brief is open.
+- **Outcome:** website and API are live. The workers run on a computer. The [demo script](../demo.md) followed on 24 December 2026.
 
 **Key deliverables:** Hosting setup, `scripts/workers.sh`, the current design, README, developer guide, user manual and this documentation
 
-**Status:** Partially completed. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
+**Status:** Completed on 26 December 2026, when the [automatic tests](../development.md#testing) were added. The website and API are live. The workers are finished and run on a computer with test data. Hosting them is on hold by choice. Built 22 and 23 December 2026, from commit `280fd03` on, side by side with [Phase 6](phase-6.md).
 
 **Read more:** [Phase 7](phase-7.md) · [Deployment](../deployment.md) · [Design notes](../design.md)
 
@@ -236,9 +236,14 @@ timeline
 
 - Workers for the live data. Hosting them is [on hold by choice](../deployment.md#workers), and comes back only if the owner asks for it.
 - The live activity feed for a running preparation. The page shows a status list instead.
-- The demo script from the original brief.
-- Tests that run by themselves on GitHub.
 - The items in the list of [technical debt](../technical-debt.md). None of them blocks closing the project.
+
+**Decisions the owner still has to make**
+
+- What happens to the 19 emails that wait in the live queue. None is sent until then.
+- How long to [keep files](../release-phases-3-5.md#proposal-how-long-to-keep-files). Nothing deletes one today.
+- The final review of the invented batch `e6c7de9a`, which waits on the live site.
+- When to release the [newer website, API and emails](../deployment.md#database-migrations). They are in the repository, but not live.
 
 **Two small mismatches in the code.** They don't change what Verity does.
 
@@ -249,7 +254,17 @@ timeline
 
 ## Verification record
 
-**Latest results, 23 December 2026, from the final audit, the clean-up after it and the work on waiting**
+**Automatic tests, 26 December 2026.** GitHub ran them for commit `e1b1ead` on `main`, on its own computers and with invented data ([run](https://github.com/Suyog0-0/Verity/actions/runs/51970665632)). Nothing failed or was skipped. The run deploys nothing.
+
+| Check | Result |
+|---|---|
+| API and database tests | 852 passed |
+| Worker tests, with Spark and the real sandbox | 466 passed |
+| Website tests, then a production build | 154 passed, build succeeded |
+| Invented data tests | 10 passed |
+| Search for passwords and keys | Nothing found |
+
+**Results of 23 December 2026, from the final audit, the clean-up after it and the work on waiting**
 
 | Check | Result |
 |---|---|
