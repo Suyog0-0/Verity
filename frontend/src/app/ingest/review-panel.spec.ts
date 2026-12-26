@@ -205,6 +205,29 @@ describe('ReviewPanel', () => {
     expect(text()).toContain('No rows of this kind');
   });
 
+  it('goes straight to a typed page, and never past the last one', async () => {
+    const box = () => page().querySelector<HTMLInputElement>('[aria-label=Pages] input')!;
+    const go = async (typed: string) => {
+      box().value = typed;
+      box().dispatchEvent(new Event('change'));
+      await settle();
+    };
+    await start(review(), { ...ROWS, total: 60_000 });
+    expect(text()).toContain('of 1,200');
+    await go(' 1,150 ');
+    await answer({ ...ROWS, total: 60_000, page: 1150 }, `${rowsUrl}?page=1150`);
+    await answer({ ...ROWS, total: 60_000, page: 1151 }, `${rowsUrl}?page=1151`);
+    expect(text()).toContain('Rows 57,451 to 57,500 of 60,000');
+    expect(box().value).toBe('1150');
+    for (const nonsense of ['abc', '', '-3']) {
+      await go(nonsense); // afterEach fails if it asked
+      expect(box().value).toBe('1150');
+    }
+    await go('99999');
+    await answer({ ...ROWS, total: 60_000, page: 1200 }, `${rowsUrl}?page=1200`);
+    expect(box().value).toBe('1200');
+  });
+
   it('gets the next page once someone points at the button, and asks again for one that failed', async () => {
     await start(review());
     button('Next')!.dispatchEvent(new Event('pointerenter'));

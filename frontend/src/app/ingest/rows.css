@@ -32,4 +32,4 @@ ins { margin-left: 0.25rem; padding-inline: 0.25rem; background: var(--color-mar
 .tag.set_aside { color: var(--color-red); font-weight: 600; }
 
 /* A decision may stay at the bottom of the window. Whatever has keyboard focus must not end up behind it. */
-@media (height >= 36rem) { :is(button, [tabindex]) { scroll-margin-bottom: 10rem; } }
+@media (height >= 36rem) { :is(button, input, [tabindex]) { scroll-margin-bottom: 10rem; } }

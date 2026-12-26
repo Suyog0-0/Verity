@@ -25,7 +25,7 @@ Open the batch and go to **What happened to every row**.
 2. Choose what to see: **All**, **Unchanged**, **Changed**, **Set aside** or **Copy removed**.
 3. Compare the values. The original is crossed out, and the new one is highlighted.
 4. Read **Why** at the end of the row.
-5. Use **Previous** and **Next** for more rows.
+5. Use **Previous** and **Next** for more rows, or type a page number and press Enter.
 
 <img src="../../assets/verity-review-rows.webp" width="100%" alt="Changed claims. A date such as Aug 16, 2022 is crossed out beside 2022-08-16, with the reason at the end of the row.">
 

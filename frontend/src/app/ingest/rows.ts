@@ -81,6 +81,14 @@ export class Rows implements OnInit {
     if (page <= this.pages()) this.page(this.shown()!, this.kind(), page).catch(() => {}); // asked for again, and explained, when it's opened
   }
 
+  /** However the number is written. One past the end means the last page, and anything else leaves the page as it is. */
+  protected async goTo(box: HTMLInputElement) {
+    const typed = box.value.replace(/[\s,.]/g, '');
+    const page = /^\d+$/.test(typed) ? Math.min(Math.max(Number(typed), 1), this.pages()) : 0;
+    if (page && page !== this.rows()?.page) await this.open(this.shown()!, this.kind(), page);
+    box.value = `${this.rows()?.page ?? ''}`;
+  }
+
   private async fetch(dataset: Dataset, show: Kind | null, page: number): Promise<ReviewRows> {
     const rows = await this.api.rows(this.batch(), this.runId(), dataset, show, page, this.masked(), this.gone);
     this.counts.update((c) => ({ ...c, [dataset]: rows.counts }));
