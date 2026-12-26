@@ -229,6 +229,35 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task A_compared_result_is_kept_for_its_owner_but_not_a_failed_or_a_big_one()
+    {
+        async Task<Prepared> Sized(long bytes)
+        {
+            var p = await Prepare();
+            await ApiFixture.ScalarAsync<Guid>("update app.runs set artifacts = (select jsonb_agg(a || jsonb_build_object('bytes', $2)) from jsonb_array_elements(artifacts) a) where id = $1 returning id", p.Run, bytes);
+            return p;
+        }
+        var p = await Sized(100);
+        var aside = $"secret/{p.Batch}/aside.csv";
+        api.Store.Files.Remove(aside, out var stored);
+        await Refused(HttpStatusCode.Conflict, "result_missing", await p.Http.GetAsync($"{p.Url}/{p.Run}/customers", Ct));
+        api.Store.Files[aside] = stored!;
+        Assert.Equal(5, (await Rows(p)).Rows.Count);
+
+        var big = await Sized(3 * 1024 * 1024); // two files of this size
+        Assert.Equal(5, (await Rows(big)).Rows.Count);
+        foreach (var path in api.Store.Files.Keys.Where(k => k.Contains($"{p.Batch}") || k.Contains($"{big.Batch}"))) api.Store.Files.Remove(path, out _);
+
+        // Nothing is left to read, so these come from what was kept.
+        Assert.Equal([1, 4], (await Rows(p, "?show=changed")).Rows.Select(r => r.Row));
+        var masked = (await Rows(p, "?show=changed&masked=true")).Rows;
+        Assert.NotEqual("C00004", masked[1].Before[0]);
+        Assert.Equal("C00004", (await Rows(p, "?show=changed")).Rows[1].Before[0]); // hiding values doesn't change what is kept
+        await Refused(HttpStatusCode.NotFound, "not_found", await api.ClientFor(Guid.NewGuid()).GetAsync($"{p.Url}/{p.Run}/customers", Ct));
+        await Refused(HttpStatusCode.Conflict, "result_missing", await big.Http.GetAsync($"{big.Url}/{big.Run}/customers", Ct));
+    }
+
+    [Fact]
     public async Task A_result_that_loses_a_row_is_refused_and_other_users_get_nothing()
     {
         var p = await Prepare();
