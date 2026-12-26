@@ -74,9 +74,11 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. The first 11 are applied, the last three of them with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. The twelfth, for [batches on hold](batch-holds.md), isn't yet.
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. All 12 are applied. Numbers 9 to 11 came with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026, and the twelfth with [batches on hold](batch-holds.md) on 26 December 2026.
 
-**In the repository, but not live** (26 December 2026): holds, the line of eight steps, the kept rows of the comparison table, the clearer messages and the new [emails](activity.md#what-an-email-says). The API and the website of that version need the twelfth migration first.
+**Live now:** the API and the website are both at `12ee7ca`, since 26 December 2026.
+
+**In the repository, but not live** (26 December 2026): the line of eight steps, the kept rows of the comparison table, the clearer messages and the new [emails](activity.md#what-an-email-says). They are the commits after `12ee7ca` and need no further migration, but releasing them needs the owner's approval.
 
 About the release of phases 3 to 5, in short:
 
