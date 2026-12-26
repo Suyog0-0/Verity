@@ -5,7 +5,6 @@ What we know could be better in the code and its setup, and when it is worth doi
 | What | Where | Severity | What it causes | Affects people now? | What to do |
 |---|---|---|---|---|---|
 | Development and the live site share one database | `.env` | Medium | A mistake during development could change live records | No | Create a second free Supabase project for development |
-| Nothing runs the tests by itself | `.github/workflows/` is empty | Medium | A broken change is noticed only when someone runs the tests | No | Add one GitHub workflow that runs the commands from the [developer guide](development.md#testing) |
 | Going back to an earlier release was never practised | [Deployment guide](deployment.md) | Medium | A bad release could take longer to undo | No | Practise it once, before the next release |
 | The prepare worker controls Docker on its computer | `worker/compose.yaml` | Medium | Someone who took over that worker could control the computer | No, it runs only when started, and locally without a network | Give it its own computer or a rootless Docker before hosting it |
 | The three workers share one database login | `worker_api` functions | Low | Each worker could call the others' functions | No | One login for each worker |

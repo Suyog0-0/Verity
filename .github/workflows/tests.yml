@@ -1,0 +1,50 @@
+# Runs the tests of docs/development.md on every push. It deploys nothing, and needs no secret: all data and logins are made up.
+name: Tests
+on: push
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API and database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { global-json-file: backend/global.json }
+      - run: ./scripts/test_db.sh bash -c 'cd backend && dotnet test'
+
+  worker:
+    name: Workers, sandbox and invented data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker build -t verity-sandbox:phase0 worker/sandbox
+      # On Linux only the sandbox's own user can delete what it wrote, so the worker runs as that user, as it does in its container.
+      - name: Become the sandbox's user
+        run: |
+          sudo pipx install --global uv==0.14.0
+          sudo useradd --create-home --uid 10001 --groups docker sandbox
+          sudo chown -R sandbox . && chmod a+x "$HOME"
+      - run: sudo -u sandbox -H JAVA_HOME="$JAVA_HOME_21_X64" ./scripts/test_db.sh bash -c 'cd worker && uv run --locked pytest -q -rs'
+      - run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
+
+  website:
+    name: Website and secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci && npx ng test --watch=false && npx ng build
+        working-directory: frontend
+      - run: ./scripts/secret_scan.sh

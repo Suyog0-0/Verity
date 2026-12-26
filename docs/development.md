@@ -187,6 +187,8 @@ These need no credentials and never touch your Supabase project. The worker test
 | `uv run --project worker pytest data_gen` | Invented data |
 | `scripts/secret_scan.sh` | That no passwords or keys would be published |
 
+GitHub runs all of them by itself after every push, with real Spark in the sandbox and a production build of the website. The [results](https://github.com/Suyog0-0/Verity/actions) are public. The [workflow](../.github/workflows/tests.yml) has no password or key, can only read the code, and deploys nothing. It costs nothing while the repository is public. GitHub shows a failed run beside the commit, but it doesn't block the push.
+
 ## Current limits
 
 - **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).
