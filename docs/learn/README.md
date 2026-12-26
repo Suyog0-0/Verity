@@ -9,6 +9,7 @@ Everything about Verity in one place. New here? Read the [phase summary](phase-s
 | [User manual](user-manual/README.md) | What Verity does, and where to find what |
 | [Getting started](user-manual/getting-started.md) | Signing in and finding your way |
 | [Batches](user-manual/batches.md) | Status, adding files, revising |
+| [Questions and the cleaning plan](user-manual/cleaning-plan.md) | Answering questions, approving the plan and the result |
 | [Reviewing a batch](user-manual/reviewing-a-batch.md) | Checking rows, approving, rejecting |
 | [Asking questions](user-manual/asking-questions.md) | Good questions, progress, answers |
 | [Charts and tables](user-manual/charts-and-tables.md) | Finding exact values |

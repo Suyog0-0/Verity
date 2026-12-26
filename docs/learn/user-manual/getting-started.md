@@ -15,9 +15,9 @@ You need an account, and only your administrator can create one.
 
 After signing in you see **Batches**, the starting page.
 
-<img src="../../assets/verity-batches.webp" width="100%" alt="The Batches page with a list of sets of files, each with its date, status and next step.">
+<img src="../../assets/verity-batches.webp" width="100%" alt="The Batches page. Six batches need attention, each with its next step, above the list of all batches.">
 
-*The Batches page. Each row is one set of files.*
+*The Batches page. What needs you comes first. Below it, each row is one set of files. All pictures in this manual show invented data.*
 
 | At the top | What it does |
 |---|---|

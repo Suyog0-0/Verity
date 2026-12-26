@@ -42,7 +42,7 @@ This runs one made-up batch through cleaning, approval, loading and email on you
 | What happens | What to do |
 |---|---|
 | The first page is slow | Say that the free server is waking up, and wait about a minute |
-| An answer fails or takes long | Select **Try again**. If it still fails, show the [picture of the answer](assets/verity-ask-answer.webp) |
+| An answer fails or takes long | Select **Try again**. If it still fails, show the [picture of the answer](assets/verity-ask-answer.webp). It comes from test data, so its numbers differ a little |
 | Nothing loads at all | Continue with the pictures in the [README](../README.md) |
 
 ## Questions people ask

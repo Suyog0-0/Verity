@@ -22,19 +22,25 @@
 
 See all your sets of files, called batches, and what each one needs next.
 
-<img src="docs/assets/verity-batches.webp" width="100%" alt="The Batches page, listing sets of files with their dates, status and next step.">
+<img src="docs/assets/verity-batches.webp" width="100%" alt="The Batches page. Six batches need attention, each with its next step, above the list of all batches.">
+
+### Cleaning plan
+
+Answer what only you can know, then approve or change the plan. Nothing is cleaned before that.
+
+<img src="docs/assets/verity-plan.webp" width="100%" alt="The cleaning plan, with what would be rewritten, what would be held back, and buttons to approve it, ask for changes or reject it.">
 
 ### Review
 
 Open a batch to see how many rows are clean, and how many were left out and why.
 
-<img src="docs/assets/verity-review-summary.webp" width="100%" alt="What happened to every row: of 17,631 rows received, 472 were set aside and 70 copies removed, leaving 17,089 clean rows.">
+<img src="docs/assets/verity-review-summary.webp" width="100%" alt="What happened to every row: of 17,631 rows received, 858 were set aside and 70 copies removed, leaving 16,703 clean rows.">
 
 ### Before and after
 
 Compare the original rows with the cleaned ones and see the reason for every change.
 
-<img src="docs/assets/verity-review-rows.webp" width="100%" alt="Before and after, with each original date crossed out beside its corrected form and a reason.">
+<img src="docs/assets/verity-review-rows.webp" width="100%" alt="Before and after, with each original region or date crossed out beside its corrected form and a reason.">
 
 ### Ask
 
@@ -51,7 +57,7 @@ Type a question about your data and get a short answer with a table and, when it
 5. Point at the chart or tap it to see exact numbers.
 
 > [!IMPORTANT]
-> Verity is a learning project and all its data is invented, so please don't upload real personal or insurance data.
+> Verity is a learning project and all its data is invented, also in these pictures, so please don't upload real personal or insurance data.
 
 ## Help
 

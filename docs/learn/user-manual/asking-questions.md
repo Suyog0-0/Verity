@@ -49,7 +49,7 @@ Most answers take a moment. Select **Stop** if you change your mind.
 
 ## Read the answer
 
-<img src="../../assets/verity-ask-answer.webp" width="100%" alt="The answer says that East has the highest share of rejected claims at 17.19% and West the lowest at 13.83%, above a bar chart and a table of five regions.">
+<img src="../../assets/verity-ask-answer.webp" width="100%" alt="The answer says that East has the highest share of rejected claims at 17.46% and West the lowest at 13.86%, above a bar chart and a table of five regions.">
 
 *The answer to "What share of claims is rejected in each region?"*
 

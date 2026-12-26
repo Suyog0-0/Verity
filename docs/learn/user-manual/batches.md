@@ -40,6 +40,12 @@ The small tally mark fills up as a batch goes through five steps: **Upload, Fini
 
 The page of a batch has a line of eight steps: **Upload, Questions, Plan, Cleaning, Result, Checks, Review, Loading**. On a phone it is one line, such as "Step 3 of 8: Plan". Each step says how it stands. **Your turn** means that Verity waits for you, and **Waiting for a worker** means that you can only wait. The line below says what happens next. Select **What each step does** for a short explanation of all eight.
 
+## A batch on hold
+
+An administrator can stop a batch for now. Its page says why, and nobody can change its files, finish, prepare or load it until the hold is removed.
+
+<img src="../../assets/verity-on-hold.webp" width="100%" alt="A batch on hold, with the reason and the line: Nothing moves until an administrator removes the hold.">
+
 ## Add your own files
 
 1. On **Batches**, select **New batch**.

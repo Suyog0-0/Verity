@@ -9,6 +9,10 @@ Before Verity cleans anything, it asks about values that only you can explain an
 
 When a batch says **Questions for you**, open it.
 
+<img src="../../assets/verity-questions.webp" width="100%" alt="A batch with questions. The line of eight steps shows that it is your turn, and the first of four questions asks which spellings mean North.">
+
+*The line under the title shows where the batch is and whose turn it is.*
+
 1. Read the question and why Verity asks. Each one names the file, the column and the number of rows.
 2. Choose an answer. **Looks likely** marks a suggestion, but nothing is chosen for you.
 3. Select **Save answer**. The next question opens.
@@ -23,6 +27,8 @@ Not sure? Choose **None of these** or **I can't tell**. Those rows are set aside
 ## Approve the plan
 
 When the batch says **Plan to approve**, the page shows a preview. Nothing has been cleaned yet.
+
+<img src="../../assets/verity-plan.webp" width="100%" alt="The cleaning plan, with what would be rewritten, what would be held back, and the three buttons Approve this plan, Ask for changes and Reject.">
 
 | Part | Shows |
 |---|---|
@@ -45,6 +51,8 @@ If you change an answer after approving, the approval no longer counts and you a
 ## Approve the cleaned result
 
 When the batch says **Result to approve**, your files are cleaned, but not yet checked for the last time. Look at the numbers and at some rows. **Show every value** also shows the values that didn't change.
+
+<img src="../../assets/verity-result.webp" width="100%" alt="The cleaned result. Of 316 rows received, 313 are clean, followed by what was rewritten, what was held back and the changed rows.">
 
 - **Approve this result**: the final checks start. Nothing is cleaned again.
 - **Ask for changes**: say what isn't right, then change your answers. You approve the new plan and the new result again.

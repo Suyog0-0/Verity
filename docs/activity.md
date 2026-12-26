@@ -9,6 +9,10 @@ The Activity pages show what the workers, Verity and you did. They have been liv
 | `/activity/emails` | All emails, with search by subject or batch, filters, order and pages |
 | `/activity/emails/{id}` | One email, each attempt, and sending it again if that can work |
 
+<img src="assets/verity-activity.webp" width="100%" alt="The activity of a loaded batch: who did each stage, whether it is done, and how long it took.">
+
+*The activity of one batch, on a test system with invented data.*
+
 An email links to its batch's activity, and that page links back to the batch's emails and to the batch itself.
 
 ## Where it comes from
@@ -74,6 +78,10 @@ None of them says why a worker isn't there.
 | Will try again | An attempt failed or was cut off. The next one is due after a pause of 1, 5, 30, then 120 minutes, once the worker runs |
 | Sent | **The mail server accepted the email.** Gmail doesn't report delivery, so Verity never says "delivered" |
 | Failed | All five attempts were used. Verity doesn't try again by itself |
+
+<img src="assets/verity-emails.webp" width="100%" alt="The Emails page with three queued emails, a search box and filters. The address is shortened.">
+
+*Three emails that wait, because no email worker is running.*
 
 ### What an email says
 

@@ -6,7 +6,7 @@ When a cleaned copy is ready, the batch says **Awaiting review**. Here you check
 
 Open the batch and go to **What happened to every row**.
 
-<img src="../../assets/verity-review-summary.webp" width="100%" alt="Of 17,631 rows received, 472 were set aside and 70 copies were removed, which leaves 17,089 clean rows.">
+<img src="../../assets/verity-review-summary.webp" width="100%" alt="Of 17,631 rows received, 858 were set aside and 70 copies were removed, which leaves 16,703 clean rows.">
 
 *Read each line from left to right: received, minus set aside, minus copies removed, equals clean.*
 
@@ -27,9 +27,9 @@ Open the batch and go to **What happened to every row**.
 4. Read **Why** at the end of the row.
 5. Use **Previous** and **Next** for more rows, or type a page number and press Enter.
 
-<img src="../../assets/verity-review-rows.webp" width="100%" alt="Changed claims. A date such as Aug 16, 2022 is crossed out beside 2022-08-16, with the reason at the end of the row.">
+<img src="../../assets/verity-review-rows.webp" width="100%" alt="Page 1 of 4 of the changed customers. A region such as Western is crossed out beside West, with the reason at the end of the row. Previous, a page number and Next are above the table.">
 
-*Dates written in different ways now all look the same. The day itself didn't change.*
+*Regions and dates written in different ways now all look the same. The reason says which answer or rule each change comes from.*
 
 ## 3. Make the decision
 
@@ -48,7 +48,7 @@ The batch says **Approved**, then **Loading**, then **Loaded**. Either all clean
 
 On a phone, the same page is arranged from top to bottom:
 
-<p align="center"><img src="../../assets/verity-phone-batch.webp" width="40%" alt="A loaded batch on a phone, with the rows received, set aside, removed and clean."></p>
+<p align="center"><img src="../../assets/verity-phone-batch.webp" width="40%" alt="A loaded batch on a phone, with its eight steps done and the rows received, set aside, removed and clean."></p>
 
 *A loaded batch on a phone.*
 
