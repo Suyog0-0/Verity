@@ -28,13 +28,14 @@ Every place in the website where somebody has to wait, what they see there, and 
 | Batch, files | Reading the chosen file | Text at the file | Reading the file. | None | Leave the page |
 | Batch, files | Uploading | Bar | Uploading. Keep this page open. | Real percentage of bytes sent | Leave the page, after a question |
 | Batch, files | The server's check | Text at the file | Uploaded. Checking its contents and columns. | None | No |
+| Batch, Leave out or Add | Saving which files the batch needs | The file changes at once. If the server refuses, it goes back and says why in the same row | This didn’t change. And the server’s reason | None | No |
 | Batch, Finish | Locking the files | Button | Locking files… | None | No |
 | Batch, Revise | Opening a new revision | Button | Reopening… | None | No |
 | Batch, preparation | Reading how far it is | Grey lines | Reading how far the preparation is…, for screen readers | None | Leave the page |
 | Batch, preparation running | A worker's five steps, asked for again every few seconds | List of steps | Each step: Done, In progress, Not started or Stopped | Real steps, recorded by the worker | Revise batch |
 | Review | Reading the decisions | Totals at once, grey lines below | Loading review…, for screen readers | None | Leave the page |
-| Review, rows | Comparing the rows with the original file | Grey lines | Comparing the rows with the original file…, for screen readers | None | Leave the page |
-| Review, next rows | The next page or another kind | The rows before, paler | Getting these rows… | None | Choose something else |
+| Result or review, rows | Comparing the rows with the original file | A grey table, as tall as the real one | Comparing the rows with the original file…, for screen readers | None | Leave the page |
+| Result or review, next rows | The next page or another kind | The rows before, paler. A page that was seen, or asked for ahead, is there at once | Getting these rows… | None | Choose something else |
 | Review, decision | Saving the decision | Button | Saving… | None | No |
 | Review, load again | Asking for another try | Button | Asking for it… | None | No |
 | Review, loading | The load itself, asked for again every few seconds | Status | Approved, then Loading, then Loaded or Loading failed | Real status | No |
@@ -46,6 +47,12 @@ Every place in the website where somebody has to wait, what they see there, and 
 | Ask, chart | The chart's code, if it isn't here yet | Grey field as tall as the chart. Sentence and table are already there | Drawing the chart… | None | No need |
 
 The sentence, chart and table of an answer are built right after the query has run, so that isn't shown as a stage of its own. While Ask works, the page never shows the query.
+
+## What the page keeps, and what it never guesses
+
+- **Rows that were compared stay with the page.** The rows of one result can never change, because a result is stored once and known by its fingerprint. Another version gets a new, empty table. Pointing at Next, or turning a page, asks for the one after it. Leaving the page forgets all of them.
+- **The API keeps small compared results for 10 minutes,** for files of up to 4 MB together, so a page doesn't read three files from Storage again. Who may see them is still asked of the database every time. Larger files are read each time, as before.
+- **Only one thing shows before the server has confirmed it:** leaving a file out of an open batch, which can be undone. Finishing, reopening, approving, rejecting, loading and sending an email always wait for the answer.
 
 ## When it goes wrong
 

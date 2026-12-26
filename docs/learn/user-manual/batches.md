@@ -6,8 +6,8 @@ A batch is a set of files that belong together: customers, policies and claims.
 
 1. Select **Batches** at the top.
 2. Read the large heading. It tells you whether anything needs your attention, and lists it below.
-3. Use the buttons above the list to see fewer batches: **All**, **Needs attention**, **Collecting**, **Ready to finish** or **Finished**.
-4. Or type in **Search**. You can use part of a file name, or the first characters of the batch's reference.
+3. Use the buttons above the list to see fewer batches: **All**, **Needs attention**, **Collecting**, **Ready to finish**, **On hold** or **Finished**.
+4. Or type in **Search**. You can use part of a file name, a status, or the batch's reference as you have it: `3fa85f64`, `Batch 3fa85f64` or the whole address. Capitals and spaces don't matter. If you open a batch and come back, your search is still there.
 5. Select a row to open the batch.
 
 ## What the status means
@@ -29,10 +29,16 @@ The small tally mark fills up as a batch goes through five steps: **Upload, Fini
 | **Approved**, **Loading** | The clean rows are about to be saved for use | Wait |
 | **Loaded** | The clean rows are in use | [Ask about them](asking-questions.md) |
 | **Rejected** | Someone turned the result down | Correct the files with **Revise batch** |
+| **Result to approve** | The cleaned copy is ready, and the final checks wait for your approval | [Look at it and approve it](cleaning-plan.md#approve-the-cleaned-result) |
+| **On hold** | An administrator stopped the batch for now | Open the batch and read the reason |
 | **Stopped**, **Failed**, **Loading failed** | Something went wrong | Open the batch and read why |
 
 > [!NOTE]
 > Cleaning and loading are started by hand by the person who runs Verity. A batch can stay at **Finished** or **Approved** for a while. Your files are safe.
+
+## Where a batch is
+
+The page of a batch has a line of eight steps: **Upload, Questions, Plan, Cleaning, Result, Checks, Review, Loading**. On a phone it is one line, such as "Step 3 of 8: Plan". Each step says how it stands. **Your turn** means that Verity waits for you, and **Waiting for a worker** means that you can only wait. The line below says what happens next. Select **What each step does** for a short explanation of all eight.
 
 ## Add your own files
 

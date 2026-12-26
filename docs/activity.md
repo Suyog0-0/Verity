@@ -75,6 +75,15 @@ None of them says why a worker isn't there.
 | Sent | **The mail server accepted the email.** Gmail doesn't report delivery, so Verity never says "delivered" |
 | Failed | All five attempts were used. Verity doesn't try again by itself |
 
+### What an email says
+
+Each has whose turn it is, what happened, the facts, what to do next and one button, as HTML and as plain text. The words are in `worker/verity_worker/emails.py`, which can't send anything. The button needs the website's address in `FRONTEND_ORIGIN`; without it the email has no link. An email is written when it is sent, from the facts saved with it, so one that is still queued gets the current design.
+
+| Email | Sent today? |
+|---|---|
+| File received, preparation result, loading result | Yes, when the email worker runs |
+| Questions waiting, first approval, second approval, batch reopened, batch on hold | **No.** They are written and tested, but the database doesn't queue them. That needs a migration and a decision |
+
 ### Sending an email again
 
 The API decides, and the website only shows the answer:

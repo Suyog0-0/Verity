@@ -50,6 +50,7 @@ Open `.env` and fill in your own values. The guide explains [where to find each 
 | `SUPABASE_S3_*` | File storage | **Yes**, both access keys |
 | `GEMINI_API_KEY`, `MODEL_CHAIN`, `OLLAMA_BASE_URL` | Nothing in the API or the workers, so you can leave them out. Only the old setup check, `scripts/check_setup.py`, reads them | **Yes**, the key |
 | `SMTP_*`, `NOTIFY_EMAIL_TO` | Sending emails | **Yes**, the password |
+| `FRONTEND_ORIGIN` | The button in an email. Without it, emails have no link | No |
 | `VERITY_EVAL_DIR`, `VERITY_DATA_SEED` | Making invented data | **Yes**, the seed |
 
 Never commit `.env`. Git already ignores it.

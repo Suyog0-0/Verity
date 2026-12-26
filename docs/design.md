@@ -8,6 +8,7 @@ Verity's promise is that every row is accounted for, and its work is a handover:
 
 - **The field turns.** The top of every page is one strong colour, and the colour is the situation. Yellow: your turn. Deep green: Verity's turn, or nothing to do. Red: something stopped. Teal: done. No colour: ended by a person. Everything on a field takes its colours from it, so a part of the page never has to know which field it is on.
 - **Five steps, five strokes.** A batch is uploaded, finished, prepared, reviewed and loaded. That is one tally gate (`app-gate`): solid strokes are done, an outline is where it is now, pale strokes are still to come, and the fifth crosses the rest once the rows are loaded. It is the same mark in the list and on the batch's own page, where it grows out of the row that was opened.
+- **Eight steps under the gate, in words.** Every batch page has one line of steps (`app-path`): Upload, Questions, Plan, Cleaning, Result, Checks, Review and Loading. Each says how it stands and, where it hasn't started, who acts: you or Verity. Under it is what happens next. It is worked out from what the API recorded (`pathOf` in `ingest/path.ts`), so an older batch says "Not part of this batch" where it never had a step, and a reopened, held or stopped batch says so. On a small screen it is one line: "Step 3 of 8: Plan".
 - **Every row is a mark.** The review draws a file's real totals (`app-tally`): clean rows stand in line, rows set aside drop below it, and removed copies are cut short. One mark stands for a round number of rows, written above them, and an exception never rounds away to nothing. On the sign-in page the same picture is an illustration, with no numbers beside it.
 - **The title says what to do, the line under it says why, and the button does it.** The batch's reference is a detail above them.
 - **White is the record.** Entries are separated by ruled lines, not boxed in cards.
@@ -32,6 +33,9 @@ Verity's promise is that every row is accounted for, and its work is a handover:
 | Corners and shadows | 2 px corners. Only dialogs have a shadow. |
 | Buttons | One solid button per field, for what the title asks. Other ways on are outlined or underlined. |
 | Details | Whatever isn't needed for the next decision (rules, fingerprints, finished files, history) starts closed, after the decision. |
+| Decisions | One dialog for all of them (`app-decision`). Nothing is chosen in advance. A reason that is needed is asked for in words when the field is left empty, and what was written is kept if the dialog is closed. |
+| Fields | What is wrong is said beside the field in words, when it is left or sent, never while someone is still typing. The API checks everything again. |
+| Emails | The same colours and the same order: whose turn it is, what happened, the facts, what to do next and one button. Tables and inline styles only, no images and no web fonts (`worker/verity_worker/emails.py`). |
 | Motion | It explains something or it isn't there: the gate growing from its row, its strokes being drawn, the tally filling. Each runs once, in under a second. Only the V repeats, for as long as the work really takes. Controls take under 300 ms. With reduced motion, movement is off. |
 | Phones | Buttons are at least 44 px tall. Rows of data become short notes, with what changed first. Other wide tables scroll inside their own box. |
 

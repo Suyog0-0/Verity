@@ -74,7 +74,11 @@ A push doesn't apply a migration. For each new one:
 
 5. Release the API, then the website.
 
-The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. The first 11 are applied, the last three of them with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. The twelfth, for [batches on hold](batch-holds.md), isn't yet. In short:
+The [database guide](learn/technical/database.md#migrations) lists all migrations and what they add. The first 11 are applied, the last three of them with the [release of phases 3 to 5](release-phases-3-5.md) on 25 December 2026. The twelfth, for [batches on hold](batch-holds.md), isn't yet.
+
+**In the repository, but not live** (26 December 2026): holds, the line of eight steps, the kept rows of the comparison table, the clearer messages and the new [emails](activity.md#what-an-email-says). The API and the website of that version need the twelfth migration first.
+
+About the release of phases 3 to 5, in short:
 
 - The order was the three migrations, API, then website. The new prepare worker needs the new functions. An older one can still measure a batch after the migrations, but its results are refused.
 - Batches that are ready for review, approved or loaded don't change. A batch that hasn't been cleaned gets the questions, the plan and the [approval of the result](learn/phase-4-output-approval.md) first.
@@ -196,6 +200,7 @@ Create the settings file, `worker/.env`, so that only you can read it. Put each 
 | `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION` | prepare, load | As in `render.yaml` |
 | `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | prepare, load | A new key pair for this server, so it can be withdrawn alone |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_APP_PASSWORD` | email | As in your own `.env` |
+| `FRONTEND_ORIGIN` | email, optional | The website's address, for the button in an email |
 | `WORKER_ALLOW_HOSTED` | All | `yes`. Without it, a worker refuses the live database, storage and mail server |
 | `WORKER_PING_URL` | All, optional | The monitor's address, see [below](#is-it-working) |
 

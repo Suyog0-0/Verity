@@ -38,7 +38,7 @@ In this phase Verity became something you can use. You sign in, create a batch, 
 | The rules for batches and uploads | `backend/Verity.Api/Application/BatchService.cs` |
 | The CSV checks | `backend/Verity.Api/Application/CsvCheck.cs` |
 | Tables and security rules | `supabase/migrations/` |
-| The email sender | `worker/verity_worker/notify.py` |
+| The email sender | `worker/verity_worker/notify.py`, with the words in `emails.py` |
 | The screens | `frontend/src/app/ingest/` |
 
 ## 1. What is event-driven ingestion?
