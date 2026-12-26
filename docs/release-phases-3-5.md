@@ -5,12 +5,14 @@
 
 ## What is live
 
-| Part | Before | Now |
+| Part | Before | With this release |
 |---|---|---|
 | Database | 8 migrations, up to `20261225120000_activity.sql` | All 11, up to `20261227090000_unfamiliar_files.sql` |
 | API on Render | `0b74cff` (phase 2) | `350d882` |
 | Website on Vercel | `0b74cff` (phase 2) | `350d882` |
 | Workers | None hosted | None hosted. Nothing runs by itself, so the owner starts a worker by hand for one batch |
+
+Later releases went further: since 26 December 2026 the API and the website are at `12ee7ca`, and the database has 12 migrations. [Batches on hold](batch-holds.md#what-is-live) has that release.
 
 | Checked | Where |
 |---|---|
@@ -47,7 +49,15 @@ On 25 December 2026, one invented batch went through the new steps on the live s
 - **Every file is still there:** the uploaded one and its results. Nothing in the storage was deleted.
 - **Leave the batch at its final review.** Approving it would queue an invented customer for loading.
 
-The test also found wrong words on the website: a person's own answer was called the model's suggestion, and the Activity page didn't know the second approval. Both are corrected in the code, but **not on the live site until the next deployment**.
+The test also found wrong words on the website. They were corrected in `2a721cd`, and **the corrections are live**: first released on 25 December 2026, and part of `12ee7ca` too.
+
+| Where | Was | Now |
+|---|---|---|
+| Final review | A person's own answer was called the model's suggestion | "from your answer" |
+| Activity page of a batch | The second approval was "not built yet" | "You decide three times", with the cleaned result as the second |
+| Activity pages, while the second approval waits or was refused | The wrong title and status | "The cleaned result is waiting for your approval", "Waiting for you to approve the cleaned result", "You rejected this result" |
+
+The new words were found in the files that the live website serves. The case of a refused result was tried only on a computer.
 
 ## The three migrations
 
