@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/verity-hero.svg" width="100%" alt="Verity turns messy insurance data into information you can trust. AI proposes, Verity enforces, humans approve.">
+<img src="docs/assets/verity-hero.svg" width="100%" alt="Verity turns messy insurance data into information you can trust. Every row is accounted for, and humans approve.">
 
 <br>
 

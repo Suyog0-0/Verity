@@ -84,6 +84,8 @@ Each has whose turn it is, what happened, the facts, what to do next and one but
 | File received, preparation result, loading result | Yes, when the email worker runs |
 | Questions waiting, first approval, second approval, batch reopened, batch on hold | **No.** They are written and tested, but the database doesn't queue them. That needs a migration and a decision |
 
+**Tried for real:** on 26 December 2026, test emails with invented facts and "[TEST]" in the subject were sent to the project's own address, straight from this repository and outside the queue. The mail server accepted them. That checks the design and the mail account. It doesn't check a running email worker, and it changed none of the waiting emails.
+
 ### Sending an email again
 
 The API decides, and the website only shows the answer:

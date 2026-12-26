@@ -57,11 +57,11 @@ Released on 26 December 2026. The database, the API and the website all have it:
 | Part | Live version |
 |---|---|
 | Database | 12 migrations, the last one `20261228090000_batch_holds.sql` |
-| API on Render | `12ee7ca` |
-| Website on Vercel | `12ee7ca` |
+| API on Render | Since `12ee7ca`, now `8d4086d` |
+| Website on Vercel | Since `12ee7ca`, now `d119be1` |
 | Workers | None hosted, as before |
 
-The `main` branch is further than that. [Deployment](deployment.md#database-migrations) lists what is in the repository but not live.
+[Deployment](deployment.md#database-migrations) says what is finished but not in use.
 
 ### Batches on hold
 

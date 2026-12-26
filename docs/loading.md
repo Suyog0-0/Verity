@@ -102,3 +102,20 @@ On one MacBook, 23 December 2026, with invented data and a stand-in API that ans
 | Session had ended: list there | 0.84 | 0.84 | 2.84 | 2.35 |
 
 The code needed before the first page fell from 122 to 103 kB compressed. All the code together grew by 15 kB before compression, 1.5 percent. The wait for the batch itself on a phone didn't get shorter, because the whole page now arrives together with its rows. These are not measurements of the live site.
+
+### Before and after, the comparison table
+
+On one MacBook, 26 December 2026, with an invented batch of 17,631 rows and a storage that answers after 80 milliseconds. Medians of three runs. "Before" is `12ee7ca` and "now" is `8d4086d`, each with its own API and website.
+
+| What | Before | Now |
+|---|---|---|
+| Page opened by its address: rows there | 339 ms | 158 ms |
+| The same, for the first person after the API started | 840 ms | 846 ms |
+| Another filter, such as **Changed** | 131 ms | 36 ms |
+| **Next** | 113 ms | 38 ms |
+| **Previous** | 127 ms | 39 ms |
+| Files read from storage for each press | 3 | 0 |
+| Processor time of the API for the whole test | 3.5 s | 2.1 s |
+| Sent to the browser on opening | 34 kB | 34 kB |
+
+The API keeps a compared result of at most 4 MB until nobody has looked at it for ten minutes, and asks the database who is asking every time. The browser fetches the next page early. So the very first look is as slow as before, and everything after it is faster. The table never holds more than 50 rows, so it needs no virtual scrolling. A page further on is opened by its number (`d119be1`): the last of 101 pages was there in less than 50 ms.

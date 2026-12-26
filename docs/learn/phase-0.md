@@ -55,7 +55,7 @@ verity/
 └── .gitignore         keeps secrets, build output and data out of Git
 ```
 
-Later phases filled the empty folders and added more files. `.github/workflows/` is still empty.
+Later phases filled the empty folders and added more files. Since 26 December 2026, `.github/workflows/` holds the [automatic tests](../development.md#testing).
 
 There are three separate projects: Angular (npm), .NET (NuGet) and Python (uv). Each has its own dependency file and its own tests, so you can work on one without the others.
 
@@ -274,7 +274,7 @@ The sandbox peak comes from the container's own memory counter (`/sys/fs/cgroup/
 | Open at the end of Phase 0 | Since then |
 |---|---|
 | `gemini-3.8-flash` had only answered `503` or `504` | Verity doesn't call a model any more ([Phase 2](phase-2.md#what-changed-later)) |
-| A separate GitHub Actions budget | Not needed. No workflow has been added |
+| A separate GitHub Actions budget | Not needed. The [automatic tests](../development.md#testing), added on 26 December 2026, are free because the repository is public |
 | Testing that users are kept apart in the database | Done in [Phase 3](phase-3.md) and extended in Phases 4 to 6. `scripts/test_db.sh` runs these tests |
 
 ## 13. What you should be able to explain after Phase 0

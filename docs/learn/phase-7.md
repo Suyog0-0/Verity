@@ -57,8 +57,8 @@ The [deployment guide](../deployment.md) has a diagram of the hosts and the step
 | Running them on a computer | Completed. Checked on a MacBook Air M2 with 16 GB on 23 December 2026 |
 | Docker Desktop on macOS | Verified, including the sandbox, stopping and cleaning up |
 | Hosting them | On hold, by choice |
-| Working on the live data | **Not approved.** No worker runs against it |
-| Proof from the live system | **None.** Nothing was deployed |
+| Working on the live data | **Only by hand, for one batch, with the owner's approval each time.** `scripts/workers.sh` never touches it |
+| Proof from the live system | The prepare worker cleaned several batches and the load worker loaded one, the last on [25 December 2026](../release-phases-3-5.md#the-live-test). One email was sent through the queue. No worker has run unattended |
 
 ### How it works
 
@@ -103,6 +103,9 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 | Workers on a computer | One script, a closed test setup and a guard for the live data | The commit that adds `scripts/workers.sh` |
 | Last clean-up | The Ask page loads its chart code only after a question is asked, so opening it needs 131 KB of code instead of 311 KB. Two unused or barely used packages went, the worker image is 55 MB smaller, and the email worker refuses arguments it doesn't know | The commit that adds `docs/technical-debt.md` |
 | Waiting | Pages open without asking the server first, the last list is shown at once, buttons say what they do, Ask names what is going on, and a failed check no longer ends the updates. See [every waiting state](../loading.md) | The commit that adds `docs/loading.md` |
+| Batches on hold | A parked batch can't be finished, prepared or loaded: see [Batches on hold](../batch-holds.md) | `12ee7ca` |
+| Clearer pages | The eight steps of a batch, one dialog for every decision, and compared rows that are kept, so a page turns without reading three files again. Any page can be opened by its number. Live since 26 December 2026 | `277c52b`, `ed705b5`, `d119be1` |
+| Emails | A new look and a link to the batch. Used only when the Email worker runs | `37b40c0` |
 | Automatic tests | GitHub runs every test after each push | `e1b1ead` |
 | Several files and a question | The prepare worker crashed on such a batch, because it cleaned claims before policies. It now always cleans parent files first | `52c058e` |
 | Documentation | README for users, developer guide, and this set of guides | `e4ca242`, `092c849`, and the closeout |
@@ -153,7 +156,6 @@ Verity can be opened by anyone with an account, at [verity-suyog.vercel.app](htt
 - All three workers share one database login, so each could call the others' functions.
 - The API sleeps after 15 minutes without visitors, and the next request waits about a minute.
 - Development and the live site share one database.
-- No upload has been tested on the live site since the stricter content security policy, because that would write to the live data.
 - Going back to an earlier release has never been practised.
 - A failed test on GitHub shows beside the commit, but doesn't block a push.
 

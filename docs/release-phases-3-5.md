@@ -12,7 +12,7 @@
 | Website on Vercel | `0b74cff` (phase 2) | `350d882` |
 | Workers | None hosted | None hosted. Nothing runs by itself, so the owner starts a worker by hand for one batch |
 
-Later releases went further: since 26 December 2026 the API and the website are at `12ee7ca`, and the database has 12 migrations. [Batches on hold](batch-holds.md#what-is-live) has that release.
+Later releases went further: since 26 December 2026 the API is at `8d4086d`, the website at `d119be1`, and the database has 12 migrations. [Deployment](deployment.md#database-migrations) has the current state.
 
 | Checked | Where |
 |---|---|
@@ -49,7 +49,7 @@ On 25 December 2026, one invented batch went through the new steps on the live s
 - **Every file is still there:** the uploaded one and its results. Nothing in the storage was deleted.
 - **Leave the batch at its final review.** Approving it would queue an invented customer for loading.
 
-The test also found wrong words on the website. They were corrected in `2a721cd`, and **the corrections are live**: first released on 25 December 2026, and part of `12ee7ca` too.
+The test also found wrong words on the website. They were corrected in `2a721cd`, and **the corrections are live**: first released on 25 December 2026, and part of every release since.
 
 | Where | Was | Now |
 |---|---|---|

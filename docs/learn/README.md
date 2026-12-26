@@ -26,9 +26,11 @@ The [phase summary](phase-summary.md) has the overview, the timeline, the outcom
 | [2](phase-2.md) | AI model connection | Completed |
 | [3](phase-3.md) | Uploads and batches | Completed |
 | [4](phase-4.md) | Data preparation | Completed |
-| [5](phase-5.md) | Human review and loading | Completed, live activity feed postponed |
+| [5](phase-5.md) | Human review and loading | Completed |
 | [6](phase-6.md) | Ask questions in plain English | Completed |
 | [7](phase-7.md) | Deployment and finishing touches | Completed. Hosting the workers is on hold by choice |
+
+The [next version](phase-summary.md#the-next-version) followed, with [questions and a first approval](phase-3-approvals.md), [unfamiliar columns](phase-4-columns.md), a [second approval](phase-4-output-approval.md) and [text files](phase-5-text-files.md). It is live too.
 
 The [original brief](../../Verity_prompt.md) shows what was planned at the start.
 
@@ -48,6 +50,10 @@ The [original brief](../../Verity_prompt.md) shows what was planned at the start
 |---|---|
 | [Developer guide](../development.md) | Running Verity on your own computer, tests |
 | [Deployment guide](../deployment.md) | Hosting, releases, settings, health checks, and the plan for a worker server, which is on hold |
+| [Activity and emails](../activity.md) | What the pages show, what an email says, and when one is sent |
+| [Batches on hold](../batch-holds.md) | Holding and releasing a batch, and which ones are held |
+| [Release of phases 3 to 5](../release-phases-3-5.md) | What was released and tested, and the open proposals |
+| [Code map](../code-map.md) | Finding code without reading everything |
 | [Design notes](../design.md) | How the app looks, and why |
 | [Waiting](../loading.md) | Every loading state, its message, and what happens when it fails |
 | [Technical debt](../technical-debt.md) | What could be better in the code, and when it is worth doing |
