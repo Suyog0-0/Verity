@@ -725,6 +725,13 @@ def test_answers_become_rules_of_the_listed_operations_only():
     assert aside["customers.region.unknown_category"] == 9 and aside["customers.join_date.bad_format"] == 0  # 15 unknown, 6 answered; every date has a known shape
 
 
+def test_a_parent_file_is_cleaned_before_its_children_after_the_database_reordered_them():
+    """After a question the profile comes back from a jsonb column, which sorts the names by length: claims, policies, customers."""
+    p, stored = three_profiles(), three_profiles()
+    stored["datasets"] = {d: stored["datasets"][d] for d in ("claims", "policies", "customers")}
+    assert plans.build(stored, [], []) == plans.build(p, [], [])
+
+
 @pytest.mark.parametrize("key, decision", [
     ("N.", {"map": {"N.": "Atlantis"}}), ("N.", {"map": {"Smithers": "North"}}), ("N.", {"map": {"North": "South"}}), ("written", {"formats": ["DD/MM/YYYY"]}), ("written", {"formats": ["eval()"]})])
 def test_an_answer_outside_the_question_never_becomes_a_rule(key, decision):

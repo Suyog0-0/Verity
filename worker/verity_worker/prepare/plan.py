@@ -264,8 +264,9 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
                           reason=reason, confidence=1, severity="low" if op == "drop_duplicates" else "high", expected=expected,
                           quarantines=op != "drop_duplicates", validated_by=f"{dataset}.{validated_by}"))
 
-    for d, data in profile["datasets"].items():
-        spec, mine = CHECKS["datasets"][d], [r for r in [*settled, *model_rules] if r.dataset == d]
+    # Parents first, in the order of the checks: a profile read back from the database has lost its own order.
+    for d in (d for d in CHECKS["datasets"] if d in profile["datasets"]):
+        data, spec, mine = profile["datasets"][d], CHECKS["datasets"][d], [r for r in [*settled, *model_rules] if r.dataset == d]
         system(d, "drop_duplicates", None, "duplicate_row", "every column is identical to an earlier row", "an exact copy adds no information",
                data["duplicate_rows"], "duplicates_are_real")
         # First where each column comes from, then the copies, then what its values mean. A unit is converted last, once its numbers can be read.
