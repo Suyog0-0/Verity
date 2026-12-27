@@ -110,8 +110,11 @@ One script runs all three workers in Docker, with a test database, test storage 
 | Send one made-up batch through all three | `./scripts/workers.sh try` |
 | Follow the logs | `./scripts/workers.sh logs prepare` |
 | Restart | `./scripts/workers.sh restart` |
+| Run the API against the test data | `./scripts/workers.sh api` |
 | Stop. The test data is kept | `./scripts/workers.sh stop` |
 | Stop and delete the test data | `./scripts/workers.sh reset` |
+
+On the `v3-dev` branch, the API refuses to start in development while `.env` points at a hosted project. Use `./scripts/workers.sh api` there. It takes only the sign-in address and its public key from `.env`. [Why](v3/architecture.md#development-database).
 
 `start`, `stop`, `restart` and `logs` also take the name of one worker: `prepare`, `load` or `email`. The others carry on.
 

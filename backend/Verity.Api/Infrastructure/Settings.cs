@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration.Memory;
+using Npgsql;
 
 namespace Verity.Api.Infrastructure;
 
@@ -23,6 +24,20 @@ public static class Settings
             .Select(line => line.Split('=', 2))
             .Where(pair => pair.Length == 2 && Allowed.Contains(pair[0].Trim()))
             .Select(pair => KeyValuePair.Create(pair[0].Trim(), (string?)pair[1].Trim().Trim('"', '\''))) });
+    }
+
+    /// <summary>V3, development only, and there is no way around it: the API stops unless its database and its file storage are on this computer. A .env usually points at the live project.</summary>
+    public static void RefuseHosted(this IConfiguration config)
+    {
+        foreach (var name in (string[])["VERITY_API_DB", "VERITY_READER_DB", "SUPABASE_S3_ENDPOINT"])
+        {
+            if (config[name] is not { Length: > 0 } value) continue; // not set: nothing to reach
+            string? host;
+            try { host = name == "SUPABASE_S3_ENDPOINT" ? new Uri(value).Host : new NpgsqlConnectionStringBuilder(value).Host; }
+            catch (Exception e) when (e is ArgumentException or FormatException or KeyNotFoundException) { host = null; } // unreadable, so not known to be local. The error could repeat the value
+            if (host is not ("127.0.0.1" or "localhost" or "[::1]" or "::1"))
+                throw new InvalidOperationException($"{name} doesn't point at this computer. V3 is developed against a local database only: ./scripts/workers.sh api");
+        }
     }
 
     public static string Required(this IConfiguration config, string name) =>

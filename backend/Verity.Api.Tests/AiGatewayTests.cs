@@ -22,22 +22,6 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public enum Kind { CodeList, Date }
     public sealed record Suggestion(string Column, Kind Kind, string[] Values, string? Note = null);
 
-    /// <summary>Answers what it is told to, always the same.</summary>
-    private sealed class FakeProvider(Func<CancellationToken, Task<AiReply>> answer) : IAiProvider
-    {
-        public FakeProvider(string json) : this(_ => Task.FromResult(new AiReply(json, 12, 34))) { }
-        public string Name { get; init; } = "fake";
-        public string Model => "fake-1";
-        public int Calls;
-        public AiPrompt? Last;
-        public Task<AiReply> CompleteAsync(AiPrompt prompt, CancellationToken ct)
-        {
-            Interlocked.Increment(ref Calls);
-            Last = prompt;
-            return answer(ct);
-        }
-    }
-
     private sealed record Row(string Purpose, Guid? Batch, Guid Correlation, string Provider, string Model, string Version, string? Outcome, int? Duration, int? Input, int? Output);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

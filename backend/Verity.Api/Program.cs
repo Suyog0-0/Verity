@@ -30,7 +30,8 @@ builder.Services.AddSingleton<ActivityService>();
 builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
-builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, without a provider, and nothing uses it yet
+builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a provider
+builder.Services.AddSingleton<SuggestionService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>
@@ -47,6 +48,7 @@ builder.Services.AddAuthorizationBuilder().SetDefaultPolicy(new Microsoft.AspNet
     .RequireAssertion(c => Guid.TryParse(c.User.FindFirst("sub")?.Value, out _)).Build());
 
 var app = builder.Build();
+if (app.Environment.IsDevelopment()) app.Configuration.RefuseHosted();
 
 // The API returns only JSON about one person's data: never guess another type, never keep a copy.
 app.Use((context, next) =>

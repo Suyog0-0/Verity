@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { PlanState, Question } from './plan-api';
+import { PlanState, Question, Suggestion, Suggestions } from './plan-api';
 import { PlanPanel } from './plan-panel';
 
 const ALLOWED = ['North', 'South', 'Central'];
@@ -30,7 +30,17 @@ describe('PlanPanel', () => {
   let changed: number;
   const text = () => root.textContent!.replace(/\s+/g, ' ');
   const button = (name: string) => [...root.querySelectorAll('button')].find((b) => b.textContent!.replace(/\s+/g, ' ').trim().startsWith(name))!;
-  const settle = async () => { await new Promise((r) => setTimeout(r)); fixture.detectChanges(); };
+  /** What the API says about suggestions. As in V2: there are none. */
+  let suggestions: Partial<Suggestions>;
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    const asked = http.match((r) => r.method === 'GET' && r.url === '/api/batches/b1/suggestions');
+    if (!asked.length) return;
+    asked.forEach((r) => r.flush(suggestions));
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
   const click = async (el: HTMLElement) => { el.click(); await settle(); };
   const post = (path: string): TestRequest => http.expectOne((r) => r.method === 'POST' && r.url === `/api/batches/b1/${path}`);
   const write = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => { el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
@@ -50,6 +60,7 @@ describe('PlanPanel', () => {
     root = fixture.nativeElement;
     document.body.append(root);
     changed = 0;
+    suggestions = { available: false, status: 'none' };
     fixture.componentInstance.changed.subscribe(() => changed++);
     fixture.componentRef.setInput('batch', 'b1');
   });
@@ -90,6 +101,68 @@ describe('PlanPanel', () => {
     expect(text()).toContain('the column “Years”');
     expect([root.querySelector('del')!.textContent, root.querySelector('ins')!.textContent]).toEqual(['100', '1200']);
     expect(root.querySelector('h3 + p')!.textContent).not.toContain('Years'); // it isn't listed as something to hold back
+  });
+
+  const meaning: Suggestion = { kind: 'meaning', dataset: 'customers', field: 'region', from: [], values: [{ value: 'Mid', means: 'Central' }, { value: 'N.', means: 'North' }, { value: 'S', means: 'South' }], ask: 'Do these stand for regions?', reason: 'They look like short forms.',
+    confidence: 0.8, evidence: ['“Mid” is in 40 of 100 rows'], uses: [{ question: 'q1', decision: { map: { Mid: 'Central' } } }, { question: 'q2', decision: { map: { 'N.': 'North', north: 'North' } } }], unused: ['S'], warning: null };
+  const NONE = { failure: null, provider: 'fake', left: 3, withheld: [], items: [] };
+
+  it('shows nothing about AI while there is none, also when the API is older than the website', async () => {
+    await show(state({}));
+    expect(root.querySelector('app-suggestions')!.textContent!.trim()).toBe('');
+    expect(text()).not.toMatch(/suggest/i);
+    await show(planned());
+    expect(root.querySelector('app-suggestions')).toBeNull(); // no open question, nothing to suggest
+  });
+
+  it('asks only when told to, says that a test isn’t AI, and shows why without choosing anything', async () => {
+    suggestions = { ...NONE, available: true, status: 'none', provider: null, withheld: ['“Full name” in customers'] };
+    await show(state({}));
+    expect(text()).toContain('though no filter finds everything');
+    await click(button('Suggest answers'));
+    const sent = post('suggestions');
+    expect(sent.request.body).toEqual({ runId: 'r1' });
+    sent.flush({ ...NONE, available: true, status: 'ready', items: [meaning, { ...meaning, kind: 'unclear', uses: [], unused: [], values: [], evidence: [], confidence: null, ask: 'What is zone 7?', reason: 'Two readings fit.' }] });
+    await settle();
+    expect(text()).toContain('No AI was asked');
+    expect(text()).toContain('80% sure by its own estimate. Nobody measured this.');
+    expect(text()).toContain('“Mid” is in 40 of 100 rows');
+    expect(text()).toContain('Verity has no question about S');
+    expect(text()).toContain('Not clear: What is zone 7?');
+    expect(root.querySelectorAll('input:checked').length).toBe(0);
+  });
+
+  it('uses one suggestion for a whole group through the ordinary answers, and never replaces one the person gave', async () => {
+    suggestions = { ...NONE, available: true, status: 'ready', items: [meaning] };
+    await show(state({}));
+    await click(button('Use these 2 answers'));
+    const first = post('questions/q1/answer');
+    expect(first.request.body).toEqual({ decision: { map: { Mid: 'Central' } }, typed: null });
+    first.flush(state({ questions: [CENTRAL, north, dates] }));
+    await settle();
+    const second = post('questions/q2/answer');
+    expect(second.request.body).toEqual({ decision: { map: { 'N.': 'North', north: 'North' } }, typed: null });
+    second.flush(state({ questions: [CENTRAL, said(north, { map: { 'N.': 'North', north: 'North' } }, 'Both become North.'), dates] }));
+    await settle();
+    expect(text()).toContain('You have answered this.');
+    expect(text()).toContain('2 of 3 answered');
+
+    await show(planned());
+    await show(state({ questions: [said(mid, { map: { Mid: 'South' } }, 'South.'), north, dates]}));
+    await click(button('Use this answer')); // only the open one is left
+    post('questions/q2/answer').flush(state({}));
+    await settle();
+  });
+
+  it('says why there are no suggestions, and stops offering them at the limit', async () => {
+    suggestions = { ...NONE, available: true, status: 'failed', failure: 'invalid_response', left: 1 };
+    await show(state({}));
+    expect(text()).toContain('didn’t pass Verity’s checks');
+    await click(button('Try again'));
+    post('suggestions').flush({ ...NONE, available: true, status: 'failed', failure: 'timed_out', left: 0 });
+    await settle();
+    expect(text()).toMatch(/It took too long. You can answer the questions yourself.\s*Suggestions can’t be made again/);
+    expect(button('Try again')).toBeUndefined();
   });
 
   it('asks how a file is laid out before anything else', async () => {

@@ -46,7 +46,7 @@ The workers aren't hosted. Someone starts them by hand, so preparing, loading an
 
 **Being built, and not usable yet.** V3 brings AI back under stricter rules than V1 had: it understands files, suggests a cleaning plan, explains results, and answers questions that need several queries. It may suggest and explain. It can't approve, load, or run code of its own.
 
-So far it has only the [AI gateway](v3/architecture.md#ai-gateway): switched off, without a provider, and used by no feature. No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md), the [roadmap](v3/roadmap.md) and [what V3 must beat](v3/evaluation-baseline.md).
+So far it has the [AI gateway](v3/architecture.md#ai-gateway) and the [cleaning suggestions](v3/architecture.md#cleaning-suggestions): switched off, without a provider, and invisible on the page. No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md), the [roadmap](v3/roadmap.md) and [what V3 must beat](v3/evaluation-baseline.md).
 
 ## Branches
 

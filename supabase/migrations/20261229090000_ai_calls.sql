@@ -1,6 +1,10 @@
 -- V3, milestone M1: one row per call to an AI model, and a limit per person and day. Nothing calls a model yet.
 -- NOT for the live database before V3 is released: docs/v3/roadmap.md. Additive only: no existing table, function or policy is changed.
 -- Explained in docs/v3/architecture.md.
+-- Only a database that calls itself disposable takes this (scripts/setup_test_db.sh). The live one doesn't, so a mistaken "supabase db push" stops here and changes nothing.
+do $$ begin
+  if coalesce(current_setting('verity.disposable', true), '') <> 'yes' then raise exception 'V3 migrations are only for disposable databases: docs/v3/architecture.md'; end if;
+end $$;
 
 -- It has no place for a question, a prompt, a reply or an error message, and the short texts can't hold a sentence.
 create table app.ai_calls (

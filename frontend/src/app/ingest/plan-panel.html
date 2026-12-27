@@ -11,6 +11,7 @@
   @if (asking()) {
     <p class="mt-3 max-w-[70ch] text-muted">{{ formatsFirst() ? 'A file can be read in more than one way, and Verity doesn’t guess which is right. Questions about its columns can follow.' : columnsFirst() ? 'These files name some columns differently, and Verity doesn’t guess which is which. Questions about the values can follow.' : 'These values can’t be settled by a fixed rule, and Verity doesn’t guess.' }} Your files stay as they are: the answers only go into a plan, which you approve before anything is cleaned.</p>
     @if (sentBack(); as why) { <p class="notice mt-4 bg-marker-tint"><app-icon name="clock" /><span>You asked for another version: “{{ why }}”. Change the answers it’s about, then hand them over again.</span></p> }
+    @if (s.canAnswer && s.runId) { <app-suggestions [batch]="batch()" [run]="s.runId" [questions]="s.questions" [busy]="busy()" (use)="use($event)" /> }
   }
 
   @if (toDecide() && plan(); as p) {

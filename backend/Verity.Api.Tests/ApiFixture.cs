@@ -36,6 +36,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
     {
         Assert.SkipWhen(Database is null, "Needs a database. Run scripts/test_db.sh");
         var parts = Database!.Split(':');
+        Assert.True(parts[0] == "127.0.0.1", "VERITY_TEST_DB must be on this computer"); // these tests write as the superuser
         return $"Host={parts[0]};Port={parts[1]};Database=postgres;Username={role};Password=test-only";
     }
 
@@ -46,6 +47,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
         .UseSetting("VERITY_READER_DB", ConnectionString("verity_reader"))
         .UseSetting("SUPABASE_URL", "https://test.supabase.co")
         .UseSetting("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+        .UseSetting("SUPABASE_S3_ENDPOINT", "http://127.0.0.1:1") // nothing listens there: the tests have a storage of their own
         .UseSetting("NOTIFY_EMAIL_TO", "owner@example.com")
         .UseSetting("FRONTEND_ORIGIN", "https://site.test")
         .ConfigureLogging(logging => logging.AddProvider(Logs))

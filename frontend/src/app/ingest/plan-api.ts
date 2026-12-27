@@ -58,6 +58,34 @@ export interface PlanState {
   /** Newest first. */
   outputs: OutputVersion[];
 }
+/** One answer that a suggestion would give. */
+export interface SuggestionUse { question: string; decision: Decision }
+export interface Suggestion {
+  kind: 'answer' | 'meaning' | 'unclear' | 'warning';
+  dataset: Dataset;
+  field: string;
+  from: string[];
+  values: { value: string; means: string }[];
+  ask: string | null;
+  reason: string;
+  /** From 0 to 1, by the model's own estimate. */
+  confidence: number | null;
+  /** Verity's measurements, not the model's words. */
+  evidence: string[];
+  uses: SuggestionUse[];
+  unused: string[];
+  warning: string | null;
+}
+export interface Suggestions {
+  /** False while AI is off or has no provider. */
+  available: boolean;
+  status: 'none' | 'working' | 'ready' | 'failed';
+  failure: string | null;
+  provider: string | null;
+  left: number;
+  withheld: string[] | null;
+  items: Suggestion[] | null;
+}
 /** What a typed answer would do. Without a decision, it says what to write instead. */
 export interface Reading { decision: Decision | null; says: string }
 
@@ -72,6 +100,9 @@ export class PlanApi {
   read = (batch: string, question: string, text: string) => this.send<Reading>(`${batch}/questions/${question}/read`, { text });
   answer = (batch: string, question: string, decision: Decision, typed: string | null) =>
     this.send<PlanState>(`${batch}/questions/${question}/answer`, { decision, typed }).finally(this.batches.changed);
+  suggestions = (batch: string, reader: DestroyRef) => read(this.http.get<Suggestions>(`/api/batches/${batch}/suggestions`), reader);
+  /** Answers nothing. It only asks for suggestions. */
+  suggest = (batch: string, runId: string) => this.send<Suggestions>(`${batch}/suggestions`, { runId });
   submit = (batch: string, runId: string) => this.send<PlanState>(`${batch}/questions/submit`, { runId }).finally(this.batches.changed);
   /** The version and fingerprint on screen, so a plan that changed meanwhile can't be approved by mistake. */
   decide = (batch: string, runId: string, plan: PlanVersion, decision: PlanAnswer, comment: string) =>

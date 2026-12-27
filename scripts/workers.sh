@@ -8,6 +8,7 @@
 #   ./scripts/workers.sh restart [prepare|load|email]
 #   ./scripts/workers.sh stop    [prepare|load|email]    without a name: stop everything; the test data is kept
 #   ./scripts/workers.sh try                             send one made-up batch through all three and check the result
+#   ./scripts/workers.sh api                             run the API on port 5080 against the same test data (Ctrl+C stops it)
 #   ./scripts/workers.sh reset                           stop everything and delete the test data
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,7 +23,7 @@ export GEMINI_API_KEY="" MODEL_CHAIN=""  # preparation uses no AI, so nothing fr
 export DOCKER_GID=0 WORK_DIR="/var/lib/docker/volumes/${PROJECT}_work/_data"  # inside Docker Desktop's own Linux
 export COMPOSE_PROFILES=prepare,load,email
 
-usage() { sed -n '5,11s/^# *//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '5,12s/^# *//p' "$0"; exit "${1:-0}"; }
 dc() { docker compose --progress quiet --env-file /dev/null -p "$PROJECT" -f worker/compose.yaml -f worker/compose.local.yaml "$@"; }
 sql() { dc exec -T -e PGPASSWORD=test-only "$DB" psql -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qAt -F '  ' -c "$1"; }
 db_running() { [ -n "$(dc ps -q --status running "$DB")" ]; }
@@ -41,7 +42,7 @@ case $command in
     [ "$have_sandbox" ] || dc --profile image-only build sandbox
     dc build -q load  # one image for all three, so they always run the current code
     dc up -d --wait "$DB" verity-local-stand-ins
-    if [ "$(sql "select to_regproc('app.profile_of') is not null" 2>/dev/null)" != t ]; then
+    if [ "$(sql "select to_regproc('app.start_suggestion') is not null" 2>/dev/null)" != t ]; then
       echo "Setting up the test database..."
       ./scripts/setup_test_db.sh "$(dc ps -q "$DB")" || { echo "The test database couldn't be set up. Run ./scripts/workers.sh reset, then start again." >&2; exit 1; }
     fi
@@ -75,6 +76,15 @@ case $command in
          union all select created_at::timestamp(0), 'email', id, last_error from app.email_outbox where last_error is not null and status <> 'sent') p order by at desc limit 5"
     dc logs --no-color --since 24h prepare load email 2>/dev/null | grep -E "Error|lost|couldn't|doesn't point" | tail -5 || true
     exit $healthy;;
+  api)
+    # Only sign-in still comes from .env. The API itself refuses any other address for its data (Settings.RefuseHosted).
+    db_running || { echo "Start the workers first: ./scripts/workers.sh start" >&2; exit 1; }
+    address() { dc port "$1" "$2"; }
+    login() { echo "Host=127.0.0.1;Port=$(address "$DB" 5432 | cut -d: -f2);Database=postgres;Username=$1;Password=test-only"; }
+    VERITY_API_DB=$(login verity_api) VERITY_READER_DB=$(login verity_reader)
+    SUPABASE_S3_ENDPOINT="http://$(address verity-local-stand-ins 9000)"
+    export VERITY_API_DB VERITY_READER_DB
+    exec dotnet run --project backend/Verity.Api;;
   try)
     db_running || { echo "Start the workers first: ./scripts/workers.sh start" >&2; exit 1; }
     port() { dc port "$1" "$2" | cut -d: -f2; }

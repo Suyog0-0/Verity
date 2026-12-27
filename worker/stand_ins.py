@@ -22,8 +22,15 @@ class Storage(BaseHTTPRequestHandler):
     def _reply(self, status: int, body: bytes = b"") -> None:
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "http://localhost:4200")  # the website on this computer uploads from its own address
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        for name, value in (("Origin", "http://localhost:4200"), ("Methods", "PUT"), ("Headers", "content-type, if-none-match")):
+            self.send_header(f"Access-Control-Allow-{name}", value)
+        self.end_headers()
 
     def do_GET(self):
         if self.path == "/mail":

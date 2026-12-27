@@ -4,9 +4,10 @@ import { Decision as DecisionDialog } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
-import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question } from './plan-api';
+import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question, SuggestionUse } from './plan-api';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
+import { SuggestionsPanel } from './suggestions';
 import { placing, readAs, rewriting } from './rules';
 
 const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
@@ -20,7 +21,7 @@ const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'R
  */
 @Component({
   selector: 'app-plan',
-  imports: [DatePipe, DecisionDialog, Doing, Icon, OutputPanel, QuestionForm],
+  imports: [DatePipe, DecisionDialog, Doing, Icon, OutputPanel, QuestionForm, SuggestionsPanel],
   templateUrl: './plan-panel.html',
 })
 export class PlanPanel {
@@ -98,6 +99,12 @@ export class PlanPanel {
     this.chosen.set(null);
     return this.open() ? `[data-question="${this.open()}"]` : '#hand-over';
   });
+  /** The same answers as from the form, one after the other. If one is refused, those before it stay. */
+  protected use = (uses: SuggestionUse[]) => this.send('answer', async () => {
+    let state = this.state()!;
+    for (const u of uses) state = await this.api.answer(this.batch(), u.question, u.decision, null);
+    return state;
+  }, () => '#suggestions');
   protected submit = () => this.send('submit', () => this.api.submit(this.batch(), this.state()!.runId!), () => '#conversation');
   protected decide = (decision: PlanAnswer, comment: string) => this.send(decision, () => this.api.decide(this.batch(), this.state()!.runId!, this.plan()!, decision, comment), () => '#conversation');
 

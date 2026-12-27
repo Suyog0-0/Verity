@@ -23,12 +23,15 @@ public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId) whe
 
 public interface IAiGateway
 {
+    /// <summary>Switched on and with a provider. If not, a feature hides itself instead of failing.</summary>
+    bool IsAvailable { get; }
+
     /// <summary>Asks for data shaped like T. Refusals and failures are results. Only the caller's own cancellation throws.</summary>
     Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class;
 }
 
 /// <summary>
-/// The only place that may call a model. It is off unless AI_ENABLED is "true" and a provider is registered, which M1 never does.
+/// The only place that may call a model. It is off unless AI_ENABLED is "true" and a provider is registered, which only the tests do.
 /// The database checks whose batch it is, counts the day's calls and keeps the record. Nothing here logs or stores the input, the reply or a provider's words.
 /// </summary>
 public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGateway> log, IAiProvider? provider = null) : IAiGateway
@@ -41,9 +44,12 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20); // the API ends a request after 30
 
+    private bool IsOn => string.Equals(config["AI_ENABLED"], "true", StringComparison.OrdinalIgnoreCase);
+    public bool IsAvailable => IsOn && provider is not null;
+
     public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class
     {
-        if (!string.Equals(config["AI_ENABLED"], "true", StringComparison.OrdinalIgnoreCase)) return new(null, AiFailure.Disabled, null);
+        if (!IsOn) return new(null, AiFailure.Disabled, null);
         if (provider is null)
         {
             log.LogError("AI_ENABLED is true, but no AI provider is registered. AI stays off");

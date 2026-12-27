@@ -1,0 +1,115 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Verity.Api.Application;
+
+// ---------- What a model may reply. The gateway refuses any other field, name or type ----------
+public enum AiWarning { LooksInconsistent, LooksWrong, LooksPersonal, OtherDataset, NotSupported }
+
+/// <param name="Version">Of this structure. It changes with every change here.</param>
+public sealed record SuggestionReply(int Version, SuggestedAnswer[] Answers, SuggestedMeaning[] Meanings, UnclearQuestion[] Unclear, SuggestedWarning[] Warnings);
+
+/// <param name="Confidence">The model's own estimate from 0 to 1. Nobody measured it, and nothing depends on it.</param>
+public sealed record SuggestedAnswer(string Question, string[] Choices, AiOperation Operation, string[] Evidence, string Reason, double Confidence);
+/// <param name="Ask">One question that confirms the whole group.</param>
+public sealed record SuggestedMeaning(string Question, ValueMeaning[] Values, AiOperation Operation, string Ask, string[] Evidence, string Reason, double Confidence);
+public sealed record ValueMeaning(string Value, string Means);
+public sealed record UnclearQuestion(string Question, string Ask, string Reason);
+public sealed record SuggestedWarning(AiWarning Kind, string[] Evidence, string Reason);
+
+/// <summary>Decides whether a reply may be shown. One fault refuses all of it, because a reply that breaks one rule can't be trusted with the others.</summary>
+public static partial class SuggestionCheck
+{
+    public const int Version = 1;
+    private const int MostProblems = 10;
+
+    /// <summary>What is wrong, in Verity's own words and never in the model's. Empty: it may be shown.</summary>
+    public static List<string> Problems(SuggestionReply reply, DataSummary summary)
+    {
+        var problems = new List<string>();
+        var (questions, facts) = (summary.Questions.ToDictionary(q => q.Id), summary.Facts.ToDictionary(f => f.Id));
+        var (settled, sources) = (new HashSet<string>(), new HashSet<string>());
+
+        if (reply.Version != Version) problems.Add($"version must be {Version}");
+        if (reply.Answers.Length + reply.Meanings.Length + reply.Unclear.Length > questions.Count) problems.Add("there are more entries than questions");
+        if (reply.Warnings.Length > 20) problems.Add("there are more than 20 warnings");
+
+        foreach (var (a, at) in reply.Answers.Select((a, i) => (a, $"answers[{i}]")))
+        {
+            if (Question(a.Question, at) is not { } q) continue;
+            string[] about = [$"{q.Dataset}.{q.Field}"];
+            if (q.Kind == "values") problems.Add($"{at}: a question about values belongs in meanings");
+            else if (a.Choices.Length == 0 || a.Choices.Distinct().Count() != a.Choices.Length || a.Choices.Length > 1 && !q.Several) problems.Add($"{at}: choose one, or several different ones if the question allows it");
+            else if (a.Choices.Any(c => !q.Choices.ContainsKey(c))) problems.Add($"{at}: a choice isn't one of those offered");
+            else if (a.Choices.Any(c => q.Choices[c] != a.Operation)) problems.Add($"{at}: the operation doesn't belong to the choice");
+            else if (q.Kind == "column")
+            {
+                about = [.. Column.Matches(a.Choices[0]).Select(c => $"{q.Dataset}.{c.Value}")];
+                if (a.Operation is AiOperation.TakeColumn or AiOperation.ConvertUnit && !sources.Add(about[0])) problems.Add($"{at}: the same column is already used for another field");
+            }
+            Grounds(a.Evidence, about, a.Reason, a.Confidence, at);
+        }
+        foreach (var (m, at) in reply.Meanings.Select((m, i) => (m, $"meanings[{i}]")))
+        {
+            if (Question(m.Question, at) is not { } q) continue;
+            if (q.Kind != "values") problems.Add($"{at}: this question isn't about values");
+            else if (m.Operation != AiOperation.MapValues) problems.Add($"{at}: the operation must be map_values");
+            else if (m.Values.Length == 0 || m.Values.Any(v => !q.Values.Contains(v.Value))) problems.Add($"{at}: a value isn't one of those listed");
+            else if (m.Values.Select(v => v.Value).Distinct().Count() != m.Values.Length) problems.Add($"{at}: a value has two meanings");
+            else if (m.Values.Any(v => !q.Means.Contains(v.Means))) problems.Add($"{at}: a meaning isn't one of those allowed");
+            Words(m.Ask, $"{at}.ask");
+            Grounds(m.Evidence, [$"{q.Dataset}.{q.Field}"], m.Reason, m.Confidence, at);
+        }
+        foreach (var (u, at) in reply.Unclear.Select((u, i) => (u, $"unclear[{i}]")))
+        {
+            if (Question(u.Question, at) is null) continue;
+            Words(u.Ask, $"{at}.ask");
+            Words(u.Reason, $"{at}.reason");
+        }
+        foreach (var (w, at) in reply.Warnings.Select((w, i) => (w, $"warnings[{i}]")))
+            Grounds(w.Evidence, null, w.Reason, 1, at);
+        return problems.Count > MostProblems ? problems[..MostProblems] : problems;
+
+        SummaryQuestion? Question(string id, string at)
+        {
+            if (!questions.TryGetValue(id, out var q)) problems.Add($"{at}: there is no such question"); // also one of another batch: only this batch's questions exist here
+            else if (!settled.Add(id)) problems.Add($"{at}: this question already has an entry");
+            else return q;
+            return null;
+        }
+
+        void Grounds(string[] evidence, string[]? about, string reason, double confidence, string at)
+        {
+            if (evidence.Length is 0 or > 12 || evidence.Any(e => !facts.ContainsKey(e))) problems.Add($"{at}: evidence must name between 1 and 12 facts from the input");
+            else if (about is not null && !evidence.Any(e => facts[e].About.Any(about.Contains))) problems.Add($"{at}: no evidence is about the column or field itself");
+            if (confidence is not (>= 0 and <= 1)) problems.Add($"{at}: confidence must be between 0 and 1");
+            Words(reason, $"{at}.reason");
+        }
+
+        void Words(string text, string at)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 240 || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: write 1 to 240 characters of plain text, without line breaks, links, code or SQL");
+        }
+    }
+
+    [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
+    // Letters, digits, spaces and the marks of ordinary sentences. No brackets, slashes in pairs, equals signs, semicolons or line breaks, so no link, markup or code.
+    [GeneratedRegex(@"^(?!.*//)[\p{L}\p{N} .,:?!'""“”‘’()/%&+_–-]+\z")] private static partial Regex Plain { get; }
+    [GeneratedRegex(@"\b(?:select\b.+\bfrom|insert\s+into|delete\s+from|update\b.+\bset|(?:drop|alter|create|truncate)\s+(?:table|schema|role|function|database)|union\s+select|import\s+\w+|(?:exec|eval|system)\s*\(|www\.)", RegexOptions.IgnoreCase)]
+    private static partial Regex Command { get; }
+}
+
+// ---------- What the website receives ----------
+/// <param name="Available">False: AI is off or has no provider. Then nothing about suggestions is shown, and V2's questions work as always.</param>
+/// <param name="Status">none, working, ready or failed, for exactly the questions that are open now.</param>
+/// <param name="Provider">Who made it. A test's provider calls itself fake, and the website then says that no AI was involved.</param>
+/// <param name="Left">How many more times suggestions can be made for this preparation.</param>
+public sealed record SuggestionsView(bool Available, string Status, string? Failure = null, string? Provider = null, string? Model = null, DateTimeOffset? CreatedAt = null, int Left = 0, string[]? Withheld = null, SuggestionView[]? Items = null);
+
+/// <param name="Kind">answer, meaning, unclear or warning.</param>
+/// <param name="From">What it is about, in the words of the person's own file.</param>
+/// <param name="Evidence">Verity's measurements, not the model's words.</param>
+/// <param name="Uses">The answers it would give to V2's questions. Nothing is answered until a person says so.</param>
+/// <param name="Unused">Values V2 has no question about, so nothing can be done with their meaning yet.</param>
+public sealed record SuggestionView(string Kind, string Dataset, string Field, string[] From, ValueMeaning[] Values, string? Operation, string? Ask, string Reason, double? Confidence, string[] Evidence, SuggestionUse[] Uses, string[] Unused, string? Warning = null);
+public sealed record SuggestionUse(Guid Question, JsonNode Decision);

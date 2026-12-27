@@ -4,6 +4,9 @@ import sys
 
 import pytest
 
+if not os.environ.get("VERITY_TEST_DB", "127.0.0.1:").startswith("127.0.0.1:"):
+    pytest.exit("VERITY_TEST_DB must be on this computer: these tests write as the superuser", returncode=2)
+
 
 def _ensure_java21() -> None:
     # Spark 4.1 needs Java 17/21; on this Mac the default `java` is 23, so point at 21.

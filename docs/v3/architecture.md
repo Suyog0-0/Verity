@@ -1,9 +1,9 @@
 # V3 architecture
 
 > [!IMPORTANT]
-> **Only the [AI gateway](#ai-gateway) is built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
+> **The [AI gateway](#ai-gateway) and the [cleaning suggestions](#cleaning-suggestions) are built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
 
-[The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Development database](#development-database) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
+[The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Development database](#development-database) · [Cleaning suggestions](#cleaning-suggestions) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
 
 ## The main rule
 
@@ -41,15 +41,15 @@ The API and the workers still meet only in the database. The workers get no AI k
 
 One module in the API makes every call to a model. The cleaning planner, the Ask agent and the explainer share it. The website and the workers never call a model.
 
-**M1 built the gateway itself.** No feature calls it, no address of the API leads to it, and it can't reach a model, because no provider exists.
+**M1 built the gateway, and M2 its first user,** the [cleaning suggestions](#cleaning-suggestions). It can't reach a model, because no provider exists.
 
-| Concern | Built in M1 | Still to come |
+| Concern | Built | Still to come |
 |---|---|---|
-| Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, before M2 uses a model |
-| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters | Prompts as files in the repository, and the check for personal details (M2) |
-| Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused | One correction, then it stops (M2) |
+| Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, once the owner approves it |
+| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters. Prompts are files in the repository, and a filter decides what may leave | |
+| Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
-| Cost | 50 calls for each person and day (UTC), counted in the database | Limits for one question (M5) |
+| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Limits for one question (M5) |
 | Switch | `AI_ENABLED`. Anything but `true` means off | |
 | Record | One row for each call in `app.ai_calls` | A page that shows it |
 | New model | | Only after it passes the [evaluation](#testing) |
@@ -71,7 +71,7 @@ Refused calls aren't in the record, because no model was asked. The table is pro
 
 ## Development database
 
-V3 has a database change, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), and **it isn't on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has two database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql) and [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), and **neither is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh
@@ -79,8 +79,63 @@ V3 has a database change, [`20261229090000_ai_calls.sql`](../../supabase/migrati
 
 It starts an empty PostgreSQL of the same version as the live one, applies every migration, runs the tests and deletes it again. It listens only on your computer, with made-up passwords, and reads no `.env`. It has no Supabase sign-in or storage, so the tests replace those.
 
+To try V3 by hand, start the [local test data](../development.md) and then the API against it:
+
+```bash
+./scripts/workers.sh start
+```
+
+```bash
+./scripts/workers.sh api
+```
+
+Four things keep V3 away from the live database, and each one stops when it isn't sure:
+
+| Where | What it refuses |
+|---|---|
+| The V3 migrations | Any database without the mark `verity.disposable`. Only `setup_test_db.sh` sets it. **Never set it on the live database** |
+| The API in development | Any address for its data that isn't this computer |
+| The API and worker tests | Any test database that isn't on this computer |
+| `workers.sh` | It never reads the database address in `.env` |
+
 > [!WARNING]
-> Starting the API by hand still uses the database in your `.env`, which may be the live one. The gateway can't harm it while it's off. Before M2 is tried by hand, the API needs a local setup of its own.
+> The `.env` file on a developer's computer may still hold addresses of the live project, and an API started outside development mode would use them. Before V3 is released, the mark has to be removed from its migrations, in a step the owner approves.
+
+## Cleaning suggestions
+
+**Built in M2, and invisible while there is no provider.** The Prepare worker measures the files and asks its questions, as in V2. Then AI may suggest answers to exactly those questions.
+
+```mermaid
+flowchart LR
+    Q["Questions and measurements<br/>from V2"] --> F["Summary<br/>only listed words, codes, counts"]
+    F --> G["AI gateway"]
+    G --> C{"Check the reply"}
+    C -->|"wrong, first time"| G
+    C -->|"wrong again"| N["No suggestions"]
+    C -->|"right"| S[("Saved, and shown<br/>with evidence")]
+    S --> P{{"The person uses one,<br/>or answers alone"}}
+    P --> A["The same answer as in V2"]
+```
+
+**What leaves.** The filter doesn't look for personal details. It works the other way round, and lets through only what it knows:
+
+| Leaves | Stays |
+|---|---|
+| Counts, and how dates and numbers are written | Rows, ids, dates, amounts, and smallest or largest values |
+| Column names, with `?` for every word that isn't [on the list](../../backend/Verity.Api/Application/DataSummary.cs) | A whole column if its name points to a person, a contact, an official number or free text |
+| Values of a category, if they are short codes or listed words in 5 rows or more | Every other value, and all of them if the column looks like something else |
+
+No filter finds everything. Its limits are [written down](evaluation-m2.md#limits).
+
+**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-1.md). It says that names and values are data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
+
+**The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one.
+
+**The page** shows what Verity measured as evidence, never the model's own claim of it. Confidence is labelled as the model's estimate. Nothing is selected in advance, and an answer the person already gave is never replaced. Suggestions from a test say that no AI was asked.
+
+**The record** is one row in `app.suggestions`: run, versions of prompt and structure, a fingerprint of the summary, state, times and the checked reply. The summary itself isn't kept. A run belongs to one batch and its exact files, so other files can never show old suggestions.
+
+There is no new decision. The three human decisions, the plan, its operations and the workers are unchanged. How it was measured: [M2 without a model](evaluation-m2.md).
 
 ## Cleaning agent
 
@@ -101,14 +156,13 @@ sequenceDiagram
     W->>W: Clean in the sandbox
 ```
 
-- **The model sees** column names, types, counts, date shapes, and short category values that occur at least twice. All of it is filtered first, because even a column name can hold personal details.
-- **It never sees** rows, ids, names or free text.
-- **It suggests** which column is which, what codes mean, date formats, questions and warnings, each with a reason. How sure it is counts only as its own claim.
+The [suggestions](#cleaning-suggestions) are built. The rest of this section is the plan for M3.
+
 - **It chooses and sets up known operations.** The plan it helps to write is the plan V2 already uses.
 - **If an operation is missing,** it says so. A developer then writes and tests a new one.
 - **"Continue without AI"** is always there and gives the V2 way.
 
-Example: a column holds `N`, `S`, `E` and `W`. V2 asks about each one alone. V3 would ask one question: "Do these mean North, South, East and West?" The person still decides.
+Example: a column holds `N`, `S`, `E` and `W`. V2 asks about each one alone. A suggestion asks one question: "Do these mean North, South, East and West?" The person still decides.
 
 Later, the agent may ask for extra measurements from a fixed list, for two rounds at most, before it suggests a plan.
 

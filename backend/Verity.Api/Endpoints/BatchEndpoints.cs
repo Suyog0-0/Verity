@@ -52,6 +52,11 @@ public static class BatchEndpoints
             .WithSummary("Answer a question, or change the answer. A change withdraws the plan's approval").ProducesProblem(400);
         batches.MapPost("/{id:guid}/questions/submit", (Guid id, SubmitAnswers body, ClaimsPrincipal user, PlanService service, CancellationToken ct) => service.SubmitAsync(user.Id(), id, body.RunId, ct))
             .WithSummary("Hand the answers to the worker, which writes the next version of the plan");
+        batches.MapGet("/{id:guid}/suggestions", (Guid id, ClaimsPrincipal user, SuggestionService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
+            .WithSummary("Suggested answers to the open questions. Not available while AI is off");
+        batches.MapPost("/{id:guid}/suggestions", (Guid id, SubmitAnswers body, ClaimsPrincipal user, SuggestionService service, CancellationToken ct) => service.AskAsync(user.Id(), id, body.RunId, ct))
+            .WithSummary("Ask AI for suggestions. They answer nothing by themselves").ProducesProblem(429)
+            .WithRequestTimeout(TimeSpan.FromSeconds(50)); // two calls of 20 seconds at most
         batches.MapPost("/{id:guid}/plan", (Guid id, DecidePlan body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
                 service.DecideAsync(user.Id(), id, body.RunId, body.Version, body.Hash, body.Decision, body.Comment, ct))
             .WithSummary("Approve, reject or send back one exact version of the plan. Nothing is cleaned without an approval").ProducesProblem(400).ProducesProblem(403);

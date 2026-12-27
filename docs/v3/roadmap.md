@@ -1,7 +1,7 @@
 # V3 roadmap
 
 > [!IMPORTANT]
-> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. No AI provider is chosen or connected, no key exists, and V2 stays live without AI.
+> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. M2 is built, but not yet tried with a real model. No AI provider is chosen or connected, no key exists, and V2 stays live without AI.
 
 [Milestones](#milestones) · [Branches and merging](#branches-and-merging) · [Decisions](#decisions) · [Rules for every milestone](#rules-for-every-milestone)
 
@@ -13,7 +13,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 |---|---|---|---|
 | **M0** Versions and decisions | Tags, releases, the V3 branch and these pages | V1, V2 and V3 are easy to tell apart on GitHub | **Done** |
 | **M1** Gateway without a provider | The [AI gateway](architecture.md#ai-gateway) with limits, a record and a fake model for tests. No feature uses it yet | [V2's own results](evaluation-baseline.md) are measured, to compare with later | **Done** |
-| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | Planned |
+| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: it needs an approved provider |
 | **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | Planned |
 | **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | Planned |
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned |
@@ -58,6 +58,7 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 - The [three human decisions](../versions.md#v2-deterministic-platform) of V2 stay.
 - One gateway in the ASP.NET Core API. The workers stay without AI.
 - V3's database changes are built and tested only in a [separate database](architecture.md#development-database).
+- Only customers, policies and claims.
 - The first V3 has [no code written by AI](architecture.md#not-in-v3).
 
 **Open**
@@ -67,7 +68,6 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 | May a question from Ask go to an outside model? **Until this is decided: no** | Only one the fixed rules can't answer, with invented data, after the provider was checked | M5 with a real model |
 | May a filtered summary of a file go to one? **Until this is decided: no** | Yes, with invented data only | M2 with a real model |
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
-| Only customers, policies and claims? | Yes | M2 |
 | Keep conversations in Ask? | Not in the first release | M5 |
 
 Groq, Cloudflare Workers AI and Gemini were named as options during V2. None is chosen, and their terms haven't been checked for V3. A local model isn't planned: it [didn't fit beside Docker](../development.md#run-it-locally).
