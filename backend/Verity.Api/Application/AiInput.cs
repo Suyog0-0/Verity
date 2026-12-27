@@ -2,7 +2,7 @@ namespace Verity.Api.Application;
 
 /// <summary>
 /// The only kind of data the gateway takes. It can't be made from a text, only from something that was filtered, so there is no way around the filter,
-/// for the first provider or for one that stands in. Cleaning is filtered by <see cref="DataSummary"/>, Ask by <see cref="AskContext"/>.
+/// for the first provider or for one that stands in. Cleaning is filtered by <see cref="DataSummary"/>, explanations are made only of <see cref="Explanations"/>, Ask is filtered by <see cref="AskContext"/>.
 /// </summary>
 public sealed class AiInput
 {
@@ -20,6 +20,12 @@ public sealed class AiInput
     {
         var text = summary.Input(problems);
         return new(AiPurpose.CleaningPlan, text, DataSummary.IsClear(text));
+    }
+
+    public static AiInput Of(Explanations about, IReadOnlyList<string>? problems = null)
+    {
+        var text = about.Input(problems);
+        return new(AiPurpose.Explanation, text, Explanations.IsClear(text));
     }
 
     public static AiInput Of(AskContext context)

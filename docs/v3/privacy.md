@@ -1,7 +1,7 @@
 # V3: what a model may see
 
 > [!IMPORTANT]
-> **No provider is connected, and nothing is sent anywhere.** This page describes the two filters that stand in front of one: for a file that is being cleaned, and for a question in Ask. Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
+> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: a filter for a file that is being cleaned, one for a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
 
 [The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Ask](#ask) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
 
@@ -29,9 +29,11 @@ The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSumma
 | Answers to questions | A fixed value for every row | Never sent |
 | Category values | Yes | Rules 1 to 4 |
 | A model's earlier reply | It could repeat something | Only Verity's own words about what was wrong |
+| Results of cleaning, for an [explanation](architecture.md#explanations) | A rewritten value, and a column's own name in a warning. Both are shown only to the person | Verity's own sentences, with counts of 5 or more. No value, no name from the file, and no warning text |
 | Questions and results in Ask | Yes | A question that passes, and rounded totals about enough people: [Ask](#ask). Nothing uses this yet |
 | Tool results | Yes | Nothing. No tools exist yet |
 | A second provider, later | | The same checked text. There is no other way to make input |
+| The wording of an explanation | Nothing it wasn't given | Not saved, and never sent again |
 | `app.ai_calls`, `app.suggestions`, `suggested` in a plan | The record holds no input. A saved reply can repeat values that were sent, with the counts Verity shows the person | Never sent |
 | Logs of the API | No values, names or input | Never sent |
 

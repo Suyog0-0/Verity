@@ -64,7 +64,11 @@ describe('PlanPanel', () => {
     fixture.componentInstance.changed.subscribe(() => changed++);
     fixture.componentRef.setInput('batch', 'b1');
   });
-  afterEach(() => { fixture.destroy(); http.verify(); });
+  afterEach(() => {
+    fixture.destroy();
+    http.match('/api/batches/b1/explanations'); // it has its own tests
+    http.verify();
+  });
 
   it('says how many questions there are, and opens the first one with nothing chosen', async () => {
     await show(state({}));

@@ -18,6 +18,8 @@
     <p class="mt-3 max-w-[70ch]"><span class="font-semibold">This is a preview.</span> Nothing has been cleaned yet. The numbers were counted in your files, and a row with two problems counts under both. Version {{ p.version }}, {{ made(p) }}.</p>
     <dl class="mt-6 flex flex-wrap gap-x-12 gap-y-4">@for (r of rows(); track r.name) { <div class="border-t-2 border-ink pt-2"><dt class="capitalize">{{ r.name }}</dt><dd class="display text-4xl leading-none!">{{ num(r.count) }}</dd><dd class="text-sm text-muted">rows received</dd></div> }</dl>
 
+    @if (p.origin === 'repair') { <app-explanations [batch]="batch()" [result]="p.hash" /> }
+
     @if (placed().length) {
       <h3 class="mt-10 text-xl font-bold">Where each column comes from</h3>
       @for (f of placed(); track f.name) {

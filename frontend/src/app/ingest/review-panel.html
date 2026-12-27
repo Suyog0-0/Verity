@@ -40,6 +40,8 @@
       <ul class="mt-1 text-muted">@for (s of report().suspicious; track $index) { <li><span class="capitalize">{{ s.dataset }}</span>, {{ s.column }}: {{ num(s.count) }} {{ s.what }}</li> }</ul></div>
   }
 
+  <app-explanations [batch]="batch()" [result]="report().provenance.planSha256" />
+
   @if (review(); as v) {
     <div class="mt-16">
       <app-rows [batch]="batch()" [runId]="run()!.id" [datasets]="included()" [reason]="reason" (counted)="counts.set($event)" (countFailed)="countFailed.set(true)" />

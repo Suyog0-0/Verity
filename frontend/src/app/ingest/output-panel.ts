@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { Decision } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Dataset, DATASETS, num } from './batch-api';
+import { Explanations } from './explanations';
 import { OutputVersion, PlanAnswer, PlanState } from './plan-api';
 import { REASONS } from './review-api';
 import { Rows } from './rows';
@@ -10,7 +11,7 @@ import { rewriting, whyExact } from './rules';
 /** What came out of the cleaning, for the second approval. Every number was counted in the stored files that the decision is about. */
 @Component({
   selector: 'app-output',
-  imports: [Decision, Doing, Rows],
+  imports: [Decision, Doing, Explanations, Rows],
   templateUrl: './output-panel.html',
 })
 export class OutputPanel {

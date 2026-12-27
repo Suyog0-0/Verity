@@ -28,7 +28,7 @@ describe('PreparationPanel', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
-    http.match((r) => /\/(review|plan)/.test(r.url)); // asked for along the way, and only some tests answer them
+    http.match((r) => /\/(review|plan|explanations)/.test(r.url)); // asked for along the way, and only some tests answer them
     http.verify();
   });
   const answer = async (body: Preparation) => {

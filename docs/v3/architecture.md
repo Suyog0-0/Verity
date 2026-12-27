@@ -41,7 +41,7 @@ The API and the workers still meet only in the database. The workers get no AI k
 
 One module in the API makes every call to a model. The cleaning planner, the Ask agent and the explainer share it. The website and the workers never call a model.
 
-**M1 built the gateway, and M2 its first user,** the [cleaning suggestions](#cleaning-suggestions). It can't reach a model, because no provider exists.
+**M1 built the gateway, M2 its first user,** the [cleaning suggestions](#cleaning-suggestions), **and M4 the second,** the [explanations](#explanations). It can't reach a model, because no provider exists.
 
 | Concern | Built | Still to come |
 |---|---|---|
@@ -57,7 +57,7 @@ One module in the API makes every call to a model. The cleaning planner, the Ask
 ### What happens in a call
 
 1. **Is it on?** Without `AI_ENABLED=true` it stops here. If the switch is on but no provider exists, it also stops, and the log says why. The rest of the API keeps working.
-2. **May this person do it, and is there room today?** The database decides both and writes the record. A call for cleaning needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
+2. **May this person do it, and is there room today?** The database decides both and writes the record. A call for cleaning or an explanation needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
 3. **Ask the provider,** without holding a database connection.
 4. **Check the reply** and complete the record.
 
@@ -71,7 +71,7 @@ Refused calls aren't in the record, because no model was asked. The model is rec
 
 ## Development database
 
-V3 has four database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql) and [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has five database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql) and [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh
@@ -186,6 +186,31 @@ Known limit: V2 asks nothing about codes that are only digits, such as `01`. A s
 Example: a column holds `N`, `S`, `E` and `W`. V2 asks about each one alone. A suggestion asks one question: "Do these mean North, South, East and West?" The person still decides.
 
 Later, the agent may ask for extra measurements from a fixed list, for two rounds at most, before it suggests a plan.
+
+## Explanations
+
+**Built in M4.** The page now says what a result means: why rows were set aside, what was changed, which check didn't pass, and what a person can do. **Verity writes this itself, by fixed rules. It needs no AI.**
+
+| Question | Answered from |
+|---|---|
+| Why was a row set aside? | The reason the worker saved, with its count, and the columns where the measurements found it |
+| Which check didn't pass? | The saved checks of the last result that failed one, also after a repair made a better one |
+| What was changed? | The steps of the plan and how many values each one changed. The rows below still show each value before and after |
+| What can I do? | A fixed sentence for each reason, in three groups: your answer may help, only the original record can tell, nothing to do |
+
+Each fact names the place its number was saved, such as `manifest.totals.customers.reasons.missing`. Verity never says why a value is missing. It can't know.
+
+**AI may only say the same facts in plainer words,** and only after a person asks. The facts always stay above it.
+
+- **It gets** the facts without any value from a file. Counts below 5 become "a few". A second check knows only the words Verity itself can write.
+- **It returns** up to 6 short texts, each with the ids of its facts and their kind.
+- **The check** allows a text only the words of the facts it names, their numbers and about 80 small joining words. So there is no word for a cause, the weather, a customer's behaviour, "not", "all" or "approved". A text about another file, another number or another kind of fact is refused, and then everything in the reply is.
+- **If that fails twice,** or there is no provider, the facts are the answer.
+- **Nothing is saved** except the record of the call. A plan, an answer or a decision can't come from it.
+
+Two limits. A list of words can't judge a sentence: allowed words can still be put together in a misleading way. That's why the facts stay beside it and the page says that they are right. And a row with two problems counts only under the first one, as in V2.
+
+The code is in [`Explanations.cs`](../../backend/Verity.Api/Application/Explanations.cs), the prompt in [`explanations-1.md`](../../backend/Verity.Api/Prompts/explanations-1.md).
 
 ## Ask agent
 

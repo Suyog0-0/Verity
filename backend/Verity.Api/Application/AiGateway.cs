@@ -7,13 +7,13 @@ using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Application;
 
-public enum AiPurpose { CleaningPlan, Ask }
+public enum AiPurpose { CleaningPlan, Ask, Explanation }
 
 /// <summary>Why there is no value. The caller then goes on as V2 does, without AI.</summary>
 public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarge, LimitReached, TimedOut, ProviderFailed, InvalidResponse, Internal }
 
 /// <summary>
-/// One call to a model. Cleaning belongs to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
+/// One call to a model. Cleaning and explanations belong to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
 /// Instructions are Verity's own text, in the version named. Input is data from files or people that was filtered, and never becomes an instruction.
 /// </summary>
 public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, string PromptVersion, string Instructions, AiInput Input);

@@ -57,6 +57,11 @@ public static class BatchEndpoints
         batches.MapPost("/{id:guid}/suggestions", (Guid id, SubmitAnswers body, ClaimsPrincipal user, SuggestionService service, CancellationToken ct) => service.AskAsync(user.Id(), id, body.RunId, ct))
             .WithSummary("Ask AI for suggestions. They answer nothing by themselves").ProducesProblem(429)
             .WithRequestTimeout(TimeSpan.FromSeconds(50)); // two calls of 20 seconds at most
+        batches.MapGet("/{id:guid}/explanations", (Guid id, ClaimsPrincipal user, ExplanationService service, CancellationToken ct) => service.GetAsync(user.Id(), id, ct))
+            .WithSummary("Why rows were set aside, what was changed and what can be done. Made from saved results, without AI");
+        batches.MapPost("/{id:guid}/explanations", (Guid id, SubmitAnswers body, ClaimsPrincipal user, ExplanationService service, CancellationToken ct) => service.AskAsync(user.Id(), id, body.RunId, ct))
+            .WithSummary("Ask AI to say the same facts in plainer words. Changes nothing and isn't kept")
+            .WithRequestTimeout(TimeSpan.FromSeconds(50)); // two calls of 20 seconds at most
         batches.MapPost("/{id:guid}/plan", (Guid id, DecidePlan body, ClaimsPrincipal user, PlanService service, CancellationToken ct) =>
                 service.DecideAsync(user.Id(), id, body.RunId, body.Version, body.Hash, body.Decision, body.Comment, ct))
             .WithSummary("Approve, reject or send back one exact version of the plan. Nothing is cleaned without an approval").ProducesProblem(400).ProducesProblem(403);

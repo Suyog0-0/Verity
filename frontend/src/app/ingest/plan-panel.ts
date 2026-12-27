@@ -5,6 +5,7 @@ import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
 import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question, SuggestionUse } from './plan-api';
+import { Explanations } from './explanations';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
 import { isTest, SuggestionsPanel, WARNING } from './suggestions';
@@ -21,7 +22,7 @@ const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'R
  */
 @Component({
   selector: 'app-plan',
-  imports: [DatePipe, DecisionDialog, Doing, Icon, OutputPanel, QuestionForm, SuggestionsPanel],
+  imports: [DatePipe, DecisionDialog, Doing, Explanations, Icon, OutputPanel, QuestionForm, SuggestionsPanel],
   templateUrl: './plan-panel.html',
 })
 export class PlanPanel {

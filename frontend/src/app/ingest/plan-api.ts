@@ -94,6 +94,26 @@ export interface Suggestions {
   withheld: string[] | null;
   items: Suggestion[] | null;
 }
+/** One saved result in Verity's own words, made without AI. */
+export interface Explained {
+  id: string;
+  kind: 'set_aside' | 'removed' | 'rewritten' | 'unusual' | 'check_failed' | 'checks_passed';
+  says: string;
+  help: string;
+  /** Who can do something about it. */
+  need: 'nothing' | 'answer' | 'record';
+}
+export interface ExplanationView {
+  runId: string | null;
+  /** False while AI is off or has no provider. The facts are there anyway. */
+  available: boolean;
+  facts: Explained[];
+  /** The same facts as a model puts them. Only right after somebody asked. */
+  words: { text: string; facts: string[] }[] | null;
+  failure: string | null;
+  provider: string | null;
+  model: string | null;
+}
 /** What a typed answer would do. Without a decision, it says what to write instead. */
 export interface Reading { decision: Decision | null; says: string }
 
@@ -111,6 +131,9 @@ export class PlanApi {
   suggestions = (batch: string, reader: DestroyRef) => read(this.http.get<Suggestions>(`/api/batches/${batch}/suggestions`), reader);
   /** Answers nothing. It only asks for suggestions. */
   suggest = (batch: string, runId: string) => this.send<Suggestions>(`${batch}/suggestions`, { runId });
+  explanations = (batch: string, reader: DestroyRef) => read(this.http.get<ExplanationView>(`/api/batches/${batch}/explanations`), reader);
+  /** Changes nothing. It asks for the same facts in plainer words. */
+  explain = (batch: string, runId: string) => this.send<ExplanationView>(`${batch}/explanations`, { runId });
   submit = (batch: string, runId: string) => this.send<PlanState>(`${batch}/questions/submit`, { runId }).finally(this.batches.changed);
   /** The version and fingerprint on screen, so a plan that changed meanwhile can't be approved by mistake. */
   decide = (batch: string, runId: string, plan: PlanVersion, decision: PlanAnswer, comment: string) =>

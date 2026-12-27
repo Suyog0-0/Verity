@@ -15,7 +15,7 @@ namespace Verity.Api.Application;
 public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
 {
     public const string PromptVersion = "cleaning-suggestions-1"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
-    public static readonly string Prompt = ReadPrompt();
+    public static readonly string Prompt = ReadPrompt(PromptVersion);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
     private sealed record Saved(string? Status, string? Failure, string? Provider, string? Model, DateTimeOffset? CreatedAt, SuggestionReply? Body);
@@ -156,9 +156,9 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
 
-    private static string ReadPrompt()
+    internal static string ReadPrompt(string version)
     {
-        using var file = typeof(SuggestionService).Assembly.GetManifestResourceStream($"{PromptVersion}.md")!;
+        using var file = typeof(SuggestionService).Assembly.GetManifestResourceStream($"{version}.md")!;
         return new StreamReader(file).ReadToEnd();
     }
 }

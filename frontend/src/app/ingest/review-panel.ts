@@ -4,6 +4,7 @@ import { Decision } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { Dataset, DATASETS, listOf, messageFrom, num, OUTDATED, Report, Rule } from './batch-api';
+import { Explanations } from './explanations';
 import { REASONS, Review, ReviewApi, ReviewRows } from './review-api';
 import { Rows } from './rows';
 import { rewriting, whyExact } from './rules';
@@ -18,7 +19,7 @@ const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}
 /** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
   selector: 'app-review',
-  imports: [DatePipe, Decision, Doing, Icon, NgTemplateOutlet, Rows, StatusChip, Tally],
+  imports: [DatePipe, Decision, Doing, Explanations, Icon, NgTemplateOutlet, Rows, StatusChip, Tally],
   templateUrl: './review-panel.html',
   styleUrl: './review-panel.css',
 })

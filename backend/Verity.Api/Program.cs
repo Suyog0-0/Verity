@@ -32,6 +32,7 @@ builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
 builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a provider
 builder.Services.AddSingleton<SuggestionService>();
+builder.Services.AddSingleton<ExplanationService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>

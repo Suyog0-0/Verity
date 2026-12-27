@@ -74,6 +74,7 @@ describe('ReviewPanel', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
+    http.match('/api/batches/b1/explanations'); // it has its own tests
     http.verify();
   });
 

@@ -24,6 +24,8 @@
   <ul class="mt-2 text-muted">@for (u of unusual(); track $index) { <li><span class="capitalize">{{ u.name }}</span>, {{ u.text }}</li> }</ul>
 }
 
+<app-explanations [batch]="batch()" [result]="output().hash" />
+
 <div class="mt-12"><app-rows [batch]="batch()" [runId]="state().runId!" [datasets]="datasets()" [reason]="reason" [maskable]="true" /></div>
 
 <details class="mt-8 border-y border-line"><summary>Exact version and fingerprints</summary>
