@@ -120,3 +120,12 @@ public sealed record SuggestionsView(bool Available, string Status, string? Fail
 /// <param name="Unused">Values V2 has no question about, so nothing can be done with their meaning yet.</param>
 public sealed record SuggestionView(string Kind, string Dataset, string Field, string[] From, ValueMeaning[] Values, string? Operation, string? Ask, string Reason, double? Confidence, string[] Evidence, SuggestionUse[] Uses, string[] Unused, string? Warning = null);
 public sealed record SuggestionUse(Guid Question, JsonNode Decision);
+
+// ---------- What the worker writes into the plan ----------
+/// <param name="Questions">Every question the model was told about, also those it didn't answer. When one of them no longer applies, none of this does.</param>
+public sealed record PlanProposal(Guid[] Questions, ProposedAnswer[] Answers, ProposedNote[] Notes);
+/// <param name="Says">What the answer would do, in Verity's words.</param>
+/// <param name="Evidence">Verity's measurements, not the model's words.</param>
+public sealed record ProposedAnswer(Guid Question, string Operation, JsonNode Decision, string Says, string Reason, double Confidence, string[] Evidence);
+/// <param name="Says">The question the model would ask, or the kind of warning.</param>
+public sealed record ProposedNote(string Kind, string Dataset, string Column, string Says, string Reason, string[] Evidence);

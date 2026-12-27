@@ -228,6 +228,33 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(SuggestionService.Items(fewer, summary).Where(i => i.Kind == "meaning"), i => Assert.Single(i.Uses));
     }
 
+    /// <summary>
+    /// What the worker gets to write into a plan, for every held-out batch. The worker's tests read the same file (test_suggested.py), so neither side can change it alone.
+    /// After a wanted change: RECORD=1 dotnet test --filter-class "*SuggestionTests".
+    /// </summary>
+    [Fact]
+    public void What_the_worker_gets_for_the_plan_is_what_was_written_down()
+    {
+        var now = HeldOutTests.All().ToDictionary(b => b.Key, b => b.Value.Rounds.Select(round =>
+        {
+            var proposal = SuggestionService.Proposal(HeldOutTests.Perfect(round.Summary, round, b.Value.Means), round.Summary);
+            Assert.Equal(round.Summary.Questions.SelectMany(q => q.Behind).Select(q => q.Id).ToHashSet(), [.. proposal.Questions]);
+            var node = JsonSerializer.SerializeToNode(proposal, Json)!.AsObject();
+            node.Remove("questions");
+            foreach (var a in node["answers"]!.AsArray().Select(a => a!.AsObject())) // as worker_api.run_suggestions hands it over
+            {
+                a["key"] = round.Questions[round.Open.FindIndex(o => o.Id == a["question"]!.GetValue<Guid>())].GetProperty("key").GetString();
+                a["answer"] = 1;
+                a.Remove("question");
+            }
+            return node;
+        }).ToArray());
+        var file = Path.Combine(Path.GetDirectoryName(Here())!, "../../worker/tests/proposal.json");
+        var text = JsonSerializer.Serialize(now, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
+        if (Environment.GetEnvironmentVariable("RECORD") is not null) File.WriteAllText(file, text);
+        else Assert.Equal(File.ReadAllText(file), text);
+    }
+
     // ---------- From the button to the answer ----------
     private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b =>
     {
@@ -296,8 +323,11 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         var stored = await ApiFixture.ScalarAsync<string>("select s::text || (select string_agg(c::text, '') from app.ai_calls c where c.correlation_id = s.id) from app.suggestions s where run_id = $1", w.Run);
         Assert.Contains(SuggestionService.PromptVersion, stored);
-        Assert.DoesNotContain("rows", stored); // the facts the model was given aren't kept
+        Assert.DoesNotContain("datasets", stored); // what the model was given isn't kept
         Assert.DoesNotContain("short forms", api.Logs.Text); // and its words are in no log
+        // For the plan: real questions, and measurements in words.
+        Assert.Equal(16L, await ApiFixture.ScalarAsync<long>("select count(*) from app.suggestions s, jsonb_array_elements(s.proposal -> 'answers') a join app.questions q on q.id = (a ->> 'question')::uuid where s.run_id = $1 and q.run_id = s.run_id", w.Run));
+        Assert.Contains("“C” is in 8 of 40 rows", stored);
     }
 
     [Theory]
@@ -447,9 +477,9 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         Assert.Equal(0L, await As("verity_api", "select count(*) from app.suggestions", other.User));
         Assert.Equal("not_found", await As("verity_api", $"select app.start_suggestion(gen_random_uuid(), '{w.Run}', 'x', 1, repeat('a', 64))", other.User));
-        Assert.Equal(false, await As("verity_api", "select app.finish_suggestion((select id from app.suggestions limit 1), null, '{}')", other.User));
+        Assert.Equal(false, await As("verity_api", "select app.finish_suggestion((select id from app.suggestions limit 1), null, '{}', null)", other.User));
         foreach (var (role, sql) in new[] { ("verity_api", "insert into app.suggestions default values"), ("verity_api", "update app.suggestions set body = '{}'"), ("verity_api", "delete from app.suggestions"),
-            ("verity_worker", "select * from app.suggestions"), ("verity_reader", "select * from app.suggestions"), ("verity_worker", "select app.finish_suggestion(gen_random_uuid(), null, '{}')") })
+            ("verity_worker", "select * from app.suggestions"), ("verity_reader", "select * from app.suggestions"), ("verity_worker", "select app.finish_suggestion(gen_random_uuid(), null, '{}', null)") })
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => As(role, sql, w.User))).SqlState);
     }
 
@@ -512,7 +542,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("VERITY_API_DB", (string?)"Host=127.0.0.1;Port=5"), KeyValuePair.Create("SUPABASE_S3_ENDPOINT", (string?)"http://localhost:9000")]).Build().RefuseHosted(false);
         var folder = Path.Combine(Path.GetDirectoryName(Here())!, "../../supabase/migrations");
         var files = Directory.GetFiles(folder).Where(f => string.CompareOrdinal(Path.GetFileName(f), "20261229") > 0).ToList();
-        Assert.Equal(3, files.Count);
+        Assert.Equal(4, files.Count);
         foreach (var file in files)
         {
             await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));

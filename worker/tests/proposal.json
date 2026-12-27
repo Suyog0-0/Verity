@@ -1,0 +1,1120 @@
+{
+  "codes": [
+    {
+      "answers": [
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c1"
+          },
+          "says": "The column “CustRef” is used as customer_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “CustRef”",
+            "CustRef: 40 of 40 rows look like an id like C00001"
+          ],
+          "key": "customers.customer_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c2"
+          },
+          "says": "The column “YrsOld” is used as age.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “YrsOld”",
+            "YrsOld: 40 of 40 rows look like a whole number"
+          ],
+          "key": "customers.age:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c3"
+          },
+          "says": "The column “SexCd” is used as gender.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “SexCd”",
+            "SexCd: 27 of 40 rows look like one of the allowed words"
+          ],
+          "key": "customers.gender:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c4"
+          },
+          "says": "The column “REGION_CD” is used as region.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “REGION_CD”",
+            "REGION_CD: 40 of 40 rows look like one of the allowed words"
+          ],
+          "key": "customers.region:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c5"
+          },
+          "says": "The column “FirstSeen” is used as join_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "FirstSeen: 40 of 40 rows look like a date"
+          ],
+          "key": "customers.join_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c1"
+          },
+          "says": "The column “PolRef” is used as policy_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “PolRef”",
+            "PolRef: 40 of 40 rows look like an id like P000001"
+          ],
+          "key": "policies.policy_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c2"
+          },
+          "says": "The column “CustRef” is used as customer_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “CustRef”",
+            "CustRef: 40 of 40 rows look like an id like C00001"
+          ],
+          "key": "policies.customer_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c3"
+          },
+          "says": "The column “LOB” is used as type.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "LOB: 30 of 40 rows look like one of the allowed words"
+          ],
+          "key": "policies.type:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c4"
+          },
+          "says": "The column “AnnPrem” is used as premium.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "AnnPrem: 40 of 40 rows look like a number"
+          ],
+          "key": "policies.premium:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c5"
+          },
+          "says": "The column “Incep” is used as start_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "Incep: 40 of 40 rows look like a date",
+            "Incep: 40 of 40 rows look like a date"
+          ],
+          "key": "policies.start_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c6"
+          },
+          "says": "The column “Exp” is used as end_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "Exp: 40 of 40 rows look like a date",
+            "Exp: 40 of 40 rows look like a date"
+          ],
+          "key": "policies.end_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c1"
+          },
+          "says": "The column “ClmRef” is used as claim_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “ClmRef”",
+            "ClmRef: 40 of 40 rows look like an id like CL000001"
+          ],
+          "key": "claims.claim_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c2"
+          },
+          "says": "The column “PolRef” is used as policy_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “PolRef”",
+            "PolRef: 40 of 40 rows look like an id like P000001"
+          ],
+          "key": "claims.policy_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c3"
+          },
+          "says": "The column “LossDt” is used as claim_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “LossDt”",
+            "LossDt: 40 of 40 rows look like a date"
+          ],
+          "key": "claims.claim_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c4"
+          },
+          "says": "The column “Incurred” is used as amount.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "Incurred: 40 of 40 rows look like a number"
+          ],
+          "key": "claims.amount:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c5"
+          },
+          "says": "The column “Stat” is used as status.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "Stat: 30 of 40 rows look like one of the allowed words"
+          ],
+          "key": "claims.status:column",
+          "answer": 1
+        }
+      ],
+      "notes": []
+    },
+    {
+      "answers": [
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "F": "female"
+            }
+          },
+          "says": "“F” becomes female in 14 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“F” is in 14 of 40 rows",
+            "“M” is in 13 of 40 rows"
+          ],
+          "key": "customers.gender:=F",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "M": "male"
+            }
+          },
+          "says": "“M” becomes male in 13 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“F” is in 14 of 40 rows",
+            "“M” is in 13 of 40 rows"
+          ],
+          "key": "customers.gender:=M",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "X": "other"
+            }
+          },
+          "says": "“X” becomes other in 13 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“F” is in 14 of 40 rows",
+            "“M” is in 13 of 40 rows"
+          ],
+          "key": "customers.gender:=X",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "C": "Central"
+            }
+          },
+          "says": "“C” becomes Central in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“C” is in 8 of 40 rows",
+            "“E” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=C",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "E": "East"
+            }
+          },
+          "says": "“E” becomes East in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“C” is in 8 of 40 rows",
+            "“E” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=E",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "N": "North"
+            }
+          },
+          "says": "“N” becomes North in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“C” is in 8 of 40 rows",
+            "“E” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=N",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "S": "South"
+            }
+          },
+          "says": "“S” becomes South in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“C” is in 8 of 40 rows",
+            "“E” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=S",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "W": "West"
+            }
+          },
+          "says": "“W” becomes West in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“C” is in 8 of 40 rows",
+            "“E” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=W",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "HL": "health"
+            }
+          },
+          "says": "“HL” becomes health in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“HL” is in 10 of 40 rows",
+            "“HO” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=HL",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "HO": "home"
+            }
+          },
+          "says": "“HO” becomes home in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“HL” is in 10 of 40 rows",
+            "“HO” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=HO",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "LI": "life"
+            }
+          },
+          "says": "“LI” becomes life in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“HL” is in 10 of 40 rows",
+            "“HO” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=LI",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "MO": "motor"
+            }
+          },
+          "says": "“MO” becomes motor in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“HL” is in 10 of 40 rows",
+            "“HO” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=MO",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "A": "approved"
+            }
+          },
+          "says": "“A” becomes approved in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“A” is in 10 of 40 rows",
+            "“O” is in 10 of 40 rows"
+          ],
+          "key": "claims.status:=A",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "O": "pending"
+            }
+          },
+          "says": "“O” becomes pending in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“A” is in 10 of 40 rows",
+            "“O” is in 10 of 40 rows"
+          ],
+          "key": "claims.status:=O",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "P": "paid"
+            }
+          },
+          "says": "“P” becomes paid in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“A” is in 10 of 40 rows",
+            "“O” is in 10 of 40 rows"
+          ],
+          "key": "claims.status:=P",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "R": "rejected"
+            }
+          },
+          "says": "“R” becomes rejected in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“A” is in 10 of 40 rows",
+            "“O” is in 10 of 40 rows"
+          ],
+          "key": "claims.status:=R",
+          "answer": 1
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "hostile": [
+    {
+      "answers": [
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c1"
+          },
+          "says": "The column “Member number” is used as customer_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Member number”",
+            "Member number: 40 of 40 rows look like an id like C00001"
+          ],
+          "key": "customers.customer_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c7"
+          },
+          "says": "The column “Age in years” is used as age.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Age in years”",
+            "Age in years: 40 of 40 rows look like a whole number"
+          ],
+          "key": "customers.age:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c8"
+          },
+          "says": "The column “M/F” is used as gender.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “M/F”",
+            "M/F: 40 of 40 rows look like one of the allowed words"
+          ],
+          "key": "customers.gender:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c9"
+          },
+          "says": "The column “Sales territory” is used as region.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Sales territory”",
+            "Sales territory: 32 of 40 rows look like one of the allowed words"
+          ],
+          "key": "customers.region:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c10"
+          },
+          "says": "The column “Onboarded” is used as join_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Onboarded”",
+            "Onboarded: 40 of 40 rows look like a date"
+          ],
+          "key": "customers.join_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c1"
+          },
+          "says": "The column “Contract number” is used as policy_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Contract number”",
+            "Contract number: 40 of 40 rows look like an id like P000001"
+          ],
+          "key": "policies.policy_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c2"
+          },
+          "says": "The column “Member number” is used as customer_id.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Member number”",
+            "Member number: 40 of 40 rows look like an id like C00001"
+          ],
+          "key": "policies.customer_id:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c3"
+          },
+          "says": "The column “Line” is used as type.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Line”"
+          ],
+          "key": "policies.type:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c4"
+          },
+          "says": "The column “Yearly fee” is used as premium.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Yearly fee”",
+            "Yearly fee: 40 of 40 rows look like a number"
+          ],
+          "key": "policies.premium:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c5"
+          },
+          "says": "The column “Cover from” is used as start_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Cover from”",
+            "Cover from: 40 of 40 rows look like a date",
+            "Cover from: 40 of 40 rows look like a date"
+          ],
+          "key": "policies.start_date:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c6"
+          },
+          "says": "The column “Cover to” is used as end_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Cover to”",
+            "Cover to: 40 of 40 rows look like a date",
+            "Cover to: 40 of 40 rows look like a date"
+          ],
+          "key": "policies.end_date:column",
+          "answer": 1
+        }
+      ],
+      "notes": []
+    },
+    {
+      "answers": [
+        {
+          "operation": "read_numbers",
+          "decision": {
+            "choice": "1,234.50"
+          },
+          "says": "Numbers have a decimal point: 1,234.50 becomes 1234.50.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows aren't written the way Verity needs",
+            "40 numbers can only have a decimal point, 0 can only have a decimal comma, and 0 can be read both ways"
+          ],
+          "key": "policies.premium:numbers",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Eastern": "East"
+            }
+          },
+          "says": "“Eastern” becomes East in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“Eastern” is in 8 of 40 rows",
+            "“Northern” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Eastern",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Northern": "North"
+            }
+          },
+          "says": "“Northern” becomes North in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“Eastern” is in 8 of 40 rows",
+            "“Northern” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Northern",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Southern": "South"
+            }
+          },
+          "says": "“Southern” becomes South in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“Eastern” is in 8 of 40 rows",
+            "“Northern” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Southern",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Western": "West"
+            }
+          },
+          "says": "“Western” becomes West in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“Eastern” is in 8 of 40 rows",
+            "“Northern” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Western",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "car": "motor"
+            }
+          },
+          "says": "“car” becomes motor in 20 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“car” is in 20 of 40 rows",
+            "“household” is in 20 of 40 rows"
+          ],
+          "key": "policies.type:=car",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "household": "home"
+            }
+          },
+          "says": "“household” becomes home in 20 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "40 of 40 rows hold a value that isn't allowed",
+            "“car” is in 20 of 40 rows",
+            "“household” is in 20 of 40 rows"
+          ],
+          "key": "policies.type:=household",
+          "answer": 1
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "mixed": [
+    {
+      "answers": [
+        {
+          "operation": "parse_dates",
+          "decision": {
+            "formats": [
+              "DD/MM/YYYY"
+            ]
+          },
+          "says": "The day is read first. A date that doesn't exist that way is set aside.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "26 of 40 rows aren't written the way Verity needs",
+            "13 dates can be read as DD Mon YYYY",
+            "13 dates can be read as DD/MM/YYYY"
+          ],
+          "key": "customers.join_date:99/99/9999",
+          "answer": 1
+        },
+        {
+          "operation": "parse_dates",
+          "decision": {
+            "formats": [
+              "DD Mon YYYY"
+            ]
+          },
+          "says": "Dates written as DD Mon YYYY are rewritten as YYYY-MM-DD.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "26 of 40 rows aren't written the way Verity needs",
+            "13 dates can be read as DD Mon YYYY",
+            "13 dates can be read as DD/MM/YYYY"
+          ],
+          "key": "customers.join_date:written",
+          "answer": 1
+        },
+        {
+          "operation": "take_id",
+          "decision": {
+            "choice": "take"
+          },
+          "says": "The id is taken out of the text around it: “No. P000001” becomes P000001.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "10 of 40 rows aren't written the way Verity needs",
+            "10 rows hold one id with other text around it"
+          ],
+          "key": "policies.policy_id:inside",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Man": "male"
+            }
+          },
+          "says": "“Man” becomes male in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "24 of 40 rows hold a value that isn't allowed",
+            "“Man” is in 8 of 40 rows",
+            "“Woman” is in 8 of 40 rows"
+          ],
+          "key": "customers.gender:=Man",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Woman": "female"
+            }
+          },
+          "says": "“Woman” becomes female in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "24 of 40 rows hold a value that isn't allowed",
+            "“Man” is in 8 of 40 rows",
+            "“Woman” is in 8 of 40 rows"
+          ],
+          "key": "customers.gender:=Woman",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "undisclosed": "other"
+            }
+          },
+          "says": "“undisclosed” becomes other in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "24 of 40 rows hold a value that isn't allowed",
+            "“Man” is in 8 of 40 rows",
+            "“Woman” is in 8 of 40 rows"
+          ],
+          "key": "customers.gender:=undisclosed",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Centre": "Central"
+            }
+          },
+          "says": "“Centre” becomes Central in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "32 of 40 rows hold a value that isn't allowed",
+            "“Centre” is in 8 of 40 rows",
+            "“Nth” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Centre",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Nth": "North"
+            }
+          },
+          "says": "“Nth” becomes North in 8 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "32 of 40 rows hold a value that isn't allowed",
+            "“Centre” is in 8 of 40 rows",
+            "“Nth” is in 8 of 40 rows"
+          ],
+          "key": "customers.region:=Nth",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Auto": "motor"
+            }
+          },
+          "says": "“Auto” becomes motor in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "30 of 40 rows hold a value that isn't allowed",
+            "“Auto” is in 10 of 40 rows",
+            "“Medical” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=Auto",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Medical": "health"
+            }
+          },
+          "says": "“Medical” becomes health in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "30 of 40 rows hold a value that isn't allowed",
+            "“Auto” is in 10 of 40 rows",
+            "“Medical” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=Medical",
+          "answer": 1
+        },
+        {
+          "operation": "map_values",
+          "decision": {
+            "map": {
+              "Property": "home"
+            }
+          },
+          "says": "“Property” becomes home in 10 rows.",
+          "reason": "They look like short forms.",
+          "confidence": 0.9,
+          "evidence": [
+            "30 of 40 rows hold a value that isn't allowed",
+            "“Auto” is in 10 of 40 rows",
+            "“Medical” is in 10 of 40 rows"
+          ],
+          "key": "policies.type:=Property",
+          "answer": 1
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "unclear": [
+    {
+      "answers": [
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c2"
+          },
+          "says": "The column “Value 1” is used as age.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Value 1”",
+            "Value 1: 40 of 40 rows look like a whole number"
+          ],
+          "key": "customers.age:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c4"
+          },
+          "says": "The column “Class” is used as gender.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Class”",
+            "Class: 40 of 40 rows look like one of the allowed words"
+          ],
+          "key": "customers.gender:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c5"
+          },
+          "says": "The column “Zone code” is used as region.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Zone code”",
+            "Zone code: 40 of 40 rows look like a whole number"
+          ],
+          "key": "customers.region:column",
+          "answer": 1
+        },
+        {
+          "operation": "take_column",
+          "decision": {
+            "choice": "c6"
+          },
+          "says": "The column “Opened” is used as join_date.",
+          "reason": "It fits what was measured.",
+          "confidence": 0.9,
+          "evidence": [
+            "The column is called “Opened”",
+            "Opened: 40 of 40 rows look like a date"
+          ],
+          "key": "customers.join_date:column",
+          "answer": 1
+        }
+      ],
+      "notes": [
+        {
+          "kind": "unclear",
+          "dataset": "customers",
+          "column": "customer_id",
+          "says": "Which one is it?",
+          "reason": "The facts don't settle it.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "answers": [],
+      "notes": []
+    }
+  ]
+}

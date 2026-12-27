@@ -252,6 +252,25 @@ describe('PlanPanel', () => {
     expect(text()).toContain('3 values far from the rest');
   });
 
+  it('shows what had been suggested beside the plan, says that a test isn’t AI, and what became of it', async () => {
+    await show(planned());
+    expect(text()).not.toMatch(/suggest/i); // a plan of V2
+    const a = { answer: 1, reason: 'It looks like a short form.', confidence: 0.8, evidence: ['“Mid” is in 40 of 100 rows'] };
+    const suggested = [{ id: 's1', provider: 'fake', model: 'fake-1', answers: [
+      { ...a, key: 'k1', says: '“Mid” becomes Central.', outcome: 'used' as const, rules: ['Q01'] }, { ...a, key: 'k2', says: '“N.” becomes South.', outcome: 'changed' as const, rules: [] }],
+      notes: [{ kind: 'warning' as const, dataset: 'customers' as const, column: 'age', says: 'looks_wrong', reason: 'Some ages are 200.', evidence: [] }] }];
+    await show(state({})); // the page asks again when the state changes
+    await show(planned({ plan: { ...PLAN!, plan: { ...PLAN!.plan, suggested } } }));
+    expect(text()).toContain('No AI was asked');
+    expect(text()).toContain('You gave this answer. It became step Q01. The model was 80% sure by its own estimate.');
+    expect(text()).toContain('You answered differently, and only your answer counts.');
+    expect(text()).toContain('Looks wrong');
+    await show(state({}));
+    await show(planned({ plan: { ...PLAN!, plan: { ...PLAN!.plan, suggested: [{ ...suggested[0], provider: 'other', model: 'm-1' }] } } }));
+    expect(text()).toContain('Suggested by m-1');
+    expect(text()).not.toContain('No AI was asked');
+  });
+
   it('approves the version and fingerprint on screen', async () => {
     await show(planned());
     await click(button('Approve this plan'));

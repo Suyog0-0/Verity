@@ -24,6 +24,14 @@ export interface PlanVersion {
   createdAt: string;
   decision: { decision: PlanAnswer; comment: string | null; decidedAt: string; invalidatedBy: 'answer_changed' | 'new_plan' | 'output_returned' | null } | null;
 }
+/** What AI had suggested, as the worker wrote it into the plan. No rule comes from it: those come from the person's answers. */
+export interface Planned {
+  id: string;
+  provider: string | null;
+  model: string | null;
+  answers: { key: string; answer: number | null; says: string; reason: string; confidence: number; evidence: string[]; outcome: 'used' | 'changed' | 'unanswered'; rules: string[] }[];
+  notes: { kind: 'unclear' | 'warning'; dataset: Dataset; column: string; says: string; reason: string; evidence: string[] }[];
+}
 /** A cleaned result. Its fingerprint covers every file in it. */
 export interface OutputVersion {
   planVersion: number;
@@ -50,7 +58,7 @@ export interface PlanState {
   questions: Question[];
   /** The newest version, whole. */
   plan: (PlanVersion & {
-    plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[]; formats?: Partial<Record<Dataset, Omit<Format, 'columns'> & { columns: string[]; unused: string[] }>> };
+    plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[]; formats?: Partial<Record<Dataset, Omit<Format, 'columns'> & { columns: string[]; unused: string[] }>>; suggested?: Planned[] };
     facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[] };
   }) | null;
   /** Newest first. */

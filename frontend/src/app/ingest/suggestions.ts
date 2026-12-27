@@ -5,7 +5,9 @@ import { listOf, messageFrom } from './batch-api';
 import { PlanApi, Question, Suggestion, SuggestionUse, Suggestions } from './plan-api';
 
 const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', limit_reached: 'Your requests for today are used up.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
-const WARNING: Record<string, string> = { looks_inconsistent: 'Looks inconsistent', looks_wrong: 'Looks wrong', looks_personal: 'Looks like personal details', other_dataset: 'Looks like another kind of file', not_supported: 'Verity can’t do this' };
+export const WARNING: Record<string, string> = { looks_inconsistent: 'Looks inconsistent', looks_wrong: 'Looks wrong', looks_personal: 'Looks like personal details', other_dataset: 'Looks like another kind of file', not_supported: 'Verity can’t do this' };
+/** A provider for tests. Its words are never shown as the work of an AI. */
+export const isTest = (provider: string | null | undefined) => !!provider?.startsWith('fake');
 
 /**
  * What an AI suggests for the open questions. Without a provider the API says that it isn't available, and then nothing of this is on the page.
@@ -71,7 +73,7 @@ export class SuggestionsPanel {
   protected readonly view = signal<Suggestions | null>(null);
   protected readonly asking = signal(false);
   protected readonly error = signal('');
-  protected readonly simulated = computed(() => !!this.view()?.provider?.startsWith('fake'));
+  protected readonly simulated = computed(() => isTest(this.view()?.provider));
   /** Other questions need other suggestions. An answer changes neither. */
   private readonly asked = computed(() => this.questions().map((q) => q.id).join());
 

@@ -403,7 +403,7 @@ def test_scripts_that_do_anything_else_are_refused(line):
 # ---------- The workflow ----------
 class Records:
     def __init__(self, lose_at=None):
-        self.moves, self.results, self.end, self.lose_at = [], {}, None, lose_at
+        self.moves, self.results, self.end, self.lose_at, self.made = [], {}, None, lose_at, []
 
     def advance(self, result, following):
         if following == self.lose_at:
@@ -417,6 +417,9 @@ class Records:
     def ask(self, questions):
         self.moves.append("awaiting_answers")
         self.asked = questions
+
+    def suggestions(self):
+        return self.made
 
     def propose(self, plan, facts):
         self.moves.append("awaiting_approval")

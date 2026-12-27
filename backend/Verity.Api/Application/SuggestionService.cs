@@ -70,9 +70,10 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         finally
         {
             // Not the caller's token: a person who leaves doesn't leave it open.
-            await db.RunAsync(user, c => c.ExecuteAsync("select app.finish_suggestion($1, $2, $3)", CancellationToken.None, id,
+            await db.RunAsync(user, c => c.ExecuteAsync("select app.finish_suggestion($1, $2, $3, $4)", CancellationToken.None, id,
                 new NpgsqlParameter { Value = reply is null ? failure : DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text },
-                new NpgsqlParameter { Value = reply is null ? DBNull.Value : JsonSerializer.Serialize(reply, Json), NpgsqlDbType = NpgsqlDbType.Jsonb }), CancellationToken.None);
+                new NpgsqlParameter { Value = reply is null ? DBNull.Value : JsonSerializer.Serialize(reply, Json), NpgsqlDbType = NpgsqlDbType.Jsonb },
+                new NpgsqlParameter { Value = reply is null ? DBNull.Value : JsonSerializer.Serialize(Proposal(reply, summary), Json), NpgsqlDbType = NpgsqlDbType.Jsonb }), CancellationToken.None);
         }
         return await GetAsync(user, batchId, ct);
     }
@@ -139,6 +140,20 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             var about = facts[w.Evidence[0]].About[0].Split('.');
             yield return new("warning", about[0], Datasets.Find(about[0])!.Columns.Contains(about[1]) ? about[1] : "", [], [], null, null, w.Reason, null, Shown(w.Evidence), [], [], DataSummary.Named(w.Kind));
         }
+    }
+
+    // ---------- For the plan ----------
+    /// <summary>
+    /// The same as the worker needs it: a real question and measurements in words, in place of numbers that only this summary explains. The worker checks each entry again, and
+    /// writes it into the plan beside what the person answered (questions.suggested in the worker). Both sides are tested against worker/tests/proposal.json.
+    /// </summary>
+    public static PlanProposal Proposal(SuggestionReply reply, DataSummary summary)
+    {
+        var bodies = summary.Questions.SelectMany(q => q.Behind).DistinctBy(b => b.Id).ToDictionary(b => b.Id, b => b.Body);
+        var items = Items(reply, summary).ToList();
+        return new([.. bodies.Keys],
+            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence!.Value, i.Evidence)))],
+            [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
 
     private static string ReadPrompt()

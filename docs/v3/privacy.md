@@ -32,7 +32,7 @@ The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSumma
 | Questions and results in Ask | Yes | A question that passes, and rounded totals about enough people: [Ask](#ask). Nothing uses this yet |
 | Tool results | Yes | Nothing. No tools exist yet |
 | A second provider, later | | The same checked text. There is no other way to make input |
-| `app.ai_calls`, `app.suggestions` | The record holds no input. A saved reply can repeat values that were sent | Never sent |
+| `app.ai_calls`, `app.suggestions`, `suggested` in a plan | The record holds no input. A saved reply can repeat values that were sent, with the counts Verity shows the person | Never sent |
 | Logs of the API | No values, names or input | Never sent |
 
 The page shows the person what was kept back, with the file's own column names. That stays between Verity and them.

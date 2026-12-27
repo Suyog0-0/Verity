@@ -295,10 +295,41 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
     return freeze(version, rules, refused, mappings, about)
 
 
+# What each operation needs beside its dataset and column. "?" = may be left out. Nothing else is accepted, so a plan can't carry a parameter that no operation reads.
+NEEDS = {"take_column": "sources", "split_column": "sources separator part", "join_columns": "sources separator", "fill_constant": "value", "drop_duplicates": "",
+         "map_values": "values becomes", "parse_dates": "formats sure?", "read_numbers": "style", "take_id": "", "convert_unit": "factor", "set_aside": "check suggestions?",
+         "set_aside_conflicting_ids": "", "set_aside_wrong_order": "", "set_aside_unmatched": ""}
+PARAMETERS = {n.rstrip("?") for needs in NEEDS.values() for n in needs.split()}
+STAGE = {"take_column": 0, "split_column": 0, "join_columns": 0, "fill_constant": 0, "drop_duplicates": 1, "convert_unit": 3, "set_aside": 4,
+         "set_aside_conflicting_ids": 5, "set_aside_wrong_order": 6, "set_aside_unmatched": 7}  # everything else is 2: it changes values, once they are in place
+
+
+def check(plan: dict) -> None:
+    """Refuse a plan that holds anything but known operations, with exactly their own parameters, for this batch's files, in the order they depend on each other."""
+    rules = [Rule(**r) for r in plan["rules"]]
+    datasets, given = [*CHECKS["datasets"]], {f["dataset"] for f in plan["inputs"]} if "inputs" in plan else set(CHECKS["datasets"])
+    if len({r.id for r in rules}) != len(rules):
+        raise ValueError("two rules of the plan have the same id")
+    for r in rules:
+        columns, needs = CHECKS["datasets"][r.dataset]["columns"], NEEDS[r.op].split()
+        has = {p for p in PARAMETERS if getattr(r, p) is not None}
+        if r.dataset not in given:
+            raise ValueError(f"rule {r.id} is for a file that isn't in this batch")
+        if (r.column is None) != (r.op == "drop_duplicates") or r.column is not None and r.column not in columns:
+            raise ValueError(f"rule {r.id} is for a column that doesn't exist")
+        if not {n for n in needs if not n.endswith("?")} <= has <= {n.rstrip("?") for n in needs}:
+            raise ValueError(f"rule {r.id} doesn't have exactly the parameters of {r.op}")
+        if r.op in ("map_values", "fill_constant") and (r.becomes or r.value) not in columns[r.column].get("values", []):
+            raise ValueError(f"rule {r.id} writes a value that isn't allowed")
+    if (order := [(datasets.index(r.dataset), STAGE.get(r.op, 2)) for r in rules]) != sorted(order):
+        raise ValueError("the rules aren't in the order they depend on each other")
+
+
 def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None, about: dict | None = None) -> dict:
     """Fix the plan. Its hash covers every rule, the checks it will be judged by, and which files it is for (`about`)."""
     plan = {"version": version, **(about or {}), "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules],
             **({"approved_mappings": mappings} if mappings else {})}
+    check(plan)
     return {"plan": plan, "version": version, "hash": digest(plan), "refused": [r.model_dump() for r in refused]}
 
 
@@ -316,7 +347,7 @@ def repair(plan: dict, failed: list[dict]) -> dict | None:
         new = set_aside(sum(r.origin == "system" for r in rules) + 1, dataset, *rest, expected=f["unexpected"])
         # After that dataset's last value rule, before its id and relationship rules.
         rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op == "set_aside_conflicting_ids"), new)
-    about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "formats", "answers") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
+    about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "formats", "answers", "suggested") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
     return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings"), about) if about["repairs"] <= MAX_REPAIRS else None
 
 

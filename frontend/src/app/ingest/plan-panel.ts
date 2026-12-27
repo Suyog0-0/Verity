@@ -7,7 +7,7 @@ import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
 import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question, SuggestionUse } from './plan-api';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
-import { SuggestionsPanel } from './suggestions';
+import { isTest, SuggestionsPanel, WARNING } from './suggestions';
 import { placing, readAs, rewriting } from './rules';
 
 const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
@@ -44,6 +44,10 @@ export class PlanPanel {
   /** The question that was opened by hand. Otherwise it's the first one without an answer. */
   private readonly chosen = signal<string | null>(null);
   protected readonly num = num;
+  protected readonly isTest = isTest;
+  protected readonly warning = (kind: string) => WARNING[kind] ?? 'Unusual';
+  protected readonly percent = (n: number) => Math.round(n * 100);
+  protected readonly became = { used: 'You gave this answer.', changed: 'You answered differently, and only your answer counts.', unanswered: 'Not answered, so it isn’t used.' };
   protected readonly decided = DECIDED;
 
   protected readonly questions = computed(() => this.state()?.questions ?? []);

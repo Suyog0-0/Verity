@@ -6,6 +6,9 @@ offered as a suggestion, and whatever a person leaves out is set aside with its 
 from __future__ import annotations
 
 import re
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from .plan import CHECKS, SAFE_VALUE, Rule, covered, similar
 
@@ -166,4 +169,69 @@ def rules(asked: list[dict], profile: dict) -> list[Rule]:
                 raise ValueError("an answer names a date format that wasn't offered")
             add(q, op="parse_dates", category="mixed_date_format", detects=f"{q['column']} is written as {' or '.join(formats)}", does="rewrite it as YYYY-MM-DD; leave it if it isn't a real date",
                 expected=covered(p["readable"], formats), validated_by=f"{name}.bad_format", formats=formats, sure=True if q["kind"] == "single" else None)
+    return out
+
+
+# ---------- What AI had suggested ----------
+Words = Annotated[str, Field(min_length=1, max_length=20_000)]
+
+
+class Suggested(BaseModel):
+    """One suggested answer, as the API saved it after its own checks (SuggestionService.Proposal)."""
+    model_config = ConfigDict(extra="forbid")
+    key: str
+    answer: int | None  # which version of the person's answer counted when the plan was written
+    operation: Literal["take_column", "split_column", "join_columns", "convert_unit", "map_values", "parse_dates", "read_numbers", "take_id"]
+    decision: dict
+    says: Words
+    reason: Annotated[str, Field(min_length=1, max_length=240)]
+    confidence: Annotated[float, Field(ge=0, le=1)]  # the model's own estimate
+    evidence: Annotated[list[Words], Field(min_length=1, max_length=12)]
+
+
+class Note(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["unclear", "warning"]
+    dataset: Literal["customers", "policies", "claims"]
+    column: str
+    says: Annotated[str, Field(min_length=1, max_length=240)]
+    reason: Annotated[str, Field(min_length=1, max_length=240)]
+    evidence: Annotated[list[Words], Field(max_length=12)]
+
+
+def operation(q: dict, decision: dict) -> str | None:
+    """The operation behind an answer. None if this question doesn't offer the answer, or if only a person may give it."""
+    if q["subject"] == "spelling":
+        means = decision.get("map")
+        return "map_values" if isinstance(means, dict) and {*means} == {f["value"] for f in q["found"]} and all(m in q["allowed"] for m in means.values()) else None
+    if q["subject"] == "date":
+        formats = decision.get("formats")
+        return "parse_dates" if isinstance(formats, list) and formats and all(f in q["allowed"] for f in formats) and (len(formats) == 1 or q["kind"] == "multiple") else None
+    choice = decision.get("choice")
+    if q["subject"] == "format" or choice in (None, "set_aside") or choice not in [c["value"] for c in q["choices"]]:
+        return None
+    if q["subject"] == "column":
+        return None if choice.startswith("=") else "convert_unit" if "*" in choice else "split_column" if "[" in choice else "join_columns" if re.search("[+|]", choice) else "take_column"
+    return {"number": "read_numbers", "id": "take_id"}[q["subject"]]
+
+
+def suggested(made: list[dict], asked: list[dict], settled: list[Rule]) -> list[dict]:
+    """What was suggested, beside what the person decided and the rules that came from it. It goes into the plan for the person who approves it, and for the
+    record. No rule is ever made from it: those come from the answers alone. One entry that doesn't fit its question raises, and then none is shown."""
+    questions, seen, out = {q["key"]: q for q in asked}, set(), []
+    for s in made:  # the newest first, so an older one only counts for what the newer one doesn't mention
+        answers = []
+        for a in map(Suggested.model_validate, s["answers"]):
+            if (q := questions.get(a.key)) is None or operation(q["body"], a.decision) != a.operation:
+                raise ValueError("a suggestion doesn't fit its question")
+            if a.key in seen:
+                continue
+            seen.add(a.key)
+            used, where = q["decision"] == a.decision, (q["body"]["dataset"], q["body"]["column"])
+            rules = [r.id for r in settled if used and r.origin == "person" and (r.dataset, r.column) == where
+                     and (r.op == a.operation or a.operation == "convert_unit" and r.op == "take_column") and (r.values is None or {*r.values} & {*a.decision["map"]})]
+            answers.append({**a.model_dump(), "outcome": "used" if used else "changed" if q["decision"] else "unanswered", "rules": rules})
+        notes = [Note.model_validate(n).model_dump() for n in s["notes"]]
+        if answers or notes:
+            out.append({**{k: s[k] for k in ("id", "provider", "model", "promptVersion", "schemaVersion")}, "answers": answers, "notes": notes})
     return out

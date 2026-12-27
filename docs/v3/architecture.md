@@ -1,7 +1,7 @@
 # V3 architecture
 
 > [!IMPORTANT]
-> **The [AI gateway](#ai-gateway) and the [cleaning suggestions](#cleaning-suggestions) are built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
+> **The [AI gateway](#ai-gateway), the [cleaning suggestions](#cleaning-suggestions) and their place in the [plan](#cleaning-agent) are built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
 
 [The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Development database](#development-database) · [Cleaning suggestions](#cleaning-suggestions) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
 
@@ -71,7 +71,7 @@ Refused calls aren't in the record, because no model was asked. The model is rec
 
 ## Development database
 
-V3 has three database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql) and [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has four database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql) and [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh
@@ -159,11 +159,29 @@ sequenceDiagram
     W->>W: Clean in the sandbox
 ```
 
-The [suggestions](#cleaning-suggestions) are built. The rest of this section is the plan for M3.
+**Built in M3, without a provider.** There is one plan, the one V2 already uses. The model never writes it and never sees it.
 
-- **It chooses and sets up known operations.** The plan it helps to write is the plan V2 already uses.
-- **If an operation is missing,** it says so. A developer then writes and tests a new one.
-- **"Continue without AI"** is always there and gives the V2 way.
+**A suggestion decides nothing.** The person answers, and the fixed code of V2 turns the answers into rules. With the same answers, the rules and the cleaned files are the same with and without suggestions. A test cleans a whole batch both ways and compares the files.
+
+**The plan also remembers what was suggested,** in a part called `suggested`. Without suggestions it isn't there, and the plan is exactly V2's.
+
+| In the plan | From |
+|---|---|
+| Version, batch, revision, fingerprints of the files, rules in their order, parameters, expected counts, checks | V2 |
+| For each suggested answer: the question, the operation, the answer, what it does, the reason, the model's own estimate, what Verity measured | The checked reply |
+| What became of it: used, answered differently or not answered, the version of the person's answer, and the steps that came from it | The worker |
+| What the model found unclear or unusual | The checked reply |
+| Provider, model, versions of prompt and structure, and the id of the suggestion | The record of the call |
+
+**The worker checks again,** because it trusts nobody. A suggestion must be about a question that still applies, give an answer that this question offers, and name the operation behind it. If one entry doesn't fit, all are left out, and the plan is written without them.
+
+**What a plan may hold.** Before a plan is saved, and again before an approved one runs, the worker checks that it has only the 14 known operations, exactly their own parameters, files of this batch, columns that exist, allowed values and the right order. Otherwise nothing runs. Code, SQL or a new operation has no place in it.
+
+**When something changes.** The fingerprint covers the whole plan with its suggestions, and the approval is for that fingerprint. A new answer takes the approval away and leads to a new version that needs its own. After new files, or new measurements, old suggestions don't appear any more. All of this holds in the database, not only on the page.
+
+**If an operation is missing,** the model can say so. A developer then writes and tests a new one. **Going on without AI** is always possible: answer the questions.
+
+Known limit: V2 asks nothing about codes that are only digits, such as `01`. A suggested meaning for them is shown but can't be used.
 
 Example: a column holds `N`, `S`, `E` and `W`. V2 asks about each one alone. A suggestion asks one question: "Do these mean North, South, East and West?" The person still decides.
 
@@ -208,7 +226,7 @@ A sentence with a number that is in no result is left out.
 | Describe the data | Lists the fields a question may use | No |
 | Run a query | Takes a typed query and returns totals | No |
 | Compare periods, work out shares | Calculates from results | No |
-| Suggest a plan | Saves suggestions for one batch | Only the suggestion |
+| Suggest answers for a plan | Saves suggestions for one batch | Only the suggestion |
 | Ask the person | Shows a question | Only the question |
 
 There is **no tool** to approve, reject, hold, release, load, send an email or change the state of a batch. The batch and the person come from the signed-in session, never from the model.

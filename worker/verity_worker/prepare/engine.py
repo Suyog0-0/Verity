@@ -38,6 +38,9 @@ HEARTBEAT_S = 60
 AI_OFF = "No AI was used. The plan holds only fixed rules, approved lists and your own answers, and any other unclear value was set aside for you."
 
 
+SUGGESTED = "Suggestions were made for some questions, and the plan shows them. They decided nothing: every rule is a fixed one, from an approved list, or from your own answer."
+
+
 class LostClaim(Exception):
     """Another worker has this run now, or the batch was revised. Stop at once and write nothing."""
 
@@ -72,6 +75,7 @@ class Records(Protocol):
     def advance(self, result: dict, following: str) -> None: ...
     def heartbeat(self) -> None: ...
     def ask(self, questions: list[dict]) -> None: ...
+    def suggestions(self) -> list[dict]: ...
     def propose(self, plan: dict, facts: dict) -> None: ...
     def review(self, manifest: dict, digest: str, artifacts: list) -> None: ...
     def finish(self, status: str, code: str | None, message: str | None, result: dict | None, report: dict | None = None, artifacts: list | None = None) -> str: ...
@@ -179,9 +183,22 @@ class Preparation:
         about = {**self.about(), "columns": {d: [*data["columns"]] for d, data in profile["datasets"].items()},
                  **({"formats": shape["formats"]} if shape["formats"] else {}), "answers": {q["key"]: q["decision"] for q in asked or []}}
         version = self.run.plan["version"] + 1 if self.run.plan else 1
-        frozen = plans.build(profile, [], [], [*settled, *questions.rules(asked or [], profile)], mappings, version, about)
-        log.info("run %s: %s", self.run.run_id, AI_OFF)
-        return self.hand_over({**frozen, "model": None, "sentToModel": {}, "modelSkipped": AI_OFF}, profile)
+        settled = [*settled, *questions.rules(asked or [], profile)]
+        if suggested := self.suggested(asked, settled):
+            about["suggested"] = suggested
+        frozen = plans.build(profile, [], [], settled, mappings, version, about)
+        why = SUGGESTED if suggested else AI_OFF
+        log.info("run %s: %s", self.run.run_id, why)
+        return self.hand_over({**frozen, "model": None, "sentToModel": {}, "modelSkipped": why}, profile)
+
+    def suggested(self, asked: list[dict] | None, settled: list) -> list[dict]:
+        if not asked or not (made := self.records.suggestions()):
+            return []
+        try:
+            return questions.suggested(made, asked, settled)
+        except (ValueError, KeyError, TypeError):  # never its text: it can quote the file. The plan doesn't need it, because the rules come from the answers
+            log.warning("run %s: the saved suggestions don't fit the questions, so the plan leaves them out", self.run.run_id)
+            return []
 
     def write_code(self, state: State) -> State:
         plan = self.approved_plan()
@@ -201,6 +218,10 @@ class Preparation:
             raise Stop("failed", "not_approved", "This plan has no approval for these exact files, so nothing was run.")
         if plans.digest(plan) != self.run.plan_hash or plan["checks_sha256"] != plans.digest(plans.CHECKS) or any(plan.get(k) != v for k, v in self.about().items()):
             raise Stop("failed", "plan_changed", "The approved plan no longer matches its fingerprint, so nothing was run.")
+        try:
+            plans.check(plan)
+        except ValueError:
+            raise Stop("failed", "plan_not_allowed", "The approved plan holds something that isn't a known cleaning step for these files, so nothing was run.") from None
         return plan
 
     def execute(self, state: State) -> State:
@@ -322,7 +343,7 @@ class Preparation:
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": [],
             "suspicious": state["profile"]["suspicious"], "repairs": plan.get("repairs", 0),
-            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": None, **({} if any(r["origin"] == "model" for r in plan["rules"]) else {"modelSkipped": AI_OFF}),
+            "checks": {"passed": len(result["checks"]), "failed": 0}, "model": None, **({} if any(r["origin"] == "model" for r in plan["rules"]) else {"modelSkipped": SUGGESTED if plan.get("suggested") else AI_OFF}),
             "provenance": {
                 "inputs": {f["dataset"]: f["sha256"] for f in self.run.files}, "outputs": {f["name"]: f["sha256"] for f in manifest["files"]},
                 "profileVersion": state["profile"]["version"], "checksVersion": plans.CHECKS["version"], "checksSha256": plan["checks_sha256"], "approvedMappings": plan.get("approved_mappings"),

@@ -70,6 +70,9 @@ class DbRecords:
     def ask(self, questions):
         self._call("ask_questions", Jsonb(questions))
 
+    def suggestions(self):
+        return self._call("run_suggestions")
+
     def propose(self, plan, facts):
         self._call("propose_plan", Jsonb(plan), Jsonb(facts))
 
@@ -145,6 +148,9 @@ class LocalRun:
 
     def heartbeat(self):
         pass
+
+    def suggestions(self):
+        return []
 
     def propose(self, plan, facts):
         (self.out / "plan.json").write_text(json.dumps(plan, indent=2))
