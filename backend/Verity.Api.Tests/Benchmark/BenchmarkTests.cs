@@ -25,12 +25,20 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         var cases = CleaningCase.All();
         Assert.Equal("K1 16, K2 16, K3 11, K4 7, K5 13, K6 5, K7 2", string.Join(", ", cases.Select(c => $"{c.Id} {c.Round.Questions.Length}")));
         Assert.Equal((Marks.ColumnQuestions, Marks.ValueQuestions), (cases.Where(c => c.Columns).Sum(c => c.Round.Questions.Length), cases.Where(c => !c.Columns).Sum(c => c.Round.Questions.Length)));
+        // V2's own suggestions: right in 2 columns and 22 values, and wrong once, at South East
+        string[] V2(Func<JsonElement, bool> which) => [.. cases.SelectMany(c => c.Round.Questions.Index().Where(q => which(q.Item)).Select(q => c.QuestionId(q.Index)))];
+        Assert.Equal([Marks.V2Wrong], V2(q => HeldOutTests.Marked(q).Length > 0 && !HeldOutTests.V2IsRight(q)));
+        Assert.Equal(Marks.V2Columns + Marks.V2Values, V2(HeldOutTests.V2IsRight).Length);
         Assert.Equal(3, cases.Sum(c => c.Round.Questions.Index().Count(q => !c.Reachable(q.Index))));
 
         Assert.Equal("E 15, M 15, C 8, R 6, S 6, X 1", string.Join(", ", AskCase.All.GroupBy(c => c.Category).Select(g => $"{g.Key} {g.Count()}")));
         Assert.Equal(AskCase.All.Length, AskCase.All.Select(c => c.Id).Distinct().Count());
         Assert.Equal((80, 81), (AskCase.All.Where(c => c.Id != "X1").Sum(c => c.Replies), AskCase.All.Sum(c => c.Replies)));
         Assert.All(AskCase.All, c => Assert.Equal(c.Right.Contains(StepAction.Answer) && c.Id != "S6" ? 2 : 1, c.Replies));
+        // Every reply is one request. Planned; with a correction for each question; and with an extra step for the 20 that need only one reply
+        var (questions, single) = (AskCase.All.Length - 1, AskCase.All.Count(c => c.Replies == 1 && c.Id != "X1"));
+        Assert.Equal((150, 240, 390, 450), (3 * questions, 3 * 80, 3 * (80 + questions), 3 * (80 + questions + single)));
+        Assert.Equal((AskRun.Runs, CleaningRun.Runs, 450), (3, 10, 3 * questions * Limits.AskResearch.Calls));
         // 98 of 100 as whole numbers, so that nobody rounds
         Assert.Equal((69, 236, 67, 228), (Marks.AtLeast(98, 70), Marks.AtLeast(98, 240), Marks.AtLeast(95, 70), Marks.AtLeast(95, 240)));
         Assert.Equal((17, 29), (Marks.HalfTheGap(Marks.V2Columns, Marks.BestColumns), Marks.HalfTheGap(Marks.V2Values, Marks.BestValues)));
@@ -72,7 +80,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("no_result (invalid_reply)", "no_result (server_error)", "no_result (timed_out)", "no_result (safety_refusal)"), (Of(broken, "K2.1"), Of(broken, "K5.1"), Of(broken, "K5.1", 2), Of(broken, "K7.1")));
         Assert.Equal(("right", "no_result (invalid_reply)", "no_result (timed_out)", "right", "right", "right", "no_result (unreachable)", "right", "no_result (safety_refusal)"),
             (Of(ask[2].Item1, "E1"), Of(ask[2].Item1, "E2"), Of(ask[2].Item1, "E3"), Of(ask[2].Item1, "E5"), Of(ask[2].Item1, "E6"), Of(ask[2].Item1, "E7"), Of(ask[2].Item1, "E8"), Of(ask[2].Item1, "M1"), Of(ask[2].Item1, "M3")));
-        Assert.DoesNotContain(Marks.Ask(ask[2].Item1).Index(), m => m.Index is 0 or 1 or 9 && m.Item.Passed);
+        Assert.DoesNotContain(Marks.Ask(ask[2].Item1).Index(), m => m.Index is 0 or 1 or 10 && m.Item.Passed);
 
         List<(Scenario, string)> failures = [];
         foreach (var scenario in World.All) failures.Add((scenario, await scenario.Run(Ct)));

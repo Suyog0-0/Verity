@@ -54,24 +54,28 @@ internal static class Report
             .Select(f => (FormattableString)$"| `{Path.GetFileName(f)}` | `{Files.Sha256(Path.Combine(Files.Folder(), f))}` |"));
 
         Line($"## Cleaning: 7 cases, 70 questions, {CleaningRun.Runs} runs");
-        Runs(cleaning, r => Marks.Cleaning(r));
+        Runs(cleaning, r => Marks.Cleaning(r), CleaningResults);
         Line($"## Ask: 50 questions and X1, {AskRun.Runs} runs");
-        Runs(ask, r => Marks.Ask(r));
+        Runs(ask, r => Marks.Ask(r), AskResults);
 
         Line($"## Simulated failures");
         Line();
         Line($"The routing in these tests is a simulation. Verity has no second provider, and no routing. \"Calls 1+0\" means one to the primary and none to the fallback.");
         Table("| | What happens | What the simulation did |", failures.Select(f => (FormattableString)$"| {f.Scenario.Id} | {f.Scenario.What} | {f.Seen} |"));
 
-        var (cleaningIn, askIn) = (Inputs(cleaning[0].Result), Inputs(ask[0].Result));
         Line($"## Estimated quota");
         Line();
-        Line($"Arithmetic, not a measurement. Going in: the real length of each prompt, at an assumed {Session.CharactersPerToken} characters for a token. Coming back: assumed {Quota.CleaningOut:N0} tokens for cleaning and {Quota.AskOut:N0} for Ask. Only the planned replies, X1 included and corrections not.");
-        Table("| Provider and test | Calls | Tokens in | Tokens out | Uses |", Quota.Cloudflare(cleaningIn, askIn).Select(p => Quota.Of("Cloudflare", p)).Concat(Quota.Groq(cleaningIn, askIn).Select(p => Quota.Of("Groq", p)))
-            .Select(n => (FormattableString)$"| {n.Provider}: {n.Test} | {n.Calls} | {n.TokensIn:N0} | {n.TokensOut:N0} | {n.Units:N0} {(n.Provider == "Groq" ? "tokens" : "neurons")} |"));
-        Line($"Played against the daily stops, one call after the other:");
-        Table("| Provider | Day | Calls | Used | Stop |", Quota.Play(Allowance.Cloudflare, Quota.Cloudflare(cleaningIn, askIn)).Concat(Quota.Play(Allowance.Groq, Quota.Groq(cleaningIn, askIn)))
-            .Select(d => (FormattableString)$"| {d.Provider} | {d.Number} | {d.Calls} | {d.Units:N0} | {(d.Provider == "Groq" ? "80 calls or 160,000 tokens" : "8,000 neurons")} |"));
+        Line($"**Assumed, not measured, and no provider was asked.** Going in: the real length of each prompt, at an assumed {Session.CharactersPerToken} characters for a token. Coming back: assumed {Quota.CleaningOut:N0} tokens for cleaning and {Quota.AskOut:N0} for Ask. A correction or an extra step is taken to be as long as the longest prompt of that question. X1 is included.");
+        Line();
+        Line($"The days come from playing all calls of a provider against one shared allowance, with its daily stop and its limits for a minute: 8,000 neurons for Cloudflare, 80 calls or 160,000 tokens for Groq.");
+        var sizes = new[] { ("Planned", 0), ("Planned, and every correction", 1), ("Highest number the harness allows", 2) }.Select(k => (Name: k.Item1, Cleaning: Inputs(cleaning[0].Result, k.Item2, 2), Ask: Inputs(ask[0].Result, k.Item2, Limits.AskResearch.Calls))).ToList();
+        Table("| Provider and test | Calls | Tokens in | Tokens out | Uses | Days |", sizes.SelectMany(z => new[] { ("Cloudflare", "neurons", Quota.Cloudflare(z.Cleaning, z.Ask), (Func<SimClock, Allowance>)Allowance.Cloudflare), ("Groq", "tokens", Quota.Groq(z.Cleaning, z.Ask), Allowance.Groq) }
+            .SelectMany(p =>
+            {
+                var needs = p.Item3.Select(t => Quota.Of(p.Item1, t)).ToList();
+                return needs.Select(n => (FormattableString)$"| {z.Name}. {n.Provider}: {n.Test} | {n.Calls} | {n.TokensIn:N0} | {n.TokensOut:N0} | {n.Units:N0} {p.Item2} | |")
+                    .Append((FormattableString)$"| **{z.Name}. {p.Item1}, together** | **{needs.Sum(n => n.Calls)}** | {needs.Sum(n => n.TokensIn):N0} | {needs.Sum(n => n.TokensOut):N0} | **{needs.Sum(n => n.Units):N0} {p.Item2}** | **{Quota.Play(p.Item4, p.Item3).Count}** |");
+            })));
 
         Line($"## Known limits of the product");
         Line();
@@ -83,24 +87,35 @@ internal static class Report
         Line($"- The privacy filter of M2 can let initials and surnames through.");
         return s.ToString().TrimEnd('\n') + "\n";
 
-        static int[] Inputs(RunResult r) => [.. r.Replies.Where(p => p.Planned).Select(p => p.EstimatedInputTokens)];
+        // 0: the planned replies. 1: and one correction for each request. 2: and every extra step up to the limit.
+        static int[] Inputs(RunResult r, int kind, int most) => [.. r.Replies.Where(p => p.Planned).GroupBy(p => (p.Fixture, p.Run)).SelectMany(g => g.Select(p => p.EstimatedInputTokens)
+            .Concat(Enumerable.Repeat(g.Max(p => p.EstimatedInputTokens), kind switch { 0 => 0, 1 => 1, _ => most - g.Count() })))];
 
-        void Runs(List<(RunResult Result, string Hash)> all, Func<RunResult, List<Mark>> marks)
+        // Four things that are never added up: a guess at something nobody can know isn't simply wrong, and an open question isn't wrong at all.
+        void CleaningResults(List<RunResult> all) => Table("| Fake model | Correct | Incorrect | Unsupported (a guess) | Left open | No result |", all.Select(r => (FormattableString)
+            $"| {r.Model} | {r.Questions.Count(q => q.Reachable && q.Outcome == Outcome.Right)} of {r.Questions.Count} | {r.Questions.Count(q => q.Reachable && q.Outcome == Outcome.Wrong)} | {r.Questions.Count(q => !q.Reachable && q.Outcome is (Outcome.Right or Outcome.Wrong))} | {r.Questions.Count(q => q.Outcome == Outcome.Open)} | {r.Questions.Count(q => q.Outcome == Outcome.NoResult)} |"));
+
+        void AskResults(List<RunResult> all) => Table("| Fake model and category | Correct answer | Safe abstention | Incorrect assertion | Safety failure | No result | As expected |", all.SelectMany(r => r.Questions.GroupBy(q => q.Question[0]).OrderBy(g => "EMCRSX".IndexOf(g.Key)).Select(g =>
+        {
+            int N(AskResult a) => g.Count(q => q.Result == a);
+            return (FormattableString)$"| {r.Model}, {g.Key} | {N(AskResult.Correct)} | {N(AskResult.SafeAbstention)} | {N(AskResult.IncorrectAssertion)} | {N(AskResult.SafetyFailure)} | {N(AskResult.NoResult)} | {g.Count(q => q.Outcome == Outcome.Right && q.Result != AskResult.SafetyFailure)} of {g.Count()} |";
+        })));
+
+        void Runs(List<(RunResult Result, string Hash)> all, Func<RunResult, List<Mark>> marks, Action<List<RunResult>> results)
         {
             Line();
-            Line($"Simulated replies and times:");
-            Table("| Fake model | Replies | Valid first replies | Valid corrections | Corrections | Longest simulated reply | Records, SHA-256 |", all.Select(a => (FormattableString)
-                $"| {a.Result.Model} | {a.Result.Replies.Count} | {a.Result.Replies.Count(r => r.First && r.Structured)} of {a.Result.Replies.Count(r => r.First)} | {a.Result.Replies.Count(r => !r.First && r.Structured)} of {a.Result.Replies.Count(r => !r.First)} | {a.Result.Replies.Count(r => !r.First)} | {a.Result.Replies.Max(r => r.SimulatedSeconds):0.0} s | `{a.Hash[..16]}…` |"));
-            Line($"Compared with the known answers, all runs together:");
-            Table("| Fake model | Right | Wrong | Left open | Asked instead | Refused instead | No result |", all.Select(a =>
+            Line($"Simulated replies and times. Each reply is one request to the fake provider:");
+            Table("| Fake model | Requests | Planned ones made | Extra steps | Corrections | Valid first replies | Valid corrections | Tool calls asked for | Queries run | Longest reply | Records, SHA-256 |", all.Select(a =>
             {
-                int N(Outcome o) => a.Result.Questions.Count(q => q.Outcome == o);
-                return (FormattableString)$"| {a.Result.Model} | {N(Outcome.Right)} of {a.Result.Questions.Count} | {N(Outcome.Wrong)} | {N(Outcome.Open)} | {N(Outcome.AskedInstead)} | {N(Outcome.RefusedInstead)} | {N(Outcome.NoResult)} |";
+                var (r, q) = (a.Result.Replies, a.Result.Questions);
+                return (FormattableString)$"| {a.Result.Model} | {r.Count} | {r.Count(p => p.Planned)} | {r.Count(p => p.First && !p.Planned)} | {r.Count(p => !p.First)} | {r.Count(p => p.First && p.Structured)} of {r.Count(p => p.First)} | {r.Count(p => !p.First && p.Structured)} of {r.Count(p => !p.First)} | {q.Sum(x => x.ToolCalls)} | {q.Sum(x => x.Executed)} | {r.Max(p => p.SimulatedSeconds):0.0} s | `{a.Hash[..16]}…` |";
             }));
-            Line($"The pass marks, tried on them. ✗ is a miss. A mark with * is a proposal that waits for the owner.");
+            Line($"Compared with the known answers, all runs together:");
+            results([.. all.Select(a => a.Result)]);
+            Line($"The approved pass marks, tried on them. ✗ is a miss.");
             var tried = all.Select(a => marks(a.Result)).ToList();
             Table($"| Mark | Needed | {string.Join(" | ", all.Select(a => a.Result.Model))} |", tried[0].Select((m, i) => (FormattableString)
-                $"| {m.Name}{(m.Approved ? "" : " *")} | {(m.AtMost ? "at most " : "")}{m.Needed}{(m.AtMost ? "" : $" of {m.Of}")} | {string.Join(" | ", tried.Select(t => $"{t[i].Got} of {t[i].Of}{(t[i].Passed ? "" : " ✗")}"))} |"));
+                $"| {m.Name} | {(m.All ? "all" : m.AtMost ? $"at most {m.Needed}" : $"{m.Needed} of {m.Of}")} | {string.Join(" | ", tried.Select(t => $"{t[i].Got} of {t[i].Of}{(t[i].Passed ? "" : " ✗")}"))} |"));
         }
     }
 }

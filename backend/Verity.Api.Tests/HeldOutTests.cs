@@ -47,10 +47,10 @@ public class HeldOutTests
         return new(1, [.. answers], [.. meanings], [.. unclear], []);
     }
 
-    private static string[] Marked(JsonElement question) => [.. question.GetProperty("body").GetProperty("choices").EnumerateArray().Where(c => c.GetProperty("suggested").GetBoolean()).Select(c => c.GetProperty("value").GetString()!)];
+    internal static string[] Marked(JsonElement question) => [.. question.GetProperty("body").GetProperty("choices").EnumerateArray().Where(c => c.GetProperty("suggested").GetBoolean()).Select(c => c.GetProperty("value").GetString()!)];
 
     /// <summary>V2's own mark is right if ticking it, and nothing else, gives the true answer.</summary>
-    private static bool V2IsRight(JsonElement question)
+    internal static bool V2IsRight(JsonElement question)
     {
         var (body, truth, marked) = (question.GetProperty("body"), question.GetProperty("answer"), Marked(question));
         if (marked.Length == 0) return false;

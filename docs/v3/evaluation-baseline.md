@@ -83,6 +83,7 @@ Both fail if a number on this page, a question or a generated file changes. GitH
 
 - **Everything is invented,** by the same project that wrote the rules. Real files are messier.
 - **The unfamiliar files are few and small:** three batches, 13 rows at most in a file. M2 needs more of them, and some must stay unseen while prompts are written.
-- **The questions were partly used to improve V2.** M5 needs a set that nobody has tuned for.
+- **The questions were partly used to improve V2.** M5 needs a set that nobody has tuned for. The [benchmark plan](benchmark-plan.md#ask-tests) has 50 other questions for the models.
+- **One wrong answer of V2 is known,** and was found later: it answers "What will our claims be in 2027?" with 0, and should refuse. It is a [known problem](benchmark-plan.md#known-problems), so it isn't a standard for V3.
 - **The time a person needs** to answer wasn't measured.
 - **No model was measured.** There is none yet.
