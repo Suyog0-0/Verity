@@ -8,7 +8,7 @@ How Verity is built, and how to run it on your own computer. To learn what the a
 
 | Principle | In practice |
 |---|---|
-| **AI proposes** | At present no part of the code asks an AI model: fixed rules read questions and prepare batches. If one is used again, as [planned for V3](v3/architecture.md), it may only propose, and never see rows. |
+| **AI proposes** | No part of V2 asks an AI model: fixed rules read questions and prepare batches. [V3](v3/architecture.md) has the parts for one, but none is connected. It may only propose, and never see rows. |
 | **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
 | **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
@@ -203,7 +203,7 @@ GitHub runs all of them by itself after every push, with real Spark in the sandb
 
 ## What comes next
 
-[V2](versions.md) is complete and live. [V3](v3/roadmap.md), with AI agents, is planned. It is built on the `v3-dev` branch, while `main` stays the stable V2 line. Read [how the branches work](v3/roadmap.md#branches-and-merging) before you start.
+[V2](versions.md) is complete and live. [V3](v3/roadmap.md), with AI agents, isn't released. It is built on the `v3-dev` branch, while `main` stays the stable V2 line. Read [how the branches work](v3/roadmap.md#branches-and-merging) before you start.
 
 ## The phases of V2
 
@@ -229,7 +229,7 @@ Phases 0B and 0C are live: they took the AI model out of Ask. What the later pha
 | 0D. Several AI providers | Never built. See below | |
 | 6. Small AI-written functions | Deferred: it was allowed only if 4 showed a need, and it [hasn't](release-phases-3-5.md#proposal-phase-6). First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
 
-**AI models.** V2 has none. Phase 0D was never built. The [V3 roadmap](v3/roadmap.md) replaces it, and lists what must be decided before any model is used.
+**AI models.** V2 has none. Phase 0D was never built. The [V3 roadmap](v3/roadmap.md) replaces it, and lists what must be decided before any model is used. V3's code is built so far with a fake model in the tests only.
 
 ## More documentation
 

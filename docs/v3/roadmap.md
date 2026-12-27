@@ -17,7 +17,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | **Built.** It passes, [with invented suggestions](architecture.md#cleaning-agent). No real model yet |
 | **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | **Built.** Verity writes them [without AI](architecture.md#explanations). A model may only reword them, and no real one has |
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | **Built,** [without a provider](architecture.md#ask-agent). Fake replies only, so its quality isn't known |
-| **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Planned |
+| **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Not started. [What is missing](release-readiness.md) |
 
 **Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and two of the [known problems](benchmark-plan.md#known-problems) are still open: the forecast for 2027, and test data for Ask that is too small for its privacy filter.
 

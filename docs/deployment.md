@@ -1,6 +1,6 @@
 # Deployment
 
-This is how [V2](versions.md), the live version, is hosted. [V3](v3/roadmap.md) is only planned, and nothing is released from its branch.
+This is how [V2](versions.md), the live version, is hosted. [V3](v3/roadmap.md) is in development, and nothing is released from its branch.
 
 | Part | Where | Address |
 |---|---|---|

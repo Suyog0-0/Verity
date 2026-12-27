@@ -10,7 +10,7 @@ Verity has three versions. **V2 is the one that is live.**
 |---|---|---|---|
 | **Name** | AI-assisted original | Deterministic platform | Agentic AI |
 | **State** | Replaced by V2 | **Completed and live** | **Being built. Not usable yet** |
-| **Uses AI models** | Yes | No | Planned |
+| **Uses AI models** | Yes | No | Built for them, none connected |
 | **Cleaning** | AI could suggest what odd spellings and dates mean | Fixed rules, approved lists and a person's answers | AI suggests a plan, and Verity checks it |
 | **Ask** | AI wrote the query | Fixed rules read the question | Fixed rules first. AI for questions they can't answer |
 | **Human decisions** | One: load the result | Three: the plan, the cleaned files, loading | The same three |
@@ -46,7 +46,7 @@ The workers aren't hosted. Someone starts them by hand, so preparing, loading an
 
 **Being built, and not usable yet.** V3 brings AI back under stricter rules than V1 had: it understands files, suggests a cleaning plan, explains results, and answers questions that need several queries. It may suggest and explain. It can't approve, load, or run code of its own.
 
-So far it has the [AI gateway](v3/architecture.md#ai-gateway) and the [cleaning suggestions](v3/architecture.md#cleaning-suggestions), which a [plan](v3/architecture.md#cleaning-agent) shows beside the person's answers: switched off, without a provider, and invisible on the page. It also [explains results](v3/architecture.md#explanations), by fixed rules and without AI, and has an [Ask agent](v3/architecture.md#ask-agent) for questions the fixed rules can't read, also switched off. No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md), the [roadmap](v3/roadmap.md) and [what V3 must beat](v3/evaluation-baseline.md).
+So far it has the [AI gateway](v3/architecture.md#ai-gateway) and the [cleaning suggestions](v3/architecture.md#cleaning-suggestions), which a [plan](v3/architecture.md#cleaning-agent) shows beside the person's answers: switched off, without a provider, and invisible on the page. It also [explains results](v3/architecture.md#explanations), by fixed rules and without AI, and has an [Ask agent](v3/architecture.md#ask-agent) for questions the fixed rules can't read, also switched off. No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md), the [roadmap](v3/roadmap.md), [what is still missing](v3/release-readiness.md) and [what V3 must beat](v3/evaluation-baseline.md).
 
 ## Branches
 

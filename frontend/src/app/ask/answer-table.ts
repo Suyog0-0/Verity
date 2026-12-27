@@ -20,7 +20,6 @@ import { AskAnswer, columnName, drawnColumn, shown } from './ask-api';
       </table>
     </div>
     @if (a.truncated) { <p class="notice mt-4 bg-marker-tint"><app-icon name="alert" />Only the first {{ a.rows.length.toLocaleString('en-US') }} rows are shown, so there is no chart or total. Ask for something narrower.</p> }
-  
   `,
 })
 export class AnswerTable {

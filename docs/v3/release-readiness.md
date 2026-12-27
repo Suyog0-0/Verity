@@ -1,0 +1,76 @@
+# Is V3 ready to be released?
+
+**No.** Everything that needs no AI provider is built and tested. No real model has ever been asked, so nobody knows how good its suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026. It releases nothing.
+
+[What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
+
+## What is ready
+
+| Area | State |
+|---|---|
+| [Gateway](architecture.md#ai-gateway) | Built: strict replies, 20 seconds, 50 calls for each person and day, a record without contents, and a switch that is off |
+| [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
+| [Explanations](architecture.md#explanations) | Built, and useful without AI. A model may only reword them |
+| [Ask agent](architecture.md#ask-agent) | Built: typed queries, exact numbers from Verity, checks for each sentence, no forecasts |
+| [Privacy filters](privacy.md) | Built for cleaning and Ask. They reduce what leaves. They don't make it anonymous |
+| Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
+| Database | Five changes, tested only in throwaway databases. Each refuses any other |
+| Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
+| With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
+| Tests on every push | API and database, workers and sandbox, website, and the secret scan |
+
+Three kinds of results must never be mixed up:
+
+| Kind | Where |
+|---|---|
+| Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
+| Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
+| **Not tested: any real model** | Nowhere yet |
+
+## What is missing
+
+**Before a real model can be tested**
+
+1. A class for each provider. The gateway knows only one provider at a time. It can't yet use one model for cleaning and another for Ask.
+2. A second model when the first fails. When it may take over is [written down](benchmark-plan.md#candidates), but only the benchmark plays it through. The product shows its answer without AI instead.
+3. A larger invented dataset for Ask. With five customers the filter holds back every number.
+4. The benchmark has to run through the real Ask agent. Today it uses a loop and instructions of its own.
+5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
+
+**Before a release**
+
+6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
+7. The [2027 question](benchmark-plan.md#known-problems). The Ask agent refuses forecasts, but the fixed rules answer first, and answer this one with 0. It is a mistake in the live V2, so it should be repaired there, as a change of its own.
+8. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
+9. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
+10. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
+
+## What only the owner can do
+
+1. Decide whether a filtered file summary, and a question from Ask, may go to an outside model.
+2. Open the free accounts without a card, accept their terms, and set them to keep no data.
+3. Make the keys and store them. They never belong in a chat or in Git.
+4. Allow the calls of the [benchmark](benchmark-plan.md#what-needs-a-separate-yes), and read the texts that code can't judge.
+5. Choose or refuse the models after that.
+6. Approve the release.
+
+## Release steps
+
+Each needs a yes of its own. None of them has been done.
+
+1. Take a backup, and rehearse on a copy.
+2. Merge `v3-dev` into `main`, without rewriting history.
+3. Remove the guard from the five database changes, and apply them.
+4. Set `VERITY_ALLOW_HOSTED=yes` in Render. Leave `AI_ENABLED` off.
+5. Release the API, then the website. To go back, take the website first, then the API.
+6. Check that everything works as in V2. Only then switch AI on.
+7. Tag `v3.0.0`.
+
+Batches on hold, the waiting emails and the test batch aren't part of a release, and stay as they are.
+
+## Known limits
+
+- **No filter finds everything.** [Limits of the filters](privacy.md#limits).
+- **A list of words can't judge a sentence.** The facts and tables always stand beside a model's words, and they are right if the two differ.
+- **English only,** and only customers, policies and claims.
+- **The rules and most tests have the same author.** That finds fewer mistakes than a second pair of eyes.

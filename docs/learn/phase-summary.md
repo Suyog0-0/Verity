@@ -253,7 +253,7 @@ The phases above built [V1](../versions.md). V2 has a second list of phases, bui
 
 **What is still open**
 
-- [V3](../v3/roadmap.md), which would bring AI back under strict rules. It is planned, not built.
+- [V3](../v3/roadmap.md), which would bring AI back under strict rules. It is in development, without an AI provider, and isn't released.
 - Workers for the live data. Hosting them is [on hold by choice](../deployment.md#workers), and comes back only if the owner asks for it.
 - The items in the list of [technical debt](../technical-debt.md). None of them blocks closing the project.
 

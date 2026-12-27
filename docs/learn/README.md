@@ -21,8 +21,9 @@ Everything about Verity in one place. New here? Read the [phase summary](phase-s
 | Page | What you learn |
 |---|---|
 | [Versions](../versions.md) | What V1, V2 and V3 are, and which one is live |
-| [V3 architecture](../v3/architecture.md) | How AI agents would fit in. **Planned, not built** |
+| [V3 architecture](../v3/architecture.md) | How AI agents fit in. **Built without an AI provider, not released** |
 | [V3 roadmap](../v3/roadmap.md) | Milestones, branches and open decisions |
+| [Is V3 ready?](../v3/release-readiness.md) | What is ready, what is missing, and what only the owner can do |
 
 The pages of phases 0 to 7 below tell how V1 was built, and most say what changed later. The other pages describe V2.
 

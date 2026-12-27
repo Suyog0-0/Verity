@@ -65,9 +65,9 @@ Type a question about your data and get a short answer with a table and, when it
 |---|---|---|
 | [V1](docs/versions.md#v1-ai-assisted-original) | The original. AI models suggested fixes and wrote the queries for Ask | Replaced by V2 |
 | **[V2](docs/versions.md#v2-deterministic-platform)** | **The version you can use.** Fixed rules instead of AI, and a person decides three times before data is loaded | **Live** |
-| [V3](docs/versions.md#v3-agentic-ai) | AI agents that help to clean files and answer harder questions, under the same human decisions | Planned, not built |
+| [V3](docs/versions.md#v3-agentic-ai) | AI agents that help to clean files and answer harder questions, under the same human decisions | In development. It works only without AI so far, and isn't released |
 
-[All versions](docs/versions.md) · [V3 roadmap](docs/v3/roadmap.md)
+[All versions](docs/versions.md) · [V3 roadmap](docs/v3/roadmap.md) · [Is V3 ready?](docs/v3/release-readiness.md)
 
 ## Help
 
