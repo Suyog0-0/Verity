@@ -1,6 +1,6 @@
 """Phase 0 integration check. Read-only. Never prints secrets.
 
-Run from the repo root:  uv run --project worker python scripts/check_setup.py
+Run from the repo root:  VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/check_setup.py
 Each check prints PASS, FAIL, BLOCKED (a credential in .env is missing) or UNAVAILABLE
 (the provider is overloaded: HTTP 503/504). Exit code: 0 only if every check passed,
 1 if anything failed, 2 if nothing failed but something was blocked or unavailable.
@@ -18,6 +18,8 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, field_validator
+
+from hosted import refuse_unless_allowed
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -225,4 +227,5 @@ if __name__ == "__main__":
     if "--self-test" in sys.argv:
         _self_test()
     else:
+        refuse_unless_allowed()
         sys.exit(main())

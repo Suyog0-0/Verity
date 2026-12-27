@@ -16,7 +16,7 @@ DB=verity-local-db
 PROJECT=verity-local
 
 # Fixed values, set here so that nothing from .env, worker/.env or this terminal can point a worker anywhere else.
-export VERITY_WORKER_DB="postgresql://verity_worker:test-only@$DB:5432/postgres" WORKER_ALLOW_HOSTED="" WORKER_PING_URL=""
+export VERITY_WORKER_DB="postgresql://verity_worker:test-only@$DB:5432/postgres" WORKER_ALLOW_HOSTED="" VERITY_ALLOW_HOSTED="" WORKER_PING_URL=""
 export SUPABASE_S3_ENDPOINT=http://verity-local-stand-ins:9000 SUPABASE_S3_REGION=local SUPABASE_S3_ACCESS_KEY_ID=local SUPABASE_S3_SECRET_ACCESS_KEY=local
 export SMTP_HOST=verity-local-stand-ins SMTP_PORT=2525 SMTP_USER=verity@example.com SMTP_APP_PASSWORD=local
 export GEMINI_API_KEY="" MODEL_CHAIN=""  # preparation uses no AI, so nothing from this terminal is passed on

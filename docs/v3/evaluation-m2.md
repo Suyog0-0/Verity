@@ -40,7 +40,7 @@ A fake model with fixed replies stands in, and exists only in the test project.
 
 | Subject | What the tests show |
 |---|---|
-| **Personal details** | None of the names, contact details, ids, dates or commands in the hostile files reach the summary. Personal columns aren't even offered as a choice |
+| **Personal details** | None of the names, contact details, ids, dates or commands in the hostile files reach the summary. Personal columns aren't even offered as a choice, and stay closed if a person picks one by hand |
 | **Wrong replies** | Unknown questions, columns, values, operations or fields, contradictions, missing evidence, links, code and SQL are refused, always the whole reply |
 | **Correction** | One. After a second wrong reply it ends. A provider that fails isn't asked again |
 | **Repeats** | Twelve requests at once make one call. Four attempts for one preparation, then no more |
@@ -50,7 +50,7 @@ A fake model with fixed replies stands in, and exists only in the test project.
 
 ## Limits
 
-- **The filter isn't proof.** It lets through only listed words and short codes. A code of two letters can still be somebody's initials, and a listed word such as "West" can be a surname.
+- **The filter isn't proof.** It lets through only listed words and short codes. A code of two letters can still be somebody's initials, and a listed word such as "West" can be a surname. A column is closed only if its name gives it away: initials under a header like `Handler` could pass if a person picked that column and each code is in 5 rows or more. So don't call the summary anonymous.
 - It knows English words only, so other languages lose their column names.
 - Meanings can be used only where V2 has a question. It has none about regions written as 1 to 5, so such a meaning is shown but can't be used yet.
 - How a file is laid out isn't part of the suggestions.

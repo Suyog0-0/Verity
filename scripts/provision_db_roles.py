@@ -1,6 +1,6 @@
 """One-time setup: give verity_api, verity_worker and verity_reader a password and save their connection strings in .env.
 
-    uv run --project worker python scripts/provision_db_roles.py
+    VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/provision_db_roles.py
 
 Skips a role whose line is already in .env. To rotate a password, delete that line and run it again.
 Postgres receives only a salted hash, and nothing secret is printed.
@@ -16,11 +16,14 @@ import psycopg
 from dotenv import dotenv_values
 from psycopg import sql
 
+from hosted import refuse_unless_allowed
+
 ROOT = Path(__file__).resolve().parents[1]
 ENV, CA = ROOT / ".env", ROOT / "supabase/prod-ca-2021.crt"
 
 
 def main() -> None:
+    refuse_unless_allowed()
     env = dotenv_values(ENV)
     with psycopg.connect(env["DATABASE_URL"], sslmode="verify-full", sslrootcert=CA, connect_timeout=15) as conn:
         info = conn.info

@@ -1,8 +1,8 @@
 """Setup only: put an open batch on hold, or remove its hold. The app itself can do neither.
 
-    uv run --project worker python scripts/hold_batch.py                                 which batches are on hold
-    uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "REASON"     show the batch, change nothing
-    uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "REASON"  the same, for removing a hold
+    VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py                                 which batches are on hold
+    VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "REASON"     show the batch, change nothing
+    VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "REASON"  the same, for removing a hold
 
 Add --yes to make the change. The owner of the batch sees the reason, and it stays in the batch's history.
 """
@@ -14,6 +14,8 @@ from uuid import UUID
 
 import psycopg
 from dotenv import dotenv_values
+
+from hosted import refuse_unless_allowed
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +39,7 @@ def main() -> None:
         batch = UUID(args[1]) if args else None
     except ValueError:
         sys.exit("Give the full batch ID, not a part of it.")
+    refuse_unless_allowed()
     with psycopg.connect(dotenv_values(ROOT / ".env")["DATABASE_URL"], sslmode="verify-full", sslrootcert=ROOT / "supabase/prod-ca-2021.crt", connect_timeout=15) as conn:
         print(show(conn, batch) if batch else show(conn).replace("No such batch.", "No batch is on hold."))
         if batch and "--yes" in sys.argv:

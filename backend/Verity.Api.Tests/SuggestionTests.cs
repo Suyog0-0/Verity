@@ -79,6 +79,22 @@ public class DataSummaryTests
         }
     }
 
+    /// <summary>The filter keeps a column with a personal name from the model. A person who picks it by hand doesn't open it.</summary>
+    [Theory]
+    [InlineData("Agent name", false)] [InlineData("Postcode", false)] [InlineData("Contact", false)] [InlineData("Sales territory", true)]
+    public void A_personal_column_stays_closed_after_a_person_picked_it(string picked, bool sent)
+    {
+        var round = HeldOutTests.All()["hostile"].Rounds[^1];
+        var profile = System.Text.Json.Nodes.JsonNode.Parse(round.Profile!.Value.GetRawText())!;
+        profile["shape"]!["formats"]!["customers"]!["columns"]![8] = picked; // c9, the column behind region
+        profile["datasets"]!["customers"]!["columns"]!["region"]!["values"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"value": "JS", "count": 20}, {"value": "RF", "count": 20}]""");
+        profile["suspicious"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"dataset": "customers", "column": "region", "count": 1, "what": "later than the day the batch was finished"}]""");
+        var summary = DataSummary.Of(round.Open, JsonSerializer.SerializeToElement(profile))!;
+        Assert.Equal(sent, summary.Input().Contains("\"JS\""));
+        Assert.Equal(sent, summary.Input().Contains("customers.region"));
+        Assert.Equal(sent ? 0 : 1, summary.Withheld.Count(w => w.StartsWith($"“{picked}” in customers")));
+    }
+
     [Fact]
     public void How_a_file_is_laid_out_is_never_a_question_for_a_model() =>
         Assert.Null(DataSummary.Of([new(Guid.NewGuid(), JsonElement.Parse("""{"dataset": "customers", "column": "layout", "count": 9, "subject": "format", "kind": "single", "found": [], "choices": []}"""))], null));
@@ -376,17 +392,45 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("SUPABASE_S3_ENDPOINT", "https://project.storage.supabase.co/storage/v1/s3")]
     [InlineData("SUPABASE_S3_ENDPOINT", "http://127.0.0.1.example.com")]
     [InlineData("SUPABASE_S3_ENDPOINT", "127.0.0.1")]
-    public void An_API_in_development_refuses_every_address_that_is_not_this_computer(string name, string value)
+    public void The_API_refuses_every_address_that_is_not_this_computer(string name, string value)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create(name, (string?)value)]).Build().RefuseHosted());
-        Assert.Contains(name, error.Message);
-        Assert.DoesNotContain("very-secret", error.ToString());
+        IConfiguration With(params (string, string?)[] more) => new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create(name, (string?)value), .. more.Select(m => KeyValuePair.Create(m.Item1, m.Item2))]).Build();
+        foreach (var refused in (Action[])[() => With().RefuseHosted(false), () => With().RefuseHosted(true), () => With(("VERITY_ALLOW_HOSTED", "true")).RefuseHosted(false), () => With(("VERITY_ALLOW_HOSTED", "yes")).RefuseHosted(true)])
+        {
+            var error = Assert.Throws<InvalidOperationException>(refused);
+            Assert.Contains(name, error.Message);
+            Assert.DoesNotContain("very-secret", error.ToString());
+            Assert.DoesNotContain("example.com", error.Message);
+        }
+        With(("VERITY_ALLOW_HOSTED", "yes")).RefuseHosted(false); // what the hosting sets on purpose
+    }
+
+    /// <summary>The whole API, not only the check. The address leads nowhere (.invalid never exists), and the API stops before it could try it.</summary>
+    [Theory]
+    [InlineData("Production")] [InlineData("Staging")] [InlineData("Development")] [InlineData("anything")]
+    public void An_API_with_a_hosted_database_never_starts_whatever_its_environment_is_called(string environment)
+    {
+        using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment(environment).UseSetting("VERITY_API_DB", "Host=db.invalid;Username=x;Password=very-secret"));
+        var error = Assert.Throws<InvalidOperationException>(() => app.CreateClient());
+        Assert.StartsWith("VERITY_API_DB doesn't point at this computer", error.Message);
+    }
+
+    [Fact]
+    public void A_env_file_cannot_allow_the_live_project()
+    {
+        var file = Path.GetTempFileName();
+        File.WriteAllText(file, "VERITY_ALLOW_HOSTED=yes\nVERITY_API_DB=Host=db.invalid\n");
+        var config = new ConfigurationManager();
+        config.AddLocalEnvFile(file);
+        File.Delete(file);
+        Assert.Equal("Host=db.invalid", config["VERITY_API_DB"]);
+        Assert.Throws<InvalidOperationException>(() => config.RefuseHosted(false));
     }
 
     [Fact]
     public async Task The_migrations_of_V3_refuse_a_database_without_the_mark()
     {
-        new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("VERITY_API_DB", (string?)"Host=127.0.0.1;Port=5"), KeyValuePair.Create("SUPABASE_S3_ENDPOINT", (string?)"http://localhost:9000")]).Build().RefuseHosted();
+        new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("VERITY_API_DB", (string?)"Host=127.0.0.1;Port=5"), KeyValuePair.Create("SUPABASE_S3_ENDPOINT", (string?)"http://localhost:9000")]).Build().RefuseHosted(false);
         var folder = Path.Combine(Path.GetDirectoryName(Here())!, "../../supabase/migrations");
         var files = Directory.GetFiles(folder).Where(f => string.CompareOrdinal(Path.GetFileName(f), "20261229") > 0).ToList();
         Assert.Equal(2, files.Count);

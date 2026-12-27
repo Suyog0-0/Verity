@@ -188,7 +188,7 @@ cd worker && uv run pytest tests/test_llm.py -v
 ```
 
 ```bash
-uv run --project worker python scripts/check_setup.py
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/check_setup.py
 ```
 
 ## Testing and validation

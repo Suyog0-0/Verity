@@ -12,7 +12,7 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Health_returns_ok()
     {
-        var client = factory.WithWebHostBuilder(b => b.UseSetting("SUPABASE_URL", "https://test.supabase.co")).CreateClient();
+        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Testing").UseSetting("SUPABASE_URL", "https://test.supabase.co")).CreateClient();
 
         var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
@@ -28,7 +28,7 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Config_may_be_kept_by_the_browser()
     {
-        var client = factory.WithWebHostBuilder(b => b.UseSetting("SUPABASE_URL", "https://test.supabase.co").UseSetting("SUPABASE_PUBLISHABLE_KEY", "public")).CreateClient();
+        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Testing").UseSetting("SUPABASE_URL", "https://test.supabase.co").UseSetting("SUPABASE_PUBLISHABLE_KEY", "public")).CreateClient();
 
         var response = await client.GetAsync("/api/config", TestContext.Current.CancellationToken);
 

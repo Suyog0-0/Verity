@@ -20,14 +20,14 @@ Only an open batch can be held. For a finished one, choose **Revise batch** firs
 
 ## Hold or release a batch
 
-This uses the administrator login in your local `.env`. Without `--yes` it only shows the batch and changes nothing.
+This uses the administrator login in your local `.env`, so it starts only with `VERITY_ALLOW_HOSTED=yes` in front. Without `--yes` it only shows the batch and changes nothing.
 
 ```bash
-uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "The reason"
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "The reason"
 ```
 
 ```bash
-uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "The reason" --yes
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "The reason" --yes
 ```
 
 ### Release a hold
@@ -35,11 +35,11 @@ uv run --project worker python scripts/hold_batch.py hold FULL-BATCH-ID "The rea
 Get the owner's approval for this one batch first. Then look at it, and run the second command only if it is the right one:
 
 ```bash
-uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "The reason"
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "The reason"
 ```
 
 ```bash
-uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "The reason" --yes
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/hold_batch.py release FULL-BATCH-ID "The reason" --yes
 ```
 
 The batch is then open again, with the same revision and files. Releasing doesn't finish it or start a worker, but its owner can finish it from then on. The history keeps the hold and adds a `batch_released` event with both reasons.

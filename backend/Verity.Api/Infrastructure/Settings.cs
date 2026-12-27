@@ -26,9 +26,13 @@ public static class Settings
             .Select(pair => KeyValuePair.Create(pair[0].Trim(), (string?)pair[1].Trim().Trim('"', '\''))) });
     }
 
-    /// <summary>V3, development only, and there is no way around it: the API stops unless its database and its file storage are on this computer. A .env usually points at the live project.</summary>
-    public static void RefuseHosted(this IConfiguration config)
+    /// <summary>
+    /// V3: the API stops unless its database and its file storage are on this computer. A .env usually points at the live project.
+    /// Only VERITY_ALLOW_HOSTED=yes lifts this, for the hosting itself. It isn't in Allowed, so a .env can't set it, and development has no way around it.
+    /// </summary>
+    public static void RefuseHosted(this IConfiguration config, bool development)
     {
+        if (!development && config["VERITY_ALLOW_HOSTED"] == "yes") return;
         foreach (var name in (string[])["VERITY_API_DB", "VERITY_READER_DB", "SUPABASE_S3_ENDPOINT"])
         {
             if (config[name] is not { Length: > 0 } value) continue; // not set: nothing to reach

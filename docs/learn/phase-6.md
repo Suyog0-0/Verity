@@ -134,7 +134,7 @@ One setting differs from the worker: 8,192 reply tokens instead of 2,048. Thinki
 Each step needs its own approval, in this order:
 
 1. **Done.** Back up the hosted database, then apply the migration. It only adds things. Check that every existing row is unchanged.
-2. **Done.** Run `uv run --project worker python scripts/provision_db_roles.py`. It gives `verity_reader` a password and writes `VERITY_READER_DB` to `.env`. Check on the hosted database that the login sees one person's rows and can't write.
+2. **Done.** Run `VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/provision_db_roles.py`. It gives `verity_reader` a password and writes `VERITY_READER_DB` to `.env`. Check on the hosted database that the login sees one person's rows and can't write.
 3. **Done.** Add the [three settings](../deployment.md#settings-for-ask) in Render and deploy the API.
 4. **Done.** Ask the ten questions below through the live API, on two separate days. At least nine must be answered correctly each day.
 5. **Done, 2026-12-23.** Deploy the website, only after step 4.

@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import signal
+import shutil
 import subprocess
 import sys
 import threading
@@ -300,6 +301,16 @@ def test_every_worker_command_stops_before_connecting_to_a_hosted_address(module
     r = subprocess.run([sys.executable, "-m", f"verity_worker.{module}"], cwd=tmp_path, env=env | {"PYTHONPATH": str(Path(service.__file__).parents[1])},
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "VERITY_WORKER_DB doesn't point at this computer" in r.stderr and "hunter2" not in r.stderr + r.stdout
+
+
+@pytest.mark.parametrize("script", ["approvers", "check_setup", "hold_batch", "provision_db_roles"])
+def test_a_script_for_the_live_project_starts_only_when_asked_on_the_command(script, tmp_path):
+    root = Path(service.__file__).parents[2]
+    shutil.copytree(root / "scripts", tmp_path / "scripts")  # these read the .env above their own folder: never the real one
+    (tmp_path / ".env").write_text("VERITY_ALLOW_HOSTED=yes\nDATABASE_URL=postgresql://w:hunter2@db.invalid/postgres\n")
+    env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ} | {"PYTHONPATH": str(root / "worker")}
+    r = subprocess.run([sys.executable, tmp_path / "scripts" / f"{script}.py"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1 and "nothing was started" in r.stderr and "hunter2" not in r.stderr + r.stdout and "invalid" not in r.stderr
 
 
 def test_the_version_command_names_only_packages_the_worker_image_has(capsys):

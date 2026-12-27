@@ -125,6 +125,7 @@ public sealed partial class DataSummary
     // ---------- What the values mean ----------
     private void AddValues(List<OpenQuestion> asked, JsonElement profile)
     {
+        var closed = new HashSet<string>();
         foreach (var (dataset, _, columns, categories) in Datasets.All)
         {
             if (!profile.GetProperty("datasets").TryGetProperty(dataset, out var data)) continue;
@@ -134,6 +135,13 @@ public sealed partial class DataSummary
                 var p = data.GetProperty("columns").GetProperty(field);
                 var mine = asked.Where(q => Text(q, "dataset") == dataset && Text(q, "column") == field).ToList();
                 string[] about = [$"{dataset}.{field}"];
+                // A person can pick a column that was kept from the model until now. Then its values stay here as well.
+                if (PickedNames(profile, dataset, field).FirstOrDefault(PersonalName) is { } personal)
+                {
+                    closed.Add(about[0]);
+                    Withheld.Add($"“{personal}” in {dataset}: the name points to personal details or free text, so nothing about it was sent.");
+                    continue;
+                }
                 foreach (var (problem, says) in Problems)
                     if (p.GetProperty("problems").TryGetProperty(problem, out var n)) Add(about, $"{n} of {rows} rows {says}");
                 if (categories.Contains(field)) AddCategory(dataset, field, p, rows, mine);
@@ -159,7 +167,18 @@ public sealed partial class DataSummary
             }
         }
         foreach (var s in profile.TryGetProperty("suspicious", out var odd) ? odd.EnumerateArray().Where(s => Suspicious.Contains(s.GetProperty("what").GetString()!)) : [])
-            Add([$"{s.GetProperty("dataset").GetString()}.{s.GetProperty("column").GetString()}"], $"{s.GetProperty("count")} rows: {s.GetProperty("what").GetString()}");
+            if ($"{s.GetProperty("dataset").GetString()}.{s.GetProperty("column").GetString()}" is var column && !closed.Contains(column))
+                Add([column], $"{s.GetProperty("count")} rows: {s.GetProperty("what").GetString()}");
+    }
+
+    /// <summary>What the file itself calls the columns behind a field. None if it already used Verity's own name.</summary>
+    private static IEnumerable<string> PickedNames(JsonElement profile, string dataset, string field)
+    {
+        if (!profile.TryGetProperty("shape", out var shape) || !shape.GetProperty("formats").TryGetProperty(dataset, out var format)) return [];
+        var names = format.GetProperty("columns").EnumerateArray().Select(c => c.GetString()!).ToArray();
+        return shape.GetProperty("rules").EnumerateArray()
+            .Where(r => r.GetProperty("dataset").GetString() == dataset && r.GetProperty("column").GetString() == field && r.TryGetProperty("sources", out _))
+            .SelectMany(r => r.GetProperty("sources").EnumerateArray()).Select(c => names[int.Parse(c.GetString()![1..], CultureInfo.InvariantCulture) - 1]);
     }
 
     private void AddCategory(string dataset, string field, JsonElement p, int rows, List<OpenQuestion> asked)

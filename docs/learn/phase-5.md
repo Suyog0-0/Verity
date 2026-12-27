@@ -72,7 +72,7 @@ Rows come 50 at a time. The API reads them from private Storage and never sends 
 Two things must both be true: the batch is yours, and your account is on the list in `app.approvers`. The app can't change that list. Only this command can, because it signs in as the database administrator:
 
 ```
-uv run --project worker python scripts/approvers.py add EMAIL
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/approvers.py add EMAIL
 ```
 
 Hiding a button isn't security. The screen hides **Approve** from people who aren't on the list, but the database function `app.decide_review` checks again every time. It learns who is asking from the verified sign-in token, never from something the browser sent.

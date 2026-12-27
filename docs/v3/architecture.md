@@ -89,17 +89,20 @@ To try V3 by hand, start the [local test data](../development.md) and then the A
 ./scripts/workers.sh api
 ```
 
-Four things keep V3 away from the live database, and each one stops when it isn't sure:
+Five things keep V3 away from the live database, and each one stops when it isn't sure:
 
 | Where | What it refuses |
 |---|---|
 | The V3 migrations | Any database without the mark `verity.disposable`. Only `setup_test_db.sh` sets it. **Never set it on the live database** |
-| The API in development | Any address for its data that isn't this computer |
+| The API, whatever its environment is called | A database or storage address that isn't on this computer. Only `VERITY_ALLOW_HOSTED=yes` as a real setting lifts this, never a line in `.env`, and in development nothing does |
+| The four setup scripts, such as `hold_batch.py` | To start at all without `VERITY_ALLOW_HOSTED=yes` in front of the command |
 | The API and worker tests | Any test database that isn't on this computer |
 | `workers.sh` | It never reads the database address in `.env` |
 
 > [!WARNING]
-> The `.env` file on a developer's computer may still hold addresses of the live project, and an API started outside development mode would use them. Before V3 is released, the mark has to be removed from its migrations, in a step the owner approves.
+> - These stop mistakes, not somebody who sets `VERITY_ALLOW_HOSTED=yes` on purpose. A tunnel to another computer also looks local.
+> - Sign-in is the exception: `workers.sh api` still uses the hosted sign-in address and its public key.
+> - **Releasing V3 needs two more steps, each approved by the owner:** remove the mark from its migrations, and set `VERITY_ALLOW_HOSTED=yes` in Render. Without the setting, the new API stops at its start. V2 needs neither.
 
 ## Cleaning suggestions
 
@@ -122,7 +125,7 @@ flowchart LR
 | Leaves | Stays |
 |---|---|
 | Counts, and how dates and numbers are written | Rows, ids, dates, amounts, and smallest or largest values |
-| Column names, with `?` for every word that isn't [on the list](../../backend/Verity.Api/Application/DataSummary.cs) | A whole column if its name points to a person, a contact, an official number or free text |
+| Column names, with `?` for every word that isn't [on the list](../../backend/Verity.Api/Application/DataSummary.cs) | A whole column if its name points to a person, a contact, an official number or free text, also after a person picked it by hand |
 | Values of a category, if they are short codes or listed words in 5 rows or more | Every other value, and all of them if the column looks like something else |
 
 No filter finds everything. Its limits are [written down](evaluation-m2.md#limits).

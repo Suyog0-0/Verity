@@ -48,7 +48,7 @@ builder.Services.AddAuthorizationBuilder().SetDefaultPolicy(new Microsoft.AspNet
     .RequireAssertion(c => Guid.TryParse(c.User.FindFirst("sub")?.Value, out _)).Build());
 
 var app = builder.Build();
-if (app.Environment.IsDevelopment()) app.Configuration.RefuseHosted();
+app.Configuration.RefuseHosted(app.Environment.IsDevelopment()); // whatever the environment is called
 
 // The API returns only JSON about one person's data: never guess another type, never keep a copy.
 app.Use((context, next) =>

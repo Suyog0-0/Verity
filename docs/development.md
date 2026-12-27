@@ -76,13 +76,13 @@ npx supabase db push --remote
 Create the limited database logins. They are saved straight into `.env`:
 
 ```bash
-uv run --project worker python scripts/provision_db_roles.py
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/provision_db_roles.py
 ```
 
 In the Supabase dashboard, add yourself under **Authentication → Users** and turn off **Allow new users to sign up**. Then allow your account to approve results:
 
 ```bash
-uv run --project worker python scripts/approvers.py add you@example.com
+VERITY_ALLOW_HOSTED=yes uv run --project worker python scripts/approvers.py add you@example.com
 ```
 
 ### 4. Start the app
@@ -114,7 +114,7 @@ One script runs all three workers in Docker, with a test database, test storage 
 | Stop. The test data is kept | `./scripts/workers.sh stop` |
 | Stop and delete the test data | `./scripts/workers.sh reset` |
 
-On the `v3-dev` branch, the API refuses to start in development while `.env` points at a hosted project. Use `./scripts/workers.sh api` there. It takes only the sign-in address and its public key from `.env`. [Why](v3/architecture.md#development-database).
+On the `v3-dev` branch, the API refuses to start while its database or storage is on a hosted project, whatever its environment is called. Use `./scripts/workers.sh api` there. It takes only the sign-in address and its public key from `.env`. [Why](v3/architecture.md#development-database).
 
 `start`, `stop`, `restart` and `logs` also take the name of one worker: `prepare`, `load` or `email`. The others carry on.
 
