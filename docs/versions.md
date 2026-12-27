@@ -9,7 +9,7 @@ Verity has three versions. **V2 is the one that is live.**
 | | V1 | V2 | V3 |
 |---|---|---|---|
 | **Name** | AI-assisted original | Deterministic platform | Agentic AI |
-| **State** | Replaced by V2 | **Completed and live** | **Planned. Nothing is built** |
+| **State** | Replaced by V2 | **Completed and live** | **Being built. Not usable yet** |
 | **Uses AI models** | Yes | No | Planned |
 | **Cleaning** | AI could suggest what odd spellings and dates mean | Fixed rules, approved lists and a person's answers | AI suggests a plan, and Verity checks it |
 | **Ask** | AI wrote the query | Fixed rules read the question | Fixed rules first. AI for questions they can't answer |
@@ -44,9 +44,9 @@ The workers aren't hosted. Someone starts them by hand, so preparing, loading an
 
 ## V3: agentic AI
 
-**Planned, not built.** V3 brings AI back under stricter rules than V1 had: it understands files, suggests a cleaning plan, explains results, and answers questions that need several queries. It may suggest and explain. It can't approve, load, or run code of its own.
+**Being built, and not usable yet.** V3 brings AI back under stricter rules than V1 had: it understands files, suggests a cleaning plan, explains results, and answers questions that need several queries. It may suggest and explain. It can't approve, load, or run code of its own.
 
-No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md) and the [roadmap](v3/roadmap.md).
+So far it has only the [AI gateway](v3/architecture.md#ai-gateway): switched off, without a provider, and used by no feature. No AI provider has been chosen, and nothing is sent to one. Read the [architecture](v3/architecture.md), the [roadmap](v3/roadmap.md) and [what V3 must beat](v3/evaluation-baseline.md).
 
 ## Branches
 

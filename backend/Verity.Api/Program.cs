@@ -30,6 +30,7 @@ builder.Services.AddSingleton<ActivityService>();
 builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
+builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, without a provider, and nothing uses it yet
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>

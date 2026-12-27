@@ -11,6 +11,7 @@ public static class Settings
         "VERITY_API_DB", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "NOTIFY_EMAIL_TO",
         "SUPABASE_S3_ENDPOINT", "SUPABASE_S3_REGION", "SUPABASE_S3_ACCESS_KEY_ID", "SUPABASE_S3_SECRET_ACCESS_KEY",
         "VERITY_READER_DB", // Ask
+        "AI_ENABLED", // V3
     ];
 
     /// <summary>Development only: reads the allowed names from the repository's .env. Hosting uses real environment variables.</summary>

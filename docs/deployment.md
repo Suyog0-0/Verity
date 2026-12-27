@@ -45,7 +45,7 @@ flowchart LR
 Every release needs the owner's approval. Pushing code to GitHub doesn't deploy it.
 
 1. Run the [tests](development.md#testing), and start from a clean checkout, because the website is built from the files on your computer.
-2. If there is a new [migration](#database-migrations), back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
+2. Release V2 only from `main`. The `v3-dev` branch holds a migration that [must not reach the live database](v3/roadmap.md#rules-for-every-milestone) yet. If there is a new [migration](#database-migrations), back up the database and apply it first. Migrations so far only add things, so the running version keeps working.
 3. Deploy the [API](#api) in Render, then open `/health`.
 4. Deploy the [website](#website) with Vercel, then the [workers](#new-version-stopping-and-going-back) once they are hosted.
 5. Sign in, open a batch and look at some rows. That checks sign-in, the database and the storage. Ask one question if Ask changed.

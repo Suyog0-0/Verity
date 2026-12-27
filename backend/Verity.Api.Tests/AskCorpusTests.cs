@@ -29,6 +29,17 @@ public class AskCorpusTests
         }).Select(q => $"{q.Question}: {Outcome(q.Question)}"));
     }
 
+    /// <summary>What V2 does with the written-down questions, for V3 to be compared with: docs/v3/evaluation-baseline.md. Change the two together.</summary>
+    [Fact]
+    public void The_baseline_of_V2_is_the_one_written_down()
+    {
+        var all = AskCorpus.All.Select(q => q.Question).Concat(AskGateTests.Ordinary.Select(q => q.Data)).Select(q => (Question: q, Outcome: Outcome(q))).ToList();
+        int Count(string start) => all.Count(q => q.Outcome.StartsWith(start));
+        Assert.Equal((515, 352, 39, 124), (all.Count, all.Count - Count("?") - Count("!"), Count("?"), Count("!")));
+        Assert.Equal("calculation 9, conflict 3, gate 1, missing 27, records 4, several 5, unclear 30, word 45", string.Join(", ", all.Where(q => q.Outcome[0] == '!').CountBy(q => q.Outcome).OrderBy(q => q.Key, StringComparer.Ordinal).Select(q => $"{q.Key[2..]} {q.Value}")));
+        Assert.Equal("3fc1f195a25747ebdd3e8185c8a64e1387943f8b3efc9de2f07d459fa2f140a7", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', all.Select(q => $"{q.Question} => {q.Outcome}"))))));
+    }
+
     /// <summary>"among" was once refused as an unknown word. It is read by its place, so where it does nothing it still is.</summary>
     [Theory]
     [InlineData("How are claims spread {0} the regions?", "Number of claims by region")]

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -15,6 +16,8 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg.rows import dict_row
+
+from verity_worker import service
 
 from test_load import ALL, Files, decide, loads, prepared, rows
 from test_notify import queue, state
@@ -314,3 +317,11 @@ def test_a_sandbox_names_its_owner_and_the_worker_clears_only_its_own(monkeypatc
     Sandbox().run("/code/x.py", {}, {})
     assert "verity.sandbox=this-host" in next(a for a in asked if a[0] == "run")
     assert "label=verity.sandbox=$$HOSTNAME " in (Path(service.__file__).parents[1] / "compose.yaml").read_text()
+
+
+def test_no_worker_can_call_a_model():
+    """V3 keeps every model call in the API. The old package llm is only used by scripts/check_setup.py."""
+    package = Path(service.__file__).parent
+    files = [p for p in package.rglob("*.py") if "llm" not in p.relative_to(package).parts]
+    assert len(files) > 10
+    assert [p.name for p in files if re.search(r"^\s*(from|import)\s.*\b(llm|genai|openai|anthropic|ollama|mistralai|groq)\b", p.read_text(), re.M)] == []

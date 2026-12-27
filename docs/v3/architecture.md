@@ -1,9 +1,9 @@
 # V3 architecture
 
 > [!IMPORTANT]
-> **This is a plan. Nothing on this page is built, and V2 uses no AI.** For what exists today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
+> **Only the [AI gateway](#ai-gateway) is built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
 
-[The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
+[The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Development database](#development-database) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
 
 ## The main rule
 
@@ -41,16 +41,46 @@ The API and the workers still meet only in the database. The workers get no AI k
 
 One module in the API makes every call to a model. The cleaning planner, the Ask agent and the explainer share it. The website and the workers never call a model.
 
-| Concern | Plan |
+**M1 built the gateway itself.** No feature calls it, no address of the API leads to it, and it can't reach a model, because no provider exists.
+
+| Concern | Built in M1 | Still to come |
+|---|---|---|
+| Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, before M2 uses a model |
+| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters | Prompts as files in the repository, and the check for personal details (M2) |
+| Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused | One correction, then it stops (M2) |
+| Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
+| Cost | 50 calls for each person and day (UTC), counted in the database | Limits for one question (M5) |
+| Switch | `AI_ENABLED`. Anything but `true` means off | |
+| Record | One row for each call in `app.ai_calls` | A page that shows it |
+| New model | | Only after it passes the [evaluation](#testing) |
+
+### What happens in a call
+
+1. **Is it on?** Without `AI_ENABLED=true` it stops here. If the switch is on but no provider exists, it also stops, and the log says why. The rest of the API keeps working.
+2. **May this person do it, and is there room today?** The database decides both and writes the record. A call for cleaning needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
+3. **Ask the provider,** without holding a database connection.
+4. **Check the reply** and complete the record.
+
+If the record can't be written, the model isn't asked. Every call that began counts towards the limit, also a failed one. If the API stops during a call, the record stays without an outcome, and still counts.
+
+| The record holds | It never holds |
 |---|---|
-| Provider | A small interface with one class for each provider, so it can be exchanged |
-| Replies | A strict structure. One correction is allowed, then it stops |
-| Prompts | Files in the repository, with a version, tested like code |
-| Failure | A short time limit, then the V2 way without AI |
-| Cost | Limits for each question, person and day, counted in the database |
-| Switch | `AI_ENABLED`, off unless someone turns it on |
-| Record | Purpose, provider, model, prompt version, size, time and outcome. Never the question |
-| New model | Only after it passes the [evaluation](#testing) |
+| Person, purpose, batch, provider, model, prompt version, times, tokens, outcome, and an id shared by all calls for one request | The question, the prompt, file contents, the reply, an error message or a key |
+
+Refused calls aren't in the record, because no model was asked. The table is protected like the others: people can read only their own rows, only two database functions can write, and the workers have no access.
+
+## Development database
+
+V3 has a database change, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), and **it isn't on the live database**. V3 is built and tested against a temporary database in Docker:
+
+```bash
+./scripts/test_db.sh
+```
+
+It starts an empty PostgreSQL of the same version as the live one, applies every migration, runs the tests and deletes it again. It listens only on your computer, with made-up passwords, and reads no `.env`. It has no Supabase sign-in or storage, so the tests replace those.
+
+> [!WARNING]
+> Starting the API by hand still uses the database in your `.env`, which may be the live one. The gateway can't harm it while it's off. Before M2 is tried by hand, the API needs a local setup of its own.
 
 ## Cleaning agent
 
@@ -144,15 +174,15 @@ V3 may add to these, but not weaken them:
 | Personal details reach a provider | Invented data only, as little as possible, and a check first. **No filter finds everything,** so the provider's terms matter |
 | A wrong suggestion | Checked by code, then by a person, then by the final checks. Suggestions are never selected in advance |
 | Someone else's batch | Row-level security, also for new tables |
-| Endless calls or cost | Fixed limits and the switch |
+| Endless calls or cost | A daily limit in the database, and the switch. Both are built |
 | A leaked key | Kept only by the API's host. Never in the code, the browser or a log |
 | A result nobody can repeat | The suggestion itself is saved. A repeated run uses the saved plan and doesn't ask the model again |
 
 ## Testing
 
-All of it uses invented data.
+All of it uses invented data. V2's own results are in the [baseline](evaluation-baseline.md).
 
-1. **After every push:** recorded replies instead of a model. No network, key or cost.
+1. **After every push:** a fake model with fixed replies. No network, key or cost.
 2. **After every push:** attacks and failures, such as hidden instructions, broken replies, invented columns, other people's batches, attempts to approve or write, and a provider that doesn't answer.
 3. **By hand:** a real model against a fixed set of files and questions, compared with V2. Some cases are kept apart and never used while writing prompts.
 
