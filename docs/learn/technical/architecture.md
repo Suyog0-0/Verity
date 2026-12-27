@@ -93,7 +93,7 @@ The API opens at most 5 and 2 of these for each running copy, because a deployme
 
 ## Where AI is used
 
-Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-4.md#what-changed-later) since phase 4. Ask reads questions with [fixed rules](ask.md), live since 25 December 2026. Outside models may come back later for other tasks, under [strict limits](../../development.md#what-comes-next).
+Nowhere in the current code. Preparing a batch has had AI [turned off](../phase-4.md#what-changed-later) since phase 4. Ask reads questions with [fixed rules](ask.md), live since 25 December 2026. [V1](../../versions.md#v1-ai-assisted-original) used AI models. [V3](../../v3/architecture.md) plans to use them again, under strict limits.
 
 ## How the parts communicate
 

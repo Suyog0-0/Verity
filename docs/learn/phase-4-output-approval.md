@@ -1,6 +1,6 @@
 # The second approval
 
-Phase 4 of the [next version](../development.md#what-comes-next), first part. It isn't the [Phase 4](phase-4.md) in which preparation was built.
+Phase 4 of [V2](../development.md#the-phases-of-v2), first part. It isn't the [Phase 4](phase-4.md) in which preparation was built.
 
 > [!IMPORTANT]
 > Live since 25 December 2026, in the database, the API and the website. One invented batch passed this approval on the live site. Asking for changes and rejecting were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).

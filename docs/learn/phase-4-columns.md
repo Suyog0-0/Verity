@@ -1,6 +1,6 @@
 # Files with other columns
 
-Phase 4 of the [next version](../development.md#what-comes-next), second part. The first part is the [second approval](phase-4-output-approval.md).
+Phase 4 of [V2](../development.md#the-phases-of-v2), second part. The first part is the [second approval](phase-4-output-approval.md).
 
 > [!IMPORTANT]
 > Live since 25 December 2026, in the database, the API and the website. One invented customers file was matched this way on the live site. Policies and claims were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).

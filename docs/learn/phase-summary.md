@@ -12,7 +12,7 @@ The whole project in one place: what each phase added, what works today, and wha
 
 **The objectives.** Account for every row. Let AI help without letting it decide. Let nothing through without a person's approval. Make the approved data easy to question.
 
-**The journey.** The first phases built the tools, test data and the connection to AI models. The next three built the way of a batch: upload, preparation, review and loading. The last two added Ask, put Verity online and finished the design and the guides. Some plans changed on the way, and each phase says which and why. The [next version](#the-next-version) then took the AI models out and added two more approvals.
+**The journey.** The first phases built the tools, test data and the connection to AI models. The next three built the way of a batch: upload, preparation, review and loading. The last two added Ask, put Verity online and finished the design and the guides. Some plans changed on the way, and each phase says which and why. That was [V1](../versions.md#v1-ai-assisted-original). [V2](#version-2) then took the AI models out and added two more approvals.
 
 Verity is a learning project, and all its data is invented.
 
@@ -46,9 +46,9 @@ timeline
 | [6](phase-6.md) | Ask questions in plain English | Completed. Works without an AI model since 25 December 2026 |
 | [7](phase-7.md) | Deployment and finishing touches | Completed. Hosting the workers is on hold by choice |
 
-### The next version
+### Version 2
 
-A second list of phases, built from 24 December 2026 on. Its numbers have nothing to do with the ones above. The [developer guide](../development.md#what-comes-next) says what each contains.
+The phases above built [V1](../versions.md). V2 has a second list of phases, built from 24 December 2026 on. Its numbers have nothing to do with the ones above. The [developer guide](../development.md#the-phases-of-v2) says what each contains.
 
 | Phase | What it brought | State |
 |---|---|---|
@@ -58,8 +58,8 @@ A second list of phases, built from 24 December 2026 on. Its numbers have nothin
 | 3 | [Questions and the first approval](phase-3-approvals.md), before anything is cleaned | Live |
 | 4 | [Unfamiliar columns](phase-4-columns.md) and the [second approval](phase-4-output-approval.md), before the final checks | Live |
 | 5 | [Text files](phase-5-text-files.md): other separators, JSON, JSON Lines and `Label: value` | Live |
-| 0D | Several AI providers | Postponed |
-| 6 | Small functions written by AI | [Deferred](../release-phases-3-5.md#proposal-phase-6): nothing has shown a need for it |
+| 0D | Several AI providers | Not part of V2. Replaced by the [V3 plan](../v3/roadmap.md) |
+| 6 | Small functions written by AI | [Deferred](../release-phases-3-5.md#proposal-phase-6): nothing has shown a need for it. Not planned for V3 either |
 
 [Batches on hold](../batch-holds.md), automatic tests and the clearer pages of 26 December 2026 belong to Phase 7. "Live" means the database, API and website. The workers aren't hosted, so the owner starts one by hand for one batch at a time.
 
@@ -253,6 +253,7 @@ A second list of phases, built from 24 December 2026 on. Its numbers have nothin
 
 **What is still open**
 
+- [V3](../v3/roadmap.md), which would bring AI back under strict rules. It is planned, not built.
 - Workers for the live data. Hosting them is [on hold by choice](../deployment.md#workers), and comes back only if the owner asks for it.
 - The items in the list of [technical debt](../technical-debt.md). None of them blocks closing the project.
 

@@ -59,6 +59,16 @@ Type a question about your data and get a short answer with a table and, when it
 > [!IMPORTANT]
 > Verity is a learning project and all its data is invented, also in these pictures, so please don't upload real personal or insurance data.
 
+## Versions
+
+| Version | What it is | State |
+|---|---|---|
+| [V1](docs/versions.md#v1-ai-assisted-original) | The original. AI models suggested fixes and wrote the queries for Ask | Replaced by V2 |
+| **[V2](docs/versions.md#v2-deterministic-platform)** | **The version you can use.** Fixed rules instead of AI, and a person decides three times before data is loaded | **Live** |
+| [V3](docs/versions.md#v3-agentic-ai) | AI agents that help to clean files and answer harder questions, under the same human decisions | Planned, not built |
+
+[All versions](docs/versions.md) · [V3 roadmap](docs/v3/roadmap.md)
+
 ## Help
 
 - **Verity is slow to open:** it sleeps when nobody is using it, so give it about a minute.

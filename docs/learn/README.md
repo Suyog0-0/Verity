@@ -16,6 +16,16 @@ Everything about Verity in one place. New here? Read the [phase summary](phase-s
 | [Troubleshooting](user-manual/troubleshooting.md) | What to do when something doesn't work |
 | [Demo script](../demo.md) | Showing Verity to someone in five minutes |
 
+## Versions
+
+| Page | What you learn |
+|---|---|
+| [Versions](../versions.md) | What V1, V2 and V3 are, and which one is live |
+| [V3 architecture](../v3/architecture.md) | How AI agents would fit in. **Planned, not built** |
+| [V3 roadmap](../v3/roadmap.md) | Milestones, branches and open decisions |
+
+The pages of phases 0 to 7 below tell how V1 was built, and most say what changed later. The other pages describe V2.
+
 ## The project
 
 The [phase summary](phase-summary.md) has the overview, the timeline, the outcome and the verification record.
@@ -31,7 +41,7 @@ The [phase summary](phase-summary.md) has the overview, the timeline, the outcom
 | [6](phase-6.md) | Ask questions in plain English | Completed |
 | [7](phase-7.md) | Deployment and finishing touches | Completed. Hosting the workers is on hold by choice |
 
-The [next version](phase-summary.md#the-next-version) followed, with [questions and a first approval](phase-3-approvals.md), [unfamiliar columns](phase-4-columns.md), a [second approval](phase-4-output-approval.md) and [text files](phase-5-text-files.md). It is live too.
+These phases built V1. [V2](phase-summary.md#version-2) followed, with [questions and a first approval](phase-3-approvals.md), [unfamiliar columns](phase-4-columns.md), a [second approval](phase-4-output-approval.md) and [text files](phase-5-text-files.md). V2 is the live version.
 
 The [original brief](../../Verity_prompt.md) shows what was planned at the start.
 

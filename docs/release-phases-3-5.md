@@ -1,7 +1,7 @@
 # Release of phases 3 to 5
 
 > [!IMPORTANT]
-> **Live since 25 December 2026.** Phases 3, 4 and 5 of the [next version](development.md#what-comes-next) are in the live database, API and website. After [the live test](#the-live-test), this page is the plan the release followed.
+> **Live since 25 December 2026.** Phases 3, 4 and 5 of [V2](development.md#the-phases-of-v2) are in the live database, API and website. After [the live test](#the-live-test), this page is the plan the release followed.
 
 ## What is live
 
@@ -203,6 +203,8 @@ On 25 December 2026 the storage held 31 files, 4.1 MB of the 1 GB in the free pl
 
 ## Proposal: phase 6
 
-Phase 6 of the next version, small functions written by an AI, is **optional**: the roadmap allows it only if phase 4 shows a need. It hasn't. The fixed operations and the questions cover every requirement of phases 1 to 5. It would also need phase 0D, an outside AI provider, and an approved security design.
+> The first [V3](v3/architecture.md#not-in-v3) leaves this out as well.
+
+Phase 6 of V2, small functions written by an AI, is **optional**: the roadmap allows it only if phase 4 shows a need. It hasn't. The fixed operations and the questions cover every requirement of phases 1 to 5. It would also need phase 0D, an outside AI provider, and an approved security design.
 
 **Recommended:** defer it. Look at it again only when a real file can't be prepared with the fixed operations, and adding one more fixed operation isn't enough.

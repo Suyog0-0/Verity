@@ -1,6 +1,6 @@
 # Text files in other formats
 
-Phase 5 of the [next version](../development.md#what-comes-next). It isn't the [Phase 5](phase-5.md) in which review and loading were built.
+Phase 5 of [V2](../development.md#the-phases-of-v2). It isn't the [Phase 5](phase-5.md) in which review and loading were built.
 
 > [!IMPORTANT]
 > Live since 25 December 2026, in the database, the API and the website. One invented `Label: value` file was read on the live site. The other formats were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).

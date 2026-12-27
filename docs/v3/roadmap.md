@@ -1,0 +1,82 @@
+# V3 roadmap
+
+> [!IMPORTANT]
+> **V3 is planned. Only M0, the setup, is done.** No AI provider is chosen, no key exists, and V2 stays live without AI.
+
+[Milestones](#milestones) · [Branches and merging](#branches-and-merging) · [Decisions](#decisions) · [Rules for every milestone](#rules-for-every-milestone)
+
+## Milestones
+
+V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V2](../versions.md). The [milestones on GitHub](https://github.com/Suyog0-0/Verity/milestones?state=all) have the same names.
+
+| Milestone | What it brings | Done when | State |
+|---|---|---|---|
+| **M0** Versions and decisions | Tags, releases, the V3 branch and these pages | V1, V2 and V3 are easy to tell apart on GitHub | **Done** |
+| **M1** Gateway without a provider | The [AI gateway](architecture.md#ai-gateway) with limits, a record and recorded replies. A set of test cases | V2's own results are measured, to compare with later | Planned |
+| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | Planned |
+| **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | Planned |
+| **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | Planned |
+| **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned |
+| **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Planned |
+
+M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
+
+## Branches and merging
+
+**`main` is the stable V2 line. `v3-dev` is where V3 is built.**
+
+`v3-dev` starts at `v2.0.0` (`2bed055`) plus the one commit that added these pages. That commit changed only documentation, so V3 starts from exactly the released V2 code.
+
+```mermaid
+gitGraph
+    commit id: "79a777b" tag: "v1.0.0"
+    commit id: "2bed055" tag: "v2.0.0"
+    commit id: "M0: these pages"
+    branch v3-dev
+    commit id: "M1 (planned)"
+    checkout main
+    commit id: "V2 fix, if needed"
+    checkout v3-dev
+    merge main
+    commit id: "M2 to M6 (planned)"
+    checkout main
+    merge v3-dev tag: "v3.0.0 (planned)"
+```
+
+1. **V3 work** happens on a small branch from `v3-dev`, such as `v3/m1-gateway`. It goes back into `v3-dev` through a pull request, once its tests pass.
+2. **A V2 fix** goes to `main` first. Then `main` is merged into `v3-dev`, so V3 doesn't lose it.
+3. **V3 reaches `main` once,** when M6 is finished and the owner approves the release. It is merged with a merge commit and tagged `v3.0.0`.
+4. **Nothing is released from `v3-dev`.** Merging doesn't publish anything either: the website and the API are [released by hand](../deployment.md).
+5. **History is never rewritten,** and a published tag is never moved.
+
+An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only when something works. While V3 is being built, the pages in `docs/v3/` are newest on `v3-dev`.
+
+## Decisions
+
+**Settled**
+
+- The [three human decisions](../versions.md#v2-deterministic-platform) of V2 stay.
+- One gateway in the ASP.NET Core API. The workers stay without AI.
+- The first V3 has [no code written by AI](architecture.md#not-in-v3).
+
+**Open**
+
+| Question | Suggestion | Needed before |
+|---|---|---|
+| May a question from Ask go to an outside model? **Until this is decided: no** | Only one the fixed rules can't answer, with invented data, after the provider was checked | M5 with a real model |
+| May a filtered summary of a file go to one? **Until this is decided: no** | Yes, with invented data only | M2 with a real model |
+| Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
+| A separate database for development? Today it shares one with the live site | Yes | The first V3 migration, in M1 |
+| Only customers, policies and claims? | Yes | M2 |
+| Keep conversations in Ask? | Not in the first release | M5 |
+
+Groq, Cloudflare Workers AI and Gemini were named as options during V2. None is chosen, and their terms haven't been checked for V3. A local model isn't planned: it [didn't fit beside Docker](../development.md#run-it-locally).
+
+## Rules for every milestone
+
+- V2 keeps working, and its tests stay as strict as they are.
+- With AI switched off, everything behaves as in V2.
+- Only invented data.
+- No paid service.
+- No V3 migration on the live database before the release is approved.
+- Each milestone starts only after the owner says so.

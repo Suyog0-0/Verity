@@ -1,6 +1,6 @@
 # Questions, plans and approvals
 
-Phase 3 of the [next version](../development.md#what-comes-next). It isn't the [Phase 3](phase-3.md) in which uploading was built.
+Phase 3 of [V2](../development.md#the-phases-of-v2). It isn't the [Phase 3](phase-3.md) in which uploading was built.
 
 > [!IMPORTANT]
 > Live since 25 December 2026, in the database, the API and the website. One invented batch passed the questions and both approvals on the live site. Asking for changes and rejecting were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).

@@ -7,6 +7,8 @@
 | **Status** | Completed |
 | **Built** | 22 December 2026, commits `955a4b1` to `63704f8`. Fully live since 23 December 2026 |
 
+> **Version:** this page is part of [V1](../versions.md#v1-ai-assisted-original). V2, the live version, uses no AI model.
+
 > **Changed on 24 December 2026 (phase 0C), live since 25 December.** Ask no longer asks an AI model. Fixed rules read the question, and trusted code writes the SQL: see [How Ask works](technical/ask.md). The rest of this page describes the version from 22 December. Whose data is read (section 2) and the layers around the SQL (section 3) are the same in both.
 
 ## Goals and requirements

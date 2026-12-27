@@ -2,13 +2,13 @@
 
 How Verity is built, and how to run it on your own computer. To learn what the app does and how to use it, read the [README](../README.md).
 
-[Principles](#principles) · [Run it locally](#run-it-locally) · [Testing](#testing) · [Current limits](#current-limits) · [More documentation](#more-documentation)
+[Principles](#principles) · [Run it locally](#run-it-locally) · [Testing](#testing) · [Current limits](#current-limits) · [What comes next](#what-comes-next) · [The phases of V2](#the-phases-of-v2) · [More documentation](#more-documentation)
 
 ## Principles
 
 | Principle | In practice |
 |---|---|
-| **AI proposes** | At present no part of the code asks an AI model: fixed rules read questions and prepare batches. If one is used again, it may only propose, and never see rows. |
+| **AI proposes** | At present no part of the code asks an AI model: fixed rules read questions and prepare batches. If one is used again, as [planned for V3](v3/architecture.md), it may only propose, and never see rows. |
 | **Verity enforces** | Rules are frozen before cleaning starts, the work runs in a sealed container, and separate checks compare the result with the original. |
 | **Humans approve** | A listed approver sees every row before and after, then approves or rejects. |
 
@@ -200,7 +200,11 @@ GitHub runs all of them by itself after every push, with real Spark in the sandb
 
 ## What comes next
 
-The next version grows in phases of its own, which aren't the [phases 0 to 7](learn/README.md) Verity was built in. It has eight requirements:
+[V2](versions.md) is complete and live. [V3](v3/roadmap.md), with AI agents, is planned. It is built on the `v3-dev` branch, while `main` stays the stable V2 line. Read [how the branches work](v3/roadmap.md#branches-and-merging) before you start.
+
+## The phases of V2
+
+V2 was built in phases of its own, which aren't the [phases 0 to 7](learn/README.md) of V1. It had eight requirements:
 
 | Requirement | Phase | State |
 |---|---|---|
@@ -213,21 +217,22 @@ The next version grows in phases of its own, which aren't the [phases 0 to 7](le
 | Transformations for unfamiliar files | 4 | [Live, without AI](learn/phase-4-columns.md) |
 | Text files: other separators, JSON, `Label: value` | 5 | [Live](learn/phase-5-text-files.md) |
 
-Phases 0B and 0C are live: they took the AI model out of Ask. What the later phases contain:
+Phases 0B and 0C are live: they took the AI model out of Ask. What the later phases contained:
 
 | Phase | Contains | Needs |
 |---|---|---|
 | 4. Unfamiliar files and the second approval | **Live:** the [second approval](learn/phase-4-output-approval.md), with a preview and a record of what ran, checked by the backend right before Great Expectations. Also [column matching, seven operations, and type and schema checks](learn/phase-4-columns.md). **Left out:** AI suggestions, because a fixed list of names was enough | 3. Works without AI |
 | 5. Text files | **[Live](learn/phase-5-text-files.md).** Other separators, JSON and `Label: value`. The format is detected, every value keeps the line it came from, and unclear parts become questions. The same two approvals. No PDF, pictures or scans | 3 and 4 |
-| 0D. Several AI providers | See below | Only for the suggestions in 4, and only if they prove necessary |
+| 0D. Several AI providers | Never built. See below | |
 | 6. Small AI-written functions | Deferred: it was allowed only if 4 showed a need, and it [hasn't](release-phases-3-5.md#proposal-phase-6). First a threat model, strong isolation, limits, no secrets or open database access, human review and hostile tests. Spark is not a security boundary | 4 and 0D, and an approved design of its own |
 
-**AI models.** Phase 0D, several providers with one taking over from another, is postponed. The order would be Groq, Cloudflare Workers AI, then Gemini, on free plans only, and without any personal or customer data. Before it starts, their terms, limits, privacy rules and whether they ask for a card are checked again. It would bring one place that chooses the model, counts the quota, stops asking a failing provider, checks each answer's form, records provider and model, and says truthfully when another model took over. It never rotates keys or accounts. No local model is planned. Ask stays without AI.
+**AI models.** V2 has none. Phase 0D was never built. The [V3 roadmap](v3/roadmap.md) replaces it, and lists what must be decided before any model is used.
 
 ## More documentation
 
 | To learn about | Read |
 |---|---|
+| What V1, V2 and V3 are | [Versions](versions.md) |
 | Everything, with links | [Documentation index](learn/README.md) |
 | What was built in each phase, and what is open | [Phase summary](learn/phase-summary.md) |
 | Hosting and releases | [Deployment guide](deployment.md), [release plan for phases 3 to 5](release-phases-3-5.md) |

@@ -7,6 +7,8 @@
 | **Status** | Completed |
 | **Built** | 21 December 2026, commit `5da1ff0` |
 
+> **Version:** this page is part of [V1](../versions.md#v1-ai-assisted-original). V2, the live version, uses no AI model.
+
 > **Not in use now.** Neither the API nor a worker calls an AI model any more, and you don't need Ollama or a key to run Verity. This page describes the module as it was built: see [what changed later](#what-changed-later).
 
 ## Goals and requirements
