@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Verity.Api.Application.Agent;
 using Verity.Api.Domain;
 using Verity.Api.Infrastructure;
 
@@ -17,19 +18,19 @@ public sealed record AskStep(string Stage, string State);
 /// <summary>
 /// <c>Answered</c> is false when Verity didn't run a query; then only the headline and follow-ups are filled. With <c>Unclear</c> the
 /// question had several meanings, and the follow-ups are those meanings. <c>Reason</c> is the kind of reason there is no answer (see
-/// <see cref="Why"/>), and <c>Detail</c> explains an answer. <c>Explanation</c> is the same in one text, for the website before both.
+/// <see cref="Why"/>), and <c>Detail</c> explains an answer. <c>MayAskAi</c>: there is no answer, but the Ask agent may be asked. <c>Explanation</c> is the same in one text, for the website before both.
 /// </summary>
 public sealed record AskAnswer(
     string Question, bool Answered, bool Unclear, string Headline, string Explanation, IReadOnlyList<KeyNumber> KeyNumbers, string? Chart,
     IReadOnlyList<AskColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated, string? Sql, IReadOnlyList<string> FollowUps,
-    string? Reason = null, AskDetail? Detail = null);
+    string? Reason = null, AskDetail? Detail = null, bool MayAskAi = false);
 
 /// <summary>
 /// Question in, checked answer out, all inside this API and its database: <see cref="AskReader"/> turns the question into a typed query,
 /// <see cref="AskSql"/> writes the SQL, and every number shown is worked out here from the rows Postgres returned. No AI model or other
-/// outside service is involved, and there is none to fall back to.
+/// outside service is involved. The Ask agent is a separate request that a person has to make.
 /// </summary>
-public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<AskService> log)
+public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<AskService> log, IAiGateway? ai = null)
 {
     public const int MaxQuestion = 500;
     private const int MaxBars = 20;
@@ -66,23 +67,21 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
             if (next != "") tell?.Invoke(new(next, "active"));
         }
         Begin("read");
-        var reading = AskReader.Read(question, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var reading = AskReader.Read(question, today);
         if (reading.Query is not { } query)
         {
             Begin("");
-            return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(q => reading.Unclear ? Schema.Write(q) : AskExplain.Ask(q))], reading.Why.ToString().ToLowerInvariant());
+            return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(q => reading.Unclear ? Schema.Write(q) : AskExplain.Ask(q))], reading.Why.ToString().ToLowerInvariant(),
+                MayAskAi: ai?.IsAvailable == true && AskAgent.Refusal(question, today) is null);
         }
         try
         {
             Begin("check");
             var (sql, values) = AskSql.Build(query);
             var result = await db.RunAsync(user, SqlCheck.Validate(sql), ct, Begin, values);
-            var (headline, numbers) = Describe(result);
             Begin("");
-            var shown = $"{sql}\n\n{string.Join("\n", values.Select((v, i) => $"${i + 1} = {(v is DateOnly day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture))}"))}".TrimEnd();
-            var empty = result.Rows.All(r => r.All(v => v is null)) || query is { Measure: Count, By.Count: 0 } && result.Rows is [[0.0]];
-            var detail = AskExplain.Detail(query, empty);
-            return new(question, true, false, headline, string.Join(" ", [$"Verity read this as: {detail.Read}.", .. detail.Limits]), numbers, ChartFor(result), Written(result), result.Rows, result.Truncated, shown, AskExplain.Next(query), Detail: detail);
+            return Answer(question, query, result);
         }
         catch (QueryRejected e)
         {
@@ -90,6 +89,17 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
             log.LogWarning("Ask query refused at {Stage}: {Reason}", stage, e.Message); // the reason names columns and rules, never a value
             throw new ApiException(422, "no_valid_query", "The database refused or stopped that query, so there’s no answer. Try a smaller question, such as one year or one region.");
         }
+    }
+
+    /// <summary>What a person sees of a query and its rows. Every word and number is worked out here.</summary>
+    public static AskAnswer Answer(string question, AskQuery query, AskRows result)
+    {
+        var (sql, values) = AskSql.Build(query);
+        var (headline, numbers) = Describe(result);
+        var shown = $"{sql}\n\n{string.Join("\n", values.Select((v, i) => $"${i + 1} = {(v is DateOnly day ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture))}"))}".TrimEnd();
+        var empty = result.Rows.All(r => r.All(v => v is null)) || query is { Measure: Count, By.Count: 0 } && result.Rows is [[0.0]];
+        var detail = AskExplain.Detail(query, empty);
+        return new(question, true, false, headline, string.Join(" ", [$"Verity read this as: {detail.Read}.", .. detail.Limits]), numbers, ChartFor(result), Written(result), result.Rows, result.Truncated, shown, AskExplain.Next(query), Detail: detail);
     }
 
     /// <summary>
@@ -157,7 +167,7 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
     private static bool DistinctLabels(IReadOnlyList<object?[]> rows, int number) => rows.DistinctBy(r => r[0]).Count() == rows.Count && (number < 2 || rows.All(r => Equals(r[1], rows[0][1])));
     private static string Label(object? value) => value switch { null => "(none)", double d => d.ToString(CultureInfo.InvariantCulture), _ => value.ToString()! };
     // Through decimal, so that 43328.325 becomes .33 here as it does in the browser's table. As a double it would become .32.
-    private static string Shown(double value, AskColumn column)
+    internal static string Shown(double value, AskColumn column)
     {
         // A year is a label, not an amount: 2025, not 2,025.
         var format = $"{(value is >= 1900 and < 2100 && Year.IsMatch(column.Name) ? "F" : "N")}{column.Decimals}";

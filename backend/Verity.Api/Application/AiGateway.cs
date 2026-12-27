@@ -39,7 +39,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
     public const int MaxCharacters = 20_000; // instructions and input together, and also a reply
 
     // Unknown, missing, repeated and null fields are all refused, and so are numbers in place of names.
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Strict)
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Strict)
         { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false) } };
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20); // the API ends a request after 30

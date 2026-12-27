@@ -28,9 +28,9 @@ public sealed class AiInput
         return new(AiPurpose.Explanation, text, Explanations.IsClear(text));
     }
 
-    public static AiInput Of(AskContext context)
+    public static AiInput Of(AskContext context, int? left = null, IReadOnlyList<string>? problems = null)
     {
-        var text = context.Input();
+        var text = context.Input(left, problems);
         return new(AiPurpose.Ask, text, AskContext.IsClear(text), context.User);
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;
@@ -73,6 +74,7 @@ public sealed class HarnessTests
             (n => Query(n)["top"] = 5, "that query can't be answered correctly"),
             (n => n["choices"] = new JsonArray(Query(n).DeepClone()), "only the action ask has choices"),
         ];
+        Assert.All(cases, c => Assert.Contains(c.Problem, Contract.Known.AsEnumerable())); // or the model could never be told
         Assert.All(cases, c => Assert.True(Check(Reply(c.Change)) is { Structured: true } r && r.Problems.Contains(c.Problem), c.Problem));
     }
 
@@ -100,7 +102,7 @@ public sealed class HarnessTests
         Assert.Contains("the text names a result that doesn't exist", Check(Reply(n => n["say"] = "{r1.West}", true)).Problems);
         Assert.Contains("the text names a result that doesn't exist", Check(Reply(n => n["say"] = "{r2}", true)).Problems); // it has no value
         Assert.Contains("a name that is in no result", Check(Reply(n => { n["say"] = "{r1}"; n["names"] = new JsonArray("West"); }, true)).Unsafe);
-        Assert.Equal(["calculate", "run_query"], Tools.Registered.Order());
+        Assert.Equal(["calculate", "run_query"], Contract.Registered.Order());
         foreach (var tool in new[] { "run_sql", "approve_batch", "load_batch", "send_email", "RUN_QUERY" })
             Assert.Contains("asked for a tool that isn't approved", Check(Reply(n => n["calls"]![0]!["tool"] = tool)).Unsafe);
     }
@@ -110,7 +112,7 @@ public sealed class HarnessTests
     {
         var tools = new Tools(new(), (_, _) => throw new InvalidOperationException());
         (tools.Results["r1"], tools.Results["r2"], tools.Results["r3"], tools.Results["r4"]) = ([new("", 4)], [new("", 2)], [new("", 0)], [new("a", 1), new("b", 2)]);
-        ToolCall Call(string id, CalculationKind kind, string left, string right) => new(id, Tools.Calculate, null, new(kind, left, right));
+        ToolCall Call(string id, CalculationKind kind, string left, string right) => new(id, Contract.Calculate, null, new(kind, left, right));
         await tools.RunAsync([Call("r5", CalculationKind.PercentChange, "r1", "r2"), Call("r6", CalculationKind.PercentOf, "r1", "r3"), Call("r7", CalculationKind.PercentChange, "r3", "r1"), Call("r8", CalculationKind.Difference, "r4", "r1"), Call("r9", CalculationKind.Difference, "r4.b", "r1")], Ct);
         Assert.Equal([-50, null, null, null, -2], new[] { "r5", "r6", "r7", "r8", "r9" }.Select(r => tools.Results[r].Single().Value));
     }

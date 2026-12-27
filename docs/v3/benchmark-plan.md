@@ -240,7 +240,7 @@ Groq can't combine enforced JSON with tool calls, and tool calls with Gemma on C
 - **Code calculates and fills in all numbers.** The same query runs once for a question, whichever model asks. That is separate from the count of model calls.
 - **At most 3 replies for one question,** a correction included.
 
-This step is a proposal, and exists only in the [tests](../../backend/Verity.Api.Tests/Benchmark/AskContract.cs). The first draft of this page let the model write sentences for V2's reader. Typed arguments are clearer to check, and M5 could take them over.
+The first draft of this page let the model write sentences for V2's reader. Typed arguments are clearer to check. The [Ask agent](architecture.md#ask-agent) uses the [same contract](../../backend/Verity.Api/Application/Agent/AskContract.cs) and adds checks for the wording. **The benchmark still runs its own loop,** with its own instructions and unfiltered numbers. Before a real run it should go through the agent.
 
 ### Four outcomes
 

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;

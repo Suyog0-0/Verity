@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { concat, from, map, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
+import { AgentAnswer, AskAnswer, AskApi, AskEvent, AskStep } from './ask-api';
 import { AskPage } from './ask-page';
 
 const column = (name: string, type: 'number' | 'text', decimals = 0, unit: '%' | '' = '') => ({ name, type, decimals, unit });
@@ -229,5 +229,61 @@ describe('AskPage', () => {
       fixture.destroy();
       expect([vi.getTimerCount(), cleared.mock.calls.length > 0]).toEqual([timers, true]); // the clock had stopped already
     });
+  });
+
+  // ---------- The Ask agent ----------
+  const given = (change: Partial<AgentAnswer> = {}): AgentAnswer => ({
+    question: 'Did claims go up?', outcome: 'answered', headline: 'Claims rose from 138 [r1] to 153 [r2], by 10.9% [r3].',
+    evidence: [{ id: 'r1', result: answer({ question: 'Number of claims with claim date in 2024' }) }], calculations: [{ id: 'r3', says: 'Change from r1 to r2', value: '10.9%' }],
+    choices: [], notes: ['Your data doesn’t say why.'], withheld: ['Central has fewer than 10 people.'], provider: 'cloudflare', ...change,
+  });
+  async function agent(reply: () => Observable<AgentAnswer>, mayAskAi = true) {
+    const ask = vi.fn(() => of({ answer: answer({ question: 'Did claims go up?', answered: false, headline: 'Verity can’t place a word.', columns: [], rows: [], sql: null, followUps: [], mayAskAi }) }));
+    const askAi = vi.fn(reply);
+    TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask, askAi } }], deferBlockBehavior: DeferBlockBehavior.Manual });
+    const fixture = TestBed.createComponent(AskPage);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const press = async (label: string) => {
+      [...page.querySelectorAll('button')].find((b) => b.textContent!.includes(label))!.click();
+      await fixture.whenStable();
+    };
+    await press('average claim');
+    return { ask, askAi, page, press, text: () => page.textContent!.replace(/\s+/g, ' ') };
+  }
+
+  it('asks an AI only when a person presses the button, and shows where each number comes from', async () => {
+    const { askAi, page, press, text } = await agent(() => of(given()));
+    expect(askAi).not.toHaveBeenCalled();
+    expect(text()).toContain('Your question is sent to the AI service');
+    await press('Ask AI');
+    expect(askAi.mock.calls).toEqual([['Did claims go up?']]);
+    for (const part of ['Answer, worded by AI', 'by 10.9% [r3].', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'Your data doesn’t say why.', 'What the AI wasn’t shown']) expect(text()).toContain(part);
+    expect(page.querySelectorAll('app-ask-agent td').length).toBeGreaterThan(0);
+    expect(text()).not.toContain('Simulated');
+  });
+
+  it('never shows the words of a test program as those of an AI', async () => {
+    const { press, text } = await agent(() => of(given({ provider: 'fake' })));
+    await press('Ask AI');
+    expect(text()).toContain('Simulated answer');
+    expect(text()).toContain('No AI was asked.');
+    expect(text()).not.toContain('worded by AI');
+  });
+
+  it('has no button for an AI when the API doesn’t offer one', async () => {
+    const { text } = await agent(() => of(given()), false);
+    expect(text()).not.toContain('Ask AI');
+  });
+
+  it('lets a person choose a meaning, or try again after a failure', async () => {
+    const replies = [throwError(() => new HttpErrorResponse({ status: 429, error: { detail: 'Too many questions.' } })), of(given({ outcome: 'unclear', headline: 'Choose one.', evidence: [], calculations: [], choices: ['Number of claims by region'] }))];
+    const { ask, page, press } = await agent(() => replies.shift()!);
+    await press('Ask AI');
+    expect(page.querySelector('app-ask-agent [role=alert]')!.textContent).toContain('Too many questions.');
+    await press('Ask AI');
+    expect(page.querySelector('app-ask-agent')!.textContent).not.toContain('What the numbers are');
+    await press('Number of claims by region');
+    expect(ask).toHaveBeenLastCalledWith('Number of claims by region');
   });
 });

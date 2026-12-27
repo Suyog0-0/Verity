@@ -55,12 +55,12 @@ A value isn't safe because it is short, a number, or frequent.
 
 ## Ask
 
-**Built and tested, but no feature uses it.** The Ask agent comes in M5. Ask still answers every question without AI, and shows the person their full, exact result.
+**Built and tested, with no provider behind it.** Only the [Ask agent](architecture.md#ask-agent) uses it, after a person pressed "Ask AI". Ask without AI sends nothing, and always shows the person their full, exact result.
 
 ```mermaid
 flowchart LR
     Q["Question"] --> C{"May it leave?"}
-    C -->|no| V["Ask without AI, as today"]
+    C -->|no| V["No button for AI"]
     C -->|yes| X["What a model may see"]
     T["Typed query"] --> D["Read-only login,<br/>this person's data only"]
     D --> F["Rules for groups"]
@@ -95,6 +95,8 @@ flowchart LR
 ```
 
 **A withheld group has no value, never 0.** `complete: false` says that nobody can name a highest group or a total from this. A period with too few people isn't even named, because the name would say that somebody is in it. The model has to be able to answer "I can't tell".
+
+**Calculations** use the rounded numbers the model already has, so they tell it nothing new. With a withheld group there is no result. After a wrong reply it also gets Verity's own words about what was wrong, from a fixed list, and how many replies are left. Never its own text.
 
 **The gateway** takes a call for Ask only with input from this filter, and only for the person whose data it is. Input can't be made from a text. The model gets no SQL, no rows, and no tool that writes, approves or starts anything.
 

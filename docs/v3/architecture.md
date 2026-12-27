@@ -49,7 +49,7 @@ One module in the API makes every call to a model. The cleaning planner, the Ask
 | Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
 | Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
-| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Limits for one question (M5) |
+| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Three calls and 30 seconds for [one question](#ask-agent) |
 | Switch | `AI_ENABLED`. Anything but `true` means off | |
 | Record | One row for each call in `app.ai_calls` | A page that shows it |
 | New model | | Only after it passes the [evaluation](#testing) |
@@ -219,40 +219,59 @@ flowchart TB
     Q["Question"] --> G["Check for personal details"]
     G --> R{"Do the fixed rules<br/>understand it?"}
     R -->|yes| D["Answer as in V2, without AI"]
-    R -->|no| A["Ask agent"]
-    A -->|unclear| C["Ask the person"]
+    R -->|no| B{"Does the person<br/>press Ask AI?"}
+    B -->|yes| A["Ask agent"]
+    A -->|unclear| C["Offer meanings"]
     A --> T["Tools"]
     T --> V["Checks from V2, read-only login"]
     V --> A
-    A --> N["Check every number"]
+    A --> N["Check every number and word"]
     N --> O["Answer with evidence"]
 ```
 
-- **The model fills in a typed query, never SQL.** Verity writes the SQL and checks it as it does today.
-- **Code does the arithmetic,** such as differences and shares.
-- **Limits:** at most 3 calls to a model and 5 queries for one question, within 30 seconds. Three, because four calls of 8 seconds don't fit into 30 ([benchmark plan](benchmark-plan.md#the-20-second-limit)).
+**Built, and switched off.** There is no provider, so the button isn't on the page, and Ask works as in V2. Everything below was tested with fake replies. How good a real model would be hasn't been measured.
 
-An answer keeps three things apart:
+- **A person decides.** Only if the fixed rules have no answer, and the question may leave, the page offers "Ask AI" and says what is sent. V2's answers stay the same.
+- **The model fills in a typed query, never SQL.** Verity writes the SQL and checks it as it does today.
+- **Code does the arithmetic:** differences, changes in percent and shares. The person gets the exact number. The model gets one worked out from its rounded numbers.
+- **Limits:** at most 3 replies and 5 queries or calculations for one question, within 30 seconds. One wrong reply may be corrected, and that counts as a reply. The same query never runs twice. Three, because four calls of 8 seconds don't fit into 30 ([benchmark plan](benchmark-plan.md#the-20-second-limit)).
+- **No forecasts.** Fixed rules refuse them before anything is sent. When a policy ends is recorded, so that is no forecast. V2 on its own still answers one such question wrongly ([known problem](benchmark-plan.md#known-problems)).
+
+**What a model's sentence must pass** before anyone sees it. Otherwise there is no answer:
+
+| Check | Example that is refused |
+|---|---|
+| It writes no number, only a place for one. Verity fills it in, with its group and source | "There are 1,200 claims" |
+| Every word is in the query behind a number, or on a short list of joining words. So it can't name a cause or give advice | "... because of the weather" |
+| At most one comparison, and the exact numbers agree | "The South has the most", if it is the North |
+| "Rose" and "fell" need a change that was calculated from the earlier to the later period | Two numbers side by side |
+| Only groups that it was shown | A withheld group |
+
+If the model asks back or refuses, its own words aren't shown either. Verity offers the meanings, or says that the data can't answer.
+
+An answer keeps these apart:
 
 | Part | Rule |
 |---|---|
-| Evidence | Every number comes from a query result that is named |
-| Possible reasons | Marked as not tested, with what would confirm them |
-| Limits | What the data can't show. It may show where claims rose, but not why |
+| Counted | Each query with its whole table, exact, as Ask shows it. The sentence cites it as `[r1]` |
+| Calculated | What Verity worked out from those numbers, and from which |
+| Worded by AI | One sentence or two, marked as such. If it reads differently, the tables are right |
+| Not known | Asked for a reason, the page says that the data doesn't hold one. Possible reasons aren't shown at all |
 
-A sentence with a number that is in no result is left out.
+**What it can still get wrong:** a list of words can't judge a sentence. It can leave out a limit, such as "in 2024", and good wording can be refused. The query stands beside each number for that reason.
 
-**Built already: what the model may see.** The agent itself is planned for M5. The question must pass a check, and a result reaches the model only as rounded totals about at least 10 people. Withheld groups are named as withheld, never as 0. The person still gets the exact numbers, which Verity fills in. If nothing may leave, Ask answers without AI as today. The [privacy page](privacy.md#ask) has the rules and tests.
+**What the model may see.** The question must pass a check, and a result reaches the model only as rounded totals about at least 10 people. Withheld groups are named as withheld, never as 0. The person still gets the exact numbers, which Verity fills in. If the question may not leave, there is no button. The [privacy page](privacy.md#ask) has the rules and tests. Neither the question nor the answer is saved. The record of calls has only the time, model, length and result.
+
+The code is in [`AskAgent.cs`](../../backend/Verity.Api/Application/Agent/AskAgent.cs), the instructions in [`ask-agent-1.md`](../../backend/Verity.Api/Prompts/ask-agent-1.md), and the tests in [`AskAgentTests.cs`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
 
 ## Tools
 
 | Tool | Does | Changes anything? |
 |---|---|---|
-| Describe the data | Lists the fields a question may use | No |
-| Run a query | Takes a typed query and returns totals | No |
-| Compare periods, work out shares | Calculates from results | No |
-| Suggest answers for a plan | Saves suggestions for one batch | Only the suggestion |
-| Ask the person | Shows a question | Only the question |
+| `run_query` | Takes a typed query and returns totals | No |
+| `calculate` | A difference, a change in percent or a share, from two results | No |
+
+The fields it may use stand in its instructions, so that needs no tool. The cleaning planner has no tools: its reply is a list of suggestions, saved for one batch.
 
 There is **no tool** to approve, reject, hold, release, load, send an email or change the state of a batch. The batch and the person come from the signed-in session, never from the model.
 
@@ -276,7 +295,7 @@ V3 may add to these, but not weaken them:
 | Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first, for files and for Ask. **No filter finds everything,** so the provider's terms matter |
 | A wrong suggestion | Checked by code, then by a person, then by the final checks. Suggestions are never selected in advance |
 | Someone else's batch | Row-level security, also for new tables. For Ask, the gateway also refuses input that belongs to another person |
-| Endless calls or cost | A daily limit in the database, and the switch. Both are built |
+| Endless calls or cost | A daily limit in the database, limits for each question, and the switch |
 | A leaked key | Kept only by the API's host. Never in the code, the browser or a log |
 | A result nobody can repeat | The suggestion itself is saved. A repeated run uses the saved plan and doesn't ask the model again |
 

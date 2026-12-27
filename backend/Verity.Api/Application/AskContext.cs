@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Verity.Api.Application.Agent;
 using Verity.Api.Domain;
 using Verity.Api.Infrastructure;
 
@@ -47,6 +48,7 @@ public sealed partial class AskContext
     private sealed record Sent(AskQuery Query, Entity Counted, List<Seen> Cells, bool Hides);
     private readonly List<Sent> _sent = [];
     private readonly List<SafeResult> _results = [];
+    private readonly List<(string Id, CalculationArgs Args, double? Value)> _calculations = [];
     private readonly string _question;
     private readonly DateOnly _today;
 
@@ -84,8 +86,7 @@ public sealed partial class AskContext
     /// <param name="closed">Fields whose column in the uploaded file may have held something else: <see cref="Closed"/>.</param>
     public SafeResult Add(AskQuery query, AskRows result, AskRows support, IReadOnlySet<Field> closed)
     {
-        if (_results.Count >= MostResults) throw new InvalidOperationException($"One question has at most {MostResults} results.");
-        var id = $"r{_results.Count + 1}";
+        var id = Next();
         var why = Refused(query, closed) ?? (result.Truncated || support.Truncated || result.Rows.Count > MostCells ? "it has too many groups" : null);
         List<SafeCell> cells = [];
         List<Seen> seen = [];
@@ -105,6 +106,19 @@ public sealed partial class AskContext
         _results.Add(made);
         return made;
     }
+
+    /// <summary>Results and calculations so far. They share their numbers and their limit.</summary>
+    public int Used => _results.Count + _calculations.Count;
+    private string Next() => Used < MostResults ? $"r{Used + 1}" : throw new InvalidOperationException($"One question has at most {MostResults} results.");
+
+    /// <summary>Works with the rounded numbers a model already has, so it learns nothing new. The person gets the exact one.</summary>
+    internal void Calculate(CalculationArgs sum) => _calculations.Add((Next(), sum, Near(sum.Kind, Contract.Work(Cells(), sum))));
+
+    /// <summary>What a model has seen, by id. A withheld group has no value.</summary>
+    internal Dictionary<string, Cell[]> Cells() => _results.Select(r => (r.Id, Cells: r.Cells.Select(c => new Cell(c.Label, c.Value)).ToArray()))
+        .Concat(_calculations.Select(c => (c.Id, Cells: new[] { new Cell("", c.Value) }))).ToDictionary(r => r.Id, r => r.Cells);
+
+    private static double? Near(CalculationKind kind, double? value) => value is { } v ? double.Parse(v.ToString(kind == CalculationKind.Difference ? "G3" : "G2", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) : null;
 
     // ---------- Whole queries ----------
 
@@ -328,7 +342,9 @@ public sealed partial class AskContext
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>The whole input for a model. There is nothing else.</summary>
-    public string Input() => JsonSerializer.Serialize(new
+    /// <param name="left">How many replies it still has.</param>
+    /// <param name="problems">Verity's own words about its last reply.</param>
+    public string Input(int? left = null, IReadOnlyList<string>? problems = null) => JsonSerializer.Serialize(new
     {
         today = _today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         question = _question,
@@ -337,6 +353,9 @@ public sealed partial class AskContext
             id = r.Id, execution = r.Execution, read = r.Read, metric = r.Metric, dimensions = r.Dimensions, rounded = true, complete = r.Complete,
             groups = r.Cells.Select(c => new { label = c.Label, value = c.Value, withheld = c.Value is null ? true : (bool?)null }),
         }),
+        calculations = _calculations.Count == 0 ? null : _calculations.Select(c => new { id = c.Id, kind = DataSummary.Named(c.Args.Kind), left = c.Args.Left, right = c.Args.Right, value = c.Value, withheld = c.Value is null ? true : (bool?)null }),
+        replies_left = left,
+        problems,
     }, Compact);
 
     private const string Undescribed = "a query that can’t be described here";
@@ -366,12 +385,29 @@ public sealed partial class AskContext
                 && r.GetProperty("groups").GetArrayLength() <= MostCells && r.GetProperty("groups").EnumerateArray().All(c => Cell(c, metric!.StartsWith("number_of_", StringComparison.Ordinal)))
                 && (!r.GetProperty("complete").GetBoolean() || r.GetProperty("groups").GetArrayLength() > 0 && r.GetProperty("groups").EnumerateArray().All(c => c.TryGetProperty("value", out _)));
         }
+        // Worked out again from the rounded numbers beside it, so an exact one can't come in this way.
+        static bool Sums(JsonElement results, JsonElement sums)
+        {
+            var cells = results.EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!, r => r.GetProperty("groups").EnumerateArray().Select(c => new Cell(c.GetProperty("label").GetString()!, c.TryGetProperty("value", out var v) ? v.GetDouble() : null)).ToArray());
+            foreach (var s in sums.EnumerateArray())
+            {
+                if (!Only(s, "id", "kind", "left", "right", "value", "withheld") || !Reference.IsMatch(s.GetProperty("id").GetString()!)) return false;
+                var args = new CalculationArgs(Enum.GetValues<CalculationKind>().Single(k => DataSummary.Named(k) == s.GetProperty("kind").GetString()), s.GetProperty("left").GetString()!, s.GetProperty("right").GetString()!);
+                if (new[] { args.Left, args.Right }.Any(r => r.Split('.', 2) is var p && (!cells.ContainsKey(p[0]) || p.Length == 2 && !Label(p[1])))) return false;
+                var value = Near(args.Kind, Contract.Work(cells, args));
+                if (value != (s.TryGetProperty("value", out var v) ? v.GetDouble() : null) || !cells.TryAdd(s.GetProperty("id").GetString()!, [new("", value)])) return false;
+            }
+            return cells.Count <= MostResults;
+        }
         try
         {
             var root = JsonElement.Parse(input);
-            return Only(root, "today", "question", "results") && DateOnly.TryParseExact(root.GetProperty("today").GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+            return Only(root, "today", "question", "results", "calculations", "replies_left", "problems") && DateOnly.TryParseExact(root.GetProperty("today").GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                 && Problem(root.GetProperty("question").GetString()!) is null
-                && root.GetProperty("results").GetArrayLength() <= MostResults && root.GetProperty("results").EnumerateArray().All(Result);
+                && root.GetProperty("results").GetArrayLength() <= MostResults && root.GetProperty("results").EnumerateArray().All(Result)
+                && (!root.TryGetProperty("calculations", out var sums) || Sums(root.GetProperty("results"), sums))
+                && (!root.TryGetProperty("replies_left", out var left) || left.GetInt32() is >= 1 and <= AskAgent.MostReplies)
+                && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => AskAgent.Known.Contains(p.GetString()!)));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or NullReferenceException) { return false; }
     }
@@ -401,7 +437,7 @@ public sealed partial class AskContext
 
 /// <summary>
 /// The one way from the database into a context: the same query, builder, check and read-only login as Ask, for the person the context belongs to.
-/// Nothing in the product calls it yet, because the Ask agent isn't built.
+/// Only the Ask agent uses it. Ask without AI doesn't.
 /// </summary>
 public sealed class AskEvidence(AskDb ask, TenantDb db)
 {

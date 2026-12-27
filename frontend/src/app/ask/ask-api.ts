@@ -29,6 +29,23 @@ export interface AskAnswer {
   reason?: 'unclear' | 'word' | 'missing' | 'records' | 'calculation' | 'conflict' | 'several' | null;
   /** How the question was read, what was worked out and how, and what the number doesn't say. The explanation has it in one text. */
   detail?: { read: string; calculation: { label: string; text: string }[]; how: string; limits: string[] } | null;
+  /** Verity's own rules have no answer, and the question may go to an AI. A person has to press for it. */
+  mayAskAi?: boolean;
+}
+
+/** What came of asking an AI. It chose the queries and worded the headline. Verity checked both, and every number is Verity's. */
+export interface AgentAnswer {
+  question: string;
+  outcome: 'answered' | 'unclear' | 'refused' | 'unavailable';
+  headline: string;
+  /** Every query that ran, as Ask itself shows it. The headline cites it by its id. */
+  evidence: { id: string; result: AskAnswer }[];
+  calculations: { id: string; says: string; value: string }[];
+  choices: string[];
+  notes: string[];
+  /** What the AI wasn't shown. The person sees all of it. */
+  withheld: string[];
+  provider?: string | null;
 }
 
 /** Something the API really did, sent as it happened. */
@@ -41,6 +58,8 @@ export type AskEvent = { step: AskStep } | { answer: AskAnswer };
 @Injectable({ providedIn: 'root' })
 export class AskApi {
   private readonly http = inject(HttpClient);
+
+  askAi = (question: string) => this.http.post<AgentAnswer>('/api/ask/agent', { question });
 
   /** The steps as they happen, then the answer. Unsubscribing closes the connection, which also stops the work on the server. */
   ask = (question: string): Observable<AskEvent> =>

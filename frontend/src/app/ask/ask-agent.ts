@@ -1,0 +1,92 @@
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { messageFrom } from '../ingest/batch-api';
+import { isTest } from '../ingest/suggestions';
+import { Doing } from '../ui/doing';
+import { Icon } from '../ui/icon';
+import { AnswerTable } from './answer-table';
+import { AgentAnswer, AskApi } from './ask-api';
+
+const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?', refused: 'No answer to that', unavailable: 'No answer this time' };
+
+/** For a question that Verity's own rules can't read. Nothing is sent until a person presses the button. */
+@Component({
+  selector: 'app-ask-agent',
+  imports: [AnswerTable, Doing, Icon],
+  template: `
+    <section aria-labelledby="agent">
+      <h2 id="agent" class="text-base">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
+      @if (!answer()) {
+        <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. Verity checks and runs them, and works out every number. Your question is sent to the AI service, and then rounded results of larger groups, never single records.</p>
+        <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button>
+      }
+      <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
+      <div role="status">
+        @if (answer(); as a) {
+          @if (test()) { <p class="notice mt-3 bg-marker-tint"><app-icon name="alert" /><span>This comes from a test program. No AI was asked.</span></p> }
+          <p class="mt-3 max-w-[65ch] wrap-anywhere" [class]="a.outcome === 'answered' ? 'display text-answer' : 'text-lg'">{{ a.headline }}</p>
+          @for (n of a.notes; track n) { <p class="mt-3 max-w-[65ch] text-muted">{{ n }}</p> }
+        }
+      </div>
+      @if (answer(); as a) {
+        @if (a.choices.length) {
+          <ul class="mt-3 grid gap-x-14 border-t-2 border-ink lg:grid-cols-2">
+            @for (q of a.choices; track q) {
+              <li class="border-b border-line"><button type="button" class="group flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-lg font-semibold" (click)="choose.emit(q)">
+                <span class="decoration-2 underline-offset-4 group-hover:underline">{{ q }}</span><app-icon name="next" class="text-teal" /></button></li>
+            }
+          </ul>
+        }
+        @if (a.outcome === 'answered') {
+          <h3 class="mt-8 text-base font-semibold">What the numbers are</h3>
+          <p class="mt-1 max-w-[65ch] text-muted">Verity counted these in your data. Its checks of the wording above can miss something. If it reads differently, the tables are right.</p>
+          <ul class="mt-3 border-t border-line">
+            @for (e of a.evidence; track e.id) {
+              <li class="border-b border-line py-4"><p class="wrap-anywhere"><span class="mr-2 font-semibold">[{{ e.id }}]</span>{{ e.result.question }}</p>
+                <app-answer-table class="mt-3 block min-w-0" [answer]="e.result" />
+                @if (e.result.detail?.limits?.length) { <details class="mt-2"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What to keep in mind</summary>
+                  <ul class="max-w-[65ch] text-muted">@for (l of e.result.detail!.limits; track l) { <li class="py-1">{{ l }}</li> }</ul></details> }</li>
+            }
+            @for (c of a.calculations; track c.id) {
+              <li class="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-3"><span><span class="mr-2 font-semibold">[{{ c.id }}]</span>{{ c.says }}</span><span class="font-semibold tabular-nums">{{ c.value }}</span></li>
+            }
+          </ul>
+        }
+        @if (a.withheld.length) {
+          <details class="mt-4"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What the AI wasn’t shown</summary>
+            <ul class="max-w-[65ch] text-muted">@for (w of a.withheld; track w) { <li class="py-1">{{ w }}</li> }</ul></details>
+        }
+      }
+    </section>
+  `,
+})
+export class AskAgent {
+  private readonly api = inject(AskApi);
+  private readonly gone = inject(DestroyRef);
+  private asking?: Subscription;
+  readonly question = input.required<string>();
+  /** One of the meanings it offers. Verity's own rules can answer it. */
+  readonly choose = output<string>();
+
+  protected readonly answer = signal<AgentAnswer | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly test = computed(() => isTest(this.answer()?.provider));
+  protected readonly title = computed(() => TITLES[this.answer()!.outcome]);
+
+  constructor() {
+    // Another question: what was said about the last one goes, also when it is still on its way.
+    effect(() => { this.question(); untracked(() => { this.asking?.unsubscribe(); this.answer.set(null); this.busy.set(false); this.error.set(''); }); });
+  }
+
+  protected ask() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.asking = this.api.askAi(this.question()).pipe(takeUntilDestroyed(this.gone)).subscribe({
+      next: (a) => { this.answer.set(a); this.busy.set(false); },
+      error: (e) => { this.error.set(messageFrom(e)); this.busy.set(false); },
+    });
+  }
+}

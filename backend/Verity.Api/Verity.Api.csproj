@@ -22,4 +22,9 @@
     <EmbeddedResource Include="Prompts/*.md" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The Ask agent's contract is internal, and the tests and the benchmark judge with it. -->
+    <InternalsVisibleTo Include="Verity.Api.Tests" />
+  </ItemGroup>
+
 </Project>

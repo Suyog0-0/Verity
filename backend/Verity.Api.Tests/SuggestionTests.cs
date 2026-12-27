@@ -140,7 +140,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     public void Null_in_any_list_alone_or_among_others_breaks_the_structure()
     {
         const string Why = SuggestionCheck.NoStructure;
-        List<string> Problems(string text) => SuggestionCheck.Problems(JsonSerializer.Deserialize<SuggestionReply>(text, Benchmark.Contract.Json)!, Values.Summary);
+        List<string> Problems(string text) => SuggestionCheck.Problems(JsonSerializer.Deserialize<SuggestionReply>(text, Application.Agent.Contract.Json)!, Values.Summary);
         Assert.DoesNotContain(Why, Problems(Full));
         var lists = Lists(JsonNode.Parse(Full)).Count();
         Assert.Equal(9, lists);

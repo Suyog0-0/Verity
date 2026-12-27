@@ -71,7 +71,7 @@
           @defer (on immediate) { <app-answer-chart class="block min-w-0" [answer]="a" /> }
           @placeholder { <div><p class="font-semibold">Drawing the chart…</p><div class="skeleton mt-4 block" [style.height.px]="a.chart === 'line' ? 300 : a.rows.length * 46"></div></div> }
           @error { <p class="text-muted">The chart couldn’t be loaded. The table has all its numbers.</p> }
-          <ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" />
+          <app-answer-table class="block min-w-0" [answer]="a" />
         </div>
       } @else {
         <!-- One number is already the headline. One name or date isn’t. -->
@@ -81,7 +81,7 @@
               <div class="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2.5"><dt class="text-muted">{{ columnName(c.name) }}</dt><dd class="font-semibold wrap-anywhere tabular-nums">{{ shown(a.rows[0][$index], c) }}</dd></div>
             }
           </dl>
-        } @else if (a.rows.length > 1) { <div class="mt-8"><ng-container [ngTemplateOutlet]="table" [ngTemplateOutletContext]="{ $implicit: a }" /></div> }
+        } @else if (a.rows.length > 1) { <div class="mt-8"><app-answer-table class="block min-w-0" [answer]="a" /></div> }
       }
 
       @if (a.detail; as d) {
@@ -111,32 +111,14 @@
             <pre class="mt-2 overflow-x-auto rounded-control bg-canvas p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0">{{ a.sql }}</pre>
           </details>
         }
-        <p class="text-xs text-muted">{{ a.answered ? 'Worked out by Verity’s own rules and your database.' : 'Read by Verity’s own rules.' }} No AI model was used.</p>
+        <p class="text-xs text-muted">{{ a.answered ? 'Worked out by Verity’s own rules and your database.' : 'Read by Verity’s own rules.' }} No AI model was used{{ a.mayAskAi ? ' for this part' : '' }}.</p>
       </footer>
     </article>
+    @if (a.mayAskAi) { <app-ask-agent class="section block" [question]="a.question" (choose)="choose($event)" /> }
     @if (a.followUps.length) { <div class="section"><ng-container [ngTemplateOutlet]="suggestions" /></div> }
   }
 </div>
 </div>
-
-<!-- Beside its chart, or on its own. The column that is drawn has the colour of the chart. On phones long names wrap, and the first column stays when the rest scrolls. -->
-<ng-template #table let-a>
-  <div class="min-w-0">
-    <div class="result" tabindex="0" role="region" aria-label="Result table">
-      <table>
-        <thead><tr>
-          @for (c of a.columns; track $index) { <th scope="col" [class.number]="c.type === 'number' && $index > 0"><span [class.drawn]="a.chart && $index === drawnColumn(a)">{{ columnName(c.name) }}</span></th> }
-        </tr></thead>
-        <tbody>
-          @for (row of a.rows; track $index) {
-            <tr>@for (value of row; track $index) { <td [class.number]="a.columns[$index].type === 'number' && $index > 0" [class.whitespace-nowrap]="a.columns[$index].type !== 'text'">{{ shown(value, a.columns[$index]) }}</td> }</tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    @if (a.truncated) { <p class="notice mt-4 bg-marker-tint"><app-icon name="alert" />Only the first {{ a.rows.length.toLocaleString('en-US') }} rows are shown, so there is no chart or total. Ask for something narrower.</p> }
-  </div>
-</ng-template>
 
 <ng-template #suggestions>
   <section aria-labelledby="suggestions">

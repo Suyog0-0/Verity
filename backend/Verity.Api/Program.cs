@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Npgsql;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Domain;
 using Verity.Api.Endpoints;
 using Verity.Api.Infrastructure;
@@ -33,6 +34,8 @@ builder.Services.AddAskLimit();
 builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a provider
 builder.Services.AddSingleton<SuggestionService>();
 builder.Services.AddSingleton<ExplanationService>();
+builder.Services.AddSingleton<AskEvidence>();
+builder.Services.AddSingleton<AskAgent>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, config) =>

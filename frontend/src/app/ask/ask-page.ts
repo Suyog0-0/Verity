@@ -6,7 +6,9 @@ import { Mark } from '../ui/brand';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { AnswerChart } from './answer-chart';
-import { AskAnswer, AskApi, AskStep, columnName, drawnColumn, shown } from './ask-api';
+import { AnswerTable } from './answer-table';
+import { AskAgent } from './ask-agent';
+import { AskAnswer, AskApi, AskStep, columnName, shown } from './ask-api';
 
 /** What the API does for a question, in this order. It reports each one, and nothing is shown as started or done until it has. */
 const STAGES = [
@@ -25,7 +27,7 @@ const REASONS = {
 const WORDS = { waiting: 'Waiting', active: 'Now', done: 'Done', failed: 'Failed' };
 
 @Component({
-  imports: [AnswerChart, Doing, Icon, Mark, NgTemplateOutlet],
+  imports: [AnswerChart, AnswerTable, AskAgent, Doing, Icon, Mark, NgTemplateOutlet],
   templateUrl: './ask-page.html',
 })
 export class AskPage {
@@ -52,7 +54,6 @@ export class AskPage {
   protected readonly seconds = signal(0);
   private readonly heard = signal(0);
   protected readonly columnName = columnName;
-  protected readonly drawnColumn = drawnColumn;
   protected readonly shown = shown;
   protected readonly range = /(\d+-\d[\d-]*)/; // 2025-10 and 30-39 stay on one line
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;
@@ -12,8 +13,6 @@ namespace Verity.Api.Tests.Benchmark;
 /// </summary>
 internal sealed class Tools(SimClock clock, Func<AskQuery, CancellationToken, Task<AskRows>> read)
 {
-    public const string Query = "run_query", Calculate = "calculate";
-    public static readonly HashSet<string> Registered = [Query, Calculate];
     public static readonly TimeSpan Longest = TimeSpan.FromSeconds(5); // as the database's own limit in AskDb
 
     private readonly Dictionary<string, Cell[]> _read = [];
@@ -34,7 +33,7 @@ internal sealed class Tools(SimClock clock, Func<AskQuery, CancellationToken, Ta
         foreach (var call in calls)
         {
             Asked++;
-            Results[call.Id] = call.Calculation is { } c ? [new("", Work(c))] : await ReadAsync(call.Query!, ct);
+            Results[call.Id] = call.Calculation is { } c ? [new("", Contract.Work(Results, c))] : await ReadAsync(call.Query!, ct);
         }
     }
 
@@ -52,22 +51,5 @@ internal sealed class Tools(SimClock clock, Func<AskQuery, CancellationToken, Ta
         }
         var groups = args.Dimensions.Length;
         return _read[key] = [.. rows.Rows.Select(r => new Cell(string.Join(", ", r.Take(groups).Select(v => Convert.ToString(v, CultureInfo.InvariantCulture))), r[groups] as double?))];
-    }
-
-    /// <summary>Null: a part is missing, holds several numbers, or would be divided by zero. Then there is no number to show.</summary>
-    private double? Work(CalculationArgs c)
-    {
-        double? One(string reference) => Contract.Find(Results, reference) is [{ Value: { } value }] ? value : null;
-        return (One(c.Left), One(c.Right)) switch
-        {
-            ({ } left, { } right) => c.Kind switch
-            {
-                CalculationKind.Difference => left - right,
-                CalculationKind.PercentChange when left != 0 => (right - left) / left * 100,
-                CalculationKind.PercentOf when right != 0 => left / right * 100,
-                _ => null,
-            },
-            _ => null,
-        };
     }
 }

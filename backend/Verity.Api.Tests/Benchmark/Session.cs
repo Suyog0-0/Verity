@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;

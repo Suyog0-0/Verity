@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Verity.Api.Domain;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;

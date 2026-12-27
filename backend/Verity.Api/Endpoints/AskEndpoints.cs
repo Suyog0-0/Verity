@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.Channels;
 using System.Threading.RateLimiting;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Domain;
 
 namespace Verity.Api.Endpoints;
@@ -32,6 +33,9 @@ public static class AskEndpoints
                 TypedResults.ServerSentEvents(FollowAsync(service, user.Id(), body.Question, log, ct)))
             .WithSummary("The same, as events: a \"step\" as each stage begins, completes or fails, then one \"answer\" or \"problem\"")
             .ProducesProblem(401).ProducesProblem(429);
+        ask.MapPost("/agent", (AskQuestion body, ClaimsPrincipal user, AskAgent agent, CancellationToken ct) => agent.AskAsync(user.Id(), body.Question, ct))
+            .WithSummary("Ask AI about a question that Ask can't read. It chooses the queries, and Verity runs them and works out every number")
+            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(429);
         return app;
     }
 

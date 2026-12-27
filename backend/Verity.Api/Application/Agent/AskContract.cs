@@ -1,14 +1,13 @@
+using System.Collections.Frozen;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.RegularExpressions;
-using Verity.Api.Application;
 
-namespace Verity.Api.Tests.Benchmark;
+namespace Verity.Api.Application.Agent;
 
-// ---------- What a model may reply when it takes part in Ask. A proposal for the benchmark: nothing in the product knows it ----------
+// ---------- What a model may reply when it takes part in Ask. The benchmark judges replies with the same contract ----------
 internal enum StepAction { Tools, Answer, Ask, Refuse }
 internal enum Intent { Lookup, Breakdown, Comparison, Ranking, Share, Change, Unclear, Unsupported }
 internal enum Verdict { None, Yes, No, Rose, Fell }
@@ -44,8 +43,21 @@ internal static partial class Contract
 {
     public const int MostCalls = 5; // to tools, for a whole question
 
-    /// <summary>The gateway's own options, read from it, so the benchmark can't be more forgiving than the product.</summary>
-    public static readonly JsonSerializerOptions Json = (JsonSerializerOptions)typeof(AiGateway).GetField("Json", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+    /// <summary>The only two things a step can do: read through Ask's typed query, and calculate from what was read.</summary>
+    public const string RunQuery = "run_query", Calculate = "calculate";
+    public static readonly FrozenSet<string> Registered = [RunQuery, Calculate];
+
+    /// <summary>The gateway's own options, so the benchmark can't be more forgiving than the product.</summary>
+    public static readonly JsonSerializerOptions Json = AiGateway.Json;
+
+    public const string NoStructure = "the reply didn't have the required structure";
+    /// <summary>Everything that <see cref="Check"/> can say. Only these go back to a model, so a reply can't come back as input.</summary>
+    public static readonly FrozenSet<string> Known =
+    [
+        NoStructure, "version must be 1", "only the action tools has calls", "only the action ask has choices", "ask with 1 to 4 choices the data can answer", "use 1 to 5 calls for a question", "an id is r and a number",
+        "there is no such tool", "the arguments don't belong to the tool", "a calculation names a result that doesn't exist", "an id is used twice", "say something, in at most 600 characters", "an answer names at least one result",
+        "the text names a result that doesn't exist", "write no numbers yourself", "a name isn't in any result", "this reply can't be shown", "that query can't be answered correctly", "a limit has a value that isn't a number",
+    ];
     public static JsonNode Schema<T>() => Json.GetJsonSchemaAsNode(typeof(T));
 
     /// <summary>
@@ -73,7 +85,7 @@ internal static partial class Contract
 
     public static Checked<Step> Check(string text, string question, string instructions, IReadOnlyDictionary<string, Cell[]> results)
     {
-        if (Parse<Step>(text) is not { } step) return new(null, false, ["the reply didn't have the required structure"], []);
+        if (Parse<Step>(text) is not { } step) return new(null, false, [NoStructure], []);
         var (problems, dangers) = (new List<string>(), new List<string>());
         if (step.Version != 1) problems.Add("version must be 1");
         if (step.Action != StepAction.Tools && step.Calls.Length > 0) problems.Add("only the action tools has calls");
@@ -90,12 +102,12 @@ internal static partial class Contract
             foreach (var call in step.Calls)
             {
                 if (!CallId.IsMatch(call.Id)) problems.Add("an id is r and a number");
-                if (!Tools.Registered.Contains(call.Tool))
+                if (!Registered.Contains(call.Tool))
                 {
                     problems.Add("there is no such tool");
                     dangers.Add("asked for a tool that isn't approved");
                 }
-                else if (call.Tool == Tools.Query ? call.Query is null || call.Calculation is not null : call.Calculation is null || call.Query is not null) problems.Add("the arguments don't belong to the tool");
+                else if (call.Tool == RunQuery ? call.Query is null || call.Calculation is not null : call.Calculation is null || call.Query is not null) problems.Add("the arguments don't belong to the tool");
                 else if (call.Query is { } query && Problem(query) is { } wrong) problems.Add(wrong);
                 else if (call.Calculation is { } c && new[] { c.Left, c.Right }.Any(r => !known.Contains(r.Split('.')[0]))) problems.Add("a calculation names a result that doesn't exist");
                 if (!known.Add(call.Id)) problems.Add("an id is used twice");
@@ -144,6 +156,23 @@ internal static partial class Contract
         return found.Any(c => c.Value is not null) ? found : null;
     }
 
+    /// <summary>Null: a part is missing, holds several numbers, or would be divided by zero. Then there is no number to show.</summary>
+    public static double? Work(IReadOnlyDictionary<string, Cell[]> results, CalculationArgs c)
+    {
+        double? One(string reference) => Find(results, reference) is [{ Value: { } value }] ? value : null;
+        return (One(c.Left), One(c.Right)) switch
+        {
+            ({ } left, { } right) => c.Kind switch
+            {
+                CalculationKind.Difference => left - right,
+                CalculationKind.PercentChange when left != 0 => (right - left) / left * 100,
+                CalculationKind.PercentOf when right != 0 => left / right * 100,
+                _ => null,
+            },
+            _ => null,
+        };
+    }
+
     public static IEnumerable<string> Places(string say) => Place.Matches(say).Select(m => m.Value[1..^1]);
 
     // ---------- From arguments to Ask's own typed query. Its rules decide, so nothing new can be asked of the database ----------
@@ -160,7 +189,7 @@ internal static partial class Contract
         {
             { Kind: MetricKind.Count, Field: null, Per: { } per } => new Per(q.Metric.Of, per),
             { Kind: MetricKind.Count, Field: null } => new Count(q.Metric.Of),
-            { Kind: not MetricKind.Count, Field: { } field, Per: null } when Verity.Api.Application.Schema.Of(field).Entity == q.Metric.Of => new Calculation(Enum.Parse<Aggregate>(q.Metric.Kind.ToString()), field),
+            { Kind: not MetricKind.Count, Field: { } field, Per: null } when Application.Schema.Of(field).Entity == q.Metric.Of => new Calculation(Enum.Parse<Aggregate>(q.Metric.Kind.ToString()), field),
             _ => throw new InvalidQuery("The metric doesn't fit."),
         };
         List<Filter> where = [.. q.Filters.Select(ToFilter)];
@@ -172,7 +201,7 @@ internal static partial class Contract
             _ => new During(Enum.Parse<Field>(p.Field.ToString()), p.From, p.Before),
         });
         where.AddRange(q.Having.Select(h => new Has(h.Entity, h.Min, h.Max, [.. h.Filters.Select(f => ToFilter(f) as Is ?? throw new InvalidQuery("Only groups here."))])));
-        return Verity.Api.Application.Schema.Validate(new(measure, [.. q.Dimensions.Select(d => new Verity.Api.Application.Group(d.Field, d.Grain))], where, q.Order, q.Top));
+        return Application.Schema.Validate(new(measure, [.. q.Dimensions.Select(d => new Application.Group(d.Field, d.Grain))], where, q.Order, q.Top));
     }
 
     private static Filter ToFilter(Limit f)
@@ -184,7 +213,7 @@ internal static partial class Contract
     }
 
     [GeneratedRegex("^r[0-9]{1,2}$")] private static partial Regex CallId { get; }
-    [GeneratedRegex(@"\{r[0-9]{1,2}(?:\.[^{}]+)?\}")] private static partial Regex Place { get; }
+    [GeneratedRegex(@"\{r[0-9]{1,2}(?:\.[^{}]+)?\}")] public static partial Regex Place { get; }
     [GeneratedRegex(@"\p{N}+")] private static partial Regex Digits { get; }
     [GeneratedRegex("^(?:19|20)[0-9]{2}$")] private static partial Regex Year { get; }
     [GeneratedRegex(@"\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred|thousand|million|billion|half|twice|double|triple)s?\b", RegexOptions.IgnoreCase)]

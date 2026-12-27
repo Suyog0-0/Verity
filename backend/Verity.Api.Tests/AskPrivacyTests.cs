@@ -107,6 +107,8 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     });
 
     private static readonly Lazy<Task<World>> Loaded = new(() => LoadAsync(regionName: "Sales region"));
+    /// <summary>For the Ask agent's tests: a person with enough invented customers for something to be sent.</summary>
+    internal static async Task<Guid> PersonAsync() => (await Loaded.Value).User;
     private AskEvidence Evidence => new(api.Services.GetRequiredService<AskDb>(), api.Services.GetRequiredService<TenantDb>());
     private static AskContext For(Guid user, string question = "Compare the claims in the North and the South") => AskContext.Of(user, question, Today).Context!;
 
