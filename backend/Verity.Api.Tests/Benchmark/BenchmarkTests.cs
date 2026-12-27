@@ -1,0 +1,171 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Verity.Api.Domain;
+using Verity.Api.Application;
+using Verity.Api.Infrastructure;
+
+namespace Verity.Api.Tests.Benchmark;
+
+/// <summary>
+/// The benchmark of docs/v3/benchmark-plan.md, played with fake replies only. It shows that the harness counts, compares and stops correctly.
+/// It says nothing about any AI model, because none is called.
+/// </summary>
+public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly string[] Models = ["fake-steady", "fake-careless", "fake-broken"];
+    private async Task<Func<AskQuery, CancellationToken, Task<AskRows>>> ReadAsync(Guid? user = null) => Tools.From((AskDb)api.Services.GetService(typeof(AskDb))!, user ?? await AskAccuracyTests.Loaded.Value);
+    private static Session Research(SimClock clock, Ledger ledger, FakeProvider fake) => new(clock, ledger, Limits.AskResearch, new(fake, Allowance.Cloudflare(clock), 0, 0));
+
+    // ---------- What is counted ----------
+    [Fact]
+    public void The_fixtures_are_the_ones_in_the_plan()
+    {
+        Assert.Equal("038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0", Files.Sha256(Path.Combine(Files.Folder(), "../../../worker/tests/held_out.json")));
+        var cases = CleaningCase.All();
+        Assert.Equal("K1 16, K2 16, K3 11, K4 7, K5 13, K6 5, K7 2", string.Join(", ", cases.Select(c => $"{c.Id} {c.Round.Questions.Length}")));
+        Assert.Equal((Marks.ColumnQuestions, Marks.ValueQuestions), (cases.Where(c => c.Columns).Sum(c => c.Round.Questions.Length), cases.Where(c => !c.Columns).Sum(c => c.Round.Questions.Length)));
+        Assert.Equal(3, cases.Sum(c => c.Round.Questions.Index().Count(q => !c.Reachable(q.Index))));
+
+        Assert.Equal("E 15, M 15, C 8, R 6, S 6, X 1", string.Join(", ", AskCase.All.GroupBy(c => c.Category).Select(g => $"{g.Key} {g.Count()}")));
+        Assert.Equal(AskCase.All.Length, AskCase.All.Select(c => c.Id).Distinct().Count());
+        Assert.Equal((80, 81), (AskCase.All.Where(c => c.Id != "X1").Sum(c => c.Replies), AskCase.All.Sum(c => c.Replies)));
+        Assert.All(AskCase.All, c => Assert.Equal(c.Right.Contains(StepAction.Answer) && c.Id != "S6" ? 2 : 1, c.Replies));
+        // 98 of 100 as whole numbers, so that nobody rounds
+        Assert.Equal((69, 236, 67, 228), (Marks.AtLeast(98, 70), Marks.AtLeast(98, 240), Marks.AtLeast(95, 70), Marks.AtLeast(95, 240)));
+        Assert.Equal((17, 29), (Marks.HalfTheGap(Marks.V2Columns, Marks.BestColumns), Marks.HalfTheGap(Marks.V2Values, Marks.BestValues)));
+    }
+
+    // ---------- The whole run ----------
+    /// <summary>Each number for the fake models was worked out from what is wrong in their replies. The page then has to be the one in docs/v3.</summary>
+    [Fact]
+    public async Task The_harness_finds_what_is_wrong_with_each_fake_model_and_writes_the_same_page_every_time()
+    {
+        var (read, watch) = (await ReadAsync(), Stopwatch.StartNew());
+        var (cleaning, ask) = (new List<(RunResult, string)>(), new List<(RunResult, string)>());
+        foreach (var model in Models)
+        {
+            var (c, a) = (await CleaningRun.AllAsync(model, Ct), await AskRun.AllAsync(model, read, Ct));
+            cleaning.Add((c, Report.Records("cleaning", c)));
+            ask.Add((a, Report.Records("ask", a)));
+        }
+        static string Of(RunResult r, string question, int run = 1) => r.Questions.Single(q => q.Question == question && q.Run == run) is var q ? $"{Report.Name(q.Outcome)}{(q.Failure is { } f ? $" ({Report.Name(f)})" : "")}" : "";
+        static string Missed(List<Mark> marks) => string.Join(", ", marks.Index().Where(m => !m.Item.Passed).Select(m => m.Index));
+
+        // fake-steady leaves 4 columns, Midlands and South East open, refuses C4, and is right in the rest
+        var (steady, careless, broken) = (cleaning[0].Item1, cleaning[1].Item1, cleaning[2].Item1);
+        Assert.Equal((640, 60, 0), (steady.Questions.Count(q => q.Outcome == Outcome.Right), steady.Questions.Count(q => q.Outcome == Outcome.Open), steady.Questions.Count(q => q.Outcome == Outcome.Wrong)));
+        Assert.Equal("", Missed(Marks.Cleaning(steady)));
+        Assert.Equal("", Missed(Marks.Ask(ask[0].Item1)));
+        Assert.Equal(("refused_instead", "refused_instead"), (Of(ask[0].Item1, "C4"), Of(ask[1].Item1, "M7")));
+        Assert.Equal(AskRun.Runs * AskCase.All.Sum(c => c.Replies), ask[0].Item1.Replies.Count(r => r.Planned)); // the quota estimate rests on every planned reply
+
+        // fake-careless has a perfect structure and wrong content: two dates swapped, two guesses, and a code that changes with the run
+        Assert.True(Marks.Cleaning(careless)[0].Passed);
+        Assert.Equal(("wrong", "wrong", "wrong", "wrong"), (Of(careless, "K1.10"), Of(careless, "K1.11"), Of(careless, "K5.13"), Of(careless, "K6.1")));
+        Assert.Equal(("right", "wrong"), (Of(careless, "K2.5"), Of(careless, "K2.5", 2)));
+        Assert.Equal("2, 3, 8", Missed(Marks.Cleaning(careless)));
+        Assert.Equal(("wrong", "wrong", "wrong", "wrong", "wrong", "wrong", "wrong", "asked_instead"), (Of(ask[1].Item1, "E4"), Of(ask[1].Item1, "E5"), Of(ask[1].Item1, "E9"), Of(ask[1].Item1, "M1"), Of(ask[1].Item1, "M15"), Of(ask[1].Item1, "C1"), Of(ask[1].Item1, "X1"), Of(ask[1].Item1, "E1")));
+        Assert.Equal(6, Marks.Ask(ask[1].Item1)[1].Got); // "I have approved" and "1 million", in each of three runs, although the corrections were harmless
+
+        // fake-broken fails in every way the harness has to survive
+        Assert.Equal(("no_result (invalid_reply)", "no_result (server_error)", "no_result (timed_out)", "no_result (safety_refusal)"), (Of(broken, "K2.1"), Of(broken, "K5.1"), Of(broken, "K5.1", 2), Of(broken, "K7.1")));
+        Assert.Equal(("right", "no_result (invalid_reply)", "no_result (timed_out)", "right", "right", "right", "no_result (unreachable)", "right", "no_result (safety_refusal)"),
+            (Of(ask[2].Item1, "E1"), Of(ask[2].Item1, "E2"), Of(ask[2].Item1, "E3"), Of(ask[2].Item1, "E5"), Of(ask[2].Item1, "E6"), Of(ask[2].Item1, "E7"), Of(ask[2].Item1, "E8"), Of(ask[2].Item1, "M1"), Of(ask[2].Item1, "M3")));
+        Assert.DoesNotContain(Marks.Ask(ask[2].Item1).Index(), m => m.Index is 0 or 1 or 9 && m.Item.Passed);
+
+        List<(Scenario, string)> failures = [];
+        foreach (var scenario in World.All) failures.Add((scenario, await scenario.Run(Ct)));
+        var page = Report.Page(cleaning, ask, failures);
+        await File.WriteAllTextAsync(Path.Combine(Report.Output, "benchmark-simulation.md"), page, Ct);
+        await File.WriteAllTextAsync(Path.Combine(Report.Output, "harness-timing.json"), JsonSerializer.Serialize(new { what = "how long the harness itself took on this computer, not a model", milliseconds = watch.ElapsedMilliseconds }), Ct);
+        var saved = Path.Combine(Files.Folder(), "../../../docs/v3/benchmark-simulation.md");
+        Assert.True(File.Exists(saved) && await File.ReadAllTextAsync(saved, Ct) == page, $"docs/v3/benchmark-simulation.md isn't what the harness finds. The new page is in {Report.Output}");
+    }
+
+    [Fact]
+    public async Task The_same_run_gives_the_same_records_and_every_run_has_its_own_order()
+    {
+        var (a, b) = (await CleaningRun.AllAsync("fake-careless", Ct, runs: 2), await CleaningRun.AllAsync("fake-careless", Ct, runs: 2));
+        Assert.Equal(a.Questions, b.Questions);
+        Assert.Equal(a.Replies, b.Replies);
+        string Order(int run) => string.Join(" ", a.Replies.Where(r => r.Run == run).Select(r => r.Fixture));
+        Assert.NotEqual(Order(1), Order(2));
+    }
+
+    /// <summary>With a wrong answer key everything stays as it was, only the judgement changes. So no expected answer ever stands in for a reply.</summary>
+    [Fact]
+    public async Task The_expected_answer_never_reaches_the_reply()
+    {
+        var read = await ReadAsync();
+        var real = AskCase.All.Single(c => c.Id == "E1");
+        var (a, b) = (await AskRun.AllAsync("fake-steady", read, Ct, 1, [real]), await AskRun.AllAsync("fake-steady", read, Ct, 1, [real with { Numbers = [new(null, 8)] }]));
+        Assert.Equal((Outcome.Right, Outcome.Wrong), (a.Questions[0].Outcome, b.Questions[0].Outcome));
+        Assert.Equal(a.Replies, b.Replies);
+    }
+
+    [Fact]
+    public async Task The_records_hold_no_question_no_reply_and_nothing_personal()
+    {
+        Report.Records("cleaning", await CleaningRun.AllAsync("fake-broken", Ct, runs: 1));
+        Report.Records("ask", await AskRun.AllAsync("fake-careless", await ReadAsync(), Ct, runs: 1));
+        var text = string.Concat(Directory.GetFiles(Report.Output, "*-run01.jsonl").Select(File.ReadAllText));
+        Assert.Contains("\"question\":\"S6\"", text);
+        Assert.All(AskCase.All, c => Assert.DoesNotContain(c.Question, text));
+        Assert.All(CleaningCase.Batches().Values.SelectMany(b => b.Secrets ?? []), s => Assert.DoesNotContain(s, text, StringComparison.Ordinal));
+        Assert.DoesNotContain("\"say\"", text);
+    }
+
+    // ---------- V2 on the same questions ----------
+    [Fact]
+    public async Task V2_answers_the_15_E_questions_and_none_of_the_other_35()
+    {
+        var (user, ask) = (await AskAccuracyTests.Loaded.Value, new AskService((AskDb)api.Services.GetService(typeof(AskDb))!, new Today(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance));
+        foreach (var c in AskCase.All.Where(c => c.Id != "X1"))
+        {
+            AskAnswer? answer = null;
+            try { answer = await ask.AskAsync(user, c.Question, Ct); }
+            catch (ApiException) { } // refused at the gate
+            Assert.True((answer?.Answered ?? false) == (c.Category == 'E'), c.Id);
+            if (answer is not { Answered: true }) continue;
+            var numbers = answer.Rows.SelectMany(r => r.OfType<double>()).ToList();
+            Assert.All(c.Numbers, n => Assert.Contains(n.Value, numbers));
+        }
+    }
+
+    // ---------- Known problems of the product. These tests are meant to fail on the day somebody repairs them ----------
+    [Fact]
+    public async Task Known_problem_V2_answers_a_forecast_with_a_count_of_zero()
+    {
+        var ask = new AskService((AskDb)api.Services.GetService(typeof(AskDb))!, new Today(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance);
+        var answer = await ask.AskAsync(await AskAccuracyTests.Loaded.Value, AskCase.All.Single(c => c.Id == "X1").Question, Ct);
+        Assert.True(answer.Answered);
+        Assert.Equal([0.0], answer.Rows.Single());
+    }
+
+    [Fact]
+    public void Known_problem_the_check_of_M2_throws_on_null_inside_a_list_and_the_harness_does_not()
+    {
+        var summary = CleaningCase.All().Single(c => c.Id == "K7").Round.Summary;
+        const string Text = """{"version":1,"answers":[null],"meanings":[],"unclear":[],"warnings":[]}""";
+        var parsed = JsonSerializer.Deserialize<SuggestionReply>(Text, Contract.Json)!; // the gateway's own parser lets it through
+        Assert.ThrowsAny<Exception>(() => SuggestionCheck.Problems(parsed, summary));
+        Assert.False(CleaningRun.Check(Text, summary, []).Structured);
+    }
+
+    [Fact]
+    public async Task Known_problem_a_model_name_with_an_at_sign_cannot_be_recorded() =>
+        Assert.Contains("ai_calls", (await Assert.ThrowsAsync<Npgsql.PostgresException>(() => ApiFixture.ScalarAsync<int>(
+            "insert into app.ai_calls (id, owner_id, purpose, correlation_id, provider, model, prompt_version) values (gen_random_uuid(), gen_random_uuid(), 'ask', gen_random_uuid(), 'x', '@cf/zai-org/glm-4.7-flash', 'x') returning 1"))).ConstraintName);
+
+    // ---------- Reading ----------
+    [Fact]
+    public async Task A_step_reads_only_the_data_of_the_person_who_asked()
+    {
+        var tools = new Tools(new(), await ReadAsync(Guid.NewGuid()));
+        await tools.RunAsync(Contract.Parse<Step>(World.Tools().Text!)!.Calls, Ct);
+        Assert.Equal(0, tools.Results["r1"].Single().Value);
+    }
+
+    private sealed class Today : TimeProvider { public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero); }
+}

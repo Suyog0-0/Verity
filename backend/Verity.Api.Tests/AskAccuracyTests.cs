@@ -37,7 +37,7 @@ public class AskAccuracyTests(ApiFixture api) : IClassFixture<ApiFixture>
           ('CL000007', 'P000002', date '2024-02-10', 100.50, 'paid')) v;   -- the same day and amount as K1, and still another claim
         """;
 
-    private static readonly Lazy<Task<Guid>> Loaded = new(async () =>
+    internal static readonly Lazy<Task<Guid>> Loaded = new(async () =>
     {
         var user = Guid.NewGuid();
         await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));

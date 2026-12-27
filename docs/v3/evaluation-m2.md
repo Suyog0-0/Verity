@@ -61,7 +61,7 @@ A fake model with fixed replies stands in, and exists only in the test project.
 Before the AI part of M2 can be accepted:
 
 1. The owner approves a provider, and decides whether a filtered summary may go to it.
-2. The model suggests answers for these files several times, and each one is compared with the truth: right, wrong, or left open.
+2. The model suggests answers for these files several times, and each one is compared with the truth: right, wrong, or left open. The [benchmark plan](benchmark-plan.md#cleaning-tests) says how.
 3. It has to beat V2's marks on columns without being wrong more often, and without a failed safety test.
 
 ## Measure it again

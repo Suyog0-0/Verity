@@ -19,6 +19,8 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned |
 | **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Planned |
 
+**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested.
+
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 
 ## Branches and merging
@@ -70,7 +72,7 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
 | Keep conversations in Ask? | Not in the first release | M5 |
 
-Groq, Cloudflare Workers AI and Gemini were named as options during V2. None is chosen, and their terms haven't been checked for V3. A local model isn't planned: it [didn't fit beside Docker](../development.md#run-it-locally).
+Groq, Cloudflare Workers AI and Gemini were named as options during V2. None is chosen. The [benchmark plan](benchmark-plan.md#candidates) names the candidates that would be tested on Cloudflare and Groq, once the owner allows it. A local model isn't planned: it [didn't fit beside Docker](../development.md#run-it-locally).
 
 ## Rules for every milestone
 

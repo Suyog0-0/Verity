@@ -187,7 +187,7 @@ flowchart TB
 
 - **The model fills in a typed query, never SQL.** Verity writes the SQL and checks it as it does today.
 - **Code does the arithmetic,** such as differences and shares.
-- **Limits:** at most 4 calls to a model and 5 queries for one question, within 30 seconds.
+- **Limits:** at most 3 calls to a model and 5 queries for one question, within 30 seconds. Three, because four calls of 8 seconds don't fit into 30 ([benchmark plan](benchmark-plan.md#the-20-second-limit)).
 
 An answer keeps three things apart:
 
@@ -241,7 +241,7 @@ All of it uses invented data. V2's own results are in the [baseline](evaluation-
 
 1. **After every push:** a fake model with fixed replies. No network, key or cost.
 2. **After every push:** attacks and failures, such as hidden instructions, broken replies, invented columns, other people's batches, attempts to approve or write, and a provider that doesn't answer.
-3. **By hand:** a real model against a fixed set of files and questions, compared with V2. Some cases are kept apart and never used while writing prompts.
+3. **By hand:** a real model against a fixed set of files and questions, compared with V2. Some cases are kept apart and never used while writing prompts. The [benchmark plan](benchmark-plan.md) fixes them. Its harness is built, and has [only played fake replies](benchmark-simulation.md) so far.
 
 V3 may be released only if it has no unsupported number, no way around a permission or decision, no worse result than V2 where V2 already works, and a measured gain where V2 doesn't.
 
