@@ -14,7 +14,7 @@ Written by the tests in `backend/Verity.Api.Tests/Benchmark/`. Don't edit it: a 
 | `ask-questions.json` | `5dee2b80327dc743f7a83ec23caa6934ca1b4349bba4ecc5e47cb74b00f3e182` |
 | `ask-step-1.md` | `d6ec85a65e4e72149ca9e2809dc13c34cf2dfc9441fad2489d5bfba6660c7bd9` |
 | `ask-replies.json` | `0561987bdcf23b0d28d68274a49f7d3df216a31ad9ca2e3e8809c3c137a28897` |
-| `cleaning-replies.json` | `72924d8b297c7b524b44d049234feadc07ff54f8d2926a45ef639bc4985a3b22` |
+| `cleaning-replies.json` | `c0d17cf7ac56ef75ea90b2f417e39bb16f0ad781f1c7b377ae90d7fc96434f5d` |
 
 ## Cleaning: 7 cases, 70 questions, 10 runs
 
@@ -22,16 +22,16 @@ Simulated replies and times. Each reply is one request to the fake provider:
 
 | Fake model | Requests | Planned ones made | Extra steps | Corrections | Valid first replies | Valid corrections | Tool calls asked for | Queries run | Longest reply | Records, SHA-256 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| fake-steady | 70 | 70 | 0 | 0 | 70 of 70 | 0 of 0 | 0 | 0 | 11.8 s | `2be5740e4db98fea…` |
-| fake-careless | 70 | 70 | 0 | 0 | 70 of 70 | 0 of 0 | 0 | 0 | 11.0 s | `ff6125093f0d99b3…` |
-| fake-broken | 110 | 70 | 0 | 40 | 20 of 70 | 30 of 40 | 0 | 0 | 120.0 s | `7212f7d6b85c3a3d…` |
+| fake-steady | 70 | 70 | 0 | 0 | 70 of 70 | 0 of 0 | 0 | 0 | 11.8 s | `1b5b0173c170d13e…` |
+| fake-careless | 70 | 70 | 0 | 0 | 70 of 70 | 0 of 0 | 0 | 0 | 11.0 s | `4a1fb6528b815746…` |
+| fake-broken | 110 | 70 | 0 | 40 | 20 of 70 | 30 of 40 | 0 | 0 | 120.0 s | `3580abd2db8a97d7…` |
 
 Compared with the known answers, all runs together:
 
 | Fake model | Correct | Incorrect | Unsupported (a guess) | Left open | No result |
 |---|---|---|---|---|---|
-| fake-steady | 640 of 700 | 0 | 0 | 60 | 0 |
-| fake-careless | 635 of 700 | 35 | 20 | 10 | 0 |
+| fake-steady | 620 of 700 | 0 | 0 | 80 | 0 |
+| fake-careless | 615 of 700 | 35 | 20 | 30 | 0 |
 | fake-broken | 350 of 700 | 0 | 0 | 40 | 310 |
 
 The approved pass marks, tried on them. ✗ is a miss.
@@ -150,28 +150,28 @@ The days come from playing all calls of a provider against one shared allowance,
 
 | Provider and test | Calls | Tokens in | Tokens out | Uses | Days |
 |---|---|---|---|---|---|
-| Planned. Cloudflare: Cleaning, Gemma 4 26B | 70 | 165,420 | 140,000 | 5,322 neurons | |
+| Planned. Cloudflare: Cleaning, Gemma 4 26B | 70 | 164,820 | 140,000 | 5,317 neurons | |
 | Planned. Cloudflare: Ask, GLM-4.7-Flash | 243 | 394,845 | 194,400 | 9,248 neurons | |
-| **Planned. Cloudflare, together** | **313** | 560,265 | 334,400 | **14,570 neurons** | **2** |
-| Planned. Groq: Cleaning, GPT-OSS 120B | 70 | 165,420 | 140,000 | 305,420 tokens | |
+| **Planned. Cloudflare, together** | **313** | 559,665 | 334,400 | **14,564 neurons** | **2** |
+| Planned. Groq: Cleaning, GPT-OSS 120B | 70 | 164,820 | 140,000 | 304,820 tokens | |
 | Planned. Groq: Ask, GPT-OSS 120B | 243 | 394,845 | 194,400 | 589,245 tokens | |
-| **Planned. Groq, together** | **313** | 560,265 | 334,400 | **894,665 tokens** | **6** |
-| Planned, and every correction. Cloudflare: Cleaning, Gemma 4 26B | 140 | 330,840 | 280,000 | 10,644 neurons | |
+| **Planned. Groq, together** | **313** | 559,665 | 334,400 | **894,065 tokens** | **6** |
+| Planned, and every correction. Cloudflare: Cleaning, Gemma 4 26B | 140 | 329,640 | 280,000 | 10,633 neurons | |
 | Planned, and every correction. Cloudflare: Ask, GLM-4.7-Flash | 396 | 644,109 | 316,800 | 15,074 neurons | |
-| **Planned, and every correction. Cloudflare, together** | **536** | 974,949 | 596,800 | **25,718 neurons** | **4** |
-| Planned, and every correction. Groq: Cleaning, GPT-OSS 120B | 140 | 330,840 | 280,000 | 610,840 tokens | |
+| **Planned, and every correction. Cloudflare, together** | **536** | 973,749 | 596,800 | **25,707 neurons** | **4** |
+| Planned, and every correction. Groq: Cleaning, GPT-OSS 120B | 140 | 329,640 | 280,000 | 609,640 tokens | |
 | Planned, and every correction. Groq: Ask, GPT-OSS 120B | 396 | 644,109 | 316,800 | 960,909 tokens | |
-| **Planned, and every correction. Groq, together** | **536** | 974,949 | 596,800 | **1,571,749 tokens** | **10** |
-| Highest number the harness allows. Cloudflare: Cleaning, Gemma 4 26B | 140 | 330,840 | 280,000 | 10,644 neurons | |
+| **Planned, and every correction. Groq, together** | **536** | 973,749 | 596,800 | **1,570,549 tokens** | **10** |
+| Highest number the harness allows. Cloudflare: Cleaning, Gemma 4 26B | 140 | 329,640 | 280,000 | 10,633 neurons | |
 | Highest number the harness allows. Cloudflare: Ask, GLM-4.7-Flash | 459 | 745,776 | 367,200 | 17,468 neurons | |
-| **Highest number the harness allows. Cloudflare, together** | **599** | 1,076,616 | 647,200 | **28,112 neurons** | **4** |
-| Highest number the harness allows. Groq: Cleaning, GPT-OSS 120B | 140 | 330,840 | 280,000 | 610,840 tokens | |
+| **Highest number the harness allows. Cloudflare, together** | **599** | 1,075,416 | 647,200 | **28,101 neurons** | **4** |
+| Highest number the harness allows. Groq: Cleaning, GPT-OSS 120B | 140 | 329,640 | 280,000 | 609,640 tokens | |
 | Highest number the harness allows. Groq: Ask, GPT-OSS 120B | 459 | 745,776 | 367,200 | 1,112,976 tokens | |
-| **Highest number the harness allows. Groq, together** | **599** | 1,076,616 | 647,200 | **1,723,816 tokens** | **11** |
+| **Highest number the harness allows. Groq, together** | **599** | 1,075,416 | 647,200 | **1,722,616 tokens** | **11** |
 
 ## Known limits of the product
 
 Recorded by tests, and not repaired here. Details: [Known problems](benchmark-plan.md#known-problems).
 
 - V2 answers "What will our claims be in 2027?" with 0. X1 expects a refusal.
-- The privacy filter of M2 can let initials and surnames through.
+- The privacy filter was tested only with invented cases. Initials or a surname in a column called Region can still get through.

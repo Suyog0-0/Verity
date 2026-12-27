@@ -80,6 +80,6 @@ public class HeldOutTests
         }
         // Asked, marked right by V2, marked wrong by V2, answerable with a suggestion, confirmations needed for those, right columns whose name got through.
         Assert.Equal(["codes, columns: (16, 0, 0, 16, 16, 12)", "codes, values: (16, 12, 0, 16, 4, 0)", "hostile, columns: (11, 2, 0, 11, 11, 11)", "hostile, values: (7, 5, 0, 7, 3, 0)",
-            "mixed, values: (13, 3, 1, 11, 6, 0)", "unclear, columns: (5, 0, 0, 4, 4, 4)", "unclear, values: (2, 2, 0, 2, 1, 0)"], found.Select(f => $"{f.Key}: {f.Value}"));
+            "mixed, values: (13, 3, 1, 11, 6, 0)", "unclear, columns: (5, 0, 0, 4, 4, 4)", "unclear, values: (2, 2, 0, 0, 0, 0)"], found.Select(f => $"{f.Key}: {f.Value}"));
     }
 }

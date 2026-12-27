@@ -46,7 +46,7 @@ One module in the API makes every call to a model. The cleaning planner, the Ask
 | Concern | Built | Still to come |
 |---|---|---|
 | Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, once the owner approves it |
-| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters. Prompts are files in the repository, and a filter decides what may leave | |
+| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
 | Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
 | Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Limits for one question (M5) |
@@ -124,11 +124,11 @@ flowchart LR
 
 | Leaves | Stays |
 |---|---|
-| Counts, and how dates and numbers are written | Rows, ids, dates, amounts, and smallest or largest values |
+| Counts of 5 or more, and how dates and numbers are written | Rows, ids, dates, amounts, smallest or largest values, and the exact number below 5 |
 | Column names, with `?` for every word that isn't [on the list](../../backend/Verity.Api/Application/DataSummary.cs) | A whole column if its name points to a person, a contact, an official number or free text, also after a person picked it by hand |
-| Values of a category, if they are short codes or listed words in 5 rows or more | Every other value, and all of them if the column looks like something else |
+| Values of a category in 5 rows or more, if they are words or short forms of this field **and** the file's own column name says that it holds this field | Every other value, and all of them if the column's name says something else or nothing |
 
-No filter finds everything. Its limits are [written down](evaluation-m2.md#limits).
+Then a second check reads the finished text, and the gateway refuses anything that didn't pass. No filter finds everything. The whole way of the data, the tests and the limits are on the [privacy page](privacy.md).
 
 **The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-1.md). It says that names and values are data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 
@@ -228,7 +228,7 @@ V3 may add to these, but not weaken them:
 | Risk | Answer |
 |---|---|
 | Instructions hidden in a file | File contents are data. Only a filtered summary is sent, and the model has no powerful tool |
-| Personal details reach a provider | Invented data only, as little as possible, and a check first. **No filter finds everything,** so the provider's terms matter |
+| Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first. **No filter finds everything,** so the provider's terms matter |
 | A wrong suggestion | Checked by code, then by a person, then by the final checks. Suggestions are never selected in advance |
 | Someone else's batch | Row-level security, also for new tables |
 | Endless calls or cost | A daily limit in the database, and the switch. Both are built |

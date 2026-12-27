@@ -82,7 +82,7 @@ internal static class Report
         Line($"Recorded by tests, and not repaired here. Details: [Known problems](benchmark-plan.md#known-problems).");
         Line();
         Line($"- V2 answers \"What will our claims be in 2027?\" with 0. X1 expects a refusal.");
-        Line($"- The privacy filter of M2 can let initials and surnames through.");
+        Line($"- The privacy filter was tested only with invented cases. Initials or a surname in a column called Region can still get through.");
         return s.ToString().TrimEnd('\n') + "\n";
 
         // 0: the planned replies. 1: and one correction for each request. 2: and every extra step up to the limit.

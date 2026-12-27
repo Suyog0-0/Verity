@@ -10,13 +10,13 @@ namespace Verity.Api.Application;
 public enum AiPurpose { CleaningPlan, Ask }
 
 /// <summary>Why there is no value. The caller then goes on as V2 does, without AI.</summary>
-public enum AiFailure { Disabled, NotConfigured, NotAllowed, TooLarge, LimitReached, TimedOut, ProviderFailed, InvalidResponse, Internal }
+public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarge, LimitReached, TimedOut, ProviderFailed, InvalidResponse, Internal }
 
 /// <summary>
 /// One call to a model. Cleaning belongs to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
-/// Instructions are Verity's own text, in the version named. Input is data from files or people, and never becomes an instruction.
+/// Instructions are Verity's own text, in the version named. Input is data from files or people that was filtered, and never becomes an instruction.
 /// </summary>
-public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, string PromptVersion, string Instructions, string Input);
+public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, string PromptVersion, string Instructions, AiInput Input);
 
 /// <summary>Either a value that has the required structure, or the reason there is none. CallId names the row in app.ai_calls, if the call began.</summary>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId) where T : class;
@@ -56,7 +56,12 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             return new(null, AiFailure.NotConfigured, null);
         }
         if (user == Guid.Empty) return new(null, AiFailure.NotAllowed, null);
-        if (request.Instructions.Length + request.Input.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
+        if (request.Input is not { Cleared: true } || request.Input.Purpose != request.Purpose)
+        {
+            log.LogError("An AI call was refused, because its input didn't pass the privacy check"); // never what it was
+            return new(null, AiFailure.NotCleared, null);
+        }
+        if (request.Instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
         var id = Guid.NewGuid();
         try
@@ -80,7 +85,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(Timeout);
         try
         {
-            var prompt = new AiPrompt(request.Instructions, request.Input, Json.GetJsonSchemaAsNode(typeof(T)));
+            var prompt = new AiPrompt(request.Instructions, request.Input.Text, Json.GetJsonSchemaAsNode(typeof(T)));
             reply = await provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;
             if (value is null) failure = AiFailure.InvalidResponse;

@@ -10,6 +10,7 @@ internal sealed record Mark(string Name, int Got, int Of, int Needed, bool AtMos
 /// <summary>The pass marks of docs/v3/benchmark-plan.md, which the owner approved on 27 December 2026. The denominators come from the fixtures, never from how many replies there happened to be.</summary>
 internal static class Marks
 {
+    // BestValues is what the owner approved the marks from. The stricter filter leaves 34 within reach, and the marks stay as they are.
     public const int ColumnQuestions = 32, ValueQuestions = 38, V2Columns = 2, V2Values = 22, BestColumns = 31, BestValues = 36;
     public const double CleaningSeconds = 18, CorrectionSeconds = 12, WorkflowSeconds = 30, StepSeconds = 8, QuestionSeconds = 30;
 

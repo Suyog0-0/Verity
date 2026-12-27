@@ -1,6 +1,14 @@
+using Verity.Api.Application;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests;
+
+internal static class Inputs
+{
+    /// <summary>What the product can't do: input for the gateway from any text. By its private constructor, so that only a test gets there.</summary>
+    public static AiInput Raw(string text, AiPurpose purpose = AiPurpose.Ask, bool cleared = true) =>
+        (AiInput)Activator.CreateInstance(typeof(AiInput), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, [purpose, text, cleared], null)!;
+}
 
 /// <summary>Answers what it is told to, always the same.</summary>
 internal sealed class FakeProvider(Func<CancellationToken, Task<AiReply>> answer) : IAiProvider

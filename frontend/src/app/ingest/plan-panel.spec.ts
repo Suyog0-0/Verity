@@ -165,6 +165,12 @@ describe('PlanPanel', () => {
     expect(button('Try again')).toBeUndefined();
   });
 
+  it('says that nothing was sent when the privacy check stopped it', async () => {
+    suggestions = { ...NONE, available: true, status: 'failed', failure: 'not_cleared', left: 1 };
+    await show(state({}));
+    expect(text()).toContain('Verity sent nothing, because its own privacy check stopped the request.');
+  });
+
   it('asks how a file is laid out before anything else', async () => {
     await show(state({ questions: [{ id: 'q8', required: true, answers: [], body: { dataset: 'claims', column: 'layout', count: 4, subject: 'format', kind: 'single', found: [], title: 'How is the claims file laid out?', why: 'x', effect: 'x',
       choices: [{ value: '0', label: 'Values are separated by a comma', detail: '4 records', suggested: false }, { value: '1', label: 'Values are separated by a semicolon', detail: '2 records', suggested: false }] } }] }));

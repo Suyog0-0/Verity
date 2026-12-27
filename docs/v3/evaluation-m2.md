@@ -25,12 +25,12 @@ V2 asks a person about everything it can't settle, and marks an answer when it h
 | Asked by V2 | 32 | 38 |
 | Marked right by V2 | 2 | 22 |
 | Marked wrong by V2 | 0 | 1 |
-| Could be answered by a perfect suggestion | 31 | 36 |
-| Confirmations a person would need for those | 31 | 14 |
+| Could be answered by a perfect suggestion | 31 | 34 (36 before the [stricter filter](privacy.md)) |
+| Confirmations a person would need for those | 31 | 13 |
 
 - **The gap is in the columns.** V2 marks 2 of 32. For 27 of the 32, at least part of the right column's name gets through the filter. For the others, only the look of the values is left to go by.
-- **Grouping saves clicks.** One confirmation covers all codes of a field: 14 in place of 36.
-- **Three answers can't be reached,** because the filter keeps something back: a column called `Key`, the value `Midlands`, and `South East`, which has no single right answer.
+- **Grouping saves clicks.** One confirmation covers all codes of a field: 13 in place of 34.
+- **Five answers can't be reached.** Four times the filter keeps something back: a column called `Key`, the value `Midlands`, and `f` and `m` in a column called `Class`, whose name doesn't say that it holds a gender. V2 marks those two right by itself. `South East` has no single right answer.
 
 "Perfect" means that the test wrote the reply from the known truth. A real model will do worse.
 
@@ -50,8 +50,8 @@ A fake model with fixed replies stands in, and exists only in the test project.
 
 ## Limits
 
-- **The filter isn't proof.** It lets through only listed words and short codes. A code of two letters can still be somebody's initials, and a listed word such as "West" can be a surname. A column is closed only if its name gives it away: initials under a header like `Handler` could pass if a person picked that column and each code is in 5 rows or more. So don't call the summary anonymous.
-- It knows English words only, so other languages lose their column names.
+- **The filter isn't proof.** It was made stricter after this measurement, and [has its own tests](privacy.md). In a column called `Region`, `SW` can still be somebody's initials and "West" a surname. So don't call the summary anonymous.
+- It knows English words only. Columns with other names lose their name, and their values stay here.
 - Meanings can be used only where V2 has a question. It has none about regions written as 1 to 5, so such a meaning is shown but can't be used yet.
 - How a file is laid out isn't part of the suggestions.
 - Four small batches are a start, not proof for all files. A real model needs more of them.

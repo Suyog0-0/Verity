@@ -19,7 +19,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned |
 | **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Planned |
 
-**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and [four known problems](benchmark-plan.md#known-problems) come first.
+**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and one of the [known problems](benchmark-plan.md#known-problems) is still open: the forecast for 2027.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 

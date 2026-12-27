@@ -25,7 +25,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     private sealed record Row(string Purpose, Guid? Batch, Guid Correlation, string Provider, string Model, string Version, string? Outcome, int? Duration, int? Input, int? Output);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static AiRequest Ask(string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Suggest a column.", input);
+    private static AiRequest Ask(string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Suggest a column.", Inputs.Raw(input));
 
     private WebApplicationFactory<Program> With(IAiProvider? provider, string? enabled = "true", string environment = "Testing") => api.WithWebHostBuilder(b =>
     {
@@ -106,13 +106,13 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task A_good_reply_becomes_a_value_and_a_record_without_its_content()
     {
         var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good));
-        var request = new AiRequest(AiPurpose.CleaningPlan, await BatchAsync(user), Guid.NewGuid(), "plan-1", "Suggest a column.", Secret);
+        var request = new AiRequest(AiPurpose.CleaningPlan, await BatchAsync(user), Guid.NewGuid(), "plan-1", "Suggest a column.", Inputs.Raw(Secret, AiPurpose.CleaningPlan));
         using var web = new WebRequests();
         var result = await CallAsync(fake, user, request);
         Assert.Empty(web.Seen);
         Assert.Null(result.Failure);
         Assert.Equal(("region", Kind.CodeList, "N,S"), (result.Value!.Column, result.Value.Kind, string.Join(',', result.Value.Values)));
-        Assert.Equal((request.Instructions, request.Input), (fake.Last!.Instructions, fake.Last.Input)); // kept apart
+        Assert.Equal((request.Instructions, request.Input.Text), (fake.Last!.Instructions, fake.Last.Input)); // kept apart
         var schema = fake.Last.Schema.ToJsonString();
         Assert.Contains("code_list", schema);
         Assert.Contains("\"additionalProperties\":false", schema);
@@ -202,6 +202,18 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var fake = new FakeProvider(Good) { Name = "a name that is a sentence" }; // the table refuses it
         Assert.Equal(new AiResult<Suggestion>(null, AiFailure.Internal, null), await CallAsync(fake, Guid.NewGuid()));
         Assert.Equal(0, fake.Calls);
+    }
+
+    /// <summary>Refused before it is recorded or counted, and nothing of it is logged.</summary>
+    [Fact]
+    public async Task Input_that_did_not_pass_the_filter_is_never_sent()
+    {
+        var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good));
+        foreach (var input in new[] { null, Inputs.Raw(Secret, cleared: false), Inputs.Raw(Secret, AiPurpose.CleaningPlan) }) // none, refused, and filtered for something else
+            Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotCleared, null), await CallAsync(fake, user, Ask() with { Input = input! }));
+        Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
+        Assert.Contains("didn't pass the privacy check", api.Logs.Text);
+        Assert.DoesNotContain("Rose", api.Logs.Text);
     }
 
     // ---------- The names in the record ----------
@@ -303,7 +315,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var (own, other) = (await BatchAsync(user), await BatchAsync(Guid.NewGuid()));
         Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, Guid.Empty)).Failure);
         foreach (var (purpose, batch) in new (AiPurpose, Guid?)[] { (AiPurpose.CleaningPlan, other), (AiPurpose.CleaningPlan, Guid.NewGuid()), (AiPurpose.CleaningPlan, null), (AiPurpose.Ask, own), ((AiPurpose)9, null) })
-            Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, user, Ask() with { Purpose = purpose, BatchId = batch })).Failure);
+            Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, user, Ask() with { Purpose = purpose, BatchId = batch, Input = Inputs.Raw(Secret, purpose) })).Failure);
         Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
     }
 

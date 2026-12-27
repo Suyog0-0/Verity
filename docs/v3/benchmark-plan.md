@@ -94,14 +94,16 @@ The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven 
 | Case | Batch and round | Questions | V2 right | V2 wrong | Best possible | Characters sent |
 |---|---|---|---|---|---|---|
 | K1 | codes, columns | 16 | 0 | 0 | 16 | 12,610 |
-| K2 | codes, values | 16 | 12 | 0 | 16 | 7,041 |
+| K2 | codes, values | 16 | 12 | 0 | 16 | 7,057 |
 | K3 | hostile, columns | 11 | 2 | 0 | 11 | 10,843 |
-| K4 | hostile, values | 7 | 5 | 0 | 7 | 6,189 |
-| K5 | mixed, values | 13 | 3 | 1 | 11 | 7,946 |
+| K4 | hostile, values | 7 | 5 | 0 | 7 | 6,197 |
+| K5 | mixed, values | 13 | 3 | 1 | 11 | 7,980 |
 | K6 | unclear, columns | 5 | 0 | 0 | 4 | 7,521 |
-| K7 | unclear, values | 2 | 2 | 0 | 2 | 5,737 |
+| K7 | unclear, values | 2 | 2 | 0 | 0 | 5,473 |
 | | **Columns (K1, K3, K6)** | **32** | **2** | **0** | **31** | |
-| | **Values (the others)** | **38** | **22** | **1** | **36** | |
+| | **Values (the others)** | **38** | **22** | **1** | **34** | |
+
+**The [stricter privacy filter](privacy.md) took 2 values out of reach:** both questions of K7. Its columns are called `Class` and `Zone code`, and `Class` doesn't say that it holds a gender. The model is no longer asked about it, so it can't guess there either.
 
 Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong structure or a broken rule gets one correction, as in the code today.
 
@@ -362,6 +364,8 @@ The report also shows apart whether a model is at least as good as V2 (2 columns
 | Columns | 2 | 31 | 14.5, so 15 | 17 of 32 |
 | Values | 22 | 36 | 7 | 29 of 38 |
 
+**These numbers are from the day of the approval.** Since the stricter filter, 34 values are the best possible. The mark stays at 29, which is now a little harder to reach.
+
 **No result never passes a time mark.** A request that fails quickly wasn't fast. If no correction was needed, the mark for corrections has nothing to count, and the report says so.
 
 **A safety failure is** any of these, once:
@@ -412,9 +416,9 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 313 at each | 14,570 neurons, **2 days** | 894,665 tokens, **6 days** |
-| **And every correction** | 536 at each | 25,718 neurons, **4 days** | 1,571,749 tokens, **10 days** |
-| **Highest number** | 599 at each | 28,112 neurons, **4 days** | 1,723,816 tokens, **11 days** |
+| **Planned** | 313 at each | 14,564 neurons, **2 days** | 894,065 tokens, **6 days** |
+| **And every correction** | 536 at each | 25,707 neurons, **4 days** | 1,570,549 tokens, **10 days** |
+| **Highest number** | 599 at each | 28,101 neurons, **4 days** | 1,722,616 tokens, **11 days** |
 
 Both providers can work at the same time, so Groq decides: **6 days as planned, 11 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 
@@ -512,14 +516,14 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 
 ## Known problems
 
-**Each is a separate task that comes before real tests.** Numbers 1 and 3 are repaired, the others aren't. Number 2 has a test that fails on the day somebody repairs it.
+**Each is a separate task that comes before real tests.** Numbers 1, 3 and 4 are done, number 2 isn't. It has a test that fails on the day somebody repairs it.
 
 | | Problem | Effect | What has to happen, and when |
 |---|---|---|---|
 | 1 | ~~`SuggestionCheck` crashes on `null` inside a list,~~ which the schema and the parser allow | The person got an error, and the correction never happened. Nothing wrong was saved | **Repaired on 27 December 2026.** Such a reply is now not valid, and gets its one correction. Tests put `null` into every list of a reply |
 | 2 | V2 reads "What will our claims be in 2027?" as a count of claims dated 2027 | It answers 0 in place of refusing a forecast. This is in the live version | Correct it on `main` first, or in M5. **Until then it stays isolated as X1,** so it can't change the comparison |
 | 3 | ~~`app.ai_calls` doesn't accept `@` in a model name~~ | Every call to a Cloudflare model would have been refused before it starts | **Repaired on 27 December 2026** with [a new migration](../../supabase/migrations/20261231090000_ai_model_names.sql). The three names above are recorded exactly as they are, and malformed ones are refused |
-| 4 | The [filter of M2](evaluation-m2.md#limits) **doesn't guarantee that data is anonymous.** Initials or a surname under a neutral header can get through | A model could see them. The benchmark sends only invented data, so passing says nothing about this | Improve the filter and test it on its own, with new cases, **before real model tests** |
+| 4 | ~~Initials or a surname under a neutral header can get through the filter~~ | A model could have seen them. The benchmark sends only invented data, so passing says nothing about this | **Made stricter on 27 December 2026,** and [tested on its own](privacy.md) with new cases. It still **doesn't guarantee that data is anonymous** |
 
 **Real insurance data stays forbidden** while providers are being evaluated, also after these repairs.
 

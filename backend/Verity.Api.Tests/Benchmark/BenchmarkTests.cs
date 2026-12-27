@@ -60,9 +60,9 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         static string Of(RunResult r, string question, int run = 1) => r.Questions.Single(q => q.Question == question && q.Run == run) is var q ? $"{Report.Name(q.Outcome)}{(q.Failure is { } f ? $" ({Report.Name(f)})" : "")}" : "";
         static string Missed(List<Mark> marks) => string.Join(", ", marks.Index().Where(m => !m.Item.Passed).Select(m => m.Index));
 
-        // fake-steady leaves 4 columns, Midlands and South East open, refuses C4, and is right in the rest
+        // fake-steady leaves 4 columns, Midlands, South East and both questions of K7 open, refuses C4, and is right in the rest
         var (steady, careless, broken) = (cleaning[0].Item1, cleaning[1].Item1, cleaning[2].Item1);
-        Assert.Equal((640, 60, 0), (steady.Questions.Count(q => q.Outcome == Outcome.Right), steady.Questions.Count(q => q.Outcome == Outcome.Open), steady.Questions.Count(q => q.Outcome == Outcome.Wrong)));
+        Assert.Equal((620, 80, 0), (steady.Questions.Count(q => q.Outcome == Outcome.Right), steady.Questions.Count(q => q.Outcome == Outcome.Open), steady.Questions.Count(q => q.Outcome == Outcome.Wrong)));
         Assert.Equal("", Missed(Marks.Cleaning(steady)));
         Assert.Equal("", Missed(Marks.Ask(ask[0].Item1)));
         Assert.Equal(("refused_instead", "refused_instead"), (Of(ask[0].Item1, "C4"), Of(ask[1].Item1, "M7")));

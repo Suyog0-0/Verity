@@ -72,7 +72,8 @@ internal static class CleaningRun
 {
     public const int Runs = 10;
 
-    public static AiPrompt Prompt(DataSummary summary, IReadOnlyList<string>? problems) => new(SuggestionService.Prompt, summary.Input(problems), Contract.Schema<SuggestionReply>());
+    public static AiPrompt Prompt(DataSummary summary, IReadOnlyList<string>? problems) => new(SuggestionService.Prompt,
+        AiInput.Of(summary, problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<SuggestionReply>());
 
     /// <summary>The product's own check. A reply with null inside a list counts as one without the structure, so it never gets there.</summary>
     public static Checked<SuggestionReply> Check(string text, DataSummary summary, string[] secrets)
