@@ -67,11 +67,11 @@ If the record can't be written, the model isn't asked. Every call that began cou
 |---|---|
 | Person, purpose, batch, provider, model, prompt version, times, tokens, outcome, and an id shared by all calls for one request | The question, the prompt, file contents, the reply, an error message or a key |
 
-Refused calls aren't in the record, because no model was asked. The table is protected like the others: people can read only their own rows, only two database functions can write, and the workers have no access.
+Refused calls aren't in the record, because no model was asked. The model is recorded under the provider's exact name, such as `@cf/zai-org/glm-4.7-flash`. The table refuses a malformed name, and then nobody is asked. The table is protected like the others: people can read only their own rows, only two database functions can write, and the workers have no access.
 
 ## Development database
 
-V3 has two database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql) and [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), and **neither is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has three database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql) and [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh

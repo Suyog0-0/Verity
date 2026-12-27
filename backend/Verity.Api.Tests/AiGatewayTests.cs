@@ -204,6 +204,96 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(0, fake.Calls);
     }
 
+    // ---------- The names in the record ----------
+
+    /// <summary>The first three are the candidates of docs/v3/benchmark-plan.md. A fake provider carries the names, and nobody is asked.</summary>
+    [Theory]
+    [InlineData("@cf/google/gemma-4-26b-a4b-it")]
+    [InlineData("@cf/zai-org/glm-4.7-flash")]
+    [InlineData("openai/gpt-oss-120b")]
+    [InlineData("fake-1")] [InlineData("qwen3.5:9b")] [InlineData("models/Some_Model.v2")] // allowed since M1
+    [InlineData("a2345678901234567890123456789012345678901234567890123456789012345678901234567890")] // 80
+    public async Task A_model_is_recorded_under_its_exact_name(string model)
+    {
+        var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good) { Model = model });
+        using var web = new WebRequests();
+        var result = await CallAsync(fake, user);
+        Assert.Empty(web.Seen);
+        Assert.Null(result.Failure);
+        Assert.Equal(("fake", model, "succeeded"), await RowAsync(user) is var row ? (row.Provider, row.Model, row.Outcome) : default);
+        Assert.Equal(model, await AsApiAsync("select model from app.ai_calls", user));
+        Assert.Equal(false, await AsApiAsync($"select app.finish_ai_call('{result.CallId}', 'provider_failed', 1, 1, 1)", user)); // ended once and for all
+    }
+
+    [Theory]
+    [InlineData("")] [InlineData(" ")] [InlineData("a b")] [InlineData(" a")] [InlineData("a ")] [InlineData("a\n")] [InlineData("a\nb")] [InlineData("a\tb")] [InlineData("a\u0000")] [InlineData("a\u0001")] [InlineData("a\u00a0b")] [InlineData("a\u200bb")]
+    [InlineData("a23456789012345678901234567890123456789012345678901234567890123456789012345678901")] // 81
+    [InlineData("@")] [InlineData("@cf")] [InlineData("@/a")] [InlineData("@cf/")] [InlineData("@@cf/a")] [InlineData("cf@/a")] [InlineData("a/@cf/b")] [InlineData("a@b")] [InlineData("@-cf/a")]
+    [InlineData("/a")] [InlineData("a/")] [InlineData("a//b")] [InlineData("@cf//a")] [InlineData("../a")] [InlineData("a/../b")] [InlineData("a..b")] [InlineData("-a")] [InlineData("a-")] [InlineData("a/.b")] [InlineData("a\\b")]
+    [InlineData("modèle")] [InlineData("https://example.com/a")] [InlineData("a?b=c")] [InlineData("a%20b")] [InlineData("a'; drop table app.ai_calls; --")] [InlineData("Rose Miller, C00017")]
+    public async Task A_model_with_a_malformed_name_is_never_asked(string model)
+    {
+        var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good) { Model = model });
+        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.Internal, null), await CallAsync(fake, user));
+        Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
+        Assert.DoesNotContain("Rose Miller", api.Logs.Text); // a name that isn't one may be something else
+    }
+
+    [Theory]
+    [InlineData("@cf")] [InlineData("@cf/google")] [InlineData("cloudflare/google")]
+    public async Task A_provider_is_not_named_like_a_model(string provider)
+    {
+        var fake = new FakeProvider(Good) { Name = provider };
+        Assert.Equal(AiFailure.Internal, (await CallAsync(fake, Guid.NewGuid())).Failure);
+        Assert.Equal(0, fake.Calls);
+    }
+
+    /// <summary>From the rule of M1, with its rows, to the new one. All in a transaction that is never saved.</summary>
+    [Fact]
+    public async Task The_migration_for_model_names_keeps_every_row_and_changes_nothing_else()
+    {
+        const string Everything = """
+            select jsonb_build_object(
+              'rows',     (select jsonb_agg(c order by id) from app.ai_calls c where owner_id = $1),
+              'table',    (select jsonb_build_array(relrowsecurity, relforcerowsecurity, relacl::text, relowner) from pg_class where oid = 'app.ai_calls'::regclass),
+              'columns',  (select jsonb_agg(jsonb_build_array(attname, atttypid, attnotnull, attacl::text) order by attnum) from pg_attribute where attrelid = 'app.ai_calls'::regclass),
+              'policies', (select jsonb_agg(p order by policyname) from pg_policies p where schemaname = 'app' and tablename = 'ai_calls'),
+              'rules',    (select jsonb_agg(jsonb_build_array(conname, pg_get_constraintdef(oid)) order by conname) from pg_constraint where conrelid = 'app.ai_calls'::regclass and conname <> 'ai_calls_model_check'),
+              'indexes',  (select jsonb_agg(indexdef order by indexname) from pg_indexes where schemaname = 'app' and tablename = 'ai_calls'),
+              'triggers', (select jsonb_agg(pg_get_triggerdef(oid) order by oid) from pg_trigger where tgrelid = 'app.ai_calls'::regclass),
+              'functions',(select jsonb_agg(jsonb_build_array(pg_get_functiondef(oid), proacl::text, proowner) order by proname) from pg_proc where pronamespace = 'app'::regnamespace and proname like '%ai_call'))::text
+            """;
+        var user = Guid.NewGuid();
+        await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct); // never commits
+        async Task<object?> Run(string sql, params object[] values)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            foreach (var v in values) command.Parameters.Add(new() { Value = v });
+            return await command.ExecuteScalarAsync(Ct);
+        }
+        Task Add(string model) => Run("insert into app.ai_calls (id, owner_id, purpose, correlation_id, provider, model, prompt_version) values (gen_random_uuid(), $1, 'ask', gen_random_uuid(), 'fake', $2, 'test-1')", user, model);
+
+        await Run("lock table app.ai_calls in access exclusive mode");
+        // Other tests' rows may carry an "@". They are out of the way only inside this transaction.
+        await Run("delete from app.ai_calls where model like '@%'");
+        await Run("alter table app.ai_calls drop constraint ai_calls_model_check, add constraint ai_calls_model_check check (model ~ '^[A-Za-z0-9._:/-]{1,80}$')"); // also the way back
+        foreach (var model in new[] { "fake-1", "qwen3.5:9b", "openai/gpt-oss-120b" }) await Add(model);
+        await Run("update app.ai_calls set finished_at = now(), outcome = 'succeeded', duration_ms = 5 where owner_id = $1 and model = 'fake-1'", user);
+        await Run("savepoint m1");
+        Assert.Equal("ai_calls_model_check", (await Assert.ThrowsAsync<PostgresException>(() => Add("@cf/zai-org/glm-4.7-flash"))).ConstraintName); // what was wrong
+        await Run("rollback to savepoint m1");
+
+        var before = await Run(Everything, user);
+        await Run(await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(Here())!, "../../supabase/migrations/20261231090000_ai_model_names.sql"), Ct));
+        Assert.Equal(before, await Run(Everything, user));
+        await Add("@cf/zai-org/glm-4.7-flash");
+        Assert.Equal(4L, await Run("select count(*) from app.ai_calls where owner_id = $1", user));
+    }
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+
     // ---------- Who may, and how often ----------
 
     [Fact]

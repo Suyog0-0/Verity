@@ -141,7 +141,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
     }
 
-    // ---------- Known problems of the product. These tests are meant to fail on the day somebody repairs them ----------
+    // ---------- A known problem of the product. This test is meant to fail on the day somebody repairs it ----------
     [Fact]
     public async Task Known_problem_V2_answers_a_forecast_with_a_count_of_zero()
     {
@@ -150,11 +150,6 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.True(answer.Answered);
         Assert.Equal([0.0], answer.Rows.Single());
     }
-
-    [Fact]
-    public async Task Known_problem_a_model_name_with_an_at_sign_cannot_be_recorded() =>
-        Assert.Contains("ai_calls", (await Assert.ThrowsAsync<Npgsql.PostgresException>(() => ApiFixture.ScalarAsync<int>(
-            "insert into app.ai_calls (id, owner_id, purpose, correlation_id, provider, model, prompt_version) values (gen_random_uuid(), gen_random_uuid(), 'ask', gen_random_uuid(), 'x', '@cf/zai-org/glm-4.7-flash', 'x') returning 1"))).ConstraintName);
 
     // ---------- Reading ----------
     [Fact]
