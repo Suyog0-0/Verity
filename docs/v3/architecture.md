@@ -199,6 +199,8 @@ An answer keeps three things apart:
 
 A sentence with a number that is in no result is left out.
 
+**Built already: what the model may see.** The agent itself is planned for M5. The question must pass a check, and a result reaches the model only as rounded totals about at least 10 people. Withheld groups are named as withheld, never as 0. The person still gets the exact numbers, which Verity fills in. If nothing may leave, Ask answers without AI as today. The [privacy page](privacy.md#ask) has the rules and tests.
+
 ## Tools
 
 | Tool | Does | Changes anything? |
@@ -228,9 +230,9 @@ V3 may add to these, but not weaken them:
 | Risk | Answer |
 |---|---|
 | Instructions hidden in a file | File contents are data. Only a filtered summary is sent, and the model has no powerful tool |
-| Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first. **No filter finds everything,** so the provider's terms matter |
+| Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first, for files and for Ask. **No filter finds everything,** so the provider's terms matter |
 | A wrong suggestion | Checked by code, then by a person, then by the final checks. Suggestions are never selected in advance |
-| Someone else's batch | Row-level security, also for new tables |
+| Someone else's batch | Row-level security, also for new tables. For Ask, the gateway also refuses input that belongs to another person |
 | Endless calls or cost | A daily limit in the database, and the switch. Both are built |
 | A leaked key | Kept only by the API's host. Never in the code, the browser or a log |
 | A result nobody can repeat | The suggestion itself is saved. A repeated run uses the saved plan and doesn't ask the model again |

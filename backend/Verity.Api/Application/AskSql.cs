@@ -83,6 +83,32 @@ public static class AskSql
         return ($"select {shown} from (select {shown}, rank() over (order by {name} {direction} nulls last) as place from ({sql}) y) z where place <= ${values.Count} order by place, {groups[0]}", values);
     }
 
+    /// <summary>
+    /// Who is behind each number of <see cref="Build"/>, for <see cref="AskContext"/>: for the same rows in the same groups, how many different customers and records,
+    /// how many customers inside and outside a share, the largest part that one customer has, and whether every value is the same. No customer is named in the result.
+    /// </summary>
+    public static (string Sql, IReadOnlyList<object> Values) BuildSupport(AskQuery query)
+    {
+        Schema.Validate(query);
+        var values = new List<object>();
+        var of = query.Measure.Of;
+        var counted = query.Measure is Per per ? per.What : of; // an average number of claims rests on the customers who have some
+        IReadOnlyList<Filter> parts = query.Measure is Share share ? share.Conditions : [];
+        var used = query.By.Select(g => Schema.Of(g.Field).Entity).Concat(query.Where.Concat(parts).Where(f => f is not Has).Select(Schema.Owner)).Concat([of, counted]).ToList();
+        var from = $"ask.{Schema.Plural(counted)} {Alias(counted)}{Downwards(counted, used.Max())}{Upwards(counted, (Entity)Math.Min((int)used.Min(), (int)Entity.Policies))}";
+        var groups = query.By.Select((_, i) => $"g{i + 1}").ToList();
+        string Listed(IEnumerable<string> columns) => string.Concat(columns.Select(c => c + ", "));
+        var id = $"{Alias(counted)}.{Schema.Singular(counted)}_id";
+        var part = parts.Count == 0 ? "0" : $"count(distinct {id}) filter (where {string.Join(" and ", parts.Select(f => Where(f, of, values)))})";
+        var column = query.Measure is Calculation c ? Column(c.Field) : "0";
+        var person = counted == Entity.Customers ? "u.customer_id" : "p.customer_id";
+        var each = $"select {Listed(query.By.Select((g, i) => $"{Group(g)} as {groups[i]}"))}{person} as person, count(distinct {id}) as n, {part} as inside, sum({column}) as amount, min({column}) as least_value, max({column}) as most_value"
+            + $" from {from}{Clause(query.Where, of, values)} group by {Listed(query.By.Select((_, i) => $"{i + 1}"))}{person}";
+        return ($"select {Listed(groups)}count(*) as people, sum(n) as records, count(*) filter (where inside > 0) as people_inside, count(*) filter (where n > inside) as people_outside,"
+            + " greatest(max(n) / sum(n), coalesce(max(amount) / nullif(sum(amount), 0), 0)) as largest_part, case when min(least_value) = max(most_value) then 1 else 0 end as all_the_same"
+            + $" from ({each}) e{(groups.Count == 0 ? "" : $" group by {string.Join(", ", groups)}")}", values);
+    }
+
     private static string Alias(Entity entity) => entity switch { Entity.Customers => "u", Entity.Policies => "p", _ => "c" };
     private static string Column(Field field) => $"{Alias(Schema.Of(field).Entity)}.{Schema.Of(field).Column}";
 

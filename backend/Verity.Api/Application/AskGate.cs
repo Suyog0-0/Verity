@@ -5,8 +5,8 @@ namespace Verity.Api.Application;
 
 /// <summary>
 /// Two checks on a question. <see cref="Sensitive"/> finds ids, contact details and exact days; Ask makes it first. <see cref="Problem"/>
-/// adds a list of allowed words and decides whether a question may leave for an AI model. Ask sends nothing anywhere, so nothing
-/// needs that answer today. It stays, with its tests, as the least that any later use of an outside model has to pass.
+/// adds a list of allowed words and decides whether a question may leave for an AI model. Ask sends nothing anywhere today.
+/// It is the first thing <see cref="AskContext"/> asks, before anything could be sent.
 ///
 /// It can't recognise every person: a word on the list can also be a name, such as West or June, and a rare combination of
 /// ordinary words can point to somebody. It lowers what can reach a model; it doesn't make a question anonymous.

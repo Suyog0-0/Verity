@@ -56,7 +56,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             return new(null, AiFailure.NotConfigured, null);
         }
         if (user == Guid.Empty) return new(null, AiFailure.NotAllowed, null);
-        if (request.Input is not { Cleared: true } || request.Input.Purpose != request.Purpose)
+        if (request.Input is not { Cleared: true } || request.Input.Purpose != request.Purpose || request.Purpose == AiPurpose.Ask && request.Input.Owner != user)
         {
             log.LogError("An AI call was refused, because its input didn't pass the privacy check"); // never what it was
             return new(null, AiFailure.NotCleared, null);

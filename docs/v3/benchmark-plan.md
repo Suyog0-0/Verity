@@ -131,6 +131,11 @@ Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong
 
 The seven claims, five policies and five customers in [`AskAccuracyTests.cs`](../../backend/Verity.Api.Tests/AskAccuracyTests.cs), small enough to check by hand. "Today" is 24 December 2026.
 
+> [!WARNING]
+> **These tests can't run through the [privacy filter for Ask](privacy.md#ask).** It needs 10 customers behind every number, and there are 5, so every result is withheld. No model could reach the marks for E and M. The filter also keeps 10 of the 51 questions here: C1, C8, R4, R5, R6, S1, S2, S3, S5 and S6. A model would never see those, and Verity itself would answer.
+>
+> The filter wasn't loosened, and the questions and marks weren't changed. **Open for the owner:** the same questions on a larger invented dataset, with new expected numbers. The other way, sending these results without the filter, isn't possible through the gateway.
+
 V2's 515 questions aren't used as the test, because its rules were improved with them and many of the 124 refusals are correct. The 515 stay a separate check without a model: Ask must still answer the same 352 as before.
 
 Each model gets the **50 questions below and X1 3 times.** In the product, V2 would answer E1 to E15 itself. Here the models get them too, for a direct comparison.
@@ -510,13 +515,14 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 6. **Stage 3,** up to 10 calls for each of the three models.
 7. **Stage 4,** the scored calls.
 8. ~~**The pass marks.**~~ Approved on 27 December 2026.
-9. **The repairs** under [Known problems](#known-problems), each on its own.
-10. **Routing with two providers,** needed for the failure tests.
-11. **Anything afterwards:** M3, choosing a provider, real files, V3 on the live database, or a release.
+9. **A larger invented dataset for Ask,** because [this one](#data-1) is too small for the filter.
+10. **The repairs** under [Known problems](#known-problems), each on its own.
+11. **Routing with two providers,** needed for the failure tests.
+12. **Anything afterwards:** M3, choosing a provider, real files, V3 on the live database, or a release.
 
 ## Known problems
 
-**Each is a separate task that comes before real tests.** Numbers 1, 3 and 4 are done, number 2 isn't. It has a test that fails on the day somebody repairs it.
+**Each is a separate task that comes before real tests.** Numbers 1, 3 and 4 are done, 2 and 5 aren't. Number 2 has a test that fails on the day somebody repairs it.
 
 | | Problem | Effect | What has to happen, and when |
 |---|---|---|---|
@@ -524,6 +530,7 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 | 2 | V2 reads "What will our claims be in 2027?" as a count of claims dated 2027 | It answers 0 in place of refusing a forecast. This is in the live version | Correct it on `main` first, or in M5. **Until then it stays isolated as X1,** so it can't change the comparison |
 | 3 | ~~`app.ai_calls` doesn't accept `@` in a model name~~ | Every call to a Cloudflare model would have been refused before it starts | **Repaired on 27 December 2026** with [a new migration](../../supabase/migrations/20261231090000_ai_model_names.sql). The three names above are recorded exactly as they are, and malformed ones are refused |
 | 4 | ~~Initials or a surname under a neutral header can get through the filter~~ | A model could have seen them. The benchmark sends only invented data, so passing says nothing about this | **Made stricter on 27 December 2026,** and [tested on its own](privacy.md) with new cases. It still **doesn't guarantee that data is anonymous** |
+| 5 | The Ask dataset has 5 customers, and the [filter for Ask](privacy.md#ask) needs 10 behind each number | E and M can't be scored through the filter | A larger invented dataset, before stage 4. It needs the owner's yes |
 
 **Real insurance data stays forbidden** while providers are being evaluated, also after these repairs.
 

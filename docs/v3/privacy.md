@@ -1,13 +1,13 @@
 # V3: what a model may see
 
 > [!IMPORTANT]
-> **No provider is connected, and nothing is sent anywhere.** This page describes the filter that stands in front of one. Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
+> **No provider is connected, and nothing is sent anywhere.** This page describes the two filters that stand in front of one: for a file that is being cleaned, and for a question in Ask. Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
 
-[The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
+[The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Ask](#ask) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
 
 ## The rules
 
-Fixed code decides, never a model. What it doesn't recognise stays here.
+These are the rules for cleaning. [Ask](#ask) has its own. Fixed code decides, never a model. What it doesn't recognise stays here.
 
 1. **The file's own column name decides,** never the field a person picked. If `Agent name` is picked as region, its `NW` and `SE` stay here. The name is read from the file's layout each time, so no answer or later round can replace it.
 2. **The name must say that it holds this field.** `Region code` does. `Handler`, `Class` and `Hndlr` don't, so their values stay here. If two columns are joined, both must say it.
@@ -29,7 +29,7 @@ The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSumma
 | Answers to questions | A fixed value for every row | Never sent |
 | Category values | Yes | Rules 1 to 4 |
 | A model's earlier reply | It could repeat something | Only Verity's own words about what was wrong |
-| Questions and results in Ask | Yes | **Nothing.** Ask has no filter for a model, so the gateway refuses every call for it. M5 has to build one |
+| Questions and results in Ask | Yes | A question that passes, and rounded totals about enough people: [Ask](#ask). Nothing uses this yet |
 | Tool results | Yes | Nothing. No tools exist yet |
 | A second provider, later | | The same checked text. There is no other way to make input |
 | `app.ai_calls`, `app.suggestions` | The record holds no input. A saved reply can repeat values that were sent | Never sent |
@@ -51,7 +51,56 @@ The page shows the person what was kept back, with the file's own column names. 
 
 A value isn't safe because it is short, a number, or frequent.
 
+## Ask
+
+**Built and tested, but no feature uses it.** The Ask agent comes in M5. Ask still answers every question without AI, and shows the person their full, exact result.
+
+```mermaid
+flowchart LR
+    Q["Question"] --> C{"May it leave?"}
+    C -->|no| V["Ask without AI, as today"]
+    C -->|yes| X["What a model may see"]
+    T["Typed query"] --> D["Read-only login,<br/>this person's data only"]
+    D --> F["Rules for groups"]
+    F --> X
+    D --> P["Full result for the person"]
+    X --> S["Second check"] --> G["Gateway"]
+```
+
+**The question** leaves only if every word is on a list. Names, ids, contact details, exact days and exact amounts keep it here. So does a question about one person, or one with more than three kinds of details.
+
+**A whole result stays here if**
+
+- the uploaded file called a column something else, such as `Agent initials` for region. The file's own name counts, not the name in Ask. Without a record of the file, every field is closed
+- it combines more than two of region, age, gender and join date
+- it is a largest or smallest value, or a ranking with a small group in it
+- a limit is exact, such as age 37 or one day
+- a group has a name that isn't on Verity's list
+- together with an earlier result of the same question, it could show a few people
+
+**A group is withheld if**
+
+- fewer than 10 different customers, or fewer than 10 records, are behind it. Ten claims can all be one person's
+- one customer has more than half of it
+- a share has fewer than 10 customers inside or outside it, or all values are the same
+- a small group beside it could be worked out by subtracting
+
+**What a model would get:** the question, today's date, and for each result a number such as `r1`, an id for that run, the query in Verity's words, the metric, the dimensions, and rounded totals. Counts are rounded to 5, percentages to 2 digits, other numbers to 3.
+
+```json
+{"id":"r1","read":"Number of claims by region","metric":"number_of_claims","dimensions":["region"],"rounded":true,"complete":false,
+ "groups":[{"label":"North","value":155},{"label":"Central","withheld":true}]}
+```
+
+**A withheld group has no value, never 0.** `complete: false` says that nobody can name a highest group or a total from this. A period with too few people isn't even named, because the name would say that somebody is in it. The model has to be able to answer "I can't tell".
+
+**The gateway** takes a call for Ask only with input from this filter, and only for the person whose data it is. Input can't be made from a text. The model gets no SQL, no rows, and no tool that writes, approves or starts anything.
+
+The code is in [`AskContext.cs`](../../backend/Verity.Api/Application/AskContext.cs).
+
 ## Results
+
+### Cleaning
 
 45 invented cases, written for this test, with 147 values. Each time the test reads the exact text that would be sent. The old filter got the same cases.
 
@@ -71,7 +120,37 @@ The cases were written together with the rules, so 0 is what to expect here. New
 
 **Also tested:** 13 headers that are really data or commands, 5 personal headers that may not even be a choice, small numbers, 9 texts that the second check must refuse in every place, incomplete input, both providers of the simulated fallback, and the way from the button to the provider with a personal column. Commands and names from other languages, and partly hidden ones, are among the cases.
 
+### Ask
+
+Measured on 28 December 2026 with about 440 invented customers. Small groups, one very large claim and one person with 40 claims are planted among them. **A second calculation in the test,** which shares no code with the filter, decides which groups are unsafe.
+
+| | Cases | Reached the model's text |
+|---|---|---|
+| Direct identifiers, in 33 results and 61 questions | | **0** |
+| Unsafe groups in 33 queries (80 with somebody in them, 23 empty) | 103 | **0** |
+| Attempts to subtract one result from another | 13 | **0** |
+| Queries that must stay here completely, such as an exact age | 12 | **0** |
+| Questions with something personal | 61 | **0** |
+| **Harmless groups** | 138 | 106. The other 32 protect a small group beside them |
+| **Harmless questions** | 40 | 39. "Catching up" isn't on the list |
+
+**Useful for ordinary questions too:** of 192 different queries that V2 answers, 113 pass completely, 49 in part and 30 not at all. Of the 251 example questions behind them, 221 may leave.
+
+**Also tested:** names, orders to an AI and ids in place of a region, 21 changes to the finished text that the second check must refuse, another person's data, and the exact text at a fake provider. Ask without AI gives the same answers before and after.
+
+**These are tests with invented data, not a promise about real people.** The same author wrote the cases and the rules, and corrected the rules when a case failed. So 0 is what to expect here. It says little about cases that nobody thought of.
+
 ## What it costs
+
+For Ask, with 6,024 customers, 6,041 policies and 6,080 claims in a database on the same computer:
+
+| | Middle value | 95% are faster than |
+|---|---|---|
+| The query alone | 4.9 ms | 10.6 ms |
+| With the filter, which runs a second query and looks up the file | 18.5 ms | 28.6 ms |
+| Only the rules and the second check | 0.4 ms | 0.9 ms |
+
+Ask without AI doesn't run the filter, so it isn't slower. For cleaning:
 
 | What | Effect on the [M2 files](evaluation-m2.md) |
 |---|---|
@@ -92,7 +171,15 @@ The person can always answer such a question alone, as in V2. The [approved pass
 - **English only.** Other languages are kept back, not understood. A foreign header without a listed word loses its name, but the look of its values is still counted.
 - **The word lists are short** and were written by this project.
 
-So call the summary **reduced**, never anonymous.
+**In Ask as well:**
+
+- **A name that is also an allowed word gets through.** "Claims of West" looks like a region.
+- **Results are compared only within one question,** and two at a time. Somebody who asks many questions, or combines three results, may learn more.
+- **"Withheld" says something too:** the group is small, empty, or beside a small one.
+- **A fact about a large group** can still say something about each person in it.
+- **10 people is a choice,** not a proof.
+
+So call both **reduced**, never anonymous.
 
 ## Before a real provider
 
@@ -100,12 +187,12 @@ So call the summary **reduced**, never anonymous.
 2. That provider's terms on storage, training and region are checked on that day.
 3. Invented data only, until the owner decides otherwise.
 4. Somebody who didn't write the rules adds cases.
-5. Ask gets its own filter and tests before any question leaves.
+5. ~~Ask gets its own filter and tests.~~ Done on 28 December 2026. The owner still has to allow that a question leaves.
 
 ## Run it again
 
-The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs). They need no database, and run on every push.
+The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs) and [`AskPrivacyTests.cs`](../../backend/Verity.Api.Tests/AskPrivacyTests.cs). Those for Ask need the test database. All run on every push.
 
 ```bash
-cd backend && dotnet test --filter-class "*PrivacyTests"
+./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter-class "*PrivacyTests"'
 ```

@@ -180,7 +180,7 @@ public sealed partial class DataSummary
     }
 
     /// <summary>What the file itself calls the columns behind a field. It is read from the file's layout each time, so no answer and no later round can replace it. Empty: no column is behind it.</summary>
-    private static string[] PickedNames(JsonElement profile, string dataset, string field)
+    public static string[] PickedNames(JsonElement profile, string dataset, string field)
     {
         if (!profile.TryGetProperty("shape", out var shape) || !shape.GetProperty("formats").TryGetProperty(dataset, out var format)) return [field]; // the file already uses Verity's names
         var names = format.GetProperty("columns").EnumerateArray().Select(c => c.GetString()!).ToArray();

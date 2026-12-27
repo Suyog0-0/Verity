@@ -25,7 +25,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     private sealed record Row(string Purpose, Guid? Batch, Guid Correlation, string Provider, string Model, string Version, string? Outcome, int? Duration, int? Input, int? Output);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static AiRequest Ask(string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Suggest a column.", Inputs.Raw(input));
+    private static AiRequest Ask(Guid user, string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Suggest a column.", Inputs.Raw(input, owner: user));
 
     private WebApplicationFactory<Program> With(IAiProvider? provider, string? enabled = "true", string environment = "Testing") => api.WithWebHostBuilder(b =>
     {
@@ -37,7 +37,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     private async Task<AiResult<Suggestion>> CallAsync(IAiProvider? provider, Guid user, AiRequest? request = null, string? enabled = "true")
     {
         await using var app = With(provider, enabled);
-        return await app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, request ?? Ask(), Ct);
+        return await app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, request ?? Ask(user), Ct);
     }
 
     private static Task<long> CountAsync(Guid user) => ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls where owner_id = $1", user);
@@ -74,7 +74,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var app = With(null, environment: environment);
         Assert.Null(app.Services.GetService<IAiProvider>());
         var user = Guid.NewGuid();
-        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotConfigured, null), await app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, Ask(), Ct));
+        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotConfigured, null), await app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, Ask(user), Ct));
         Assert.Equal(0L, await CountAsync(user));
         Assert.True((await app.CreateClient().GetAsync("/health", Ct)).IsSuccessStatusCode); // V2 goes on
     }
@@ -149,7 +149,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Too_much_text_is_refused_in_both_directions()
     {
         var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good));
-        Assert.Equal(AiFailure.TooLarge, (await CallAsync(fake, user, Ask(new string('x', AiGateway.MaxCharacters)))).Failure);
+        Assert.Equal(AiFailure.TooLarge, (await CallAsync(fake, user, Ask(user, new string('x', AiGateway.MaxCharacters)))).Failure);
         Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
         Assert.Equal(AiFailure.InvalidResponse, (await CallAsync(new FakeProvider(Good.Replace("region", new string('x', AiGateway.MaxCharacters))), user)).Failure);
     }
@@ -175,7 +175,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var user = Guid.NewGuid();
         await using var app = With(null);
         var gateway = ActivatorUtilities.CreateInstance<Impatient>(app.Services, new FakeProvider(ct => Never(listens ? ct : default)));
-        Assert.Equal(AiFailure.TimedOut, (await gateway.Gateway.AskAsync<Suggestion>(user, Ask(), Ct)).Failure);
+        Assert.Equal(AiFailure.TimedOut, (await gateway.Gateway.AskAsync<Suggestion>(user, Ask(user), Ct)).Failure);
         Assert.Equal("timed_out", (await RowAsync(user)).Outcome);
     }
 
@@ -192,7 +192,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var user = Guid.NewGuid();
         using var leave = new CancellationTokenSource();
         await using var app = With(new FakeProvider(ct => { leave.Cancel(); return Never(ct); }));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, Ask(), leave.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, Ask(user), leave.Token));
         Assert.Equal("cancelled", (await RowAsync(user)).Outcome);
     }
 
@@ -209,8 +209,8 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Input_that_did_not_pass_the_filter_is_never_sent()
     {
         var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good));
-        foreach (var input in new[] { null, Inputs.Raw(Secret, cleared: false), Inputs.Raw(Secret, AiPurpose.CleaningPlan) }) // none, refused, and filtered for something else
-            Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotCleared, null), await CallAsync(fake, user, Ask() with { Input = input! }));
+        foreach (var input in new[] { null, Inputs.Raw(Secret, cleared: false, owner: user), Inputs.Raw(Secret, AiPurpose.CleaningPlan, owner: user), Inputs.Raw(Secret), Inputs.Raw(Secret, owner: Guid.NewGuid()) }) // none, refused, filtered for something else, nobody's, and another person's
+            Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotCleared, null), await CallAsync(fake, user, Ask(user) with { Input = input! }));
         Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
         Assert.Contains("didn't pass the privacy check", api.Logs.Text);
         Assert.DoesNotContain("Rose", api.Logs.Text);
@@ -315,7 +315,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var (own, other) = (await BatchAsync(user), await BatchAsync(Guid.NewGuid()));
         Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, Guid.Empty)).Failure);
         foreach (var (purpose, batch) in new (AiPurpose, Guid?)[] { (AiPurpose.CleaningPlan, other), (AiPurpose.CleaningPlan, Guid.NewGuid()), (AiPurpose.CleaningPlan, null), (AiPurpose.Ask, own), ((AiPurpose)9, null) })
-            Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, user, Ask() with { Purpose = purpose, BatchId = batch, Input = Inputs.Raw(Secret, purpose) })).Failure);
+            Assert.Equal(AiFailure.NotAllowed, (await CallAsync(fake, user, Ask(user) with { Purpose = purpose, BatchId = batch, Input = Inputs.Raw(Secret, purpose, owner: user) })).Failure);
         Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
     }
 
@@ -339,7 +339,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var one = With(fake);
         await using var two = With(fake); // two copies of the API, as during a deployment
         IAiGateway[] copies = [one.Services.GetRequiredService<IAiGateway>(), two.Services.GetRequiredService<IAiGateway>()]; // started before the rush
-        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => copies[i % 2].AskAsync<Suggestion>(user, Ask(), Ct))));
+        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Run(() => copies[i % 2].AskAsync<Suggestion>(user, Ask(user), Ct))));
         Assert.Equal((3, 21), (results.Count(r => r.Failure is null), results.Count(r => r.Failure == AiFailure.LimitReached)));
         Assert.Equal((3, (long)DailyLimit), (fake.Calls, await CountAsync(user)));
     }

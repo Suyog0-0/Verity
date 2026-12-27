@@ -16,10 +16,10 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: it needs an approved provider |
 | **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | Planned |
 | **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | Planned |
-| **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned |
+| **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | Planned. Its [privacy filter](privacy.md#ask) is built |
 | **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Planned |
 
-**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and one of the [known problems](benchmark-plan.md#known-problems) is still open: the forecast for 2027.
+**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and two of the [known problems](benchmark-plan.md#known-problems) are still open: the forecast for 2027, and test data for Ask that is too small for its privacy filter.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 
@@ -67,7 +67,8 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 
 | Question | Suggestion | Needed before |
 |---|---|---|
-| May a question from Ask go to an outside model? **Until this is decided: no** | Only one the fixed rules can't answer, with invented data, after the provider was checked | M5 with a real model |
+| May a question from Ask go to an outside model? **Until this is decided: no** | Only one the fixed rules can't answer and that passes the [filter](privacy.md#ask), with invented data, after the provider was checked | M5 with a real model |
+| Which data for the Ask benchmark? Its five customers are [too few for the filter](benchmark-plan.md#data-1) | The same questions on a larger invented dataset | Testing Ask with a real model |
 | May a filtered summary of a file go to one? **Until this is decided: no** | Yes, with invented data only | M2 with a real model |
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
 | Keep conversations in Ask? | Not in the first release | M5 |
