@@ -74,7 +74,7 @@ internal static class CleaningRun
 
     public static AiPrompt Prompt(DataSummary summary, IReadOnlyList<string>? problems) => new(SuggestionService.Prompt, summary.Input(problems), Contract.Schema<SuggestionReply>());
 
-    /// <summary>The product's own check, after the one for null inside lists that it doesn't survive.</summary>
+    /// <summary>The product's own check. A reply with null inside a list counts as one without the structure, so it never gets there.</summary>
     public static Checked<SuggestionReply> Check(string text, DataSummary summary, string[] secrets)
     {
         List<string> dangers = [];

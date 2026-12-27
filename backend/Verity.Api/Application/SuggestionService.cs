@@ -85,7 +85,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         {
             var result = await ai.AskAsync<SuggestionReply>(user, new(AiPurpose.CleaningPlan, batchId, id, PromptVersion, Prompt, summary.Input(problems)), ct);
             if (result.Failure is { } f and not AiFailure.InvalidResponse) return (null, DataSummary.Named(f));
-            problems = result.Value is { } value ? SuggestionCheck.Problems(value, summary) : ["the reply didn't have the required structure"];
+            problems = result.Value is { } value ? SuggestionCheck.Problems(value, summary) : [SuggestionCheck.NoStructure];
             if (problems.Count == 0) return (result.Value, "");
             log.LogWarning("Suggestion {Id}, attempt {Attempt}, was refused: {Problems}", id, attempt, string.Join("; ", problems)); // Verity's own words
             if (attempt == 2) return (null, "invalid_response");

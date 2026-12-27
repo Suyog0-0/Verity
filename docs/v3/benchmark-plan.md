@@ -512,11 +512,11 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 
 ## Known problems
 
-**Each is a separate task that comes before real tests.** None of them is repaired. The first three have a test that fails on the day somebody does.
+**Each is a separate task that comes before real tests.** The first is repaired, the others aren't. Numbers 2 and 3 have a test that fails on the day somebody repairs them.
 
 | | Problem | Effect | What has to happen, and when |
 |---|---|---|---|
-| 1 | The M2 schema allows `null` inside lists, and so does the parser. `SuggestionCheck` then crashes | The person gets an error, and the correction never happens. Nothing wrong is saved. The harness refuses such a reply before the check | Repair M2, **before any real model test** |
+| 1 | ~~`SuggestionCheck` crashes on `null` inside a list,~~ which the schema and the parser allow | The person got an error, and the correction never happened. Nothing wrong was saved | **Repaired on 27 December 2026.** Such a reply is now not valid, and gets its one correction. Tests put `null` into every list of a reply |
 | 2 | V2 reads "What will our claims be in 2027?" as a count of claims dated 2027 | It answers 0 in place of refusing a forecast. This is in the live version | Correct it on `main` first, or in M5. **Until then it stays isolated as X1,** so it can't change the comparison |
 | 3 | `app.ai_calls` doesn't accept `@` in a model name | Every call to a Cloudflare model would be refused before it starts | Allow such names safely, in a new migration, **before Cloudflare is connected** |
 | 4 | The [filter of M2](evaluation-m2.md#limits) **doesn't guarantee that data is anonymous.** Initials or a surname under a neutral header can get through | A model could see them. The benchmark sends only invented data, so passing says nothing about this | Improve the filter and test it on its own, with new cases, **before real model tests** |

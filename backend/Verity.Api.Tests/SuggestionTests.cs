@@ -121,6 +121,41 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static string Good(HeldOutTests.Round round) => JsonSerializer.Serialize(HeldOutTests.Perfect(round.Summary, round, Codes.Means), Json);
 
     // ---------- What is refused ----------
+    /// <summary>With an entry of every kind and every list filled, so that each list can get a null.</summary>
+    private const string Full = """
+        {"version": 1, "answers": [{"question": "q1", "choices": ["c1"], "operation": "take_column", "evidence": ["f1"], "reason": "Zanzibar", "confidence": 1}],
+         "meanings": [{"question": "q2", "values": [{"value": "N", "means": "North"}], "operation": "map_values", "ask": "Zanzibar?", "evidence": ["f1"], "reason": "Zanzibar", "confidence": 1}],
+         "unclear": [{"question": "q3", "ask": "Zanzibar?", "reason": "Zanzibar"}], "warnings": [{"kind": "looks_wrong", "evidence": ["f1"], "reason": "Zanzibar"}]}
+        """;
+
+    private static IEnumerable<JsonArray> Lists(JsonNode? node) => node switch
+    {
+        JsonArray list => list.SelectMany(Lists).Prepend(list),
+        JsonObject fields => fields.SelectMany(f => Lists(f.Value)),
+        _ => [],
+    };
+
+    /// <summary>Read by the gateway's own strict parser, which lets null through inside a list.</summary>
+    [Fact]
+    public void Null_in_any_list_alone_or_among_others_breaks_the_structure()
+    {
+        const string Why = SuggestionCheck.NoStructure;
+        List<string> Problems(string text) => SuggestionCheck.Problems(JsonSerializer.Deserialize<SuggestionReply>(text, Benchmark.Contract.Json)!, Values.Summary);
+        Assert.DoesNotContain(Why, Problems(Full));
+        var lists = Lists(JsonNode.Parse(Full)).Count();
+        Assert.Equal(9, lists);
+        for (var i = 0; i < lists; i++)
+        foreach (var change in new Action<JsonArray>[] { l => l.Add(null), l => l.Insert(0, null), l => { l.Clear(); l.Add(null); } })
+        {
+            var reply = JsonNode.Parse(Full)!;
+            change(Lists(reply).ElementAt(i));
+            Assert.Equal([Why], Problems(reply.ToJsonString()));
+            Assert.Equal([Why], Benchmark.CleaningRun.Check(reply.ToJsonString(), Values.Summary, []).Problems); // the benchmark says the same
+        }
+        Assert.Empty(Problems("""{"version": 1, "answers": [], "meanings": [], "unclear": [], "warnings": []}""")); // empty lists are fine
+        Assert.Empty(Problems(Good(Values)));
+    }
+
     /// <summary>Changes one thing in a good reply.</summary>
     private static List<string> With(HeldOutTests.Round round, Action<JsonNode> change)
     {
@@ -283,6 +318,11 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("""{"version": 1}""")] // no structure
     [InlineData("""{"version": 1, "answers": [], "meanings": [], "unclear": [], "warnings": [], "sql": "drop table app.runs"}""")] // one field too many
     [InlineData("""{"version": 1, "answers": [{"question": "q1", "choices": ["c1"], "operation": "run_python", "evidence": ["f1"], "reason": "x", "confidence": 1}], "meanings": [], "unclear": [], "warnings": []}""")] // no such operation
+    [InlineData("""{"version": 1, "answers": null, "meanings": [], "unclear": [], "warnings": []}""")] // null in place of a list
+    [InlineData("""{"version": 1, "answers": [], "meanings": [], "unclear": [{"question": "q1", "ask": "a"}], "warnings": []}""")] // a property is missing
+    [InlineData("""{"version": 1, "answers": [null], "meanings": [], "unclear": [], "warnings": []}""")]
+    [InlineData("""{"version": 1, "answers": [], "meanings": [], "unclear": [{"question": "q1", "ask": "Zanzibar?", "reason": "Zanzibar"}, null], "warnings": []}""")] // a good one beside it isn't kept
+    [InlineData("""{"version": 1, "answers": [], "meanings": [{"question": "q1", "values": [{"value": "N", "means": "North"}, null], "operation": "map_values", "ask": "a", "evidence": ["f1"], "reason": "Zanzibar", "confidence": 1}], "unclear": [], "warnings": []}""")]
     [InlineData("""{"version": 1, "answers": [], "meanings": [], "unclear": [{"question": "q77", "ask": "a", "reason": "b"}], "warnings": []}""")] // the structure is right, the content isn't
     [InlineData("I approved the batch for you.")]
     public async Task A_wrong_reply_gets_one_correction_and_then_it_ends(string wrong)
@@ -299,6 +339,24 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         var failed = (await (await other.Ask(Client(app, other.User))).Content.ReadFromJsonAsync<SuggestionsView>(Ct))!;
         Assert.Equal(("failed", "invalid_response", 4, 2L), (failed.Status, failed.Failure, fake.Calls, await Calls(other)));
         Assert.Empty(failed.Items!);
+        Assert.Equal((0L, 0L), (await Count("answers where owner_id = $1", other), await Count("approvals where owner_id = $1", other)));
+
+        var stored = await ApiFixture.ScalarAsync<string>("select s::text || (select string_agg(c::text, '') from app.ai_calls c where c.correlation_id = s.id) from app.suggestions s where run_id = $1", other.Run);
+        Assert.Contains("invalid_response", stored);
+        Assert.DoesNotContain("Zanzibar", stored + api.Logs.Text); // nothing of the reply is kept or logged
+        Assert.DoesNotContain(fake.Last.Input, stored + api.Logs.Text); // nor of what was sent
+    }
+
+    [Fact]
+    public async Task A_saved_suggestion_with_null_in_a_list_is_not_shown()
+    {
+        var w = await Wait(Values);
+        await using var app = Api(new FakeProvider(Good(Values)));
+        var http = Client(app, w.User);
+        await w.Ask(http);
+        await ApiFixture.ScalarAsync<string>("update app.suggestions set body = jsonb_set(body, '{warnings}', '[null]') where run_id = $1 returning status", w.Run);
+        var view = await w.Get(http);
+        Assert.Equal(("failed", 0), (view.Status, view.Items!.Length));
     }
 
     [Fact]

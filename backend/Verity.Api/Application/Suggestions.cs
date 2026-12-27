@@ -21,11 +21,16 @@ public sealed record SuggestedWarning(AiWarning Kind, string[] Evidence, string 
 public static partial class SuggestionCheck
 {
     public const int Version = 1;
+    public const string NoStructure = "the reply didn't have the required structure";
     private const int MostProblems = 10;
 
     /// <summary>What is wrong, in Verity's own words and never in the model's. Empty: it may be shown.</summary>
     public static List<string> Problems(SuggestionReply reply, DataSummary summary)
     {
+        // The gateway's strict parser refuses a null field, but lets null through inside a list. That breaks the structure too, so nothing else is looked at.
+        if (NullIn(reply.Answers, reply.Meanings, reply.Unclear, reply.Warnings) || reply.Answers.Any(a => NullIn(a.Choices, a.Evidence))
+            || reply.Meanings.Any(m => NullIn(m.Values, m.Evidence)) || reply.Warnings.Any(w => NullIn(w.Evidence))) return [NoStructure];
+
         var problems = new List<string>();
         var (questions, facts) = (summary.Questions.ToDictionary(q => q.Id), summary.Facts.ToDictionary(f => f.Id));
         var (settled, sources) = (new HashSet<string>(), new HashSet<string>());
@@ -91,6 +96,8 @@ public static partial class SuggestionCheck
             if (string.IsNullOrWhiteSpace(text) || text.Length > 240 || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: write 1 to 240 characters of plain text, without line breaks, links, code or SQL");
         }
     }
+
+    private static bool NullIn(params object?[][] lists) => lists.Any(l => l.Contains(null));
 
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     // Letters, digits, spaces and the marks of ordinary sentences. No brackets, slashes in pairs, equals signs, semicolons or line breaks, so no link, markup or code.

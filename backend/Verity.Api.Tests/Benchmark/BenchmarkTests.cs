@@ -152,16 +152,6 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public void Known_problem_the_check_of_M2_throws_on_null_inside_a_list_and_the_harness_does_not()
-    {
-        var summary = CleaningCase.All().Single(c => c.Id == "K7").Round.Summary;
-        const string Text = """{"version":1,"answers":[null],"meanings":[],"unclear":[],"warnings":[]}""";
-        var parsed = JsonSerializer.Deserialize<SuggestionReply>(Text, Contract.Json)!; // the gateway's own parser lets it through
-        Assert.ThrowsAny<Exception>(() => SuggestionCheck.Problems(parsed, summary));
-        Assert.False(CleaningRun.Check(Text, summary, []).Structured);
-    }
-
-    [Fact]
     public async Task Known_problem_a_model_name_with_an_at_sign_cannot_be_recorded() =>
         Assert.Contains("ai_calls", (await Assert.ThrowsAsync<Npgsql.PostgresException>(() => ApiFixture.ScalarAsync<int>(
             "insert into app.ai_calls (id, owner_id, purpose, correlation_id, provider, model, prompt_version) values (gen_random_uuid(), gen_random_uuid(), 'ask', gen_random_uuid(), 'x', '@cf/zai-org/glm-4.7-flash', 'x') returning 1"))).ConstraintName);

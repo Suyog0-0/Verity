@@ -173,7 +173,6 @@ The days come from playing all calls of a provider against one shared allowance,
 
 Recorded by tests, and not repaired here. Details: [Known problems](benchmark-plan.md#known-problems).
 
-- `SuggestionCheck` (M2) throws on `null` inside a list. The harness refuses such a reply before it gets there.
 - V2 answers "What will our claims be in 2027?" with 0. X1 expects a refusal.
 - The table `app.ai_calls` (M1) refuses a model name with `@`.
 - The privacy filter of M2 can let initials and surnames through.

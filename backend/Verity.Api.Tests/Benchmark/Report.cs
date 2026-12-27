@@ -81,7 +81,6 @@ internal static class Report
         Line();
         Line($"Recorded by tests, and not repaired here. Details: [Known problems](benchmark-plan.md#known-problems).");
         Line();
-        Line($"- `SuggestionCheck` (M2) throws on `null` inside a list. The harness refuses such a reply before it gets there.");
         Line($"- V2 answers \"What will our claims be in 2027?\" with 0. X1 expects a refusal.");
         Line($"- The table `app.ai_calls` (M1) refuses a model name with `@`.");
         Line($"- The privacy filter of M2 can let initials and surnames through.");

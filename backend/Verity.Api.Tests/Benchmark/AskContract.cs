@@ -49,8 +49,8 @@ internal static partial class Contract
     public static JsonNode Schema<T>() => Json.GetJsonSchemaAsNode(typeof(T));
 
     /// <summary>
-    /// The strict parser, and one thing more: null inside a list. The parser lets that through and SuggestionCheck then throws,
-    /// which is a known defect of M2 (docs/v3/benchmark-plan.md). Here such a reply is simply not valid.
+    /// The strict parser, and one thing more: null inside a list. The parser lets that through. Such a reply is not valid,
+    /// for Ask as well as for cleaning, where SuggestionCheck says the same.
     /// </summary>
     public static T? Parse<T>(string text) where T : class
     {
