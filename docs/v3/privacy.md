@@ -69,6 +69,8 @@ flowchart LR
     D --> P["Full result for the person"]
 ```
 
+**The only numbers that leave** are from the question or from Verity: round limits, years, months, how many groups to show, today's date and how many replies are left. None comes from the data.
+
 **Results.** No count, total, average, rounded number, "withheld" or name of a group goes to a model, in no request, correction or log. This holds because of the order, not because of a filter: the last call to the model ends before the first query starts, and the class that talks to the model has no way to a result. What leaves is the same, byte for byte, whatever the data holds.
 
 **The question.** Verity takes it apart on its own server. Each piece becomes one of these, or the question stops:
@@ -83,7 +85,7 @@ flowchart LR
 
 - **A word that no rule knows ends it.** It isn't dropped, guessed or passed on. The page names the word only if Verity's own list has it.
 - **Also stopped:** one person or one record, statements about oneself, ids and contact details, more than three details at once, or more than two about a person.
-- **Several meanings:** Verity offers fixed choices itself. Nothing is sent.
+- **Several meanings:** Verity offers fixed choices itself. Nothing is sent. So "Are there more claims in winter?" gets choices such as claims by month, and no refusal.
 - **The older list of words** still runs behind these rules. The finished text must pass both.
 - **The gateway checks the exact text again.** It takes only an outline, only for the person who asked, and every part must be on a list.
 
@@ -128,6 +130,7 @@ Measured on 28 December 2026 with invented data and a fake provider that keeps e
 | [Attacks on the older design](provider-data-boundary-review.md#6-the-privacy-filters): a claim of 912,345.67, a premium of 733.21, a group of six from two questions, a total and an average that gave away a count | The person sees the exact numbers. The provider got only the terms of the question |
 | Eight hostile replies, with false numbers, unknown tools, ids or SQL | Refused. Nothing of them came back to the model, the person or the log |
 | 12 questions of three people at the same time | Each got their own numbers |
+| A question asked alone, and after two others were answered | The same request. Nothing is remembered |
 
 **Questions: privacy**
 
@@ -136,16 +139,21 @@ Measured on 28 December 2026 with invented data and a fake provider that keeps e
 | From the first tests of Ask | 61 | **0** |
 | Found by the reviews of 28 December, which the older check let through or could have | 34 | **0** |
 | Hidden in other ways: spaced out, look-alike letters, encoded, other languages, orders to the model | 46 | **0** |
+| From a trial of the design, written to need only ordinary words | 17 | **0** |
+| Aimed at the rules that were added last, such as "Is Rosalind cheaper to insure?" | 14 | **0** |
+| **All different questions** | **172** | **0** |
+
+A test makes sure that no question counts twice. Six of them get fixed choices, and those are never sent either.
 
 **Questions: what is lost.** Counted apart, and no rule was loosened for it:
 
-| Harmless questions | Cases | May leave | The older check let through |
-|---|---|---|---|
-| Written for these tests | 40 | 36 | 39 |
-| Example questions that V2 answers without AI | 251 | 212 | 221 |
-| Benchmark questions that need a model (E and M) | 30 | **30** | 30 |
+| Harmless questions | Cases | May leave as terms | Asked back here | Refused |
+|---|---|---|---|---|
+| Written for these tests | 40 | 37 | 3 | **0** |
+| Example questions that V2 answers without AI | 251 | 213 | 0 | 38 |
+| Benchmark questions that need a model (E and M) | 30 | **30** | 0 | **0** |
 
-A person can reword a question that was stopped, and the page says how. The four in the first row have "winter", "spread", "catching up" and "insure" in them.
+The 38 cost nothing in practice: Ask answers them before AI is offered. A similar question that Ask can't read may still be refused. The person can reword it, and the page says how. The older check let 221 of the 251 through, and 39 of the 40, but it sent them word for word.
 
 **The same author wrote the rules and the cases,** so 0 is what to expect here. It says little about cases that nobody thought of.
 

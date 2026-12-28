@@ -12,6 +12,7 @@ docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=test-only -p 127.0.0.1::5
 
 VERITY_TEST_DB="127.0.0.1:$(docker port "$NAME" 5432/tcp | head -1 | cut -d: -f2)"
 export VERITY_TEST_DB
+export TESTINGPLATFORM_TELEMETRY_OPTOUT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 # or Microsoft's test runner sends usage statistics
 if [ $# -gt 0 ]; then "$@"; exit; fi
 (cd backend && dotnet test)
 (cd worker && uv run pytest -q)

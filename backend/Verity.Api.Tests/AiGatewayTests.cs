@@ -110,6 +110,8 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         using var web = new WebRequests();
         var result = await CallAsync(fake, user, request);
         Assert.Empty(web.Seen);
+        using (var client = api.CreateClient()) await Task.Run(() => client.GetAsync("/health", TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        Assert.Single(web.Seen); // so it does hear, also in the background
         Assert.Null(result.Failure);
         Assert.Equal(("region", Kind.CodeList, "N,S"), (result.Value!.Column, result.Value.Kind, string.Join(',', result.Value.Values)));
         Assert.Equal((request.Instructions, request.Input.Text), (fake.Last!.Instructions, fake.Last.Input)); // kept apart
@@ -388,11 +390,13 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(["Rose", "C00017", "very-secret", "Suggest a column"], word => { Assert.DoesNotContain(word, api.Logs.Text); });
     }
 
-    /// <summary>Hears every request .NET's own web client begins.</summary>
+    /// <summary>Hears every request .NET's own web client begins, also in the background, if it comes from the test that made this. Other tests run at the same time.</summary>
     private sealed class WebRequests : EventListener
     {
+        private static readonly AsyncLocal<WebRequests?> Here = new();
+        public WebRequests() => Here.Value = this;
         public System.Collections.Concurrent.ConcurrentQueue<string> Seen { get; } = new();
         protected override void OnEventSourceCreated(EventSource source) { if (source.Name == "System.Net.Http") EnableEvents(source, EventLevel.Informational); }
-        protected override void OnEventWritten(EventWrittenEventArgs e) { if (e.EventName == "RequestStart") Seen.Enqueue(e.EventName); }
+        protected override void OnEventWritten(EventWrittenEventArgs e) { if (e.EventName == "RequestStart" && Here.Value == this) Seen.Enqueue(e.EventName); }
     }
 }

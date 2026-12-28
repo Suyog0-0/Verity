@@ -58,6 +58,8 @@ public sealed partial class AskOutline
         i (?:want|need|would like)(?: to)?(?: (?:know|see))? =>
         (?:show|give|tell|let)(?: (?:me|us))?(?: know)?|(?:is|are|was|were) there|say(?= (?:how|which|what|whether) )|thank you =>
         how (?:large|big|high|low|small|much)(?= (?:is|are|was|were|the) ) =>
+        # what a dearer or cheaper group to insure is, has two meanings: its premiums or its claims
+        (?:(?:more|less|most|least) expensive|cheapest) to insure => ?, field premium
         # measures
         by how (?:many|much) percent|percent(?:age)? change|change in percent => measure percent_change
         how (?:many|much)(?= (?:more|less|fewer|higher|lower) ) => measure difference
@@ -113,6 +115,7 @@ public sealed partial class AskOutline
         not|excluding|except(?: for)?|other than|apart from|non => link not
         without|with no|(?:who |that )?(?:have|has|had) (?:no|not)|(?:have |has )?never (?:had|made|filed)|no => link without
         (?:for )?(?:each|every)|per => link per
+        (?:spread|distributed|divided)(?: out)? (?:over|across|among|between|by)|break down(?: by)? => link by
         by|split(?: by)?|breakdown|broken down(?: by)?|distribution|grouped by|divided by => link by
         (?:who |that |which )?(?:with|have|has|had|having|holds?|holding|owns?) => link with
         and|,|plus => link and
@@ -135,8 +138,11 @@ public sealed partial class AskOutline
         # words that change nothing
         (?:pays?|paying)(?= .*premiums?) =>
         a|an|the|is|are|was|were|be|been|do|does|did|still|got|makes?|(?:who )?lives?(?= in )|we|us|our|what|how|who|that|please|thanks|hello|hi|verity|calculate|compute|determine|provide|display|list|show|get|see|find|in|at|on|from|for|as|about|across|within|among|during|loaded|recorded|data|filed|made|submitted|received|happen|happened|occurred|exist|exists|come|comes|came|currently|now|so far|both|either|insurance|insured|much|many =>
-        # words that can mean several things
-        what about|how about|too|best|worst|better|worse|good|bad|well|strongest|weakest|important|matters?|interesting|relevant|big|small|large|high|low|recent|recently|lately|latest|things?|numbers?|figures?|results?|going|doing|perform(?:s|ing|ance)?|popular|normal|unusual|typical|young|old|older|younger|oldest|youngest|costs?|pays?|paying|expensive => ?
+        # words that can mean several things. What comes with them only picks the choices, and nothing is sent
+        winter|spring|summer|autumn|seasons?|seasonal => ?, group month
+        young|old|older|younger|oldest|youngest => ?, group age_group
+        catch(?:ing|es)? up => ?
+        what about|how about|too|best|worst|better|worse|good|bad|well|strongest|weakest|important|matters?|interesting|relevant|big|small|large|high|low|recent|recently|lately|latest|things?|numbers?|figures?|results?|going|doing|perform(?:s|ing|ance)?|popular|normal|unusual|typical|costs?|pays?|paying|expensive => ?
         """.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(l => l[0] != '#').Select(l => l.Split(" =>")).Select(l => (At(l[0]), l[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))];
 
     private static Regex At(string words) => new($@"\G(?:{words})(?!\S)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
@@ -258,15 +264,17 @@ public sealed partial class AskOutline
     /// <summary>For a question that can mean several things: totals about what it names, that Ask can answer without AI.</summary>
     private static List<AskQuery> Meanings(List<Part> parts)
     {
-        var of = parts.FirstOrDefault(p => p.Kind == "record")?.Is switch { "customers" => Entity.Customers, "policies" => Entity.Policies, "claims" => Entity.Claims, _ => parts.Any(p => p is { Kind: "field", Is: "premium" }) ? Entity.Policies : parts.Any(p => p.Is.StartsWith("gender", StringComparison.Ordinal)) ? Entity.Customers : Entity.Claims };
+        var of = parts.Any(p => p is { Kind: "field", Is: "premium" }) ? Entity.Policies : parts.FirstOrDefault(p => p.Kind == "record")?.Is switch { "customers" => Entity.Customers, "policies" => Entity.Policies, "claims" => Entity.Claims, _ => parts.Any(p => p.Is.StartsWith("gender", StringComparison.Ordinal)) ? Entity.Customers : Entity.Claims };
         List<Filter> where = [.. parts.Where(p => p.Kind == "value").Select(p => p.Is.Split(": ")).GroupBy(p => p[0]).Select(v => new Is(Enum.GetValues<Field>().First(f => Named(f) == v.Key), [.. v.Select(p => p[1]).Distinct()]))];
         Group by = new(parts.FirstOrDefault(p => p.Kind == "group" && p.Is is not ("year" or "quarter" or "month"))?.Is is { } g ? Enum.GetValues<Field>().First(f => Named(f) == g) : new[] { Field.Region, Field.AgeGroup }.First(f => where.OfType<Is>().All(w => w.Field != f)));
         var money = of == Entity.Policies ? Field.Premium : Field.Amount;
+        var months = parts.Any(p => p is { Kind: "group", Is: "month" });
         AskQuery[] all =
         [
             new(new Count(of), [by], where, Order.High), new(new Calculation(Aggregate.Total, money), [by], where, Order.High), new(new Calculation(Aggregate.Average, money), [by], where, Order.High),
-            new(new Count(of), [new(of switch { Entity.Customers => Field.JoinDate, Entity.Policies => Field.StartDate, _ => Field.ClaimDate }, Grain.Year)], where),
+            new(new Count(of), [new(of switch { Entity.Customers => Field.JoinDate, Entity.Policies => Field.StartDate, _ => Field.ClaimDate }, months ? Grain.Month : Grain.Year)], where),
         ];
+        if (months) Array.Reverse(all); // the time first
         return [.. all.Where(q => { try { Schema.Validate(q); return true; } catch (InvalidQuery) { return false; } }).DefaultIfEmpty(new(new Count(of), [], []))];
     }
 

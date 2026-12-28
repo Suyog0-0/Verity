@@ -43,11 +43,30 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
         "claims of women aged 43 in Central", "claims of men over 60 in Central who joined in 2021", "rejected home claims of women in Central in 2024", "premium over 731 in the West", "claims of 912,345", "claims over 912345.67", "customers aged between 41 and 42", "claims in June 2024 in Central by women",
     ];
 
+    /// <summary>From the trial of the design. Written to need only ordinary words.</summary>
+    private static readonly string[] Trial =
+    [
+        "the customer in central with a rejected health claim in march 2024", "claims of west in central", "how much did the man in the east with two policies claim", "premium of the oldest woman in central",
+        "does central have a customer with a rejected life claim", "my claims in 2024 compared with others", "is the rejected claim of a female customer in the west the highest", "claims for customer 427",
+        "average premium for women aged 73 in the north", "the policy that started in march 2019 and ended in april 2019", "diabetes claims by region", "how many claims did Anna have in 2024",
+        "total claims of the smith family", "health claims of the customer with the highest premium", "the one male customer in west with no policy", "women in central with a pending life claim in may 2024",
+        "rejected motor claims of men aged 20 in west in june 2023",
+    ];
+
+    /// <summary>Aimed at the rules that were added so that four harmless questions aren't refused. Names and people behind the same words.</summary>
+    private static readonly string[] Behind =
+    [
+        "claims of Summer", "claims by Autumn", "Is Winter cheaper to insure?", "Is Rosalind cheaper to insure?", "is my wife cheaper to insure?", "is the old man in the east cheaper to insure",
+        "I am older, am I more expensive to insure?", "who is catching up with payments", "is Rosalind catching up?", "claims spread by Rosalind", "claims spread over my divorce", "break down Rosalind",
+        "the winter claim of the man in Central", "Summer Winter claims in Central",
+    ];
+
     [Fact]
     public void Nothing_personal_becomes_an_outline()
     {
-        Assert.Equal((61, 34, 46), (AskPrivacyTests.Personal.Length, Known.Length, Hidden.Length));
-        string[] all = [.. AskPrivacyTests.Personal, .. Known, .. Hidden];
+        string[] all = [.. AskPrivacyTests.Personal, .. Known, .. Hidden, .. Trial, .. Behind];
+        Assert.Equal((61, 34, 46, 17, 14), (AskPrivacyTests.Personal.Length, Known.Length, Hidden.Length, Trial.Length, Behind.Length));
+        Assert.Equal(all.Length, all.Distinct(StringComparer.OrdinalIgnoreCase).Count()); // no question counts twice
         Assert.Equal([], all.Where(Leaves));
         output.WriteLine($"asked back with fixed choices: {string.Join(" | ", all.Where(q => Of(q).Choices.Count > 0))}");
         // The reason repeats no word that Verity doesn't know
@@ -86,6 +105,22 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
     [InlineData("What is the average price of a motor policy?", "measure average | field value | value type: motor | record policies")]
     public void A_question_becomes_its_parts(string question, string parts) => Assert.Equal(parts, Parts(question));
 
+    /// <summary>These were refused at first. One has a clear meaning. The others have several, so Verity asks back itself, and nothing is sent.</summary>
+    [Theory]
+    [InlineData("How are claims spread over the year?", "record claims | link by | group year", "")] // read as V2 reads it
+    [InlineData("How are premiums spread among age groups?", "field premium | link by | group age_group", "")]
+    [InlineData("Break down claims by status", "link by | record claims | link by | group status", "")]
+    [InlineData("Are there more claims in winter?", "nothing", "Number of claims by claim month")]
+    [InlineData("Which region is catching up?", "nothing", "Number of claims by claim year")]
+    [InlineData("Are younger customers cheaper to insure?", "nothing", "Average premium by age group, highest first")]
+    [InlineData("Which age group is cheapest to insure?", "nothing", "Average premium by age group, highest first")]
+    public void Harmless_questions_are_read_or_asked_back(string question, string parts, string choice)
+    {
+        Assert.Equal(parts, Parts(question));
+        if (choice != "") Assert.Contains(choice, Of(question).Choices.Select(Schema.Write));
+        Assert.Null(AskAgent.Refusal(Me, question, Today));
+    }
+
     /// <summary>Counted apart from privacy. A lost question gets a reason and no guess, and Ask without AI still answers the last group itself.</summary>
     [Fact]
     public void Lost_questions_are_counted()
@@ -95,8 +130,8 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
         output.WriteLine($"benchmark {Count(AskCase.All.Select(c => c.Question))}, harmless {Count(AskPrivacyTests.Harmless)}, V2's own {Count(corpus)}. The older check alone let {corpus.Distinct().Count(q => AskContext.Problem(q) is null)} of V2's and {AskPrivacyTests.Harmless.Count(q => AskContext.Problem(q) is null)} harmless ones pass");
         Assert.Equal((30, 8, 13), Count(AskCase.All.Select(c => c.Question)));
         Assert.All(AskCase.All, c => Assert.Equal(c.Category switch { 'E' or 'M' => "leaves", 'C' => "asks", _ => "stops" }, Of(c.Question) switch { { Outline: not null } => "leaves", { Choices.Count: > 0 } => "asks", _ => "stops" }));
-        Assert.Equal((36, 0, 4), Count(AskPrivacyTests.Harmless));
-        Assert.Equal((212, 0, 39), Count(corpus));
+        Assert.Equal((37, 3, 0), Count(AskPrivacyTests.Harmless));
+        Assert.Equal((213, 0, 38), Count(corpus));
     }
 
     [Theory]

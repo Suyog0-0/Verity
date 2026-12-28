@@ -223,6 +223,25 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("answered", (await AskAsync(Client(Api(new Tap(_ => Task.FromResult(good))), user), "claims by region")).Outcome);
     }
 
+    /// <summary>No conversation, no memory: a question sends the same after others were answered, and the planner has no place to keep anything.</summary>
+    [Fact]
+    public async Task An_earlier_answer_never_comes_along_with_the_next_question()
+    {
+        var user = await PersonAsync();
+        var plan = Plan(ConclusionKind.Show, ["r1"], Run("r1", ByRegion));
+        var (alone, after) = (new Tap(plan), new Tap(plan));
+        await using var one = Api(alone);
+        await AskAsync(Client(one, user), "Which regions have claims above the average?");
+        await using var many = Api(after);
+        foreach (var q in new[] { "largest claim amount by policy type", "claims by region", "Which regions have claims above the average?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
+        Assert.Equal(alone.Got.Single(), after.Got[^1]);
+        Assert.Equal([typeof(IAiGateway), typeof(Microsoft.Extensions.Logging.ILogger<AskPlanner>), typeof(TimeProvider)], typeof(AskPlanner).GetFields(Every).Where(f => !f.IsStatic).Select(f => f.FieldType).OrderBy(t => t.Name));
+        Assert.All(typeof(AskPlanner).GetFields(Every).Where(f => f.IsStatic), f => Assert.True(f.IsInitOnly || f.IsLiteral));
+        // The record of a call has no place for a question, a list of terms, a plan or a result
+        Assert.Equal("id, owner_id, purpose, batch_id, correlation_id, provider, model, prompt_version, created_at, finished_at, outcome, duration_ms, input_tokens, output_tokens",
+            await ApiFixture.ScalarAsync<string>("select string_agg(column_name, ', ' order by ordinal_position) from information_schema.columns where table_schema = 'app' and table_name = 'ai_calls'"));
+    }
+
     // ---------- People, providers and failures ----------
     [Fact]
     public async Task Two_people_at_the_same_time_get_their_own_numbers_and_send_the_same()
