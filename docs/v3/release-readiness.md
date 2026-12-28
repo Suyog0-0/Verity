@@ -14,8 +14,8 @@
 | [Gateway](architecture.md#ai-gateway) | Built: strict replies, 20 seconds, 50 calls for each person and day, a record without contents, and a switch that is off |
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. A model may only reword them |
-| [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result or the person's words. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
-| [Privacy](privacy.md) | A filter for cleaning. For Ask, fixed terms in place of the question, and no results. Both reduce what leaves. Neither makes it anonymous |
+| [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
+| [Privacy](privacy.md) | A filter for cleaning. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
 | Database | Five changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |

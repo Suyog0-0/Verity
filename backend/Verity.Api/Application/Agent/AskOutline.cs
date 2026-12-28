@@ -6,7 +6,7 @@ using static Verity.Api.Application.AskReader;
 
 namespace Verity.Api.Application.Agent;
 
-/// <summary>One thing a question names. Both texts come from Verity's fixed lists, or are a number or a period that passed. Never a word the person wrote.</summary>
+/// <summary>One thing a question names. Both texts come from Verity's fixed lists, or are a number or a period that passed, which <see cref="AskFilters"/> keeps here. Never a word the person wrote.</summary>
 public sealed record Part(string Kind, string Is);
 
 /// <summary>Either an outline, or why there is none, in Verity's words. With <c>Choices</c> the question can mean several things, and Verity asks back itself.</summary>
@@ -16,21 +16,23 @@ public sealed record Outlined(AskOutline? Outline, string Message = "", IReadOnl
 }
 
 /// <summary>
-/// What a model gets in place of a question: a list of parts in the order of the question, each from a closed list. <see cref="AskWording"/> and the rules here take the question
+/// What a model gets in place of a question: a list of parts in the order of the question, each from a closed list, and without the limits, which <see cref="AskFilters"/> keeps. <see cref="AskWording"/> and the rules here take the question
 /// apart on this computer. A word that no rule knows ends it: it isn't dropped, passed on or guessed. So a name, an illness or an order can't leave as text, because no text leaves.
 ///
-/// What stays: a rare combination of ordinary parts can still point to somebody. The limits below make that harder, not impossible. Explained in docs/v3/privacy.md.
+/// A rare combination of limits can point to somebody. It doesn't leave, and the counts below are a second layer. Explained in docs/v3/privacy.md.
 /// </summary>
-public sealed partial class AskOutline
+public sealed class AskOutline
 {
     public const int MostDetails = 3; // different limits at once. A month or a quarter counts as two
     public const int MostAboutPerson = 2; // of region, gender, age and join date
     public const int MostParts = 60;
 
-    private AskOutline(Guid user, DateOnly today, IReadOnlyList<Part> parts) => (User, Today, Parts) = (user, today, parts);
+    private AskOutline(Guid user, AskFilters filters) => (User, Filters) = (user, filters);
     public Guid User { get; }
-    public DateOnly Today { get; }
-    public IReadOnlyList<Part> Parts { get; }
+    /// <summary>What leaves. No limit is in it.</summary>
+    public IReadOnlyList<Part> Parts => Filters.Parts;
+    /// <summary>What stays: the limits, which Verity adds to a plan itself. <see cref="Input"/> doesn't read them.</summary>
+    internal AskFilters Filters { get; }
 
     // ---------- What Verity says when it stops ----------
     private const string Not = "This question wasn’t sent to an AI model. ";
@@ -38,6 +40,7 @@ public sealed partial class AskOutline
     private const string LooseNumber = Not + "Verity can’t tell what one of its numbers means. Write a limit with a round number, such as “over 60” or “premium over 500”.";
     private const string Narrow = Not + "It gives too many details at once, which can point to one person. Leave some of them out.";
     private const string TwoValues = Not + "It names two different values without saying how they belong together. Write “North and South”, for example.";
+    private const string Unsure = Not + "Verity can’t tell for sure what each of its limits belongs to, such as a region, an age or a year. Ask for one number at a time, with the limits at the end.";
     private const string Vague = "That can mean several things. Choose one, or change the question.";
 
     // ---------- What a question can hold ----------
@@ -181,7 +184,8 @@ public sealed partial class AskOutline
         if (vague || !parts.Any(p => p.Kind is "record" or "field" or "measure" || p.Is.StartsWith("gender", StringComparison.Ordinal))) return new(null, Vague, Meanings(parts));
         // The older check looks at the question as it was written. It is a second layer now, for what would leave, and still refuses what it always did.
         if (AskContext.Problem(question) is { } problem) return new(null, problem);
-        return parts.Count > MostParts ? new(null, Narrow) : new(new(user, today, parts));
+        if (parts.Count > MostParts) return new(null, Narrow);
+        return AskFilters.Of(parts, today) is { } filters ? new(new(user, filters)) : new(null, Unsure);
     }
 
     /// <summary>Reads what stands at one place, and says how long it was. 0: no rule knows it.</summary>
@@ -286,7 +290,7 @@ public sealed partial class AskOutline
     /// <param name="problems">Verity's own words about its last plan.</param>
     public string Input(int left, IReadOnlyList<string>? problems = null) => JsonSerializer.Serialize(new
     {
-        today = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), question = Parts.Select(p => new { kind = p.Kind, @is = p.Is }), replies_left = left, problems,
+        question = Parts.Select(p => new { kind = p.Kind, @is = p.Is }), replies_left = left, problems,
     }, Compact);
 
     /// <summary>Looks once more at the exact text that would leave. Whatever isn't from a closed list closes it, also a field that somebody adds later.</summary>
@@ -296,7 +300,7 @@ public sealed partial class AskOutline
         try
         {
             var root = JsonElement.Parse(input);
-            return Only(root, "today", "question", "replies_left", "problems") && DateOnly.TryParseExact(root.GetProperty("today").GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+            return Only(root, "question", "replies_left", "problems")
                 && root.GetProperty("question").GetArrayLength() is >= 1 and <= MostParts && root.GetProperty("question").EnumerateArray().All(p => Only(p, "kind", "is") && Allowed(new(p.GetProperty("kind").GetString()!, p.GetProperty("is").GetString()!)))
                 && root.GetProperty("replies_left").GetInt32() is >= 1 and <= AskPlanner.MostReplies
                 && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => Contract.Known.Contains(p.GetString()!)));
@@ -304,18 +308,11 @@ public sealed partial class AskOutline
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { return false; }
     }
 
+    private static readonly string[] Kept = ["not", "without", "active", "expired", "since", "after", "before"]; // they only say something about a limit
     private static readonly FrozenSet<Part> Fixed = Rules.SelectMany(r => r.Parts).Where(p => p is not ("!" or "?" or "date")).Select(p => new Part(p.Split(' ', 2)[0], p.Split(' ', 2)[1]))
-        .Concat(new[] { "claim_date", "join_date", "start_date", "end_date" }.Select(d => new Part("field", d))).Concat(Categories.SelectMany(f => Schema.Of(f).Values.Select(v => new Part("value", $"{Named(f)}: {v}")))).Append(new("compare", "lowest")).ToFrozenSet();
+        .Where(p => p.Kind != "value" && !(p.Kind == "link" && Kept.Contains(p.Is))).Concat(new[] { "claim_date", "join_date", "start_date", "end_date" }.Select(d => new Part("field", d))).Append(new("compare", "lowest"))
+        .Append(new("rank", "highest")).Append(new("rank", "lowest")).Concat(Enumerable.Range(1, AskFilters.MostSides).SelectMany(n => new Part[] { new("filter", $"a{n}"), new("filter", $"t{n}") })).ToFrozenSet();
 
-    /// <summary>A second look, which doesn't trust the rules above: only parts from the closed lists, a round number or a period.</summary>
-    public static bool Allowed(Part part) => Fixed.Contains(part) || part.Kind switch
-    {
-        "limit" => Limited.Match(part.Is) is { Success: true } m && m.Groups["n"].Captures.All(n => Round(decimal.Parse(n.Value, CultureInfo.InvariantCulture))),
-        "rank" => Ranked.IsMatch(part.Is),
-        "period" => Period.IsMatch(part.Is),
-        _ => false,
-    };
-    [GeneratedRegex(@"^(?:(?:over|under|at least|at most|exactly) (?<n>[0-9]{1,9})|between (?<n>[0-9]{1,9}) and (?<n>[0-9]{1,9}))\z")] private static partial Regex Limited { get; }
-    [GeneratedRegex(@"^(?:highest|lowest) [1-9][0-9]?\z")] private static partial Regex Ranked { get; }
-    [GeneratedRegex(@"^(?:19|20)[0-9]{2}(?:-Q[1-4]|-(?:0[1-9]|1[0-2]))?\z")] private static partial Regex Period { get; }
+    /// <summary>A second look, which doesn't trust the rules above. There is no form for a value, a number or a period, so none can leave.</summary>
+    public static bool Allowed(Part part) => Fixed.Contains(part);
 }

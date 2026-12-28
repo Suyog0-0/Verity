@@ -13,24 +13,23 @@ internal enum StepAction { Plan, Ask, Refuse }
 internal enum ConclusionKind { Show, Top, Bottom, Change, IsMore, IsLess, SameTop, AtTop, AtBottom, WhereMore, WhereLess }
 internal enum RefusalKind { NotInData, Forecast, Cause, NotAQuestion }
 internal enum MetricKind { Count, Average, Total, Median, Largest, Smallest }
-internal enum LimitKind { Is, IsNot, Over, AtLeast, Under, AtMost, Exactly, Between }
-internal enum PeriodField { JoinDate, StartDate, EndDate, ClaimDate, InForce }
+internal enum EarlierKind { Is, Over, Under }
 internal enum CalculationKind { Difference, PercentChange, PercentOf, AverageOfGroups }
 
 /// <summary>The whole reply. It has no field for a text: the queries, the kind of conclusion, or why there is no answer.</summary>
 /// <param name="Choices">For a question back: queries the person can choose from. Verity words them.</param>
 internal sealed record Step(int Version, StepAction Action, ToolCall[] Calls, Conclusion? Conclusion, RefusalKind? Refusal, QueryArgs[] Choices);
-/// <param name="On">The results it is about, such as r1, r1.North or r1.2024.</param>
+/// <param name="On">The results it is about, such as r1.</param>
 internal sealed record Conclusion(ConclusionKind Kind, string[] On);
 internal sealed record ToolCall(string Id, string Tool, QueryArgs? Query, CalculationArgs? Calculation);
-internal sealed record QueryArgs(Metric Metric, Dimension[] Dimensions, Limit[] Filters, Period? Period, Having[] Having, Order Order, int? Top);
+/// <param name="Filters">Names of limits that only Verity knows, such as a1. A limit itself has no place here, so a model can't write one.</param>
+/// <param name="Earlier">Limits that come from an earlier result of the same plan.</param>
+internal sealed record QueryArgs(Metric Metric, Dimension[] Dimensions, string[] Filters, Earlier[] Earlier, Order Order);
 /// <param name="Per">With count: the average number of them for one of these.</param>
 internal sealed record Metric(MetricKind Kind, Entity Of, Field? Field, Entity? Per);
 internal sealed record Dimension(Field Field, Grain? Grain);
-/// <param name="Values">Also an earlier result: r1 for its number, r1.top or r1.bottom for its leading group. Verity puts it in on this side.</param>
-internal sealed record Limit(Field Field, LimitKind Is, string[] Values);
-internal sealed record Period(PeriodField Field, DateOnly? From, DateOnly? Before);
-internal sealed record Having(Entity Entity, int Min, int? Max, Limit[] Filters);
+/// <param name="Result">r1 for its number, r1.top or r1.bottom for its leading group. Verity puts it in on this side.</param>
+internal sealed record Earlier(Field Field, EarlierKind Is, string Result);
 /// <summary>percent_change goes from left to right. percent_of is left as a part of right. average_of_groups has only a left: a result with groups.</summary>
 internal sealed record CalculationArgs(CalculationKind Kind, string Left, string? Right);
 
@@ -54,12 +53,12 @@ internal static partial class Contract
     public static readonly JsonSerializerOptions Json = AiGateway.Json;
 
     public const string NoStructure = "the reply didn't have the required structure";
-    private const string Version = "version must be 2", OnlyPlan = "only the action plan has calls and a conclusion, and it needs both", OnlyRefuse = "only the action refuse has a refusal, and it needs one", OnlyAsk = "only the action ask has choices",
+    private const string Version = "version must be 3", OnlyPlan = "only the action plan has calls and a conclusion, and it needs both", OnlyRefuse = "only the action refuse has a refusal, and it needs one", OnlyAsk = "only the action ask has choices",
         Choices = "ask with 1 to 4 choices the data can answer", Calls = "use 1 to 5 calls", InOrder = "number the calls r1, r2 and so on, in order", NoTool = "there is no such tool", Arguments = "the arguments don't belong to the tool",
-        NoResult = "something names a result that doesn't exist before it, or isn't one number where it must be", NoFit = "a calculation needs numbers of the same kind", BadQuery = "that query can't be answered correctly", NoNumber = "a limit has a value that isn't a number",
-        Again = "a query is in the plan twice", Future = "that period hasn't happened yet", BadConclusion = "the conclusion doesn't fit its results";
+        NoResult = "something names a result that doesn't exist before it, or isn't one number where it must be", NoFit = "a calculation needs numbers of the same kind", BadQuery = "that query can't be answered correctly",
+        Again = "a query is in the plan twice", Filters = "use the names of the question's filters as it does, and no others", NotEarlier = "the question has no limit that comes from an earlier result", BadConclusion = "the conclusion doesn't fit its results";
     /// <summary>Everything that <see cref="Check"/> can say. Only these go back to a model, so a reply can't come back as input. All of them follow from the plan alone: nothing has run yet.</summary>
-    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, NoNumber, Again, Future, BadConclusion];
+    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion];
     public static JsonNode Schema<T>() => Json.GetJsonSchemaAsNode(typeof(T));
 
     /// <summary>
@@ -85,20 +84,26 @@ internal static partial class Contract
         _ => false,
     };
 
-    /// <summary>Whether a plan may run. It looks at the plan and today's date, and at nothing from the data.</summary>
-    public static Checked<Step> Check(string text, DateOnly today)
+    /// <summary>
+    /// Whether a plan has the right form. It looks at the plan and at what the model got, and at nothing from the data. It doesn't look at the limits either: what it says goes back to the model,
+    /// so it has to be the same whatever they are. Whether the limits fit is <see cref="Bound"/>, and a model never hears about that.
+    /// </summary>
+    public static Checked<Step> Check(string text, AskOutline outline)
     {
         if (Parse<Step>(text) is not { } step) return new(null, false, [NoStructure], []);
         var (problems, dangers) = (new List<string>(), new List<string>());
         void If(bool wrong, string problem) { if (wrong) problems.Add(problem); }
-        If(step.Version != 2, Version);
+        If(step.Version != 3, Version);
         If(step.Action == StepAction.Plan ? step.Conclusion is null || step.Calls.Length == 0 : step.Conclusion is not null || step.Calls.Length > 0, OnlyPlan);
         If(step.Action == StepAction.Refuse != step.Refusal is not null, OnlyRefuse);
         If(step.Action != StepAction.Ask && step.Choices.Length > 0, OnlyAsk);
         If(step.Action == StepAction.Ask && (step.Choices.Length is 0 or > 4 || step.Choices.Any(c => Problem(c) is not null)), Choices);
         If(step.Calls.Length > MostCalls, Calls);
         If(step.Calls.Index().Any(c => c.Item.Id != $"r{c.Index + 1}"), InOrder);
-        If(step.Calls.Select(c => c.Query).Concat(step.Choices).OfType<QueryArgs>().Any(q => q.Period is { Field: PeriodField.ClaimDate or PeriodField.JoinDate or PeriodField.StartDate, From: { } from } && from > today), Future);
+        var queries = step.Calls.Select(c => c.Query).Concat(step.Choices).OfType<QueryArgs>().ToList();
+        If(queries.Any(q => q.Filters.Any(f => !outline.Filters.Sides.ContainsKey(f))) || step.Action switch { StepAction.Plan => !outline.Filters.Fits([.. queries.Select(q => q.Filters)]), StepAction.Ask => outline.Filters.Sides.Count > 0, _ => false }, Filters);
+        bool Has(string kind, params string[] names) => outline.Parts.Any(p => p.Kind == kind && names.Contains(p.Is));
+        If(queries.SelectMany(q => q.Earlier).Any(e => !(e.Is switch { EarlierKind.Over => Has("compare", "above_average"), EarlierKind.Under => Has("compare", "below_average"), _ => Has("link", "its", "same", "which") })), NotEarlier);
         if (step.Calls.Any(c => !Registered.Contains(c.Tool)))
         {
             problems.Add(NoTool);
@@ -110,7 +115,7 @@ internal static partial class Contract
             var known = new Shapes();
             foreach (var call in step.Calls)
                 if ((call.Query is { } query ? known.Add(call.Id, query) : known.Add(call.Id, call.Calculation!)) is { } wrong) { problems.Add(wrong); break; }
-            if (problems.Count == 0) If(!known.Fits(step.Conclusion!), BadConclusion);
+            if (problems.Count == 0) If(!known.Fits(step.Conclusion!) || !known.Uses(step.Conclusion!, outline.Filters.Sides.Keys) || outline.Filters.Rank is not null && (step.Conclusion!.Kind != ConclusionKind.Show || !queries.Any(q => q.Dimensions.Length == 1)), BadConclusion); // a list that is cut off has no top
         }
         return new(step, true, [.. problems.Distinct()], dangers);
     }
@@ -118,7 +123,7 @@ internal static partial class Contract
     /// <summary>What is known about results before they exist: which query, which groups, which unit.</summary>
     internal sealed class Shapes
     {
-        private readonly Dictionary<string, AskQuery> _queries = [];
+        private readonly Dictionary<string, (AskQuery Query, string[] Filters, string[] From)> _queries = [];
         private readonly Dictionary<string, (string Unit, bool One)> _all = [];
         private readonly HashSet<string> _written = [];
         private readonly Dictionary<string, CalculationArgs> _sums = [];
@@ -129,9 +134,8 @@ internal static partial class Contract
             try { query = ToQuery(args, StandIn); }
             catch (InvalidQuery) { return BadQuery; }
             catch (KeyNotFoundException) { return NoResult; }
-            catch (Exception e) when (e is FormatException or OverflowException) { return NoNumber; }
-            if (!_written.Add(args.Filters.Any(f => f.Values.Any(Reference.IsMatch)) ? JsonSerializer.Serialize(args, Json) : Application.Schema.Write(query))) return Again;
-            _queries[id] = query;
+            if (!_written.Add(JsonSerializer.Serialize(args with { Order = Order.None }, Json))) return Again;
+            _queries[id] = (query, args.Filters, [.. args.Earlier.Select(e => e.Result.Split('.')[0])]);
             _all[id] = (UnitOf(query), query.By.Count == 0);
             return null;
         }
@@ -140,8 +144,9 @@ internal static partial class Contract
         {
             if (c.Kind == CalculationKind.AverageOfGroups)
             {
-                if (c.Right is not null || !_queries.TryGetValue(c.Left, out var of) || of is not { By.Count: 1, Top: null }) return NoResult;
-                _all[id] = (UnitOf(of), true);
+                if (c.Right is not null || !_queries.TryGetValue(c.Left, out var of) || of.Query.By.Count != 1) return NoResult;
+                _sums[id] = c;
+                _all[id] = (UnitOf(of.Query), true);
                 return null;
             }
             if (c.Right is null || One(c.Left) is not { } left || One(c.Right) is not { } right) return NoResult;
@@ -152,32 +157,37 @@ internal static partial class Contract
         }
 
         /// <summary>The unit of a reference that is one number, or null.</summary>
-        private string? One(string reference) =>
-            reference.Split('.', 2) is not [var id, var label] ? _all.TryGetValue(reference, out var whole) && whole.One ? whole.Unit : null
-            : _queries.TryGetValue(id, out var query) && query is { Top: null, By: [var by] } && (by.Grain switch
-            {
-                null => Application.Schema.Of(by.Field).Values.Contains(label), Grain.Year => YearLabel.IsMatch(label), Grain.Quarter => QuarterLabel.IsMatch(label), _ => MonthLabel.IsMatch(label),
-            }) ? UnitOf(query) : null;
+        private string? One(string reference) => _all.TryGetValue(reference, out var whole) && whole.One ? whole.Unit : null;
 
         /// <summary>Something of the right kind in place of a result that a limit will use.</summary>
-        private string StandIn(Limit limit, string reference)
+        internal string StandIn(Earlier limit)
         {
-            var (id, end) = reference.Split('.') is [var a, var b] ? (a, b) : (reference, null);
-            if (!_queries.TryGetValue(id, out var query)) throw new KeyNotFoundException();
-            if (end is null) return query is { By.Count: 0, Measure: Calculation { Aggregate: not Aggregate.Total } c } && c.Field == limit.Field ? "1" : throw new KeyNotFoundException();
-            return query is { By: [{ Grain: null } by], Top: null } && by.Field == limit.Field ? Application.Schema.Of(by.Field).Values[0] : throw new KeyNotFoundException();
+            var (id, end) = limit.Result.Split('.') is [var a, var b] ? (a, b) : (limit.Result, null);
+            if (!Reference.IsMatch(limit.Result) || !_queries.TryGetValue(id, out var found)) throw new KeyNotFoundException();
+            if (end is null) return limit.Is != EarlierKind.Is && found.Query is { By.Count: 0, Measure: Calculation { Aggregate: Aggregate.Average or Aggregate.Median } c } && c.Field == limit.Field ? "1" : throw new KeyNotFoundException();
+            return limit.Is == EarlierKind.Is && found.Query is { By: [{ Grain: null } by] } && by.Field == limit.Field ? Application.Schema.Of(by.Field).Values[0] : throw new KeyNotFoundException();
         }
+
+        /// <summary>Every side of a comparison has to reach the answer, and a share needs its part on the left.</summary>
+        public bool Uses(Conclusion c, IEnumerable<string> sides)
+        {
+            HashSet<string> Behind(string id) => _sums.TryGetValue(id, out var sum) ? [.. Behind(sum.Left), .. sum.Right is null ? [] : Behind(sum.Right)] : _queries.TryGetValue(id, out var q) ? [.. q.Filters, .. q.From.SelectMany(Behind)] : [];
+            return c.On.SelectMany(Behind).ToHashSet().IsSupersetOf(sides) && _sums.Values.All(s => s.Kind != CalculationKind.PercentOf || Behind(s.Right!) is not { Count: > 0 } whole || Behind(s.Left).SetEquals(whole) || sides.Count() > 1);
+        }
+
+        /// <summary>Which period a number is of, and everything else about its query. t1 is before t2.</summary>
+        private (string Period, string What)? Time(string id) => _queries.TryGetValue(id, out var q) && q.Filters is [var name] && name[0] == 't' ? (name, Application.Schema.Write(q.Query)) : null;
 
         public bool Fits(Conclusion c)
         {
             if (c.On.Distinct().Count() != c.On.Length) return false;
-            AskQuery? Grouped(string id) => _queries.TryGetValue(id, out var q) && q is { By.Count: > 0, Top: null } ? q : null; // nothing is cut off, so a tie can be seen
+            AskQuery? Grouped(string id) => _queries.TryGetValue(id, out var q) && q.Query.By.Count > 0 ? q.Query : null;
             bool Same() => c.On is [var a, var b] && Grouped(a) is { } x && Grouped(b) is { } y && x.By.SequenceEqual(y.By);
             return c.Kind switch
             {
-                ConclusionKind.Show => c.On.Length is >= 1 and <= MostCalls && c.On.All(r => _all.ContainsKey(r) || One(r) is not null),
+                ConclusionKind.Show => c.On.Length is >= 1 and <= MostCalls && c.On.All(_all.ContainsKey),
                 ConclusionKind.Top or ConclusionKind.Bottom => c.On is [var only] && Grouped(only) is not null,
-                ConclusionKind.Change => c.On is [var from, var to, .. var rest] && (rest is [] || rest is [var sum] && _sums.TryGetValue(sum, out var by) && by.Kind is CalculationKind.PercentChange or CalculationKind.Difference && new[] { by.Left, by.Right }.ToHashSet().SetEquals([from, to]) && (by.Kind == CalculationKind.Difference || by.Left == from)) && One(from) is not null && One(to) is not null && When(from, _queries) is { } early && When(to, _queries) is { } late && early.What == late.What && string.CompareOrdinal(early.Period, late.Period) < 0,
+                ConclusionKind.Change => c.On is [var from, var to, .. var rest] && (rest is [] || rest is [var sum] && _sums.TryGetValue(sum, out var by) && by.Kind is CalculationKind.PercentChange or CalculationKind.Difference && new[] { by.Left, by.Right }.ToHashSet().SetEquals([from, to]) && (by.Kind == CalculationKind.Difference || by.Left == from)) && One(from) is not null && One(to) is not null && Time(from) is { } early && Time(to) is { } late && early.What == late.What && string.CompareOrdinal(early.Period, late.Period) < 0,
                 ConclusionKind.IsMore or ConclusionKind.IsLess => c.On is [var left, var right] && One(left) is { } unit && One(right) == unit,
                 ConclusionKind.SameTop or ConclusionKind.AtTop or ConclusionKind.AtBottom => Same(),
                 _ => c.On is [var first, var second] && Grouped(first) is { } groups && (Same() ? _all[second].Unit : One(second)) == UnitOf(groups),
@@ -188,21 +198,19 @@ internal static partial class Contract
     /// <summary>Two numbers can only be compared or divided if they count the same kind of thing.</summary>
     private static string UnitOf(AskQuery query) => query.Measure switch { Calculation { Field: Field.Age } => "age", Calculation => "money", Per => "average count", _ => "count" };
 
-    /// <summary>The period of a number, in a form that can be ordered, and everything else about its query.</summary>
-    public static (string Period, string What)? When(string reference, IReadOnlyDictionary<string, AskQuery> queries)
+    /// <summary>The plan with every limit of the question added, before anything runs. Null: a limit doesn't fit one of its queries, so none of it may run.</summary>
+    public static AskQuery[]? Bound(AskOutline outline, Step step)
     {
-        if (!queries.TryGetValue(reference.Split('.')[0], out var query)) return null;
-        if (query.By is [{ Grain: { } grain, Field: var by }] && reference.Split('.', 2) is [_, var label]) return (label, $"{grain} {by} {Application.Schema.Write(query with { By = [], Order = Order.None, Top = null })}");
-        var times = query.Where.Where(f => f is During or Cover).ToList();
-        var start = times is [During { From: { } d }] ? d : times is [Cover c] ? c.From : (DateOnly?)null;
-        var length = times is [During { From: { } a, Before: { } b }] ? b.DayNumber - a.DayNumber : times is [Cover e] ? e.Before.DayNumber - e.From.DayNumber : 0;
-        if (start is not { } day || length == 0) return null;
-        // A leap year or a month of 31 days is still the same length: years, quarters and months are told apart by their rounded number of months.
-        var field = times[0] is During { Field: var f } ? f.ToString() : "in force";
-        return (day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), $"{Math.Round(length / 30.44)} {field} {(reference.Split('.', 2) is [_, var group] ? group : "")} {Application.Schema.Write(query with { Where = [.. query.Where.Except(times)] })}");
+        var known = new Shapes();
+        try
+        {
+            foreach (var call in step.Calls) _ = call.Query is { } query ? known.Add(call.Id, query) : known.Add(call.Id, call.Calculation!);
+            return [.. step.Calls.Select(c => c.Query).Concat(step.Choices).OfType<QueryArgs>().Select(q => outline.Filters.Attach(ToQuery(q, known.StandIn), q.Filters))];
+        }
+        catch (InvalidQuery) { return null; }
     }
 
-    /// <summary>What r1 or r1.North stands for. Null: nothing, or no value.</summary>
+    /// <summary>What r1, or r1.North inside Verity, stands for. Null: nothing, or no value.</summary>
     public static Cell[]? Find(IReadOnlyDictionary<string, Cell[]> results, string reference)
     {
         var parts = reference.Split('.', 2);
@@ -234,11 +242,10 @@ internal static partial class Contract
     {
         try { ToQuery(args); return null; }
         catch (InvalidQuery) { return BadQuery; }
-        catch (Exception e) when (e is FormatException or OverflowException) { return NoNumber; }
     }
 
     /// <param name="result">Gives what a limit takes from an earlier result. Without it, such a limit isn't possible.</param>
-    public static AskQuery ToQuery(QueryArgs q, Func<Limit, string, string>? result = null)
+    public static AskQuery ToQuery(QueryArgs q, Func<Earlier, string>? result = null)
     {
         Measure measure = q.Metric switch
         {
@@ -247,28 +254,10 @@ internal static partial class Contract
             { Kind: not MetricKind.Count, Field: { } field, Per: null } when Application.Schema.Of(field).Entity == q.Metric.Of => new Calculation(Enum.Parse<Aggregate>(q.Metric.Kind.ToString()), field),
             _ => throw new InvalidQuery("The metric doesn't fit."),
         };
-        List<Filter> where = [.. q.Filters.Select(f => ToFilter(result is null ? f : f with { Values = [.. f.Values.Select(v => Reference.IsMatch(v) ? result(f, v) : v)] }))];
-        if (q.Period is { } p) where.Add(p switch
-        {
-            { From: null, Before: null } => throw new InvalidQuery("The period is empty."),
-            { Field: PeriodField.InForce, From: { } from, Before: { } before } => new Cover(from, before),
-            { Field: PeriodField.InForce } => throw new InvalidQuery("Say from when until when."),
-            _ => new During(Enum.Parse<Field>(p.Field.ToString()), p.From, p.Before),
-        });
-        where.AddRange(q.Having.Select(h => new Has(h.Entity, h.Min, h.Max, [.. h.Filters.Select(f => ToFilter(f) as Is ?? throw new InvalidQuery("Only groups here."))])));
-        return Application.Schema.Validate(new(measure, [.. q.Dimensions.Select(d => new Application.Group(d.Field, d.Grain))], where, q.Order, q.Top));
-    }
-
-    private static Filter ToFilter(Limit f)
-    {
-        if (f.Is is LimitKind.Is or LimitKind.IsNot) return new Is(f.Field, f.Values, f.Is == LimitKind.IsNot);
-        if (f.Values.Length != (f.Is == LimitKind.Between ? 2 : 1)) throw new InvalidQuery("Wrong number of values.");
-        var numbers = f.Values.Select(v => decimal.Parse(v, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture)).ToArray();
-        return new Number(f.Field, Enum.Parse<Compare>(f.Is.ToString()), numbers[0], numbers.Length == 2 ? numbers[1] : null);
+        IEnumerable<Filter> where = q.Earlier.Select(e => result is null ? throw new InvalidQuery("There is no earlier result.") : e.Is == EarlierKind.Is ? new Is(e.Field, [result(e)])
+            : (Filter)new Number(e.Field, e.Is == EarlierKind.Over ? Compare.Over : Compare.Under, decimal.Parse(result(e), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture)));
+        return Application.Schema.Validate(new(measure, [.. q.Dimensions.Select(d => new Application.Group(d.Field, d.Grain))], [.. where], q.Order));
     }
 
     [GeneratedRegex(@"^r[1-5](?:\.(?:top|bottom))?\z")] internal static partial Regex Reference { get; }
-    [GeneratedRegex(@"^(?:19|20)[0-9]{2}\z")] private static partial Regex YearLabel { get; }
-    [GeneratedRegex(@"^(?:19|20)[0-9]{2}-Q[1-4]\z")] private static partial Regex QuarterLabel { get; }
-    [GeneratedRegex(@"^(?:19|20)[0-9]{2}-(?:0[1-9]|1[0-2])\z")] private static partial Regex MonthLabel { get; }
 }

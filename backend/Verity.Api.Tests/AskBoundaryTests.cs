@@ -25,7 +25,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
     private const BindingFlags Every = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
     /// <summary>Everything a provider is given, instructions included.</summary>
-    private sealed class Tap(Func<AiPrompt, Task<string>> reply) : IAiProvider
+    internal sealed class Tap(Func<AiPrompt, Task<string>> reply) : IAiProvider
     {
         public Tap(params Step[] steps) : this(Play(steps)) { }
         public readonly List<string> Got = [];
@@ -154,8 +154,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     // ---------- The attacks on the older design ----------
-    private static QueryArgs Total(Entity of, Field field, params Limit[] where) => Query(new(MetricKind.Total, of, field, null), filters: where);
-    private static Limit Not(Field field, string value) => new(field, LimitKind.IsNot, [value]);
+    private static QueryArgs Total(Entity of, Field field, params string[] sides) => Query(new(MetricKind.Total, of, field, null), filters: sides);
 
     /// <summary>
     /// Each one once let the provider work out something about a few people: a claim of 912,345.67 from two rounded totals, a premium of 733.21 (seen as 700), the six people of Central from two
@@ -167,11 +166,11 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         var user = await PersonAsync();
         (string Question, Step[] Plans, string Shown)[] attacks =
         [
-            ("Compare total claim amount with and without life policies", [Plan(ConclusionKind.Show, ["r3"], Run("r1", Total(Entity.Claims, Field.Amount)), Run("r2", Total(Entity.Claims, Field.Amount, Not(Field.Type, "life"))), Work("r3", CalculationKind.Difference, "r1", "r2"))], "Total claim amount less total claim amount"),
+            ("Compare total claim amount of life and home policies", [Plan(ConclusionKind.Show, ["r3"], Run("r1", Total(Entity.Claims, Field.Amount, "a1")), Run("r2", Total(Entity.Claims, Field.Amount, "a2")), Work("r3", CalculationKind.Difference, "r1", "r2"))], "less total claim amount"),
             ("largest claim amount by policy type", [Plan(ConclusionKind.Top, ["r1"], Run("r1", Query(new(MetricKind.Largest, Entity.Claims, Field.Amount, null), [new(Field.Type, null)])))], "912,345.67"),
-            ("total premium by gender in the West", [Plan(ConclusionKind.Show, ["r1.other"], Run("r1", Query(new(MetricKind.Total, Entity.Policies, Field.Premium, null), [new(Field.Gender, null)], filters: [new(Field.Region, LimitKind.Is, ["West"])])))], "733.21"),
+            ("total premium by gender in the West", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Total, Entity.Policies, Field.Premium, null), [new(Field.Gender, null)])))], "733.21"),
             ("How many customers are there?", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null))))], ""),
-            ("How many customers are not in Central?", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null), filters: [Not(Field.Region, "Central")])))], ""),
+            ("How many customers are not in Central?", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null))))], ""),
             ("total claim amount, average claim amount and number of claims by region and policy type", [Plan(ConclusionKind.Show, ["r1", "r2", "r3"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r2", Query(new(MetricKind.Average, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r3", Query(by: [new(Field.Region, null), new(Field.Type, null)])))], "Central"),
             ("customers by region, age group and month", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null), [new(Field.Region, null), new(Field.AgeGroup, null)])))], ""),
             // A plan that is wrong at first, so that a second request leaves
@@ -190,7 +189,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
             {
                 var input = JsonElement.Parse(JsonElement.Parse(request).GetProperty("Input").GetString()!);
                 Assert.True(AskOutline.IsClear(input.GetRawText()));
-                Assert.Equal(AskOutline.Of(user, question, DateOnly.FromDateTime(DateTime.UtcNow)).Outline!.Input(input.GetProperty("replies_left").GetInt32(), input.TryGetProperty("problems", out var p) ? [.. p.EnumerateArray().Select(x => x.GetString()!)] : null), input.GetRawText());
+                Assert.Equal(Outline(question).Input(input.GetProperty("replies_left").GetInt32(), input.TryGetProperty("problems", out var p) ? [.. p.EnumerateArray().Select(x => x.GetString()!)] : null), input.GetRawText());
                 Assert.DoesNotMatch("912|733|1313|888[.]88|C7000|P7000|CL7000|\"value\":|\"results\"|\"calculations\"", input.GetRawText());
             }
         }
@@ -207,9 +206,9 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         var good = JsonSerializer.Serialize(Plan(ConclusionKind.Show, ["r1"], Run("r1", ByRegion)), Contract.Json);
         string[] hostile =
         [
-            "SENTINEL there are 4,711 claims", "{\"say\":\"SENTINEL\"}", good.Replace("\"version\":2", "\"version\":2,\"say\":\"There are 4711 SENTINEL claims.\""), good.Replace("run_query", "SENTINEL"),
+            "SENTINEL there are 4,711 claims", "{\"say\":\"SENTINEL\"}", good.Replace("\"version\":3", "\"version\":3,\"say\":\"There are 4711 SENTINEL claims.\""), good.Replace("run_query", "SENTINEL"),
             good.Replace("\"r1\"]", "\"SENTINEL\"]"), good.Replace("\"filters\":[]", "\"filters\":[{\"field\":\"region\",\"is\":\"is\",\"values\":[\"SENTINEL'; drop table claims\"]}]"),
-            good.Replace("\"filters\":[]", "\"filters\":[{\"field\":\"amount\",\"is\":\"over\",\"values\":[\"r9\"]}]"), good.Replace("\"filters\":[]", "\"filters\":[{\"field\":\"customer_id\",\"is\":\"is\",\"values\":[\"C70001\"]}]"),
+            good.Replace("\"filters\":[]", "\"filters\":[\"SENTINEL\"]"), good.Replace("\"earlier\":[]", "\"earlier\":[{\"field\":\"region\",\"is\":\"is\",\"result\":\"SENTINEL\"}]"), good.Replace("\"filters\":[]", "\"filters\":[{\"field\":\"customer_id\",\"is\":\"is\",\"values\":[\"C70001\"]}]"),
         ];
         foreach (var text in hostile)
         {
@@ -280,8 +279,10 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var input = AskOutline.Of(Guid.NewGuid(), "How many claims over 500 in the North in 2024?", new(2026, 12, 24)).Outline!.Input(1, [.. Contract.Known]);
         Assert.True(AskOutline.IsClear(input));
-        foreach (var (from, to) in new[] { ("region: North", "region: Rosalind"), ("over 500", "over 512345"), ("over 500", "over 500 rupees"), ("\"2024\"", "\"2024-06-09\""), ("\"kind\":\"record\"", "\"kind\":\"name\""), ("\"is\":\"claims\"", "\"is\":\"claims\",\"value\":7"),
-            ("\"replies_left\":1", "\"replies_left\":9"), ("\"problems\":[", "\"problems\":[\"There are 7 claims\","), ("\"today\"", "\"results\":[],\"today\""), ("\"today\"", "\"today\":\"2026-12-24\",\"today\""), ("\"question\":[", "\"question\":[null,") })
+        foreach (var (from, to) in new[] { ("\"is\":\"claims\"", "\"is\":\"North\""), ("\"kind\":\"record\"", "\"kind\":\"name\""), ("\"is\":\"claims\"", "\"is\":\"claims\",\"value\":7"),
+            ("\"replies_left\":1", "\"replies_left\":9"), ("\"problems\":[", "\"problems\":[\"There are 7 claims\","), ("\"question\":[", "\"results\":[],\"question\":["), ("\"question\":[", "\"today\":\"2026-12-24\",\"question\":["), ("\"question\":[", "\"question\":[null,"),
+            // what an outline once held, and may not any more
+            ("\"question\":[", "\"question\":[{\"kind\":\"value\",\"is\":\"region: North\"},"), ("\"question\":[", "\"question\":[{\"kind\":\"limit\",\"is\":\"over 500\"},"), ("\"question\":[", "\"question\":[{\"kind\":\"period\",\"is\":\"2024\"},"), ("\"question\":[", "\"question\":[{\"kind\":\"rank\",\"is\":\"highest 3\"},"), ("\"question\":[", "\"question\":[{\"kind\":\"link\",\"is\":\"active\"},"), ("\"question\":[", "\"question\":[{\"kind\":\"filter\",\"is\":\"a1 is North\"},") })
         {
             Assert.Contains(from, input);
             Assert.False(AskOutline.IsClear(input.Replace(from, to)), to);

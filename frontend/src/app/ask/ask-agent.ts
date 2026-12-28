@@ -18,7 +18,7 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
     <section aria-labelledby="agent">
       <h2 id="agent" class="text-base">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
       @if (!answer()) {
-        <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. It gets a list of fixed terms, such as “region: North”, and never your own words or any number from your data. Verity checks and runs the queries, and writes the answer.</p>
+        <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. It gets a list of fixed terms, such as “record: claims”, and never your own words, your limits (a region, an age or a date) or any number from your data. Verity adds your limits, runs the queries and writes the answer.</p>
         <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button>
       }
       <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -56,7 +56,7 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
         }
         @if (a.sent.length) {
           <details class="mt-4"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What the AI was given</summary>
-            <p class="max-w-[65ch] text-muted">This list and today’s date. No result was sent.</p>
+            <p class="max-w-[65ch] text-muted">Only this list, without your limits. A name such as “a1” stands for a limit that only Verity knows. No result was sent.</p>
             <ul class="max-w-[65ch] text-muted">@for (part of a.sent; track $index) { <li class="py-1">{{ part }}</li> }</ul></details>
         }
       }

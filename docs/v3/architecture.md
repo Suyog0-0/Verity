@@ -232,11 +232,12 @@ flowchart TB
 
 **Built, and switched off.** There is no provider, so the button isn't on the page, and Ask works as in V2. Everything below was tested with fake replies. How good a real model would plan hasn't been measured.
 
-**Three parts, and one direction.** Results come after the last call to a model, and nothing leads back.
+**Four parts, and one direction.** Results come after the last call to a model, and nothing leads back.
 
 | Part | Does | Can't reach |
 |---|---|---|
 | [`AskOutline`](../../backend/Verity.Api/Application/Agent/AskOutline.cs) | Turns a question into a list of parts from closed lists, or stops | A model, or the database |
+| [`AskFilters`](../../backend/Verity.Api/Application/Agent/AskFilters.cs) | Keeps the limits of the question, such as a region or a year, and adds them to the plan | A model. Only names such as `a1` go there |
 | [`AskPlanner`](../../backend/Verity.Api/Application/Agent/AskPlanner.cs) | Sends the parts, and checks the plan that comes back | The database, any result, and the class that has them |
 | [`AskRunner`](../../backend/Verity.Api/Application/Agent/AskRunner.cs) | Runs the checked plan and writes the answer | A model, or the gateway |
 
@@ -245,19 +246,19 @@ flowchart TB
 **What the model gets,** all of it, besides fixed instructions:
 
 ```json
-{"today":"2026-12-24","question":[{"kind":"link","is":"which"},{"kind":"group","is":"region"},{"kind":"link","is":"with"},
+{"question":[{"kind":"link","is":"which"},{"kind":"group","is":"region"},{"kind":"link","is":"with"},
  {"kind":"record","is":"claims"},{"kind":"compare","is":"above_average"}],"replies_left":2}
 ```
 
-This was "Which regions have claims above the average?" The [privacy page](privacy.md#ask) says what is let through.
+This was "Which regions have claims above the average?" If the question has a limit, the model isn't told. If it compares two, it gets names, such as `a1` and `a2`. The [privacy page](privacy.md#ask) says more.
 
 **What it returns is a plan, complete from the start:**
 
-- **Up to 5 calls,** each a typed query or a calculation from fixed lists. Never SQL. Verity writes the SQL and checks it as it does today.
+- **Up to 5 calls,** each a typed query without limits or a calculation, from fixed lists. Never SQL. Verity writes the SQL and checks it as it does today.
 - **One kind of conclusion,** such as "highest group", "more than" or "rose or fell", and which results it is about. There is no field for text or for a number about the data.
 - **Or it asks back** with queries to choose from, or gives one of four reasons why the data can't answer.
 
-**Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with the limit "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
+**Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
 
 **Verity writes the answer** from the results, by fixed rules. Each number comes from a query or calculation shown below it.
 
@@ -268,7 +269,7 @@ This was "Which regions have claims above the average?" The [privacy page](priva
 | A number is missing | Says so. It never becomes 0. Only a complete count can say that a group has none |
 | A part of a percentage is missing or zero | No number |
 | The table was cut off | No highest or lowest group |
-| The plan has a limit the question doesn't name | Says which one the AI added |
+| A plan names a limit that isn't there, or leaves one out | Nothing runs |
 | An earlier step has no single result | Stops, and says so |
 
 **Limits:** one plan and one correction, 5 calls, 30 seconds. A correction gets only Verity's fixed sentences about what was wrong with the plan. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
@@ -283,9 +284,9 @@ This was "Which regions have claims above the average?" The [privacy page](priva
 
 - The model can't look at a result and then choose what to do next. Only the references above exist.
 - Answers use Verity's sentences, which are plainer than a model's.
-- Questions with a word that Verity doesn't know get no AI at all. [How many that are](privacy.md#ask-1).
+- Questions with a word that Verity doesn't know, or with a limit that could belong to two things, get no AI at all. [How many that are](privacy.md#ask-1).
 
-Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-2.md`](../../backend/Verity.Api/Prompts/ask-agent-2.md). Tests: [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
+Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-3.md`](../../backend/Verity.Api/Prompts/ask-agent-3.md). Tests: [`AskFilterTests`](../../backend/Verity.Api.Tests/AskFilterTests.cs), [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
 
 ## Tools
 

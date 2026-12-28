@@ -154,12 +154,12 @@ internal static class AskRun
         if (AskAgent.Refusal(Person, question, Today) is not null) return new(StepAction.Refuse, [], Verdict.None, [], null);
         if (AskOutline.Of(Person, question, Today) is not { Outline: { } outline } asked) return new(StepAction.Ask, [], Verdict.None, [], null); // Verity asks back itself
         var (step, why) = await session.NextAsync(problems => new(AskPlanner.Prompt,
-            AiInput.Of(outline, Math.Min(session.Left, AskPlanner.MostReplies), problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<Step>()), text => Contract.Check(text, Today), ct);
+            AiInput.Of(outline, Math.Min(session.Left, AskPlanner.MostReplies), problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<Step>()), text => Contract.Check(text, outline), ct);
         if (step is null) return new(null, [], Verdict.None, [], why);
         if (step.Action != StepAction.Plan) return new(step.Action, [], Verdict.None, [], null);
         try
         {
-            var ran = await AskRunner.RunAsync(step, tools.ReadAsync, ct);
+            var ran = await AskRunner.RunAsync(outline, step, tools.ReadAsync, ct);
             return new(StepAction.Plan, ran.Shown, ran.Verdict, ran.Names, null);
         }
         catch (FaultException e) { return new(null, [], Verdict.None, [], e.Fault); } // the database, and no model is told

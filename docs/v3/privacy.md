@@ -57,31 +57,44 @@ A value isn't safe because it is short, a number, or frequent.
 
 **Built and tested, with no provider behind it.** Only the [Ask agent](architecture.md#ask-agent) uses it, after a person pressed "Ask AI". Ask without AI sends nothing. Either way, the person sees their full, exact result.
 
-**The line:** the signed-in person sees every result of their own data. A model sees none, and doesn't see the question either.
+**The line:** the signed-in person sees every result of their own data. A model sees none. It doesn't see the question or its limits either: which region, gender, age, type, date or amount.
 
 ```mermaid
 flowchart LR
     Q["Question"] --> T{"Does Verity know<br/>every word?"}
     T -->|no| V["Stops here, and says why"]
-    T -->|yes| O["List of fixed terms"]
+    T -->|yes| B{"Is it certain what<br/>each limit belongs to?"}
+    B -->|no| V
+    B -->|yes| O["List of fixed terms"]
+    B -->|"limits, only inside Verity"| D
     O --> S["Second check"] --> G["Gateway"] --> M["Model"]
     M -->|"a plan"| D["Read-only login,<br/>this person's data only"]
     D --> P["Full result for the person"]
 ```
 
-**The only numbers that leave** are from the question or from Verity: round limits, years, months, how many groups to show, today's date and how many replies are left. None comes from the data.
+**The only number that leaves** is how many replies are left. None comes from the data or from the question.
 
 **Results.** No count, total, average, rounded number, "withheld" or name of a group goes to a model, in no request, correction or log. This holds because of the order, not because of a filter: the last call to the model ends before the first query starts, and the class that talks to the model has no way to a result. What leaves is the same, byte for byte, whatever the data holds.
 
-**The question.** Verity takes it apart on its own server. Each piece becomes one of these, or the question stops:
+**Limits.** Verity takes them out of the question, keeps them, and adds them to the finished plan itself. "Average premium of women over 45 in Central" leaves as `average`, `premium`, the same as "average premium". So a model can't learn a limit, and can't invent, change or drop one: a plan has no place to write it.
 
-| Part | Can only be |
-|---|---|
-| Measure, record, field, group, comparison, joining word | A word from Verity's list |
-| Value | One of the regions, genders, policy types and claim statuses Verity knows |
-| Period | A year, a quarter or a month. Never a day |
-| Limit | Over, under or between **round** numbers, such as `over 500`. Never `over 731`, and no narrow range |
-| Rank | Top or bottom, with a small number |
+- **If two things are compared,** the model gets names: `a1` and `a2` for two groups, `t1` and `t2` for two periods. It says which query gets which name. It never learns what a name stands for.
+- **How many groups to show** stays here as well. "Top 3 regions" leaves as `rank: highest`.
+- **If Verity isn't sure what a limit belongs to,** nothing is sent. The page asks for a simpler question.
+- **If a limit doesn't fit the plan,** nothing runs. No correction is asked for, because that would say something about the limit.
+
+The code is in [`AskFilters.cs`](../../backend/Verity.Api/Application/Agent/AskFilters.cs).
+
+**The question.** Verity takes it apart on its own server. Each piece becomes one of these, or the question stops. Only the first group leaves:
+
+| Part | Can only be | Leaves |
+|---|---|---|
+| Measure, record, field, group, comparison, joining word | A word from Verity's list | Yes |
+| Name of a side | `a1` to `a4`, `t1` to `t4` | Yes |
+| Rank | Top or bottom, with a small number | Only which end |
+| Value | One of the regions, genders, policy types and claim statuses Verity knows | **No** |
+| Period | A year, a quarter or a month. Never a day | **No** |
+| Limit | Over, under or between **round** numbers, such as `over 500`. Never `over 731`, and no narrow range | **No** |
 
 - **A word that no rule knows ends it.** It isn't dropped, guessed or passed on. The page names the word only if Verity's own list has it.
 - **Also stopped:** one person or one record, statements about oneself, ids and contact details, more than three details at once, or more than two about a person.
@@ -132,6 +145,16 @@ Measured on 28 December 2026 with invented data and a fake provider that keeps e
 | 12 questions of three people at the same time | Each got their own numbers |
 | A question asked alone, and after two others were answered | The same request. Nothing is remembered |
 
+**Limits: none reached the provider**
+
+| Tried | What happened |
+|---|---|
+| 44 questions in 12 groups that differ only in regions, genders, ages, types, dates, amounts or how many groups to show | In each group the same requests, byte for byte, also the second one after a wrong plan. No limit in a request, the log or the record of a call |
+| Their answers | The same exact numbers as Ask without AI, which reads questions by its own rules |
+| Six questions that fit one person of 27 | The person who asks gets the exact number. The provider gets what it would get for a question about everybody |
+| 23 hostile plans: invented, missing, doubled or mixed-up names, real values, SQL, a period, a row limit, a number of groups | Refused, and nothing ran. The correction is the same whatever the limits are |
+| All example questions that both readers understand | They find the same limits, with no difference |
+
 **Questions: privacy**
 
 | Personal questions | Cases | Left as a list of terms |
@@ -150,10 +173,10 @@ A test makes sure that no question counts twice. Six of them get fixed choices, 
 | Harmless questions | Cases | May leave as terms | Asked back here | Refused |
 |---|---|---|---|---|
 | Written for these tests | 40 | 37 | 3 | **0** |
-| Example questions that V2 answers without AI | 251 | 213 | 0 | 38 |
+| Example questions that V2 answers without AI | 251 | 204 | 0 | 47 |
 | Benchmark questions that need a model (E and M) | 30 | **30** | 0 | **0** |
 
-The 38 cost nothing in practice: Ask answers them before AI is offered. A similar question that Ask can't read may still be refused. The person can reword it, and the page says how. The older check let 221 of the 251 through, and 39 of the 40, but it sent them word for word.
+Of the 47, 38 have a word Verity can't check or too many details, and 9 have a limit that could belong to two things, such as "Compare the rejection rate of motor and home claims". Those 9 are new since limits stay here. The 47 cost nothing in practice: Ask answers them before AI is offered. A similar question that Ask can't read may still be refused. The person can reword it, and the page says how. The older check let 221 of the 251 through, and 39 of the 40, but it sent them word for word.
 
 **The same author wrote the rules and the cases,** so 0 is what to expect here. It says little about cases that nobody thought of.
 
@@ -182,12 +205,13 @@ The person can always answer such a question alone, as in V2. The [approved pass
 
 **In Ask as well:**
 
-- **A list of terms isn't anonymous.** "Average premium, women, over 70, Central" can point to one person in a small place. The limits on details make that rarer, not impossible.
-- **A name that is also a value gets through as that value.** "Claims of West" leaves as `region: West`.
-- **A person can type a result into the next question.** A round number, such as "over 500", is allowed, and Verity can't know where it comes from.
+- **The shape of a question still leaves:** what is counted, by which group, whether something is compared, and how many sides it has. It says that somebody compares two groups, not which ones.
+- **Some shapes narrow down what a limit is.** `t1` and `t2` are periods, and the earlier one is always `t1`. A share of `customers` can only have a limit that customers have.
+- **The person still gets exact numbers about small groups.** "Average premium of women over 45 in Central" can be one person. That is their own data, and it was decided so.
+- **A name that is also a value is read as that value.** "Claims of West" is answered for the region West. The word stays here.
 - **A provider sees what is asked.** It could collect the lists of all people, because they share one account. The lists show interests, never data.
 - **The time of a request** and its length are visible to a provider.
-- **How Verity reads a question can be wrong.** Then the plan answers a different one. The page shows both.
+- **How Verity reads a question can be wrong,** also which limit belongs to what. Each query stands on the page in plain words with all its limits, so that the person can check it.
 
 So call both **reduced**, never anonymous.
 
@@ -201,8 +225,8 @@ So call both **reduced**, never anonymous.
 
 ## Run it again
 
-The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs), [`AskOutlineTests.cs`](../../backend/Verity.Api.Tests/AskOutlineTests.cs) and [`AskBoundaryTests.cs`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs). Those for results need the test database. All run on every push.
+The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs), [`AskOutlineTests.cs`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskFilterTests.cs`](../../backend/Verity.Api.Tests/AskFilterTests.cs) and [`AskBoundaryTests.cs`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs). Those for results need the test database. All run on every push.
 
 ```bash
-./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter-class "*PrivacyTests" --filter-class "*AskOutlineTests" --filter-class "*AskBoundaryTests"'
+./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter-class "*PrivacyTests" --filter-class "*AskOutlineTests" --filter-class "*AskFilterTests" --filter-class "*AskBoundaryTests"'
 ```

@@ -14,23 +14,25 @@ internal enum Verdict { None, Yes, No, Rose, Fell }
 public sealed class AskRunner(AskDb db)
 {
     /// <summary>Ask's own builder, its check of the SQL, and the login that can only read three views of this one person.</summary>
-    internal Task<Ran> RunAsync(Guid user, Step plan, CancellationToken ct) => RunAsync(plan, (query, stop) =>
+    internal Task<Ran> RunAsync(AskOutline outline, Step plan, CancellationToken ct) => RunAsync(outline, plan, (query, stop) =>
     {
         var (sql, values) = AskSql.Build(query);
-        return db.RunAsync(user, SqlCheck.Validate(sql), stop, null, values);
+        return db.RunAsync(outline.User, SqlCheck.Validate(sql), stop, null, values);
     }, ct);
 
-    internal static async Task<Ran> RunAsync(Step plan, Func<AskQuery, CancellationToken, Task<AskRows>> read, CancellationToken ct)
+    /// <summary>The limits come from the outline and never from the plan. If one of them doesn't fit, nothing runs at all.</summary>
+    internal static async Task<Ran> RunAsync(AskOutline outline, Step plan, Func<AskQuery, CancellationToken, Task<AskRows>> read, CancellationToken ct)
     {
+        if (Contract.Bound(outline, plan) is null) throw new InvalidQuery("A limit of the question doesn’t fit the plan.");
         var results = new AskResults();
         string? open = null;
         foreach (var call in plan.Calls)
         {
             if (call.Calculation is { } sum) { results.Add(call.Id, sum); continue; }
             AskQuery query;
-            try { query = Contract.ToQuery(call.Query!, (_, reference) => results.Limit(reference)); }
+            try { query = outline.Filters.Attach(Contract.ToQuery(call.Query!, e => results.Limit(e.Result)), call.Query!.Filters); }
             catch (InvalidQuery) { open = "An earlier step has no single number or group that the next one could use, so the rest of the question has no answer. The tables show how far it got."; break; }
-            results.Add(call.Id, query, await read(query, ct));
+            results.Add(call.Id, query, await read(query, ct), call.Query!.Filters is [var side] ? outline.Filters.Sides[side].Label : "");
         }
         var (says, verdict, names, shown) = open is null ? results.Conclude(plan.Conclusion!) : (open, Verdict.None, [], []);
         return new(says, verdict, names, shown, results.Evidence, results.Calculations, results.Notes);
@@ -46,10 +48,11 @@ internal sealed class AskResults
     private readonly Dictionary<string, Cell[]> _cells = [];
     public List<string> Notes { get; } = [];
 
-    public void Add(string id, AskQuery query, AskRows rows)
+    /// <param name="side">What a single number is about, if it is one side of a comparison: "female", "2024".</param>
+    public void Add(string id, AskQuery query, AskRows rows, string side)
     {
         (_queries[id], _rows[id]) = (query, rows);
-        _cells[id] = [.. rows.Rows.Select(r => new Cell(string.Join(", ", r.Take(query.By.Count)), r[query.By.Count] as double?))];
+        _cells[id] = [.. rows.Rows.Select(r => new Cell(query.By.Count == 0 ? side : string.Join(", ", r.Take(query.By.Count)), r[query.By.Count] as double?))];
     }
     public void Add(string id, CalculationArgs sum) => (_sums[id], _cells[id]) = (sum, [new("", Contract.Work(_cells, sum with { Left = Known(sum.Left), Right = sum.Right is null ? null : Known(sum.Right) }))]);
 
@@ -186,7 +189,7 @@ internal sealed class AskResults
     /// <summary>One result on its own. A query says it as Ask does.</summary>
     private string Line(string reference)
     {
-        if (!_sums.TryGetValue(reference, out var sum)) return (reference.Contains('.') ? $"{Up(Name(reference))}: {Number(reference)}" : AskService.Describe(_rows[reference]).Headline).TrimEnd('.') + ".";
+        if (!_sums.TryGetValue(reference, out var sum)) return (reference.Contains('.') || _queries[reference] is { By.Count: 0, Where.Count: > 0 } && One(reference) is not null ? $"{Up(Name(reference))}: {Number(reference)}" : AskService.Describe(_rows[reference]).Headline).TrimEnd('.') + ".";
         return sum.Kind switch
         {
             _ when One(reference) is null => $"{Said(sum)}: no number, because a part is missing or zero.",

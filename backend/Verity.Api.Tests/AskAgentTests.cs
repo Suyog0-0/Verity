@@ -22,15 +22,17 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     // ---------- What the fake says ----------
     internal static readonly Metric Claims = new(MetricKind.Count, Entity.Claims, null, null);
-    internal static QueryArgs Query(Metric? metric = null, Dimension[]? by = null, Period? period = null, Limit[]? filters = null, Order order = Order.None, int? top = null) => new(metric ?? Claims, by ?? [], filters ?? [], period, [], order, top);
+    /// <param name="filters">The names Verity gave them, such as a1. There is no way to write a limit.</param>
+    internal static QueryArgs Query(Metric? metric = null, Dimension[]? by = null, string[]? filters = null, Earlier[]? earlier = null, Order order = Order.None) => new(metric ?? Claims, by ?? [], filters ?? [], earlier ?? [], order);
     internal static readonly QueryArgs ByRegion = Query(by: [new(Field.Region, null)]);
-    internal static QueryArgs In(int year) => Query(period: new(PeriodField.ClaimDate, new(year, 1, 1), new(year + 1, 1, 1)));
+    internal static QueryArgs Of(string side) => Query(filters: [side]);
+    internal static AskOutline Outline(string question) => AskOutline.Of(Me, question, Today).Outline ?? throw new InvalidOperationException($"{question}: {AskOutline.Of(Me, question, Today).Message}");
     internal static ToolCall Run(string id, QueryArgs query) => new(id, "run_query", query, null);
     internal static ToolCall Work(string id, CalculationKind kind, string left, string? right) => new(id, "calculate", null, new(kind, left, right));
-    internal static Step Plan(ConclusionKind kind, string[] on, params ToolCall[] calls) => new(2, StepAction.Plan, calls, new(kind, on), null, []);
-    internal static Step Ask(params QueryArgs[] choices) => new(2, StepAction.Ask, [], null, null, choices);
-    internal static Step Refuse(RefusalKind why) => new(2, StepAction.Refuse, [], null, why, []);
-    private static readonly Step Regions = Plan(ConclusionKind.Show, ["r1.North"], Run("r1", ByRegion));
+    internal static Step Plan(ConclusionKind kind, string[] on, params ToolCall[] calls) => new(3, StepAction.Plan, calls, new(kind, on), null, []);
+    internal static Step Ask(params QueryArgs[] choices) => new(3, StepAction.Ask, [], null, null, choices);
+    internal static Step Refuse(RefusalKind why) => new(3, StepAction.Refuse, [], null, why, []);
+    private static readonly Step Regions = Plan(ConclusionKind.Show, ["r1"], Run("r1", Query()));
     internal static FakeProvider Fake(params Step[] steps)
     {
         var left = new Queue<Step>(steps);
@@ -65,7 +67,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         var user = await PersonAsync();
         var (before, after) = (await Counted(user, "extract(year from claim_date) = 2024"), await Counted(user, "extract(year from claim_date) = 2025"));
         Assert.NotEqual(before, after);
-        var fake = Fake(Plan(ConclusionKind.Change, ["r1", "r2", "r3"], Run("r1", In(2024)), Run("r2", In(2025)), Work("r3", CalculationKind.PercentChange, "r1", "r2")));
+        var fake = Fake(Plan(ConclusionKind.Change, ["r1", "r2", "r3"], Run("r1", Of("t1")), Run("r2", Of("t2")), Work("r3", CalculationKind.PercentChange, "r1", "r2")));
         await using var app = Api(fake);
         var calls = await Recorded(user);
         var answer = await AskAsync(Client(app, user), "Did our claims go up in 2025 compared to 2024?");
@@ -76,9 +78,8 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("r3", "Change from r1 to r2"), (answer.Calculations.Single().Id, answer.Calculations.Single().Says));
         Assert.Equal(("fake", "fake-1", 1, 1L), (answer.Provider, answer.Model, fake.Calls, await Recorded(user) - calls));
         // All it got, and the person can read the same
-        Assert.Equal("""{"today":"*","question":[{"kind":"link","is":"whether"},{"kind":"record","is":"claims"},{"kind":"compare","is":"rise"},{"kind":"period","is":"2025"},{"kind":"link","is":"than"},{"kind":"period","is":"2024"}],"replies_left":2}""",
-            System.Text.RegularExpressions.Regex.Replace(fake.Last!.Input, @"\d{4}-\d\d-\d\d", "*"));
-        Assert.Equal(["link: whether", "record: claims", "compare: rise", "period: 2025", "link: than", "period: 2024"], answer.Sent);
+        Assert.Equal("""{"question":[{"kind":"link","is":"whether"},{"kind":"record","is":"claims"},{"kind":"compare","is":"rise"},{"kind":"filter","is":"t2"},{"kind":"link","is":"than"},{"kind":"filter","is":"t1"}],"replies_left":2}""", fake.Last!.Input);
+        Assert.Equal(["link: whether", "record: claims", "compare: rise", "filter: t2", "link: than", "filter: t1"], answer.Sent);
         Assert.DoesNotContain("go up in 2025", api.Logs.Text);
         Assert.Equal(0L, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls c where c::text like '%go up%'"));
     }
@@ -134,22 +135,12 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task A_limit_that_the_question_does_not_name_is_pointed_out()
-    {
-        var user = await PersonAsync();
-        var extra = Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(filters: [new(Field.Region, LimitKind.Is, ["North"]), new(Field.Type, LimitKind.Is, ["motor"]), new(Field.Amount, LimitKind.Over, ["500"])], period: new(PeriodField.ClaimDate, new(2024, 1, 1), new(2025, 1, 1)))));
-        await using var app = Api(Fake(extra));
-        Assert.Contains("The AI added a limit that your question doesn’t name: motor, a number, a period. Check that you want it.", (await AskAsync(Client(app, user), "Tell me about claims in the North")).Notes);
-        Assert.Empty((await AskAsync(Client(app, user), "motor claims over 500 in the North in 2024")).Notes);
-    }
-
-    [Fact]
     public async Task Somebody_without_data_or_with_another_account_gets_nothing_of_it()
     {
         _ = await PersonAsync();
         await using var app = Api(Fake(Regions));
         var answer = await AskAsync(Client(app, Guid.NewGuid()), "Tell me about claims in the North");
-        Assert.Equal("Number of claims for North: 0.", answer.Headline);
+        Assert.Equal("Number of claims with region North: 0.", answer.Headline);
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PostAsJsonAsync("/api/ask/agent", new { question = "Tell me about claims" }, Ct)).StatusCode);
     }
 
@@ -177,7 +168,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal((AskReader.NoForecast, "read"), (answer.Headline, string.Join(" ", steps.Distinct())));
         Assert.NotEmpty(answer.FollowUps);
         Assert.StartsWith("Verity makes no forecasts", AskAgent.Refusal(Me, question, Today));
-        Assert.True((await ask.AskAsync(Guid.NewGuid(), "Compare claims in 2024 and 2025 with premiums", Ct)).MayAskAi); // so AI was on
+        Assert.True((await ask.AskAsync(Guid.NewGuid(), "Did the total claim amount rise or fall between 2024 and 2025?", Ct)).MayAskAi); // so AI was on
     }
     /// <summary>The same through the real addresses, counted at the provider. The last question shows that the counter counts.</summary>
     [Fact]
@@ -229,7 +220,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         var fake = Fake(Regions);
         await using var on = Api(fake);
         await using var off = Api(null);
-        var (user, compared) = (await PersonAsync(), "Compare claims in 2024 and 2025 with premiums");
+        var (user, compared) = (await PersonAsync(), "Did the total claim amount rise or fall between 2024 and 2025?");
         Assert.Equal((false, true), await V2(Client(on, user), compared) is var a ? (a.Answered, a.MayAskAi) : default);
         Assert.False((await V2(Client(off, user), compared)).MayAskAi);
         Assert.Equal((true, false), await V2(Client(on, user), "How many claims are there?") is var b ? (b.Answered, b.MayAskAi) : default);

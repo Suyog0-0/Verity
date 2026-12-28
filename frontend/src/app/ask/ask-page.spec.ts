@@ -235,7 +235,7 @@ describe('AskPage', () => {
   const given = (change: Partial<AgentAnswer> = {}): AgentAnswer => ({
     question: 'Did claims go up?', outcome: 'answered', headline: 'Number of claims rose by 10.9%, from 138 (in 2024) to 153 (in 2025).',
     evidence: [{ id: 'r1', result: answer({ question: 'Number of claims with claim date in 2024' }) }], calculations: [{ id: 'r3', says: 'Change from r1 to r2', value: '10.9%' }],
-    choices: [], notes: ['The AI added a limit.'], sent: ['record: claims', 'compare: rise'], provider: 'cloudflare', ...change,
+    choices: [], notes: ['Two groups share the first place.'], sent: ['record: claims', 'compare: rise'], provider: 'cloudflare', ...change,
   });
   async function agent(reply: () => Observable<AgentAnswer>, mayAskAi = true) {
     const ask = vi.fn(() => of({ answer: answer({ question: 'Did claims go up?', answered: false, headline: 'Verity can’t place a word.', columns: [], rows: [], sql: null, followUps: [], mayAskAi }) }));
@@ -255,10 +255,10 @@ describe('AskPage', () => {
   it('asks an AI only when a person presses the button, and shows where each number comes from', async () => {
     const { askAi, page, press, text } = await agent(() => of(given()));
     expect(askAi).not.toHaveBeenCalled();
-    expect(text()).toContain('never your own words or any number from your data');
+    expect(text()).toContain('never your own words, your limits (a region, an age or a date) or any number from your data');
     await press('Ask AI');
     expect(askAi.mock.calls).toEqual([['Did claims go up?']]);
-    for (const part of ['rose by 10.9%', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'The AI added a limit.', 'What the AI was given', 'compare: rise']) expect(text()).toContain(part);
+    for (const part of ['rose by 10.9%', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'Two groups share the first place.', 'What the AI was given', 'compare: rise']) expect(text()).toContain(part);
     expect(page.querySelectorAll('app-ask-agent td').length).toBeGreaterThan(0);
     expect(text()).not.toContain('Simulated');
     expect(text()).not.toContain('No AI was asked');

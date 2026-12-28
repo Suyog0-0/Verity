@@ -20,8 +20,8 @@ public sealed record AgentAnswer(string Question, string Outcome, string Headlin
 public sealed record AgentEvidence(string Id, AskAnswer Result);
 
 /// <summary>
-/// Questions that Ask's fixed rules can't read. <see cref="AskOutline"/> takes the question apart here, <see cref="AskPlanner"/> asks a model which queries to run, and after that no model is asked
-/// again: <see cref="AskRunner"/> runs them and writes the answer. A person has to press for it, and nothing it does can write. Explained in docs/v3/architecture.md.
+/// Questions that Ask's fixed rules can't read. <see cref="AskOutline"/> takes the question apart here and <see cref="AskFilters"/> keeps its limits, <see cref="AskPlanner"/> asks a model which queries to run, and after that no model is asked
+/// again: <see cref="AskRunner"/> adds the limits, runs them and writes the answer. A person has to press for it, and nothing it does can write. Explained in docs/v3/architecture.md.
 /// </summary>
 public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, TenantDb db, TimeProvider clock, ILogger<AskAgent> log)
 {
@@ -31,6 +31,7 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
     private const string NoCause = "Your data doesn’t say why something happened. It only holds what was recorded. Ask for the numbers instead, such as claims by year.";
     private const string NotThere = "The loaded customers, policies and claims can’t answer that.";
     private const string Failed = "AI couldn’t answer that this time, so there is no answer. Nothing was guessed.";
+    private const string Unbound = "The plan that came back doesn’t fit the limits of your question, so nothing ran and there is no answer. Name the records that you want to count, and ask for one number at a time.";
     private const string Broken = "The database couldn’t answer that, so there is no answer. Nothing was guessed.";
 
     /// <summary>Why the agent can't take this question, or null. Asked before anything is sent, and before the button is shown.</summary>
@@ -62,11 +63,12 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
             var plan = await planner.PlanAsync(outline, limit.Token);
             if (plan.Step is not { } step) return Only("unavailable", Failed, plan.Failure) with { Sent = plan.Asked ? sent : [] };
             var (provider, model) = await db.RunAsync(user, async c => (await c.QueryAsync("select provider, model from app.ai_calls where id = $1", r => (r.GetString(0), r.GetString(1)), limit.Token, plan.Call!.Value))[0], limit.Token);
+            if (Contract.Bound(outline, step) is not { } bound) return Only("unavailable", Unbound, "limits_not_added") with { Sent = sent, Provider = provider, Model = model };
             var answer = step.Action switch
             {
                 StepAction.Refuse => Only("refused", step.Refusal switch { RefusalKind.Forecast => NoForecast, RefusalKind.Cause => NoCause, _ => NotThere }),
-                StepAction.Ask => Only("unclear", "That can mean several things. Choose one, or change the question.") with { Choices = [.. step.Choices.Select(c => Schema.Write(Contract.ToQuery(c))).Distinct()] },
-                _ => await runner.RunAsync(user, step, limit.Token) is var ran ? new(question, "answered", ran.Headline, ran.Evidence, ran.Calculations, [], [.. ran.Notes, .. Added(step, outline)], []) : null!,
+                StepAction.Ask => Only("unclear", "That can mean several things. Choose one, or change the question.") with { Choices = [.. bound.Select(Schema.Write).Distinct()] },
+                _ => await runner.RunAsync(outline, step, limit.Token) is var ran ? new(question, "answered", ran.Headline, ran.Evidence, ran.Calculations, [], ran.Notes, []) : null!,
             };
             return answer with { Sent = sent, Provider = provider, Model = model };
         }
@@ -74,22 +76,11 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
         {
             return Only("unavailable", Failed, "out_of_time") with { Sent = sent };
         }
-        catch (Exception e) when (e is QueryRejected or ApiException)
+        catch (Exception e) when (e is QueryRejected or ApiException or InvalidQuery)
         {
             log.LogWarning("A query of the Ask agent was refused: {Reason}", e.Message); // names columns and rules, never a value
             return Only("unavailable", Broken, "query_refused") with { Sent = sent };
         }
-    }
-
-    /// <summary>A limit that the question doesn't name. It may be right, but the person should look.</summary>
-    private static IEnumerable<string> Added(Step plan, AskOutline outline)
-    {
-        var queries = plan.Calls.Select(c => c.Query).OfType<QueryArgs>().ToList();
-        var values = queries.SelectMany(q => q.Filters.Concat(q.Having.SelectMany(h => h.Filters))).Where(f => f.Is is LimitKind.Is or LimitKind.IsNot)
-            .SelectMany(f => f.Values.Where(v => !Contract.Reference.IsMatch(v) && f.Field != Field.AgeGroup && !outline.Parts.Contains(new("value", $"{DataSummary.Named(f.Field)}: {v}"))));
-        if (queries.Any(q => q.Filters.Any(f => f.Is is not (LimitKind.Is or LimitKind.IsNot) && !f.Values.Any(Contract.Reference.IsMatch))) && !outline.Parts.Any(p => p.Kind == "limit")) values = values.Append("a number");
-        if (queries.Any(q => q.Period is not null) && !outline.Parts.Any(p => p.Kind == "period" || p.Is is "active" or "expired")) values = values.Append("a period");
-        return values.Distinct().ToList() is { Count: > 0 } added ? [$"The AI added a limit that your question doesn’t name: {string.Join(", ", added)}. Check that you want it."] : [];
     }
 
     private const RegexOptions Ignore = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;

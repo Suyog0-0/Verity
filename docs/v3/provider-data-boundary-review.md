@@ -4,7 +4,7 @@
 > **Nothing leaves today, and nothing here is approved.** No AI provider is connected, no account or key exists, and AI is off. This page is a review from 28 December 2026 of V3 at commit `6998f46`. It shows what *would* be sent if a provider were connected, what could go wrong, and what the owner has to decide first. **The decision about sharing data with an outside company is still open.**
 
 > [!NOTE]
-> **Ask has changed since.** It now sends a list of fixed terms in place of the question, and no result at all: [what a model may see](privacy.md#ask). So section 4 and findings 1 to 3 describe the older design. What is said here about files is unchanged.
+> **Ask has changed since.** It now sends a list of fixed terms in place of the question, without its limits, and no result at all: [what a model may see](privacy.md#ask). So section 4 and findings 1 to 3 describe the older design. What is said here about files is unchanged.
 
 [1 Summary](#1-summary) · [2 How data would flow](#2-how-data-would-flow) · [3 Data preparation](#3-data-preparation-what-would-be-sent) · [4 Ask](#4-ask-what-would-be-sent) · [5 Gateway and logs](#5-the-gateway-and-the-logs) · [6 Privacy filters](#6-the-privacy-filters) · [7 Providers](#7-the-providers) · [8 Three options](#8-three-options) · [9 What has to be built](#9-what-has-to-be-built) · [10 Findings](#10-findings-most-important-first) · [11 Decisions](#11-what-only-the-owner-can-decide) · [12 Conclusion](#12-conclusion)
 

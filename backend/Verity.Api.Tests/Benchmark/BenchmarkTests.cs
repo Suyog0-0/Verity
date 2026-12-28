@@ -159,7 +159,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task A_step_reads_only_the_data_of_the_person_who_asked()
     {
-        var ran = await AskRunner.RunAsync(Contract.Parse<Step>(World.Plan().Text!)!, await ReadAsync(Guid.NewGuid()), Ct);
+        var ran = await AskRunner.RunAsync(AskAgentTests.Outline("How many claims are there?"), Contract.Parse<Step>(World.Plan().Text!)!, await ReadAsync(Guid.NewGuid()), Ct);
         Assert.Equal(0, ran.Shown.Single().Value);
     }
 

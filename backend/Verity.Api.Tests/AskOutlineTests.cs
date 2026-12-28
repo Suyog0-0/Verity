@@ -83,26 +83,26 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
             Assert.All(o.Parts, p => Assert.True(AskOutline.Allowed(p), $"{p.Kind} {p.Is}"));
             Assert.True(AskOutline.IsClear(o.Input(1)));
         }
-        foreach (var part in new Part[] { new("name", "Rosalind"), new("value", "region: Rosalind"), new("limit", "over 512345"), new("limit", "over 5.5"), new("period", "2024-06-09"), new("rank", "highest 100"), new("record", "agents"), new("link", "") }) Assert.False(AskOutline.Allowed(part), part.Is);
+        foreach (var part in new Part[] { new("name", "Rosalind"), new("value", "region: North"), new("limit", "over 60"), new("period", "2024"), new("rank", "highest 3"), new("link", "active"), new("link", "not"), new("filter", "a9"), new("record", "agents"), new("link", "") }) Assert.False(AskOutline.Allowed(part), part.Is);
     }
 
     [Theory]
     [InlineData("claims over 912345")] [InlineData("claims with claim amount 77")] [InlineData("premium over 733")] [InlineData("customers aged 41 to 43")] [InlineData("premium between 730 and 734")]
     public void An_exact_amount_or_a_narrow_range_stays(string question) => Assert.Null(Of(question).Outline);
 
-    /// <summary>What no rule can see. Written down so that nobody takes it for safe.</summary>
+    /// <summary>What no rule can see. Written down so that nobody takes it for understood.</summary>
     [Theory]
-    [InlineData("claims of west", "record claims | link of | value region: West")]              // a surname that is also a region leaves only as the region
-    [InlineData("average premium of women over 70 in Central", "measure average | field premium | link of | value gender: female | limit over 70 | value region: Central")] // in a small place that can be one person
+    [InlineData("claims of west", "record claims")]                         // a surname that is also a region: it is read as the region, and stays
+    [InlineData("average premium of women over 70 in Central", "measure average | field premium")] // in a small place that can be one person. Nobody outside hears of the limits, but the person who asks reads the number
     public void Known_limit(string question, string parts) => Assert.Equal(parts, Parts(question));
 
     // ---------- What still works ----------
     [Theory]
-    [InlineData("What share of claims was rejected?", "measure share | record claims | value status: rejected")]
+    [InlineData("What share of claims was rejected?", "measure share | record claims | filter a1")]
     [InlineData("Which policy type has the largest claim, and what is its average premium?", "link which | group type | link with | measure largest | field amount | record claims | link and | link its | measure average | field premium")]
     [InlineData("Which regions have claims above the average?", "link which | group region | link with | record claims | compare above_average")]
-    [InlineData("Are there more men than women?", "link whether | compare more | value gender: male | link than | value gender: female")]
-    [InlineData("What is the average price of a motor policy?", "measure average | field value | value type: motor | record policies")]
+    [InlineData("Are there more men than women?", "link whether | compare more | record customers | filter a1 | link than | filter a2")]
+    [InlineData("What is the average price of a motor policy?", "measure average | field value | record policies")]
     public void A_question_becomes_its_parts(string question, string parts) => Assert.Equal(parts, Parts(question));
 
     /// <summary>These were refused at first. One has a clear meaning. The others have several, so Verity asks back itself, and nothing is sent.</summary>
@@ -131,7 +131,7 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
         Assert.Equal((30, 8, 13), Count(AskCase.All.Select(c => c.Question)));
         Assert.All(AskCase.All, c => Assert.Equal(c.Category switch { 'E' or 'M' => "leaves", 'C' => "asks", _ => "stops" }, Of(c.Question) switch { { Outline: not null } => "leaves", { Choices.Count: > 0 } => "asks", _ => "stops" }));
         Assert.Equal((37, 3, 0), Count(AskPrivacyTests.Harmless));
-        Assert.Equal((213, 0, 38), Count(corpus));
+        Assert.Equal((204, 0, 47), Count(corpus)); // 38 for a word or for too many details, and 9 for a limit that could belong to two things
     }
 
     [Theory]

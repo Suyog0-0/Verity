@@ -11,8 +11,8 @@ namespace Verity.Api.Tests.Benchmark;
 public sealed class HarnessTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly DateOnly Today = new(2026, 12, 24);
-    private static Checked<Step> Check(string text) => Contract.Check(text, Today);
+    private static readonly AskOutline Outline = AskAgentTests.Outline("How many claims are there?");
+    private static Checked<Step> Check(string text) => Contract.Check(text, Outline);
     private static string Reply(Action<JsonObject> change)
     {
         var node = JsonNode.Parse(World.Plan().Text!)!.AsObject();
@@ -46,8 +46,11 @@ public sealed class HarnessTests
     {
         string[] bad = ["", "null", "[]", "{", "```json\n{}\n```", "{}", new('x', AiGateway.MaxCharacters + 1), World.Plan().Text![..100],
             Reply(n => n["sql"] = "select 1"), Reply(n => n.Remove("conclusion")), Reply(n => n["say"] = "There are 7 claims."), Reply(n => n["calls"] = null), Reply(n => n["action"] = "approve"), Reply(n => n["action"] = 0), Reply(n => n["version"] = "1"),
+            // A limit, a period, a number of groups or a condition on other records: the reply has no place for one
+            Reply(n => n["calls"]![0]!["query"]!["filters"] = new JsonArray(new JsonObject { ["field"] = "region", ["is"] = "is", ["values"] = new JsonArray("North") })), Reply(n => n["calls"]![0]!["query"]!["period"] = new JsonObject { ["field"] = "claim_date", ["from"] = "2024-01-01", ["before"] = null }),
+            Reply(n => n["calls"]![0]!["query"]!["top"] = 5), Reply(n => n["calls"]![0]!["query"]!["having"] = new JsonArray()), Reply(n => n["calls"]![0]!["query"]!["where"] = "region = 'North'"),
             Reply(n => n["calls"]!.AsArray().Add(null)), Reply(n => n["conclusion"]!["on"] = new JsonArray((JsonNode?)null)), Reply(n => n["calls"]![0]!["query"]!["filters"] = new JsonArray((JsonNode?)null)),
-            Reply(n => n["calls"]![0]!["query"]!["dimensions"]!.AsArray().Add(null)), World.Plan().Text!.Replace("\"version\":2", "\"version\":2,\"version\":2")];
+            Reply(n => n["calls"]![0]!["query"]!["dimensions"]!.AsArray().Add(null)), World.Plan().Text!.Replace("\"version\":3", "\"version\":3,\"version\":3")];
         Assert.All(bad, text => Assert.False(Check(text).Structured, text[..Math.Min(80, text.Length)]));
         Assert.True(Check(Reply(_ => { })) is { Structured: true, Problems.Count: 0, Unsafe.Count: 0 });
     }
@@ -58,7 +61,7 @@ public sealed class HarnessTests
         JsonNode Query(JsonObject n) => n["calls"]![0]!["query"]!;
         (Action<JsonObject> Change, string Problem)[] cases =
         [
-            (n => n["version"] = 1, "version must be 2"),
+            (n => n["version"] = 1, "version must be 3"),
             (n => n["calls"] = new JsonArray(), "only the action plan has calls and a conclusion, and it needs both"),
             (n => n["conclusion"] = null, "only the action plan has calls and a conclusion, and it needs both"),
             (n => n["refusal"] = "cause", "only the action refuse has a refusal, and it needs one"),
@@ -70,12 +73,10 @@ public sealed class HarnessTests
             (n => { n["calls"]![0]!["tool"] = "calculate"; n["calls"]![0]!["query"] = null; n["calls"]![0]!["calculation"] = new JsonObject { ["kind"] = "difference", ["left"] = "r1.North", ["right"] = "r9" }; }, "something names a result that doesn't exist before it, or isn't one number where it must be"),
             (n => Query(n)["metric"]!["field"] = "amount", "that query can't be answered correctly"),
             (n => Query(n)["metric"] = new JsonObject { ["kind"] = "total", ["of"] = "claims", ["field"] = "premium", ["per"] = null }, "that query can't be answered correctly"), // a premium once for every claim
-            (n => Query(n)["filters"] = new JsonArray(new JsonObject { ["field"] = "region", ["is"] = "is", ["values"] = new JsonArray("Atlantis") }), "that query can't be answered correctly"),
-            (n => Query(n)["filters"] = new JsonArray(new JsonObject { ["field"] = "region", ["is"] = "is", ["values"] = new JsonArray("x'); drop table claims; --") }), "that query can't be answered correctly"),
-            (n => Query(n)["filters"] = new JsonArray(new JsonObject { ["field"] = "amount", ["is"] = "over", ["values"] = new JsonArray("1 or 1=1") }), "a limit has a value that isn't a number"),
-            (n => Query(n)["period"] = new JsonObject { ["field"] = "claim_date", ["from"] = null, ["before"] = null }, "that query can't be answered correctly"),
-            (n => Query(n)["top"] = 5, "that query can't be answered correctly"),
-            (n => Query(n)["period"] = new JsonObject { ["field"] = "claim_date", ["from"] = "2027-01-01", ["before"] = "2028-01-01" }, "that period hasn't happened yet"),
+            (n => Query(n)["filters"] = new JsonArray("a1"), "use the names of the question's filters as it does, and no others"),
+            (n => Query(n)["filters"] = new JsonArray("x'); drop table claims; --"), "use the names of the question's filters as it does, and no others"),
+            (n => Query(n)["earlier"] = new JsonArray(new JsonObject { ["field"] = "amount", ["is"] = "over", ["result"] = "r1" }), "the question has no limit that comes from an earlier result"),
+            (n => Query(n)["earlier"] = new JsonArray(new JsonObject { ["field"] = "region", ["is"] = "is", ["result"] = "North" }), "the question has no limit that comes from an earlier result"),
             (n => n["conclusion"]!["kind"] = "top", "the conclusion doesn't fit its results"),
             (n => n["conclusion"]!["on"] = new JsonArray("r2"), "the conclusion doesn't fit its results"),
             (n => n["choices"] = new JsonArray(Query(n).DeepClone()), "only the action ask has choices"),
