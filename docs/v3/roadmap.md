@@ -72,7 +72,6 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 | Question | Suggestion | Needed before |
 |---|---|---|
 | May a question from Ask go to an outside model? **Until this is decided: no** | Only one the fixed rules can't answer and that passes the [filter](privacy.md#ask), with invented data, after the provider was checked | M5 with a real model |
-| Which data for the Ask benchmark? Its five customers are [too few for the filter](benchmark-plan.md#data-1) | The same questions on a larger invented dataset | Testing Ask with a real model |
 | May a filtered summary of a file go to one? **Until this is decided: no** | Yes, with invented data only | M2 with a real model |
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
 | Keep conversations in Ask? | Not in the first release | M5 |
