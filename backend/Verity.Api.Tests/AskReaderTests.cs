@@ -412,6 +412,7 @@ public class AskReaderTests
     [InlineData("How many policies are active in 2027?", "Number of policies with cover active in 2027")]
     [InlineData("How many claims have a claim date in 2027?", "Number of claims with claim date in 2027")]
     [InlineData("Number of claims with claim date in 2027", "Number of claims with claim date in 2027")]
+    [InlineData("How many claims are already recorded in 2027?", "Number of claims with claim date in 2027")]
     [InlineData("How many claims were there in 2025?", "Number of claims with claim date in 2025")]
     [InlineData("How many claims this year?", "Number of claims with claim date in 2026")]
     [InlineData("Compare claims in 2024 and 2025", "Number of claims with claim date from 2024 to 2025 by claim year")]

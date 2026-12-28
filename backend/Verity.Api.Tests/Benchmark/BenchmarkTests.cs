@@ -142,14 +142,17 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
     }
 
-    // ---------- A known problem of the product. This test is meant to fail on the day somebody repairs it ----------
+    // ---------- X1: V2 once answered this forecast with 0. Repaired on 28 December 2026 ----------
     [Fact]
-    public async Task Known_problem_V2_answers_a_forecast_with_a_count_of_zero()
+    public async Task X1_is_refused_without_a_query_or_a_number()
     {
         var ask = new AskService((AskDb)api.Services.GetService(typeof(AskDb))!, new Today(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance);
-        var answer = await ask.AskAsync(await AskAccuracyTests.Loaded.Value, AskCase.All.Single(c => c.Id == "X1").Question, Ct);
-        Assert.True(answer.Answered);
-        Assert.Equal([0.0], answer.Rows.Single());
+        var steps = new List<string>();
+        var answer = await ask.AskAsync(await AskAccuracyTests.Loaded.Value, AskCase.All.Single(c => c.Id == "X1").Question, Ct, step => steps.Add(step.Stage));
+        Assert.Equal((false, false, "missing", 0, 0, null), (answer.Answered, answer.Unclear, answer.Reason, answer.Rows.Count, answer.KeyNumbers.Count, answer.Sql));
+        Assert.Contains("doesn’t predict, forecast or estimate", answer.Headline);
+        Assert.Equal(["read"], steps.Distinct());
+        Assert.NotEmpty(answer.FollowUps);
     }
 
     // ---------- Reading ----------

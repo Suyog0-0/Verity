@@ -64,7 +64,7 @@ public sealed class AskReader
         (Phrase($"(?:monthly|quarterly|weekly|daily) (?:(?:insurance|policy|{Types}) )*premiums?"), "A premium is the price of a policy for one whole year. The loaded data has no price for a month or a quarter.", Why.Missing),
         (Phrase("settle|settled|settlement|processed|processing"), "The loaded data has the date of a claim, but not when it was decided or paid.", Why.Missing),
     ];
-    private const string NoForecast = "Verity describes the data that is loaded. It doesn’t predict, forecast or estimate.";
+    internal const string NoForecast = "Verity describes the data that is loaded. It doesn’t predict, forecast or estimate.";
     private static readonly Regex
         Predicting = Phrase("predict(?:s|ed|ing|ions?)?|forecast(?:s|ed|ing)?|project(?:s|ed|ing|ions?)?|expect(?:s|ed|ing|ations?)?|estimat(?:es?|ed|ing|ions?)|anticipat(?:es?|ed|ing)|extrapolat(?:es?|ed|ing|ions?)|outlook|tomorrow|likely|likelihood|probability|chance|risks?|risky"),
         Will = Phrase("will(?! (?:you|verity)(?!\\S))|shall|going to|\\S+'ll"), // not "will you show me"

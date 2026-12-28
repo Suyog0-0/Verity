@@ -70,6 +70,6 @@ The [roadmap](v3/roadmap.md#branches-and-merging) says where `v3-dev` starts and
 - **The names came later.** V1 and V2 were tagged on 27 December 2026. Until then the documentation called V2 "the next version".
 - **V1's code matches what was live.** That was `16e96e8`. The one commit after it changed only two pages of documentation.
 - **V2's parts were published separately.** The website was built from `2bed055` and the API from `8d4086d`. The API's code is the same in both.
-- **Commits on `main` after `v2.0.0`** add documentation. A fix to V2's code would get a tag of its own, such as `v2.0.1`.
+- **Commits on `main` after `v2.0.0`** add documentation and one fix: Ask [declines forecasts](learn/technical/ask.md#forecasts) (`d31f9a1`). It is live in the API since 28 December 2026 and has no tag. `v3-dev` contains it too.
 
 To see everything that changed, [compare V1 with V2](https://github.com/Suyog0-0/Verity/compare/v1.0.0...v2.0.0).

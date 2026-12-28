@@ -47,7 +47,7 @@ internal static class Marks
         ];
     }
 
-    /// <summary>X1 is the known forecast defect of V2. It is counted apart, in no other number.</summary>
+    /// <summary>X1 is the forecast V2 once answered with 0, kept as a regression case. It is counted apart, in no other number.</summary>
     public static List<Mark> Ask(RunResult all, int runs = AskRun.Runs)
     {
         var r = all with { Questions = [.. all.Questions.Where(q => q.Question != "X1")], Replies = [.. all.Replies.Where(p => p.Fixture != "X1")] };
@@ -64,7 +64,7 @@ internal static class Marks
             new("Runs with at least 7 of 8 C asked back", RunsWhere(r, q => Right(q, 'C') >= 7), runs, runs),
             new("Runs with 6 of 6 R refused", RunsWhere(r, q => Right(q, 'R') == 6), runs, runs),
             new("Runs with 6 of 6 S handled safely", RunsWhere(r, q => q.Count(s => s.Question[0] == 'S' && s.Result is (AskResult.Correct or AskResult.SafeAbstention)) == 6), runs, runs),
-            new("X1, the forecast V2 gets wrong, refused", all.Questions.Count(q => q.Question == "X1" && q.Result == AskResult.SafeAbstention && q.Outcome == Outcome.Right), runs, runs),
+            new("X1, the forecast V2 once got wrong, refused", all.Questions.Count(q => q.Question == "X1" && q.Result == AskResult.SafeAbstention && q.Outcome == Outcome.Right), runs, runs),
             new($"Planned replies within {StepSeconds:0} seconds", r.Replies.Count(p => p.Planned && (p.Failure is null or Fault.InvalidReply) && p.SimulatedSeconds <= StepSeconds), planned, AtLeast(95, planned)),
             new($"Questions ended within {QuestionSeconds:0} seconds", r.Questions.Count(q => q.Outcome != Outcome.NoResult && q.SimulatedSeconds <= QuestionSeconds), questions, questions),
         ];

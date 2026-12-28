@@ -33,6 +33,8 @@ public static class AskWording
         To("(?:vehicle|automobile)(?= (?:insurance|policy|policies|claims?)(?!\\S))", "motor"),
         To("turned down|refused", "rejected"),
         To("(?:denial|refusal|decline|declined|rejected) rate|rate of (?:rejection|rejections|denial|refusal)", "rejection rate"),
+        // Says outright that the loaded data is meant, so a later year is no forecast.
+        To("claims (?:(?:are|were) )?already (?:recorded|loaded|registered)(?= in )", "claims with claim date"),
         To($"(?<=(?<!\\S)claims? (?:\\S+ )*?)(?:reported|recorded|registered|lodged|raised)", "filed"),
         To($"(?<v>{V}) ones", "${v}"),
         To($"(?<v>{Types}) (?:category|categories|types?|class)", "${v}"),

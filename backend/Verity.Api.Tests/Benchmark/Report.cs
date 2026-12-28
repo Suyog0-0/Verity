@@ -82,7 +82,6 @@ internal static class Report
         Line();
         Line($"Recorded by tests, and not repaired here. Details: [Known problems](benchmark-plan.md#known-problems).");
         Line();
-        Line($"- V2 answers \"What will our claims be in 2027?\" with 0. X1 expects a refusal.");
         Line($"- The privacy filter was tested only with invented cases. Initials or a surname in a column called Region can still get through.");
         return s.ToString().TrimEnd('\n') + "\n";
 

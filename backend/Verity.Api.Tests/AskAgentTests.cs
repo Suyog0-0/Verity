@@ -177,6 +177,24 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("How many policies will expire in 2027?")] [InlineData("Which policies are active in 2027?")] [InlineData("Claims in 2026 by region")] [InlineData("Compare claims in 2024 and 2025")]
     public void What_is_recorded_is_no_forecast(string question) => Assert.False(AskAgent.Forecasts(question, Today));
 
+    /// <summary>What the fixed rules declined stays declined: the page offers no AI for it, and the agent asked directly refuses too.</summary>
+    [Theory]
+    [InlineData("What will our claims be in 2027?")] [InlineData("Predict our claims for next year.")] [InlineData("How many claims should we expect next quarter?")] [InlineData("Project future claim volumes.")]
+    [InlineData("Estimate our claims for the North")] [InlineData("Are more claims likely in the South?")] [InlineData("What claim total do you anticipate?")] [InlineData("What'll our claims be this year?")]
+    public async Task No_model_is_asked_for_a_forecast_the_fixed_rules_declined(string question)
+    {
+        var ai = new Silent();
+        var ask = new AskService(api.Services.GetRequiredService<AskDb>(), new Day(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance, ai);
+        var steps = new List<string>();
+        var answer = await ask.AskAsync(Guid.NewGuid(), question, Ct, step => steps.Add(step.Stage));
+        Assert.Equal((false, false, false, "missing", 0, null), (answer.Answered, answer.Unclear, answer.MayAskAi, answer.Reason, answer.Rows.Count, answer.Sql));
+        Assert.Equal((AskReader.NoForecast, "read"), (answer.Headline, string.Join(" ", steps.Distinct())));
+        Assert.NotEmpty(answer.FollowUps);
+        Assert.StartsWith("Verity makes no forecasts", AskAgent.Refusal(question, Today));
+        Assert.True((await ask.AskAsync(Guid.NewGuid(), "Compare claims in 2024 and 2025 with premiums", Ct)).MayAskAi); // so AI was on
+    }
+    private sealed class Day : TimeProvider { public override DateTimeOffset GetUtcNow() => new(Today, new(9, 0), TimeSpan.Zero); }
+
     [Fact]
     public void Of_the_benchmarks_questions_only_forecasts_count_as_one() =>
         Assert.Equal(["R2", "X1"], AskCase.All.Where(c => AskAgent.Forecasts(c.Question, Today)).Select(c => c.Id).Order());

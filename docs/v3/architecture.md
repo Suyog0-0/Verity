@@ -235,7 +235,7 @@ flowchart TB
 - **The model fills in a typed query, never SQL.** Verity writes the SQL and checks it as it does today.
 - **Code does the arithmetic:** differences, changes in percent and shares. The person gets the exact number. The model gets one worked out from its rounded numbers.
 - **Limits:** at most 3 replies and 5 queries or calculations for one question, within 30 seconds. One wrong reply may be corrected, and that counts as a reply. The same query never runs twice. Three, because four calls of 8 seconds don't fit into 30 ([benchmark plan](benchmark-plan.md#the-20-second-limit)).
-- **No forecasts.** Fixed rules refuse them before anything is sent. When a policy ends is recorded, so that is no forecast. V2 on its own still answers one such question wrongly ([known problem](benchmark-plan.md#known-problems)).
+- **No forecasts.** V2's rules read each question first. What they decline as a forecast is never offered to a model, and the agent refuses it too if it is asked directly. No query runs. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
 
 **What a model's sentence must pass** before anyone sees it. Otherwise there is no answer:
 

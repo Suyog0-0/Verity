@@ -57,7 +57,7 @@ Released on 26 December 2026. The database, the API and the website all have it:
 | Part | Live version |
 |---|---|
 | Database | 12 migrations, the last one `20261228090000_batch_holds.sql` |
-| API on Render | Since `12ee7ca`, now `8d4086d` |
+| API on Render | Since `12ee7ca`, now `d31f9a1` |
 | Website on Vercel | Since `12ee7ca`, now `d5864fb` |
 | Workers | None hosted, as before |
 

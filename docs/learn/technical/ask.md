@@ -134,7 +134,7 @@ A later date alone doesn't make a forecast. What counts is what the question ask
 | *Predict*, *forecast*, *project*, *expect*, *estimate* or *likely*, about anything | Declined |
 | *What will our claims be in 2027?*, *Which region will have the most claims next quarter?* | Declined: *will* or *going to* with a time that isn't over |
 | *How many claims in 2027?*, *What will our claims be?*, *How many policies will start in 2027?* | Verity asks whether you mean what is already loaded |
-| *How many policies will expire in 2027?*, *Claims with claim date in 2027* | Answered: the date is in the data |
+| *How many policies will expire in 2027?*, *Claims with claim date in 2027*, *How many claims are already recorded in 2027?* (the last one only in V3) | Answered: the date is in the data |
 
 A declined forecast runs no query. It offers claims by year, the average claim amount by year, and the policies that end next year. "Today" comes from the API's `TimeProvider`, so the tests use a fixed day.
 

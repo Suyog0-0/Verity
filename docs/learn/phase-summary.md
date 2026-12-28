@@ -272,7 +272,7 @@ The phases above built [V1](../versions.md). V2 has a second list of phases, bui
 
 ## Verification record
 
-**Automatic tests, 26 December 2026.** GitHub ran them for commit `8d4086d`, the live API, on its own computers and with invented data ([run](https://github.com/Suyog0-0/Verity/actions/runs/51973378859)). Nothing failed or was skipped. The run deploys nothing. The live website, `d5864fb`, has two more tests, so 156. GitHub tests every later commit too: see [its list of runs](https://github.com/Suyog0-0/Verity/actions).
+**Automatic tests, 26 December 2026.** GitHub ran them for commit `8d4086d`, then the live API, on its own computers and with invented data ([run](https://github.com/Suyog0-0/Verity/actions/runs/51973378859)). Nothing failed or was skipped. The run deploys nothing. The live website, `d5864fb`, has two more tests, so 156. GitHub tests every later commit too: see [its list of runs](https://github.com/Suyog0-0/Verity/actions).
 
 | Check | Result |
 |---|---|

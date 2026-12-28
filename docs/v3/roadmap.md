@@ -19,7 +19,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | **Built,** [without a provider](architecture.md#ask-agent). Fake replies only, so its quality isn't known |
 | **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Not started. [What is missing](release-readiness.md) |
 
-**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and two of the [known problems](benchmark-plan.md#known-problems) are still open: the forecast for 2027, and test data for Ask that is too small for its privacy filter.
+**Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has been tested, and one of the [known problems](benchmark-plan.md#known-problems) is still open: the test data for Ask is too small for its privacy filter.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 

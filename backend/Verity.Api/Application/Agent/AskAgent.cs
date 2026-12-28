@@ -37,8 +37,8 @@ public sealed partial class AskAgent(IAiGateway ai, AskEvidence evidence, Tenant
     /// <summary>Why this question can't go to a model, or null. Asked before anything is sent, and before the button is shown.</summary>
     public static string? Refusal(string question, DateOnly today) => Forecasts(question, today) ? NoForecast : AskContext.Problem(question);
 
-    /// <summary>Asks about something that hasn't happened yet. When a policy ends is recorded, so that isn't a forecast.</summary>
-    public static bool Forecasts(string question, DateOnly today) => Forecast.IsMatch(question)
+    /// <summary>Asks about something that hasn't happened yet, or the fixed rules already declined it as a forecast. When a policy ends is recorded, so that isn't one.</summary>
+    public static bool Forecasts(string question, DateOnly today) => AskReader.Read(question, today).Message == AskReader.NoForecast || Forecast.IsMatch(question)
         || !Recorded.IsMatch(question) && (Coming.IsMatch(question) || Years.Matches(question).Any(y => int.Parse(y.Value, CultureInfo.InvariantCulture) > today.Year));
 
     public async Task<AgentAnswer> AskAsync(Guid user, string? question, CancellationToken ct)

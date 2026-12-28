@@ -11,7 +11,7 @@
 | [Gateway](architecture.md#ai-gateway) | Built: strict replies, 20 seconds, 50 calls for each person and day, a record without contents, and a switch that is off |
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. A model may only reword them |
-| [Ask agent](architecture.md#ask-agent) | Built: typed queries, exact numbers from Verity, checks for each sentence, no forecasts |
+| [Ask agent](architecture.md#ask-agent) | Built: typed queries, exact numbers from Verity, checks for each sentence. Forecasts are declined by V2's fixed rules first, and the agent can't overrule them |
 | [Privacy filters](privacy.md) | Built for cleaning and Ask. They reduce what leaves. They don't make it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
 | Database | Five changes, tested only in throwaway databases. Each refuses any other |
@@ -40,10 +40,9 @@ Three kinds of results must never be mixed up:
 **Before a release**
 
 6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
-7. The [2027 question](benchmark-plan.md#known-problems). The Ask agent refuses forecasts, but the fixed rules answer first, and answer this one with 0. It is a mistake in the live V2, so it should be repaired there, as a change of its own.
-8. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
-9. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
-10. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
+7. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
+8. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
+9. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
 
 ## What only the owner can do
 
