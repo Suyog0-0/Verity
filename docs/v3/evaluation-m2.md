@@ -28,7 +28,7 @@ V2 asks a person about everything it can't settle, and marks an answer when it h
 | Could be answered by a perfect suggestion | 31 | 34 (36 before the [stricter filter](privacy.md)) |
 | Confirmations a person would need for those | 31 | 13 |
 
-- **The gap is in the columns.** V2 marks 2 of 32. For 27 of the 32, at least part of the right column's name gets through the filter. For the others, only the look of the values is left to go by.
+- **The gap is in the columns.** V2 marks 2 of 32. For 30 of the 32, Verity can tell a model what the right column's name is about. For the others, only the look of the values is left to go by.
 - **Grouping saves clicks.** One confirmation covers all codes of a field: 13 in place of 34.
 - **Five answers can't be reached.** Four times the filter keeps something back: a column called `Key`, the value `Midlands`, and `f` and `m` in a column called `Class`, whose name doesn't say that it holds a gender. V2 marks those two right by itself. `South East` has no single right answer.
 
@@ -50,9 +50,9 @@ A fake model with fixed replies stands in, and exists only in the test project.
 
 ## Limits
 
-- **The filter isn't proof.** It was made stricter after this measurement, and [has its own tests](privacy.md). In a column called `Region`, `SW` can still be somebody's initials and "West" a surname. So don't call the summary anonymous.
+- **The filter isn't proof.** It was made stricter twice after this measurement, and [has its own tests](privacy.md). The numbers above are from today's filter. In a column called `Region`, `SW` can still be somebody's initials and "West" a surname. So don't call the summary anonymous.
 - It knows English words only. Columns with other names lose their name, and their values stay here.
-- Meanings can be used only where V2 has a question. It has none about regions written as 1 to 5, so such a meaning is shown but can't be used yet.
+- Codes with a digit never go to a model, so there are no suggestions for regions written as 1 to 5.
 - How a file is laid out isn't part of the suggestions.
 - Four small batches are a start, not proof for all files. A real model needs more of them.
 

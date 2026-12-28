@@ -27,8 +27,8 @@ internal sealed record Scenario(string Id, string What, string Expected, Func<Ca
 internal sealed class World
 {
     private static readonly Guid Person = new("11111111-1111-4111-8111-111111111111");
-    private static readonly CleaningCase Case = CleaningCase.All().Single(c => c.Id == "K7");
-    public static readonly string Good = new Script("cleaning-replies.json").For(Script.Basis, "K7", 1).Single().Text!;
+    private static readonly CleaningCase Case = CleaningCase.All().Single(c => c.Id == "K4");
+    public static readonly string Good = new Script("cleaning-replies.json").For(Script.Basis, "K4", 1).Single().Text!;
     private static readonly string One = new Script("ask-replies.json").For(Script.Basis, "E1", 1).Single().Text!;
     public static Scripted Plan(double s = 2) => new(s, One);
     public static Scripted Ok(double s = 5) => new(s, Good);
@@ -182,5 +182,5 @@ internal sealed class World
         new("F28", "Both fail in turn. Nobody switches back", "V2 answers (timed_out), calls 1+1", ct => new World([Fails(Fault.Unreachable), Ok()], [Ok(25), Ok()]).CleanAsync(ct)),
     ];
 
-    private static string WithNull => Good.Replace("\"unclear\":[", "\"unclear\":[null,");
+    private static string WithNull => Good.Replace("\"unclear\":[]", "\"unclear\":[null]");
 }

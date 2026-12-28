@@ -15,7 +15,7 @@
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. A model may only reword them |
 | [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
-| [Privacy](privacy.md) | A filter for cleaning. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
+| [Privacy](privacy.md) | For cleaning, Verity's own sentences: no value, count or column name from a file. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
 | Database | Five changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
@@ -74,7 +74,7 @@ Batches on hold, the waiting emails and the test batch aren't part of a release,
 
 ## Known limits
 
-- **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are still open: codes for illnesses, exact counts, and short orders in column names can leave in a summary.
+- **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through.
 - **A model can misread a question for Ask.** Its queries stand beside the numbers, so that the person can check them.
 - **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
 - **English only,** and only customers, policies and claims.

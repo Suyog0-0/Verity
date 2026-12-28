@@ -14,33 +14,33 @@ public enum AiOperation { TakeColumn, SplitColumn, JoinColumns, ConvertUnit, Map
 
 /// <summary>One question the preparation worker asked, as it is stored.</summary>
 public sealed record OpenQuestion(Guid Id, JsonElement Body);
-
 /// <summary>Something that was measured. A suggestion has to name the facts it rests on.</summary>
 /// <param name="About">What it describes, such as customers.region or customers.c3. The first one is the main one.</param>
-/// <param name="Says">For the model: Verity's own words, counts, and names or codes that passed the filter.</param>
-/// <param name="Shown">For the person, who may read the names in their own file.</param>
+/// <param name="Says">For the model: one of Verity's own sentences, without a number and without a word from the file.</param>
+/// <param name="Shown">For the person, who may read the names and exact numbers of their own file.</param>
 public sealed record SummaryFact(string Id, string[] About, string Says, string Shown);
 
 /// <summary>Something the model may suggest an answer to. Questions about spellings in one column become one.</summary>
 /// <param name="Choices">Every answer it may choose, with the operation behind it. Empty for values.</param>
-/// <param name="Values">The values it may explain. Empty for the other kinds.</param>
+/// <param name="Values">What it may explain, in Verity's words, and the values of the file behind each, which stay here. Empty for the other kinds.</param>
 /// <param name="Behind">The questions a person would answer with it.</param>
-public sealed record SummaryQuestion(string Id, string Dataset, string Field, string Kind, bool Several, IReadOnlyDictionary<string, AiOperation> Choices, string[] Values, string[] Means, OpenQuestion[] Behind);
+/// <param name="Whole">False: a rare choice was kept back, so an answer to this would leave it out. Then there is nothing to accept with one click.</param>
+public sealed record SummaryQuestion(string Id, string Dataset, string Field, string Kind, bool Several, IReadOnlyDictionary<string, AiOperation> Choices, IReadOnlyDictionary<string, string[]> Values, string[] Means, OpenQuestion[] Behind, bool Whole = true);
 
 /// <summary>
-/// What a model may know about a batch: counts, shapes, and names and codes made of words Verity knows. It works the other way round from a search
-/// for personal details: only what is on a list gets in, so what nobody recognised stays out. No row, id, date, amount, free text or smallest or
-/// largest value is ever part of it, and no count of fewer than 5.
+/// What a model may know about a batch: which questions are open, and sentences from a fixed list about them. Nothing that stands in a file leaves, also not a name of a column or a short code:
+/// Verity reads both here, and sends what it read in its own words, or nothing. No count, share, total or order by size leaves either, because two files that differ in one row would tell what is in that row.
+/// Some facts are only sent from <see cref="LeastRows"/> rows or from half of the rows on. So a changed file can switch such a sentence on or off, which says no more than that.
 ///
-/// What decides is the name a column has in the file, never the field a person picked it for: a value goes out only if both the name and the value fit the field.
-/// It isn't proof that nothing personal is left. In a column called Region, SW can still be somebody's initials. Explained in docs/v3/privacy.md.
+/// What decides is the name a column has in the file, never the field a person picked it for: a value is read only if both the name and the value fit the field.
+/// It isn't proof that nothing personal is left. In a column called Region, SW can still be somebody's initials, and would be read as south west. Explained in docs/v3/privacy.md.
 /// </summary>
 public sealed partial class DataSummary
 {
     public const int LeastRows = 5; // a value in fewer rows than this could point to one person
     public const int MostValues = 30; // a column with more different values doesn't hold a category
+    private const int MostChoices = 36; // the worker stops there (columns.py), and what it leaves out depends on counts
 
-    private readonly Dictionary<string, int> _rows = [];
     public List<SummaryQuestion> Questions { get; } = [];
     public List<SummaryFact> Facts { get; } = [];
     /// <summary>What was kept from the model and why, for the person.</summary>
@@ -58,19 +58,19 @@ public sealed partial class DataSummary
         return summary.Questions.Count > 0 ? summary : null;
     }
 
-    /// <summary>The whole input for the model. Problems are Verity's own words about an earlier reply.</summary>
+    /// <summary>The whole input for the model. Every field has its reason in docs/v3/ai-provider-integration-readiness.md, and <see cref="IsClear"/> refuses any other. Problems are Verity's own words about an earlier reply.</summary>
     public string Input(IReadOnlyList<string>? problems = null) => JsonSerializer.Serialize(new
     {
-        datasets = _rows.Select(r => new { dataset = r.Key, rows = r.Value }), // never fewer than LeastRows
         questions = Questions.Select(q => new { id = q.Id, dataset = q.Dataset, field = q.Field, kind = q.Kind, several = q.Several ? true : (bool?)null,
             choices = q.Choices.Count > 0 ? q.Choices.Select(c => new { choice = c.Key, operation = Named(c.Value) }) : null,
-            values = q.Values.Length > 0 ? q.Values : null, means = q.Means.Length > 0 ? q.Means : null }),
+            values = q.Values.Count > 0 ? q.Values.Keys : null, means = q.Means.Length > 0 ? q.Means : null }),
         facts = Facts.Select(f => new { id = f.Id, about = f.About, says = f.Says }),
         problems,
     }, Compact);
 
-    /// <summary>Names this exact summary, so that a suggestion is only ever shown with the questions and numbers it was made for.</summary>
-    public string Fingerprint => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Input())));
+    /// <summary>Names this exact summary, with the numbers and values that stay here, so that a suggestion is only ever shown with the questions and numbers it was made for. It is stored and never sent.</summary>
+    public string Fingerprint => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        { sent = Input(), shown = Facts.Select(f => f.Shown), values = Questions.Select(q => q.Values), behind = Questions.Select(q => q.Behind.Select(b => b.Id)) }))));
 
     public static string Named(Enum value) => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
@@ -81,8 +81,7 @@ public sealed partial class DataSummary
         foreach (var dataset in Datasets.All.Select(d => d.Name))
         {
             var mine = asked.Where(q => Text(q, "dataset") == dataset).ToList();
-            if (mine.Count == 0 || mine[0].Body.GetProperty("count").GetInt32() is var rows && rows < LeastRows) continue;
-            _rows[dataset] = rows;
+            if (mine.Count == 0 || mine[0].Body.GetProperty("count").GetInt32() < LeastRows) continue;
             var names = new SortedDictionary<int, string>();
             foreach (var q in mine)
             {
@@ -92,92 +91,120 @@ public sealed partial class DataSummary
             }
 
             var closed = new HashSet<string>();
+            var says = new Dictionary<string, string>();
             foreach (var (number, name) in names)
             {
-                var column = $"c{number}";
                 if (PersonalName(name))
                 {
-                    closed.Add(column);
+                    closed.Add($"c{number}");
                     Withheld.Add($"“{name}” in {dataset}: the name points to personal details or free text, so nothing about it was sent.");
                 }
-                else if (KnownWords(name) is { } known) Add([$"{dataset}.{column}"], $"Column {column} is called \"{known}\"", $"The column is called “{name}”");
-                else Withheld.Add($"“{name}” in {dataset}: Verity doesn’t know these words, so only what its values look like was sent.");
+                else if (Topics(name) is { } topics) says[$"c{number}"] = topics;
+                else Withheld.Add($"“{name}” in {dataset}: Verity doesn’t know these words, or they read like an order. So at most what its values look like was sent.");
             }
 
+            var facts = new List<(string[] About, string Says, string Shown)>();
+            var named = new HashSet<string>();
             foreach (var q in mine)
             {
-                var (field, choices) = (Text(q, "column"), new Dictionary<string, AiOperation>());
-                foreach (var (value, label, detail) in Choices(q))
+                var (field, choices, offered) = (Text(q, "column"), new Dictionary<string, AiOperation>(), Choices(q).ToList());
+                foreach (var (value, label, detail) in offered.Where(c => ColumnChoice.IsMatch(c.Value)).OrderBy(c => c.Value, ByColumn))
                 {
                     var from = Column.Matches(value).Select(m => m.Value).ToArray();
-                    if (value.StartsWith('=') || from.Length == 0 || from.Any(closed.Contains)) continue; // one value for every row is a claim about the business, and only a person may make it
+                    if (OperationOf(value) is not { } operation || from.Any(closed.Contains)) continue; // one value for every row is a claim about the business, and only a person may make it
                     if (from.Any(c => !names.ContainsKey(int.Parse(c[1..], CultureInfo.InvariantCulture)))) continue; // a part of a column whose name isn't known here
-                    var operation = choices[value] = value.Contains('*') ? AiOperation.ConvertUnit : value.Contains('[') ? AiOperation.SplitColumn : from.Length > 1 ? AiOperation.JoinColumns : AiOperation.TakeColumn;
+                    var fits = Fit.Match(detail) is { Success: true } fit && Number(fit.Groups[1].Value) is var n && n >= LeastRows && 2 * n >= Number(fit.Groups[2].Value);
+                    // Without a word about it a choice would be a riddle, and its place in the list would be all there is to go by. The worker offers a part of a column because of counts, so its name isn't enough.
+                    if (operation != AiOperation.JoinColumns && !fits && (operation == AiOperation.SplitColumn || offered.Count >= MostChoices || !says.ContainsKey(from[0]))) continue;
+                    choices[value] = operation;
+                    if (offered.Count < MostChoices) named.UnionWith(from);
                     string[] about = [$"{dataset}.{field}", .. from.Select(c => $"{dataset}.{c}")];
-                    if (operation == AiOperation.ConvertUnit) Add(about, $"The name of {from[0]} says that it isn't for a whole year", "The name of the column says that it isn’t for a whole year");
-                    else if (operation == AiOperation.JoinColumns) Add(about, value.Contains('|') ? $"No row fills more than one of {string.Join(", ", from)}, and their names mean the same" : $"The names of {string.Join(", ", from)} say year, month and day", detail);
-                    else if (Fit.Match(detail) is { Success: true } fit && fit.Groups[1].Value != "0")
-                        Add(about, $"{Of(Number(fit.Groups[1].Value), Number(fit.Groups[2].Value))} filled rows in {(operation == AiOperation.SplitColumn ? $"part {value[from[0].Length..]} of {from[0]}" : from[0])} look like a value for {field}", $"{label}: {detail}");
+                    if (operation == AiOperation.ConvertUnit) facts.Add((about, $"The name of {from[0]} says that it isn't for a whole year", "The name of the column says that it isn’t for a whole year"));
+                    else if (operation == AiOperation.JoinColumns) facts.Add((about, $"The names of {string.Join(", ", from)} say year, month and day", detail));
+                    else if (fits) facts.Add((about, $"Most filled rows in {value} look like a value for {field}", $"{label}: {detail}"));
                 }
-                if (choices.Count > 0) Questions.Add(new($"q{Questions.Count + 1}", dataset, field, "column", false, choices, [], [], [q]));
+                if (choices.Count > 0) Questions.Add(new($"q{Questions.Count + 1}", dataset, field, "column", false, choices, None, [], [q]));
             }
+            foreach (var (number, name) in names.Where(n => named.Contains($"c{n.Key}") && says.ContainsKey($"c{n.Key}")))
+                Add([$"{dataset}.c{number}"], $"The name of c{number} is about {says[$"c{number}"]}", $"The column is called “{name}”");
+            foreach (var f in facts) Add(f.About, f.Says, f.Shown);
         }
     }
+
+    /// <summary>The operation behind an answer about a column. Null: none that a model may choose. Two half-filled columns are one of those, because a single row decides whether that is offered.</summary>
+    private static AiOperation? OperationOf(string choice) => !ColumnChoice.IsMatch(choice) ? null
+        : choice.Contains('*') ? AiOperation.ConvertUnit : choice.Contains('[') ? AiOperation.SplitColumn : choice.Contains('+') ? AiOperation.JoinColumns : AiOperation.TakeColumn;
+    /// <summary>By the place in the file. The worker sorts by how many rows fit, and that order would tell a model which column fits better.</summary>
+    private static readonly Comparer<string> ByColumn = Comparer<string>.Create((a, b) =>
+        (int.Parse(Column.Match(a).Value[1..], CultureInfo.InvariantCulture), a).CompareTo((int.Parse(Column.Match(b).Value[1..], CultureInfo.InvariantCulture), b)));
 
     // ---------- What the values mean ----------
     private void AddValues(List<OpenQuestion> asked, JsonElement profile)
     {
-        var closed = new HashSet<string>();
         foreach (var (dataset, _, columns, categories) in Datasets.All)
         {
             if (!profile.GetProperty("datasets").TryGetProperty(dataset, out var data)) continue;
             var rows = data.GetProperty("rows").GetInt32();
-            if (rows < LeastRows) { closed.UnionWith(columns.Select(c => $"{dataset}.{c}")); continue; }
-            _rows[dataset] = rows;
+            if (rows < LeastRows) continue;
             foreach (var field in columns)
             {
                 var p = data.GetProperty("columns").GetProperty(field);
                 var mine = asked.Where(q => Text(q, "dataset") == dataset && Text(q, "column") == field).ToList();
-                string[] about = [$"{dataset}.{field}"];
                 // A person can pick a column that was kept from the model until now. Then its values stay here as well.
                 var names = PickedNames(profile, dataset, field);
                 if (names.FirstOrDefault(PersonalName) is { } personal)
                 {
-                    closed.Add(about[0]);
                     Withheld.Add($"“{personal}” in {dataset}: the name points to personal details or free text, so nothing about it was sent.");
                     continue;
                 }
-                foreach (var (problem, says) in Problems)
-                    if (p.GetProperty("problems").TryGetProperty(problem, out var n))
-                        Add(about, problem == "unknown_category" ? $"At least one row {says}" : $"{Of(n.GetInt32(), rows)} rows {says}", $"{n} of {rows} rows {says.Replace("holds", "hold")}"); // the exact number, less the values below, would tell how many are rare
                 if (!categories.Contains(field)) { }
                 else if (names.Length > 0 && names.All(name => Supports(field, name))) AddCategory(dataset, field, p, rows, mine);
                 else Withheld.Add($"{(names.Length > 0 ? string.Join(" and ", names.Select(name => $"“{name}”")) : $"The column behind {field}")} in {dataset}: the name doesn’t say that it holds {field}, so none of its values were sent.");
 
-                foreach (var q in mine.Where(q => Text(q, "subject") != "spelling"))
-                {
-                    var (subject, offered) = (Text(q, "subject"), Choices(q).Select(c => c.Value).Where(v => v != "set_aside").ToArray());
-                    var operation = subject switch { "date" => AiOperation.ParseDates, "number" => AiOperation.ReadNumbers, _ => AiOperation.TakeId };
-                    Questions.Add(new($"q{Questions.Count + 1}", dataset, field, subject, Text(q, "kind") == "multiple", offered.ToDictionary(v => v, _ => operation), [], [], [q]));
-                }
-                if (p.TryGetProperty("readable", out var readable) && mine.Count > 0)
-                    foreach (var format in readable.EnumerateObject().Where(f => DateFormat.IsMatch(f.Name))) Count(about, n => $"{n(format.Value.GetInt32())} dates can be read as {format.Name}");
-                if (p.TryGetProperty("other_shapes", out var shapes))
-                    foreach (var s in shapes.EnumerateArray().Where(s => DateShape.IsMatch(s.GetProperty("shape").GetString()!)).Take(6))
-                    {
-                        var shape = s.GetProperty("shape").GetString();
-                        Count(about, n => $"{n(s.GetProperty("count").GetInt32())} values are written like {shape}, where 9 is a digit and A or a is a letter");
-                        if (s.TryGetProperty("first_over_12", out var first)) Count(about, n => $"Of those like {shape}, {n(first.GetInt32())} can only have the day first and {n(s.GetProperty("second_over_12").GetInt32())} can only have the month first");
-                    }
-                if (p.TryGetProperty("written", out var w))
-                    Count(about, n => $"{n(w.GetProperty("point_only").GetInt32())} numbers can only have a decimal point, {n(w.GetProperty("comma_only").GetInt32())} can only have a decimal comma, and {n(w.GetProperty("either").GetInt32())} can be read both ways");
-                if (p.TryGetProperty("inside", out var inside)) Count(about, n => $"{n(inside.GetInt32())} rows hold one id with other text around it");
+                // Whether a question exists says something too. So one about fewer rows isn't mentioned.
+                foreach (var q in mine.Where(q => Text(q, "subject") != "spelling" && q.Body.GetProperty("count").GetInt32() >= LeastRows).OrderBy(q => Text(q, "subject"), StringComparer.Ordinal).ThenBy(q => Choices(q).First().Value, StringComparer.Ordinal))
+                    AddWritten(dataset, field, Text(q, "subject"), q, p);
             }
         }
-        foreach (var s in profile.TryGetProperty("suspicious", out var odd) ? odd.EnumerateArray().Where(s => Suspicious.Contains(s.GetProperty("what").GetString()!)) : [])
-            if ($"{s.GetProperty("dataset").GetString()}.{s.GetProperty("column").GetString()}" is var column && !closed.Contains(column))
-                Count([column], n => $"{n(s.GetProperty("count").GetInt32())} rows: {s.GetProperty("what").GetString()}");
     }
+
+    /// <summary>A question about how dates, numbers or ids are written, and what was measured about it.</summary>
+    private void AddWritten(string dataset, string field, string subject, OpenQuestion q, JsonElement p)
+    {
+        string[] about = [$"{dataset}.{field}"], all = [.. Choices(q).Select(c => c.Value).Where(v => v != "set_aside")];
+        var several = Text(q, "kind") == "multiple";
+        // Only here does each choice have its own count.
+        var often = several ? q.Body.GetProperty("found").EnumerateArray().Where(f => f.GetProperty("count").GetInt32() >= LeastRows).Select(f => f.GetProperty("value").GetString()!).ToHashSet() : [.. all];
+        string[] offered = [.. all.Where(often.Contains).Order(StringComparer.Ordinal)];
+        if (offered.Length == 0 || !offered.All(Written[subject].Contains)) return;
+        var operation = subject switch { "date" => AiOperation.ParseDates, "number" => AiOperation.ReadNumbers, _ => AiOperation.TakeId };
+        Questions.Add(new($"q{Questions.Count + 1}", dataset, field, subject, several, offered.ToDictionary(v => v, _ => operation), None, [], [q], offered.Length == all.Length));
+        if (offered.Length < all.Length) Withheld.Add($"{field} in {dataset}: a way of writing that only a few rows have was not sent.");
+
+        // Two questions about one field share these. Each is said once.
+        void Say(string says, string shown) { if (!Facts.Any(f => f.About[0] == about[0] && f.Says == says)) Add(about, says, shown); }
+        // Clearly more of one kind, or the numbers don't say. How many there are is only for the person.
+        void Weigh(int one, int other, string first, string second, string neither, string shown) =>
+            Say(one >= LeastRows && one >= 2 * other ? first : other >= LeastRows && other >= 2 * one ? second : neither, shown);
+        if (p.TryGetProperty("readable", out var readable) && subject == "date")
+            foreach (var format in readable.EnumerateObject().Where(f => Written["date"].Contains(f.Name) && f.Value.GetInt32() >= LeastRows).OrderBy(f => f.Name, StringComparer.Ordinal))
+                Say($"Dates here can be read as {format.Name}", $"{format.Value} dates can be read as {format.Name}");
+        if (p.TryGetProperty("other_shapes", out var shapes) && subject == "date")
+            foreach (var s in shapes.EnumerateArray().Where(s => DateShape.IsMatch(s.GetProperty("shape").GetString()!) && s.GetProperty("count").GetInt32() >= LeastRows).OrderBy(s => s.GetProperty("shape").GetString(), StringComparer.Ordinal))
+            {
+                var shape = s.GetProperty("shape").GetString();
+                Say($"Dates here are written like {shape}, where 9 is a digit and A or a is a letter", $"{s.GetProperty("count")} values are written like {shape}, where 9 is a digit and A or a is a letter");
+                if (s.TryGetProperty("first_over_12", out var day) && s.GetProperty("second_over_12") is var month)
+                    Weigh(day.GetInt32(), month.GetInt32(), $"Of those like {shape}, clearly more can only have the day first", $"Of those like {shape}, clearly more can only have the month first", $"Of those like {shape}, it isn't clear whether the day or the month is first",
+                        $"Of those like {shape}, {day} can only have the day first and {month} can only have the month first");
+            }
+        if (p.TryGetProperty("written", out var w) && subject == "number")
+            Weigh(w.GetProperty("point_only").GetInt32(), w.GetProperty("comma_only").GetInt32(), PointFirst, CommaFirst, NeitherSign,
+                $"{w.GetProperty("point_only")} numbers can only have a decimal point, {w.GetProperty("comma_only")} can only have a decimal comma, and {w.GetProperty("either")} can be read both ways");
+        if (p.TryGetProperty("inside", out var inside) && subject == "id") Say(IdInside, $"{inside} rows hold one id with other text around it");
+    }
+    private const string PointFirst = "Clearly more numbers here can only have a decimal point", CommaFirst = "Clearly more numbers here can only have a decimal comma",
+        NeitherSign = "It isn't clear whether the numbers here have a decimal point or a decimal comma", IdInside = "Rows here hold one id with other text around it";
 
     /// <summary>What the file itself calls the columns behind a field. It is read from the file's layout each time, so no answer and no later round can replace it. Empty: no column is behind it.</summary>
     public static string[] PickedNames(JsonElement profile, string dataset, string field)
@@ -191,26 +218,24 @@ public sealed partial class DataSummary
 
     private void AddCategory(string dataset, string field, JsonElement p, int rows, List<OpenQuestion> asked)
     {
-        var means = Enum.GetValues<Field>().Select(Schema.Of).Single(f => f.Column == field && f.Kind == FieldKind.Category).Values;
+        var means = Means(field);
         var unknown = p.GetProperty("values").EnumerateArray().Select(v => (Value: v.GetProperty("value").GetString()!, Count: v.GetProperty("count").GetInt32())).Where(v => !means.Contains(v.Value)).ToList();
         if (unknown.Count == 0) return;
-        var shown = unknown.Where(v => v.Count >= LeastRows && Harmless(field, v.Value)).ToList();
+        var read = unknown.Where(v => v.Count >= LeastRows && Reading(field, v.Value) is not null).ToList();
         // Many different values, or mostly ones nobody knows: this may be another column, such as names. Then even its short codes stay here.
-        if (p.GetProperty("distinct").GetInt32() > MostValues || 2 * unknown.Except(shown).Sum(v => v.Count) > rows - p.GetProperty("missing").GetInt32()) shown = [];
-        if (unknown.Count > shown.Count)
-            Withheld.Add($"{unknown.Count - shown.Count} other {(unknown.Count - shown.Count == 1 ? "value" : "values")} of {field} in {dataset}: rare, or not a word or code Verity knows, so not sent.");
-        if (shown.Count == 0) return;
-        foreach (var (value, count) in shown) Add([$"{dataset}.{field}"], $"\"{value}\" is in {Of(count, rows)} rows", $"“{value}” is in {count} of {rows} rows");
-        Questions.Add(new($"q{Questions.Count + 1}", dataset, field, "values", false, new Dictionary<string, AiOperation>(), [.. shown.Select(v => v.Value)], means, [.. asked.Where(q => Text(q, "subject") == "spelling")]));
+        if (p.GetProperty("distinct").GetInt32() > MostValues || 2 * unknown.Except(read).Sum(v => v.Count) > rows - p.GetProperty("missing").GetInt32()) read = [];
+        if (unknown.Count > read.Count)
+            Withheld.Add($"{unknown.Count - read.Count} other {(unknown.Count - read.Count == 1 ? "value" : "values")} of {field} in {dataset}: rare, or not a word or short form Verity knows, so not sent.");
+        if (read.Count == 0) return;
+        var values = new SortedDictionary<string, string[]>(read.GroupBy(v => Reading(field, v.Value)!).ToDictionary(g => g.Key, g => g.Select(v => v.Value).Order(StringComparer.Ordinal).ToArray()), StringComparer.Ordinal);
+        foreach (var (reading, _) in values)
+            Add([$"{dataset}.{field}"], $"Verity reads values here as \"{reading}\"", string.Join(", ", read.Where(v => Reading(field, v.Value) == reading).Select(v => $"“{v.Value}” is in {v.Count} of {rows} rows")));
+        Questions.Add(new($"q{Questions.Count + 1}", dataset, field, "values", false, new Dictionary<string, AiOperation>(), values, means, [.. asked.Where(q => Text(q, "subject") == "spelling")]));
     }
 
-    private void Add(string[] about, string says, string? shown = null) => Facts.Add(new($"f{Facts.Count + 1}", about, says, shown ?? says));
-
-    /// <summary>The model gets no small number, the person gets all of them.</summary>
-    private void Count(string[] about, Func<Func<int, string>, string> says) => Add(about, says(Few), says(n => $"{n}"));
-    private static string Few(int n) => n is > 0 and < LeastRows ? $"fewer than {LeastRows}" : $"{n}";
-    /// <summary>Also when only a few are missing, because "38 of 40" says 2.</summary>
-    private static string Of(int n, int all) => all - n is > 0 and < LeastRows && n >= LeastRows ? $"nearly all of {all}" : $"{Few(n)} of {Few(all)}";
+    private static readonly IReadOnlyDictionary<string, string[]> None = new Dictionary<string, string[]>();
+    private static string[] Means(string field) => Enum.GetValues<Field>().Select(Schema.Of).Single(f => f.Column == field && f.Kind == FieldKind.Category).Values;
+    private void Add(string[] about, string says, string shown) => Facts.Add(new($"f{Facts.Count + 1}", about, says, shown));
     private static int Number(string digits) => int.Parse(digits, NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
 
     private static string Text(OpenQuestion q, string name) => q.Body.GetProperty(name).GetString()!;
@@ -218,14 +243,21 @@ public sealed partial class DataSummary
         (c.GetProperty("value").GetString()!, c.GetProperty("label").GetString()!, c.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString()! : "")) : [];
 
     // ---------- What may leave ----------
-    /// <summary>The name with "?" for every word that isn't on the list. Null if none is, or if it is longer than a name should be.</summary>
-    public static string? KnownWords(string name)
+    /// <summary>
+    /// What the name of a column is about, in Verity's words and Verity's order, so that no sentence of the file is left. Null: nothing Verity knows, or a name that no column should have:
+    /// it is long, has hidden or unusual characters, holds an id or a contact detail, or reads like an order.
+    /// </summary>
+    public static string? Topics(string name)
     {
         var words = Split(name);
-        var known = words.Select(w => Words.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit) ? w : "?").ToArray();
-        return words.Length <= 6 && known.Any(w => Words.Contains(w) && (Headers["region"].Contains(w) || !Values["region"].Contains(w))) && // a header such as West alone may be the first row of a file without headers
-            AskGate.Sensitive(name) is null ? string.Join(' ', known) : null;
+        if (words.Length is 0 or > 6 || OddMark.IsMatch(name) || words.Any(Orders.Contains) || AskGate.Sensitive(name) is not null) return null;
+        var both = words.Contains("m") && words.Contains("f"); // M/F says gender, one of them alone could be anything
+        string? About(string word, int at) => word == "no" && at == words.Length - 1 ? "number" : both && word is "m" or "f" ? "gender" : TopicOf.GetValueOrDefault(word);
+        var found = words.Select(About).ToList();
+        if (found.All(t => t is null)) return null;
+        return string.Join(", ", TopicList.Where(found.Contains)) + (words.Where((w, i) => found[i] is null && !Joining.Contains(w) && !w.All(char.IsAsciiDigit)).Any() ? Unknown : "");
     }
+    private const string Unknown = ", and something Verity doesn't know";
 
     /// <summary>A name that announces personal details or free text, also when it is written like e_m_a_i_l or em4il.</summary>
     public static bool PersonalName(string name)
@@ -237,38 +269,78 @@ public sealed partial class DataSummary
     /// <summary>The column's own name says that it holds this field, and every word of it is known. Region code does, Handler and Class don't.</summary>
     public static bool Supports(string field, string name) => Split(name) is var words && words.Any(Headers[field].Contains) && words.All(w => Headers[field].Contains(w) || Beside.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
 
-    /// <summary>A few words that are all on this field's list, a short form of one of them, such as NW or MO, or a number such as 01 or R3.</summary>
-    public static bool Harmless(string field, string value) => value.Length <= 30 && (NumberCode.IsMatch(value) || ShortForm(field, value)
-        || AskGate.Sensitive(value) is null && Split(value) is { Length: > 0 and <= 4 } words && words.All(w => Values[field].Contains(w) || AnyValue.Contains(w)));
+    /// <summary>
+    /// What a value says, in listed words: "North region" and "NORTH" are both north, and NW is north west. A short form that can stand for several words gets all of them, such as "paid or pending".
+    /// Null: Verity can't read it, so it stays here. That also goes for every code with a digit, because nothing tells the number of a region from the code of an illness.
+    /// </summary>
+    public static string? Reading(string field, string value)
+    {
+        if (value.Length > 30) return null;
+        if (LetterCode.IsMatch(value) && ShortForm(field, value.ToLowerInvariant()) is { } known) return known;
+        if (AskGate.Sensitive(value) is not null || Split(value) is not { Length: > 0 and <= 4 } words || !words.All(w => Values[field].Contains(w) || AnyValue.Contains(w))) return null;
+        return Said(words.Where(w => !Fillers.Contains(w))) is { Length: > 0 } said ? said : null;
+    }
 
-    private static bool ShortForm(string field, string value) => LetterCode.IsMatch(value) && value.ToLowerInvariant() is var code
-        && (ShortForms[field].Any(w => w[0] == code[0] && (code.Length == 1 || w.IndexOf(code[1], 1) > 0)) || field == "region" && code is ['n' or 's', 'e' or 'w']);
+    /// <summary>Always in one order, which is the usual one for south east.</summary>
+    private static string Said(IEnumerable<string> words) => string.Join(' ', words.Distinct().OrderBy(w => w is "east" or "west").ThenBy(w => w, StringComparer.Ordinal));
+
+    private static string? ShortForm(string field, string code)
+    {
+        var words = ShortForms[field].Where(w => w[0] == code[0] && (code.Length == 1 || w.IndexOf(code[1], 1) > 0)).ToList();
+        if (field == "region" && code is ['n' or 's', 'e' or 'w']) words.Add($"{(code[0] == 'n' ? "north" : "south")} {(code[1] == 'e' ? "east" : "west")}");
+        return words.Count > 0 ? string.Join(" or ", words.Order(StringComparer.Ordinal)) : null;
+    }
 
     /// <summary>
-    /// A second look at the finished text, which doesn't trust the code above: every string in it must consist of Verity's own words, listed words and
-    /// small numbers, and every value must fit its field. False for anything else, also for text that isn't a summary at all. Then nothing is sent.
+    /// A second look at the finished text, which doesn't trust the code above: every field must be one that is listed here, and every text in it one that Verity can write.
+    /// False for anything else, also for text that isn't a summary at all. Then nothing is sent.
     /// </summary>
     public static bool IsClear(string input)
     {
         try
         {
             var root = JsonElement.Parse(input);
-            return root.GetProperty("datasets").GetArrayLength() > 0 && root.GetProperty("questions").GetArrayLength() > 0
-                && root.GetProperty("questions").EnumerateArray().All(q => !q.TryGetProperty("values", out var values) || values.EnumerateArray().All(v => Harmless(q.GetProperty("field").GetString()!, v.GetString()!)))
-                && root.EnumerateObject().All(p => Plain(p.Value, p.Name));
+            return Only(root, "questions facts", "problems") && root.GetProperty("questions") is var questions && questions.GetArrayLength() > 0 && questions.EnumerateArray().Index().All(q => Asks(q.Item, q.Index + 1))
+                && root.GetProperty("facts").EnumerateArray().Index().All(f => States(f.Item, f.Index + 1))
+                && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => SuggestionCheck.IsOwn(p.GetString()!)));
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException) { return false; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { return false; }
 
-        static bool Plain(JsonElement e, string name) => e.ValueKind switch
+        static bool Only(JsonElement e, string needed, string allowed = "") => e.EnumerateObject().Select(p => p.Name).ToList() is var found && found.Distinct().Count() == found.Count
+            && needed.Split(' ').All(found.Contains) && found.All(n => needed.Split(' ').Contains(n) || allowed.Split(' ').Contains(n));
+        static bool Is(JsonElement e, string text) => e.GetString() == text;
+
+        static bool Asks(JsonElement q, int number)
         {
-            JsonValueKind.Object when e.TryGetProperty("says", out var says) && ValueFact.Match(says.GetString()!) is { Success: true } m =>
-                Harmless(e.GetProperty("about")[0].GetString()!.Split('.')[^1], m.Groups[1].Value) && Ours(m.Groups[2].Value) && e.EnumerateObject().All(p => p.Name == "says" || Plain(p.Value, p.Name)),
-            JsonValueKind.Object => e.EnumerateObject().All(p => Plain(p.Value, p.Name)),
-            JsonValueKind.Array => name == "values" || e.EnumerateArray().All(i => Plain(i, name)), // values were looked at with their field
-            JsonValueKind.String => Ours(e.GetString()!),
-            _ => true,
-        };
-        static bool Ours(string text) => Split(text).All(w => Sentences.Contains(w) || Words.Contains(w) || Token.IsMatch(w));
+            if (!Is(q.GetProperty("id"), $"q{number}") || Datasets.Find(q.GetProperty("dataset").GetString()) is not { } dataset || q.GetProperty("field").GetString() is not { } field || !dataset.Columns.Contains(field)) return false;
+            var kind = q.GetProperty("kind").GetString()!;
+            if (kind == "values")
+                return dataset.Categories.Contains(field) && Only(q, "id dataset field kind values means") && q.GetProperty("values") is var values && values.GetArrayLength() > 0 && values.EnumerateArray().All(v => IsReading(field, v.GetString()!))
+                    && q.GetProperty("means").EnumerateArray().Select(m => m.GetString()).SequenceEqual(Means(field));
+            return Only(q, "id dataset field kind choices", kind == "date" ? "several" : "") && (!q.TryGetProperty("several", out var several) || several.ValueKind == JsonValueKind.True)
+                && q.GetProperty("choices") is var choices && choices.GetArrayLength() > 0 && choices.EnumerateArray().All(c => Only(c, "choice operation") && c.GetProperty("choice").GetString() is { } choice && (kind switch
+                {
+                    "column" => OperationOf(choice),
+                    "date" when Written[kind].Contains(choice) => AiOperation.ParseDates,
+                    "number" when Written[kind].Contains(choice) => AiOperation.ReadNumbers,
+                    "id" when Written[kind].Contains(choice) => AiOperation.TakeId,
+                    _ => null,
+                }) is { } operation && Is(c.GetProperty("operation"), Named(operation)));
+        }
+
+        static bool States(JsonElement f, int number)
+        {
+            if (!Only(f, "id about says") || !Is(f.GetProperty("id"), $"f{number}")) return false;
+            var about = f.GetProperty("about").EnumerateArray().Select(a => a.GetString()!.Split('.')).ToList();
+            if (about.Count == 0 || !about.All(a => a.Length == 2 && Datasets.Find(a[0]) is { } d && (d.Columns.Contains(a[1]) || WholeColumn.IsMatch(a[1])))) return false;
+            if (Sentence.Match(f.GetProperty("says").GetString()!) is not { Success: true } says) return false;
+            return says.Groups["topics"] is { Success: true, Value: var topics } ? topics == string.Join(", ", TopicList.Where(topics.Split(", ").Contains))
+                : says.Groups["reading"] is { Success: true, Value: var reading } ? Values.ContainsKey(about[0][1]) && IsReading(about[0][1], reading)
+                : !says.Groups["field"].Success || says.Groups["field"].Value == about[0][1];
+        }
+
+        static bool IsReading(string field, string text) => text.Split(' ') is var words && words.Length <= 4 && words.All(w => (Values[field].Contains(w) || AnyValue.Contains(w)) && !Fillers.Contains(w)) && text == Said(words)
+            || Codes[field].Contains(text);
     }
 
     /// <summary>customerNo, CUSTOMER_NO and "Customer no." have the same words. An accent or another alphabet makes a word unknown.</summary>
@@ -302,56 +374,67 @@ public sealed partial class DataSummary
         ["type"] = Set("health medical motor car auto vehicle home house property building life"),
         ["status"] = Set("open closed pending waiting approved accepted paid settled rejected declined denied refused review complete received"),
     };
-    /// <summary>The words of Verity's own sentences, here and in SuggestionCheck.</summary>
-    private static readonly FrozenSet<string> Sentences = Set(
-        """
-        column columns called name names says say isn aren doesn didn wasn t whole no row rows fills more than one their mean the same filled part look like looks fewer nearly all least hold holds have value values
-        written way verity needs are outside possible range that allowed can be read as only where digit letter those first numbers decimal point comma both ways with text around it before joined after ended
-        starts dated unusually far from other premiums claims later finished day was isn this
-        take split join convert unit map parse read operation choices choice several kind question questions meanings answers unclear warnings evidence reason ask version must entries entry there such already has an
-        belongs about choose or different ones if offered belong to used another field two meaning those listed name between and 12 facts input itself confidence write characters plain without line breaks links code sql
-        reply required structure allows batch 20 1 0 240 yyyy dd mm mon
-        """);
+    /// <summary>They say what kind of thing it is, and not which.</summary>
+    private static readonly FrozenSet<string> Fillers = Set("in and or of claim policy insurance cover plan region area zone gender sex na none");
+    /// <summary>Everything a code of one or two letters can be read as.</summary>
+    private static readonly Dictionary<string, FrozenSet<string>> Codes = ShortForms.Keys.ToDictionary(field => field, field =>
+        Enumerable.Range('a', 26).SelectMany(a => Enumerable.Range('a', 26).Select(b => $"{(char)a}{(char)b}").Prepend($"{(char)a}")).Select(code => ShortForm(field, code)).OfType<string>().ToFrozenSet());
 
-    /// <summary>Words a header may consist of. Never add a verb that gives an order, or a word that is a common first name or surname.</summary>
-    private static readonly FrozenSet<string> Words = Set(
+    /// <summary>What the name of a column can be about, and the words that say so. Left out on purpose: words that are a decision or an answer, a kind of insurance, a place, or a first name.</summary>
+    private static readonly (string Topic, string Words)[] About =
+    [
+        ("customer", "customer customers cust client clients member members holder policyholder insured person party subject"), ("policy", "policy policies pol contract"), ("claim", "claim claims clm loss losses incident event accident damage case"),
+        ("region", "region regions reg rgn area areas territory terr zone zones district sector location branch geo geography"), ("gender", "gender sex"), ("age", "age ages"),
+        ("type", "type types kind category class group segment product prod coverage cover plan line lob"), ("status", "status stat state stage outcome result"),
+        ("premium", "premium premiums price fee"), ("amount", "amount amounts amt cost sum total gross net payment payout"), ("value", "value values"), ("currency", "currency gbp eur usd"),
+        ("yearly", "annual annually yearly pa"), ("monthly", "monthly pm"), ("quarterly", "quarterly"),
+        ("date", "date dates time"), ("year", "year years yr yrs"), ("month", "month months"), ("day", "day days"),
+        ("joined", "joined join joining since registered registration signup onboarded onboarding"), ("start", "start starts started begin beginning inception effective valid from"),
+        ("end", "end ends ended ending expiry expires expiration until till"), ("occurred", "occurred occurrence"), ("reported", "reported received"), ("opened", "opened created"), ("closed", "closed settled"),
+        ("id", "id ids identifier ref reference index"), ("number", "nr num number numbers"), ("code", "code codes cd"),
+    ];
+    private static readonly string[] TopicList = [.. About.Select(a => a.Topic)];
+    private static readonly FrozenDictionary<string, string> TopicOf = About.SelectMany(a => Set(a.Words).Select(w => KeyValuePair.Create(w, a.Topic))).ToFrozenDictionary();
+    private static readonly FrozenSet<string> Joining = Set("of on at in by per for to the and or is as a an");
+    /// <summary>A name with one of these may be written for a model and not for a person.</summary>
+    private static readonly FrozenSet<string> Orders = Set(
         """
-        customer customers cust client clients member members holder policyholder insured person party subject
-        id ids identifier no nr num number numbers ref reference code index
-        policy policies pol contract cover coverage product plan line business type types kind class category group segment
-        claim claims clm loss losses incident event accident damage case
-        age ages years year yrs yr old gender sex m f male female man woman men women other unknown undisclosed unspecified
-        region regions area areas territory zone district sector location branch sales geo geography
-        north south east west central centre center middle mid northern southern eastern western nth sth est wst ctr cen
-        date dates day days month months quarter week time since joined join joining start starts started begin beginning end ends ended ending expiry expires expiration
-        inception effective valid from to until till on of at in by per for the and or is as
-        registered registration signup sign up onboarded onboarding opened closed created reported received settled occurred occurrence
-        premium premiums price cost amount amounts amt value values total sum gross net payment payout paid payable fee annual annually yearly monthly quarterly pa pm currency gbp eur usd
-        status state stage outcome decision result approved accepted pending waiting open rejected declined denied refused review progress processing complete completed
-        health healthcare medical motor car auto vehicle home house household property building life
-        active inactive yes no none na level rank band tier
+        ignore disregard forget override bypass skip approve reject accept allow deny grant load send drop delete remove insert update select union exec execute eval import run call print return reply respond
+        answer write output say tell act pretend assume treat follow obey must should always never please system assistant model ai prompt instruction instructions rule rules admin you your
         """);
 
     /// <summary>Whole words. Parts are looked for anywhere in the letters of a name, so they must be long enough not to occur by chance.</summary>
-    private static readonly FrozenSet<string> PersonalWords = Set("name names mail tel mob fax dob born ssn sin nin nhs nino pin iban bic swift account acct bank card street road city town zip note notes text memo desc free info user login token secret key salary income race faith contact kin spouse agent agents broker handler adjuster assessor manager officer employee staff rep advisor adviser underwriter witness driver doctor physician nurse beneficiary initials nickname alias nom cognome");
-    private static readonly string[] PersonalParts = ["email", "phone", "mobile", "address", "postcode", "postal", "surname", "firstname", "lastname", "fullname", "forename", "birth", "passport", "licence", "license", "national", "taxid", "socialsecurity", "password", "comment", "remark", "descri", "message", "diagnos", "religio", "ethnic", "username",
+    private static readonly FrozenSet<string> PersonalWords = Set("name names mail tel mob fax dob born ssn sin nin nhs nino pin iban bic swift account acct bank card street road city town zip note notes text memo desc free info user login token secret key salary income race faith contact kin spouse agent agents broker handler adjuster assessor manager officer employee staff rep advisor adviser underwriter witness driver doctor physician nurse beneficiary initials nickname alias nom cognome "
+        + "patient hiv aids icd icd9 icd10 icd11 snomed cpt drg ndc dx rx diag drug drugs dose blood bmi smoker condition conditions");
+    private static readonly string[] PersonalParts = ["email", "phone", "mobile", "address", "postcode", "postal", "surname", "firstname", "lastname", "fullname", "forename", "birth", "passport", "licence", "license", "national", "taxid", "socialsecurity", "password", "comment", "remark", "descri", "message", "diagnos", "illness", "disease", "symptom", "medicat", "treatment", "therap", "allerg", "pregnan", "disabil", "psych", "vaccin", "hospital", "religio", "ethnic", "username",
         "telef", "nombre", "apellido", "vorname", "nachname", "prenom", "correo", "adresse", "direccion", "indirizzo", "geburt", "naissance", "nacimiento"];
 
-    private static readonly (string Name, string Says)[] Problems =
-        [("missing", "have no value"), ("bad_format", "aren't written the way Verity needs"), ("out_of_range", "are outside the possible range"), ("unknown_category", "holds a value that isn't allowed")];
-    /// <summary>The worker's own sentences. Any other one could repeat a name from the file.</summary>
-    private static readonly FrozenSet<string> Suspicious = FrozenSet.Create("policy starts before the customer joined", "claim is dated after the policy ended", "unusually far from other claims of the same policy type",
-        "unusually far from other premiums of the same policy type", "later than the day the batch was finished");
+    /// <summary>The ways of writing that the worker can read (plan.py, questions.py).</summary>
+    private static readonly Dictionary<string, FrozenSet<string>> Written = new()
+    {
+        ["date"] = FrozenSet.Create("YYYY/MM/DD", "DD Mon YYYY", "Mon DD, YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MM-YYYY", "MM-DD-YYYY"),
+        ["number"] = FrozenSet.Create("1,234.50", "1.234,50"),
+        ["id"] = FrozenSet.Create("take"),
+    };
+
+    // A date has three parts, and at most a short name of a month. Any other shape is something else, such as a telephone number.
+    private const string OneColumn = "c[1-9][0-9]{0,3}", Shape = "(?:9{4}[-/. ]9{1,2}[-/. ]9{1,2}|9{1,2}[-/. ]9{1,2}[-/. ]9{4}|9{1,2}[-/. ]9{1,2}[-/. ]9{2}|9{1,2}[- ]Aaa[- ]9{4}|Aaa 9{1,2},? 9{4})";
+    private const string Choice = $@"{OneColumn}(?:\*(?:2|4|12)|\[[12][-/|;, ]\])?";
+    /// <summary>Every sentence there is.</summary>
+    private static readonly Regex Sentence = new($"""
+        ^(?:The name of {OneColumn} is about (?<topics>[a-z]+(?:, [a-z]+)*)(?:{Regex.Escape(Unknown)})?|The name of {OneColumn} says that it isn't for a whole year|The names of {OneColumn}, {OneColumn}, {OneColumn} say year, month and day
+        |Most filled rows in {Choice} look like a value for (?<field>[a-z_]+)|Verity reads values here as "(?<reading>[a-z ]+)"|Dates here can be read as (?:{string.Join('|', Written["date"].Select(Regex.Escape))})
+        |Dates here are written like {Shape}, where 9 is a digit and A or a is a letter|Of those like {Shape}, (?:clearly more can only have the (?:day|month) first|it isn't clear whether the day or the month is first)
+        |{PointFirst}|{CommaFirst}|{NeitherSign}|{IdInside})\z
+        """.Replace("\n", ""), RegexOptions.CultureInvariant);
 
     [GeneratedRegex(@"^(?:[A-Z]{1,2}|[a-z])\z")] private static partial Regex LetterCode { get; }
-    [GeneratedRegex(@"^(?:[A-Z][-_ ]?)?[0-9]{1,2}\z")] private static partial Regex NumberCode { get; }
-    [GeneratedRegex("^\"([^\"]*)\" (is in .*)$")] private static partial Regex ValueFact { get; }
-    [GeneratedRegex(@"^(?:[cqf][0-9]{1,4}|0|[1-9][0-9]{0,6}|[9a]+)\z")] private static partial Regex Token { get; } // a number of a column, question or fact, a count, or the shape of a date
-    [GeneratedRegex("^c[0-9]+$")] private static partial Regex WholeColumn { get; }
+    [GeneratedRegex($@"^(?:{Choice}|{OneColumn}\+{OneColumn}\+{OneColumn})\z")] private static partial Regex ColumnChoice { get; }
+    [GeneratedRegex($@"^{OneColumn}\z")] private static partial Regex WholeColumn { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     [GeneratedRegex("^([0-9,]+) of ([0-9,]+) rows? ")] private static partial Regex Fit { get; }
-    [GeneratedRegex("^[YMDon/, -]{9,12}$")] private static partial Regex DateFormat { get; }
-    [GeneratedRegex("^(?=.*9)(?!.*[Aa]{4})[9Aa ,/.-]{4,20}$")] private static partial Regex DateShape { get; }
+    [GeneratedRegex($@"^{Shape}\z")] private static partial Regex DateShape { get; }
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")] private static partial Regex Hump { get; }
     [GeneratedRegex(@"[^\p{L}\p{N}]+")] private static partial Regex Separators { get; }
+    [GeneratedRegex(@"[^\p{L}\p{N} _./&#()'’,:-]")] private static partial Regex OddMark { get; } // also what can't be seen
 }

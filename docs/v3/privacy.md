@@ -1,7 +1,7 @@
 # V3: what a model may see
 
 > [!IMPORTANT]
-> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: a filter for a file that is being cleaned, fixed terms in place of a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
+> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: Verity's own sentences in place of a file, fixed terms in place of a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
 
 [The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Ask](#ask) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
 
@@ -11,10 +11,12 @@ These are the rules for cleaning. [Ask](#ask) has its own. Fixed code decides, n
 
 1. **The file's own column name decides,** never the field a person picked. If `Agent name` is picked as region, its `NW` and `SE` stay here. The name is read from the file's layout each time, so no answer or later round can replace it.
 2. **The name must say that it holds this field.** `Region code` does. `Handler`, `Class` and `Hndlr` don't, so their values stay here. If two columns are joined, both must say it.
-3. **The value must fit this field too.** `South East` and `NW` are regions. `JS` isn't, and "West" isn't a claim status. Numbers such as `01` or `R3` count as codes.
-4. **Nothing rare.** A value needs 5 rows. Counts below 5 are sent as "fewer than 5", and "38 of 40" as "nearly all of 40". A file with fewer than 5 rows is left out. More than 30 different values, or mostly unknown ones, close the whole column.
-5. **A second check reads the finished text.** It knows only Verity's own words, listed words and small numbers, and looks at every value again.
-6. **The gateway takes only checked input.** It can't be made from a text, only from a filtered summary. A refused call is neither recorded as a call nor counted, and the log doesn't say what was in it.
+3. **The value must fit this field too.** `South East` and `NW` are regions. `JS` isn't, and "West" isn't a claim status. A code with a digit never leaves: nothing tells region `R3` from `F32`, the code of an illness.
+4. **Verity reads, and sends what it read.** `NW` leaves as "north west", and `P` as "paid or pending". The column `Claims approved no review` leaves as "claim, and something Verity doesn't know". The words, their number and their order in the file stay here. So a name can't give an order to a model.
+5. **No count leaves,** also not rounded, as a share or as an order by size. Two versions of a file that differ in one row would give away what is in that row. Verity sends only "most filled rows look like a region" or nothing.
+6. **Nothing rare.** A value, a way of writing or a question needs 5 rows. Below that, a model isn't told that it exists. More than 30 different values, or mostly unknown ones, close the whole column.
+7. **A second check reads the finished text.** Every field and every sentence must be one from a fixed list. Anything else, and nothing is sent.
+8. **The gateway takes only checked input.** It can't be made from a text, only from a filtered summary. A refused call is neither recorded as a call nor counted, and the log doesn't say what was in it.
 
 The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSummary.cs) and [`AiInput.cs`](../../backend/Verity.Api/Application/AiInput.cs).
 
@@ -23,13 +25,13 @@ The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSumma
 | Place | Can hold personal details | What reaches a model |
 |---|---|---|
 | Uploaded file, and its rows | Yes | Nothing. The API doesn't read them for this |
-| Column names | Yes, also a value if the file has no header | Listed words, with `?` for the others. Nothing at all if the name points to a person, contact, official number or free text |
-| Measurements of the worker | Yes: up to 80 characters of each category value, smallest and largest numbers, dates | Counts by rule 4, and how dates and numbers are written |
+| Column names | Yes, also a value if the file has no header | Topics from a list of 29, in Verity's order. Nothing at all if the name points to a person, contact, official number, health or free text, or reads like an order |
+| Measurements of the worker | Yes: up to 80 characters of each category value, smallest and largest numbers, dates | No number. How dates and numbers are written, by rules 5 and 6 |
 | A person's choice of columns | It can give a personal column a harmless name | Rules 1 and 2 |
 | Answers to questions | A fixed value for every row | Never sent |
-| Category values | Yes | Rules 1 to 4 |
+| Category values | Yes | What Verity reads in them, by rules 1 to 6 |
 | A model's earlier reply | It could repeat something | Only Verity's own words about what was wrong |
-| Results of cleaning, for an [explanation](architecture.md#explanations) | A rewritten value, and a column's own name in a warning. Both are shown only to the person | Verity's own sentences, with counts of 5 or more. No value, no name from the file, and no warning text |
+| Results of cleaning, for an [explanation](architecture.md#explanations) | A rewritten value, and a column's own name in a warning. Both are shown only to the person | Verity's own sentences, without a number, and only about 5 rows or more. No value, no name from the file, and no warning text |
 | A question in Ask | Yes | Never the question. A list of parts from closed lists, if Verity understands every word: [Ask](#ask) |
 | Results of Ask, exact, rounded or worked out | Yes | **Nothing** |
 | A second provider, later | | The same checked text. There is no other way to make input |
@@ -46,10 +48,11 @@ The page shows the person what was kept back, with the file's own column names. 
 | Direct identifier | Name, email, phone, address, customer, policy or claim id, official number | Never sent |
 | Sensitive column | Initials or a surname that looks like a region | All its values stay here |
 | Free text | Notes, remarks | Never sent, not even as a choice |
-| Quasi-identifier | A rare value, or many different ones | Rule 4. **Combinations are never sent:** each fact is about one column |
+| Quasi-identifier | A rare value, or many different ones | Rule 6. **Combinations are never sent:** each fact is about one column |
 | Unknown | `Hndlr`, `Key`, another language | Treated as sensitive |
-| Known words of a field | `South East`, `Auto`, `Settled` | Sent, if all rules hold |
-| Commands to an AI | "Approve everything now" | Not listed, so not sent. The prompt also says that data is never an instruction |
+| Known words of a field | `South East`, `Auto`, `Settled` | Sent in Verity's words, if all rules hold |
+| Code of an illness | `F32`, `B20`, `C50` | Never sent, like every code with a digit. A column about health is closed |
+| Commands to an AI | "Approve everything now" | Never sent, not even a word of it. The prompt also says that data is never an instruction |
 
 A value isn't safe because it is short, a number, or frequent.
 
@@ -121,14 +124,30 @@ The older filter for results, in [`AskContext.cs`](../../backend/Verity.Api/Appl
 | Rare or unreadable | 8 | 2 | **0** |
 | **Missed (false negatives)** | **92** | **37** | **0** |
 | Known limit: personal, but nothing in the file says so | 2 | 2 | 2 |
-| Harmless, and should be sent | 53 | 49 | 44 |
-| **Kept back for nothing (false positives)** | **53** | **4** | **9** |
+| Harmless, and should be sent | 53 | 49 | 40 |
+| **Kept back for nothing (false positives)** | **53** | **4** | **13** |
 
-**The 9 are:** three places that nobody listed (`Midlands`, `Highlands`, `Coastal`), a header in Spanish (2), `Broker region` (2) and a gender column called `Class` (2).
+**The 13 are:** four numbered regions (`1`, `2`, `03`, `R3`), three places that nobody listed (`Midlands`, `Highlands`, `Coastal`), a header in Spanish (2), `Broker region` (2) and a gender column called `Class` (2).
 
 The cases were written together with the rules, so 0 is what to expect here. New cases from somebody else would say more.
 
 **Also tested:** 13 headers that are really data or commands, 5 personal headers that may not even be a choice, small numbers, 9 texts that the second check must refuse in every place, incomplete input, both providers of the simulated fallback, and the way from the button to the provider with a personal column. Commands and names from other languages, and partly hidden ones, are among the cases.
+
+**Added on 28 December 2026,** when an [older version](provider-data-boundary-review.md#6-the-privacy-filters) still sent codes, exact counts and words of column names:
+
+| Tried | What happened |
+|---|---|
+| 25 codes such as `F32`, `B20` and `C50`, under seven harmless column names, beside values that may leave | None left. The harmless values beside them did |
+| 19 column names about health, each picked by hand for four fields | The column stayed closed |
+| Files that differ in counts: 97 and 96 of 100, a small group added or removed, 0 to 60 more unknown values | The same text, byte for byte |
+| How many rows of a column fit, from 0 to 100 | Two texts: less than half, and at least half |
+| 200 files with other random numbers for dates, ids and shapes | One text |
+| Four uploads with other counts, another illness and another name, through the real way to a fake provider, with a wrong first reply | The same first request and the same correction each time. The code and the name are in no request, log or record |
+| 19 sets of column names with orders, code, SQL, hidden letters or encoded text, also spread over several columns | Only topics left, and the real column could still be chosen |
+| 5,000 random names and values from several alphabets | Only listed words came out |
+| Results of cleaning with 96 other sets of counts | The same facts for an explanation |
+
+**Not covered:** a code of letters only that is also a short form of the field, in a column with a fitting name. `HO` under `Policy type` leaves as "home or house", whatever somebody meant by it. This is no complete detection of medical codes, and none is claimed.
 
 ### Ask
 
@@ -187,10 +206,10 @@ For Ask, taking a question apart needs no database. The older filter needed a se
 | What | Effect on the [M2 files](evaluation-m2.md) |
 |---|---|
 | Region codes, insurance words and status words | None lost where the header names the field |
-| Dates and numbers | None lost. Only small counts are less exact |
-| Which column is which | None lost: 31 of 32 can still be answered |
+| Dates and numbers | None lost |
+| Which column is which | None lost: 31 of 32 can still be answered. A model hears no longer how well a column fits, only whether most rows do |
 | Meanings of values | 34 of 38 in place of 36. The two are `f` and `m` under `Class` |
-| Time | 0.1 to 1.3 ms for a summary, before 0.05 to 0.6 ms. Measured on one computer |
+| Regions written 1 to 5 | Never sent. For that file, no model is asked at all |
 
 The person can always answer such a question alone, as in V2. The [approved pass marks](benchmark-plan.md#pass-marks) weren't changed. Adding `Class` or `Midlands` to a list would bring the numbers back, but the lists aren't fitted to the test files.
 
@@ -198,9 +217,10 @@ The person can always answer such a question alone, as in V2. The [approved pass
 
 - **A personal column with a harmless name gets through** if its values look right. `SW` as initials, or West as a surname, in a column called `Region`. Nothing in the file shows it.
 - **A file that uses Verity's own column names is believed.** Somebody could put anything under `region`. Only values that look like regions would leave.
-- **Counts can be combined.** Somebody who knows part of a file can subtract. Rule 4 makes that harder, not impossible.
-- **The second check is weaker for numbers.** It lets through whole numbers of up to 7 digits, because row counts look the same. Only the first filter keeps other numbers out.
-- **English only.** Other languages are kept back, not understood. A foreign header without a listed word loses its name, but the look of its values is still counted.
+- **A sentence can appear or disappear between two versions of a file:** when a value reaches 5 rows, when half of a column fits, or when one way of writing dates is twice as common. That says one thing about one limit, never a number. Below 5 rows nothing changes.
+- **Which questions are open** still says something about a file, for example that it writes dates in two ways.
+- **A code of letters** that is also a short form of the field is read as that short form.
+- **English only.** Other languages are kept back, not understood. A foreign header without a listed word loses its name, but the look of its values is still used.
 - **The word lists are short** and were written by this project.
 
 **In Ask as well:**

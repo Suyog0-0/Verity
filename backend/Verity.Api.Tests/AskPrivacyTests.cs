@@ -464,6 +464,8 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         var gateway = app.Services.GetRequiredService<IAiGateway>();
         AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Read the results.", Sent(c));
 
+        // Other classes ask for this person too, and a day has 50 calls.
+        await ApiFixture.ScalarAsync<long>("with gone as (delete from app.ai_calls where owner_id = $1 returning 1) select count(*) from gone", world.User);
         var identifiers = world.Customers.Select(c => c.Id).Concat(world.Policies.Select(p => p.Id)).Concat(world.Claims.Select(c => c.Id)).Append(world.User.ToString()).ToHashSet();
         // Exact amounts of single records. Below 1,000 a rounded average can be equal by chance, so only those with cents count.
         var amounts = world.Claims.Select(c => c.Amount).Concat(world.Policies.Select(p => p.Premium)).Where(a => a % 1 != 0).Select(a => a.ToString(CultureInfo.InvariantCulture)).ToHashSet();

@@ -109,7 +109,7 @@ Five things keep V3 away from the live database, and each one stops when it isn'
 
 ```mermaid
 flowchart LR
-    Q["Questions and measurements<br/>from V2"] --> F["Summary<br/>only listed words, codes, counts"]
+    Q["Questions and measurements<br/>from V2"] --> F["Summary<br/>only Verity's own sentences"]
     F --> G["AI gateway"]
     G --> C{"Check the reply"}
     C -->|"wrong, first time"| G
@@ -123,13 +123,15 @@ flowchart LR
 
 | Leaves | Stays |
 |---|---|
-| Counts of 5 or more, and how dates and numbers are written | Rows, ids, dates, amounts, smallest or largest values, and the exact number below 5 |
-| Column names, with `?` for every word that isn't [on the list](../../backend/Verity.Api/Application/DataSummary.cs) | A whole column if its name points to a person, a contact, an official number or free text, also after a person picked it by hand |
-| Values of a category in 5 rows or more, if they are words or short forms of this field **and** the file's own column name says that it holds this field | Every other value, and all of them if the column's name says something else or nothing |
+| How dates and numbers are written, and whether most rows of a column look like a field | Rows, ids, dates, amounts, and **every count,** also rounded or as a share |
+| What a column's name is about, in [29 topics](../../backend/Verity.Api/Application/DataSummary.cs) and always in the same order. The column itself is called `c3` | The name itself, and a whole column if its name points to a person, a contact, an official number, health or free text, also after a person picked it by hand |
+| What Verity reads in a value: `NW` becomes "north west". Only for 5 rows or more, and only if the file's own column name says that it holds this field | The value itself, every code with a digit, and everything Verity can't read |
+
+The person still sees the names, values and exact counts of their file. Verity turns a suggested meaning back into the values of the file after the reply was checked.
 
 Then a second check reads the finished text, and the gateway refuses anything that didn't pass. No filter finds everything. The whole way of the data, the tests and the limits are on the [privacy page](privacy.md).
 
-**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-1.md). It says that names and values are data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
+**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-2.md). It says that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 
 **The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one.
 
@@ -167,7 +169,7 @@ sequenceDiagram
 | In the plan | From |
 |---|---|
 | Version, batch, revision, fingerprints of the files, rules in their order, parameters, expected counts, checks | V2 |
-| For each suggested answer: the question, the operation, the answer, what it does, the reason, the model's own estimate, what Verity measured | The checked reply |
+| For each suggested answer: the question, the operation, the answer, what it does, the reason, the model's own estimate, what Verity measured (never sent) | The checked reply |
 | What became of it: used, answered differently or not answered, the version of the person's answer, and the steps that came from it | The worker |
 | What the model found unclear or unusual | The checked reply |
 | Provider, model, versions of prompt and structure, and the id of the suggestion | The record of the call |
@@ -180,7 +182,7 @@ sequenceDiagram
 
 **If an operation is missing,** the model can say so. A developer then writes and tests a new one. **Going on without AI** is always possible: answer the questions.
 
-Known limit: V2 asks nothing about codes that are only digits, such as `01`. A suggested meaning for them is shown but can't be used.
+Known limit: codes with a digit, such as `01`, get no suggestions.
 
 Example: a column holds `N`, `S`, `E` and `W`. V2 asks about each one alone. A suggestion asks one question: "Do these mean North, South, East and West?" The person still decides.
 
@@ -201,15 +203,15 @@ Each fact names the place its number was saved, such as `manifest.totals.custome
 
 **AI may only say the same facts in plainer words,** and only after a person asks. The facts always stay above it.
 
-- **It gets** the facts without any value from a file. Counts below 5 become "a few". A second check knows only the words Verity itself can write.
+- **It gets** the facts without any value or number: "Some rows in customers (age) were set aside". It isn't told about fewer than 5 rows. A second check knows only the words Verity itself can write.
 - **It returns** up to 6 short texts, each with the ids of its facts and their kind.
-- **The check** allows a text only the words of the facts it names, their numbers and about 80 small joining words. So there is no word for a cause, the weather, a customer's behaviour, "not", "all" or "approved". A text about another file, another number or another kind of fact is refused, and then everything in the reply is.
+- **The check** allows a text only the words of the facts it names and about 80 small joining words. So there is no word for a cause, the weather, a customer's behaviour, "not", "all" or "approved". A text about another file, another number or another kind of fact is refused, and then everything in the reply is.
 - **If that fails twice,** or there is no provider, the facts are the answer.
 - **Nothing is saved** except the record of the call. A plan, an answer or a decision can't come from it.
 
 Two limits. A list of words can't judge a sentence: allowed words can still be put together in a misleading way. That's why the facts stay beside it and the page says that they are right. And a row with two problems counts only under the first one, as in V2.
 
-The code is in [`Explanations.cs`](../../backend/Verity.Api/Application/Explanations.cs), the prompt in [`explanations-1.md`](../../backend/Verity.Api/Prompts/explanations-1.md).
+The code is in [`Explanations.cs`](../../backend/Verity.Api/Application/Explanations.cs), the prompt in [`explanations-2.md`](../../backend/Verity.Api/Prompts/explanations-2.md).
 
 ## Ask agent
 

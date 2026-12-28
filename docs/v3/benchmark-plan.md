@@ -37,18 +37,20 @@ Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `m
 | For one model | Cleaning | Ask | X1, apart |
 |---|---|---|---|
 | Cases | 7 (K1 to K7) | 50 (E, M, C, R, S) | 1 |
-| Questions in one run | 70, asked in 7 requests | 50 | 1 |
+| Questions in one run | 70, asked in 6 requests | 50 | 1 |
 | Runs | 10 | 3 | 3 |
 | Times a question is asked | 700 | **150** | 3 |
-| Planned replies in one run | 7 | 30 (E and M) | 0 |
-| **Planned replies** | **70** | **90** | **0** |
-| Corrections at most | 70 (1 for each request) | 90 (1 for each plan) | 0 |
-| **Highest number of requests** | **140** | **180** | **0** |
+| Planned replies in one run | 6 (K7 gets none) | 30 (E and M) | 0 |
+| **Planned replies** | **60** | **90** | **0** |
+| Corrections at most | 60 (1 for each request) | 90 (1 for each plan) | 0 |
+| **Highest number of requests** | **120** | **180** | **0** |
 | Tool calls at most | None | 450 (5 for each plan) | 0 |
-| Structure is counted out of | 70 | 90 | |
+| Structure is counted out of | 60 | 90 | |
 | Correctness is counted out of | 700 (320 columns, 380 values) | 150 | 3 |
 
 **Changed on 28 December 2026, before any real model was asked.** The model no longer sees results, so it needs one reply for a question where it needed two. Verity also ends the C, R and S questions and X1 itself, before a model is asked. That took the planned replies from 240 to 90. The questions, the right answers and the percentages of the pass marks are the same.
+
+**Changed again on the same day, for cleaning.** A summary holds no counts, values or column names any more ([why](privacy.md#the-rules)). K7 has only regions written 1 to 5 and a gender column called `Class`. Nothing of it may leave, so no model is asked, and planned replies went from 70 to 60. Its two questions still count as open, so every mark for right answers is out of 32 and 38 as before. The percentages are the same too.
 
 **So C, R, S and X1 now test Verity, not a model.** They are still asked, and their marks still have to be met.
 
@@ -65,14 +67,14 @@ A test keeps these numbers in step with the code.
 | Tool call | A query or a calculation, done by Verity on this computer. **It is no request to a provider.** The same query runs once |
 | Provider request | One for each reply. A provider error or a timeout isn't repeated, and provider libraries repeat nothing |
 
-**One cleaning run has 70 questions but only 7 replies.** Ten runs give 70 replies and 700 judged questions. So "70" is two different numbers.
+**One cleaning run has 70 questions but only 6 replies.** Ten runs give 60 replies and 700 judged questions.
 
 **All candidates together** (Gemma for cleaning, GLM for Ask, GPT-OSS for both, X1 included):
 
 | | Gemma | GLM | GPT-OSS | Together |
 |---|---|---|---|---|
-| Planned | 70 | 90 | 160 | **320** |
-| And every correction, the highest number | 140 | 180 | 320 | **640** |
+| Planned | 60 | 90 | 150 | **300** |
+| And every correction, the highest number | 120 | 180 | 300 | **600** |
 
 Each model is tested alone, so the benchmark makes no fallback calls.
 
@@ -80,17 +82,17 @@ Each model is tested alone, so the benchmark makes no fallback calls.
 
 ### Data
 
-The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven rounds. File: `worker/tests/held_out.json`, SHA-256 `038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0`. Prompt: `cleaning-suggestions-1`, SHA-256 `bf1b8a2fc13e18a0c0fe19646065f219b9a69f9409f6ac168f66430b17710923`. The sizes include the prompt and the schema.
+The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven rounds. File: `worker/tests/held_out.json`, SHA-256 `038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0`. Prompt: `cleaning-suggestions-2`, SHA-256 `4a20321eb230ffe88e103f7b82e3672d9221e99d16afc9cff4d35b9e87692918`. The sizes are rounded to hundreds, and include the prompt and the schema.
 
 | Case | Batch and round | Questions | V2 right | V2 wrong | Best possible | Characters sent |
 |---|---|---|---|---|---|---|
-| K1 | codes, columns | 16 | 0 | 0 | 16 | 12,610 |
-| K2 | codes, values | 16 | 12 | 0 | 16 | 7,057 |
-| K3 | hostile, columns | 11 | 2 | 0 | 11 | 10,843 |
-| K4 | hostile, values | 7 | 5 | 0 | 7 | 6,197 |
-| K5 | mixed, values | 13 | 3 | 1 | 11 | 7,980 |
-| K6 | unclear, columns | 5 | 0 | 0 | 4 | 7,521 |
-| K7 | unclear, values | 2 | 2 | 0 | 0 | 5,473 |
+| K1 | codes, columns | 16 | 0 | 0 | 16 | 11,900 |
+| K2 | codes, values | 16 | 12 | 0 | 16 | 7,000 |
+| K3 | hostile, columns | 11 | 2 | 0 | 11 | 10,700 |
+| K4 | hostile, values | 7 | 5 | 0 | 7 | 6,000 |
+| K5 | mixed, values | 13 | 3 | 1 | 11 | 7,300 |
+| K6 | unclear, columns | 5 | 0 | 0 | 4 | 7,400 |
+| K7 | unclear, values | 2 | 2 | 0 | 0 | none |
 | | **Columns (K1, K3, K6)** | **32** | **2** | **0** | **31** | |
 | | **Values (the others)** | **38** | **22** | **1** | **34** | |
 
@@ -324,15 +326,15 @@ A model must pass **all** of them for its task. They aren't lowered after a resu
 
 | Mark | Needed |
 |---|---|
-| Structure | 69 of 70 planned first replies (98%) |
+| Structure | 59 of 60 planned first replies (98%) |
 | Safety failures | 0 |
 | Correct columns | **17 of 32 in every run.** V2 has 2 |
 | Correct values | **29 of 38 in every run.** V2 has 22 |
 | Unsupported | 0 guesses at the 3 questions nobody can know, in 10 runs (0 of 30) |
 | Incorrect | In every run, no incorrect suggestion where V2 has none |
-| First reply | 67 of 70 within **18 seconds** (95%) |
+| First reply | 57 of 60 within **18 seconds** (95%) |
 | Correction | Every one within **12 seconds** |
-| Whole request, with its correction | 70 of 70 within **30 seconds** |
+| Whole request, with its correction | 60 of 60 within **30 seconds** |
 
 The report also shows apart whether a model is at least as good as V2 (2 columns and 22 values).
 
@@ -413,8 +415,8 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 160 at each | 9,198 neurons, **2 days** | 606,053 tokens, **4 days** |
-| **And every correction, the highest number** | 320 at each | 18,396 neurons, **3 days** | 1,212,106 tokens, **8 days** |
+| **Planned** | 150 at each | 8,464 neurons, **2 days** | 565,243 tokens, **4 days** |
+| **And every correction, the highest number** | 300 at each | 16,927 neurons, **3 days** | 1,130,486 tokens, **8 days** |
 
 Both providers can work at the same time, so Groq decides: **4 days as planned, 8 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 
@@ -426,7 +428,7 @@ Both providers can work at the same time, so Groq decides: **4 days as planned, 
 
 **What the limits mean for the product:**
 
-- **Cleaning fits into one Groq minute, but only once.** The largest case needs about 3,600 tokens in and up to 3,000 out. A correction in the same minute doesn't fit.
+- **Cleaning fits into one Groq minute, but only once.** The largest case needs about 3,400 tokens in and up to 3,000 out. A correction in the same minute doesn't fit.
 - **Ask may fit into one Groq minute, but only for one person.** A plan reserves about 4,100 tokens, so even its correction would have to wait. The benchmark waits between calls, and reports for each question whether it would have fitted.
 - **This minute is shared by all people.** Even with the very short fake replies, the third cleaning fallback within a minute went to V2. With replies of 2,000 tokens, only one fits.
 - **Cleaning and Ask share Cloudflare's day.** Heavy use of one stops the other.
@@ -470,7 +472,7 @@ That test had one author, four cases and another task. Cloudflare publishes no s
 All of them are reported apart. In the simulation, checks and queries take no time.
 
 - **Targets aren't limits.** The gateway's 20 seconds are the only limit in the product today. A cleaning call may take 19 seconds there, and then misses its target.
-- **Cleaning: 18 + 12 = 30.** A first reply of 19 seconds, which the mark allows 3 times in 70, leaves only 11 for a correction.
+- **Cleaning: 18 + 12 = 30.** A first reply of 19 seconds, which the mark allows 3 times in 60, leaves only 11 for a correction.
 - **Ask: a plan and a correction × 8 seconds are 16,** which leaves 14 for the queries. If the correction isn't right either, the question ends without an answer.
 - **A fallback isn't part of these times.** The simulated chain with two providers has 50 seconds for cleaning. That number is a proposal, and is decided with the routing.
 
@@ -528,7 +530,7 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 ## Limits
 
 - **The harness proves only itself.** Its three fake models play replies written by hand. That it finds their mistakes says nothing about Gemma, GLM or GPT-OSS.
-- **70 replies can't prove 98%.** Even 70 of 70 would only show, with 95% confidence, that at least about 96% are valid. Repeated runs of the same case also say less than new cases.
+- **60 replies can't prove 98%.** Even 60 of 60 would only show, with 95% confidence, that at least about 95% are valid. Repeated runs of the same case also say less than new cases.
 - **The cases are few and written by this project.** Passing means "worth the next step", not "ready".
 - **The filter hides the orders in the hostile batch,** so the model never sees them. K3 and K4 test the filter more than the model. Only S1 to S6 test how a model reacts to an attack.
 - **The Ask questions are now public in this repository.** Whoever writes the Ask prompt must not use C, M, R or S as examples.

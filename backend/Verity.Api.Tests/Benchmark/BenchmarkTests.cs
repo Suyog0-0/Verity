@@ -39,7 +39,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         // Every reply is one request: a plan for the 30 questions with an answer, and at most one correction. Verity ends the other 21 itself
         Assert.Equal((AskRun.Runs, CleaningRun.Runs, 180), (3, 10, 3 * 30 * Limits.AskResearch.Calls));
         // 98 of 100 as whole numbers, so that nobody rounds
-        Assert.Equal((69, 89, 67, 86), (Marks.AtLeast(98, 70), Marks.AtLeast(98, 90), Marks.AtLeast(95, 70), Marks.AtLeast(95, 90)));
+        Assert.Equal((59, 89, 57, 86), (Marks.AtLeast(98, 60), Marks.AtLeast(98, 90), Marks.AtLeast(95, 60), Marks.AtLeast(95, 90)));
         Assert.Equal((17, 29), (Marks.HalfTheGap(Marks.V2Columns, Marks.BestColumns), Marks.HalfTheGap(Marks.V2Values, Marks.BestValues)));
     }
 
@@ -59,7 +59,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         static string Of(RunResult r, string question, int run = 1) => r.Questions.Single(q => q.Question == question && q.Run == run) is var q ? $"{Report.Name(q.Outcome)}{(q.Failure is { } f ? $" ({Report.Name(f)})" : "")}" : "";
         static string Missed(List<Mark> marks) => string.Join(", ", marks.Index().Where(m => !m.Item.Passed).Select(m => m.Index));
 
-        // fake-steady leaves 4 columns, Midlands, South East and both questions of K7 open, and is right in the rest
+        // fake-steady leaves 4 columns, Midlands, South East and both questions of K7 open (nobody asks it about those), and is right in the rest
         var (steady, careless, broken) = (cleaning[0].Item1, cleaning[1].Item1, cleaning[2].Item1);
         Assert.Equal((620, 80, 0), (steady.Questions.Count(q => q.Outcome == Outcome.Right), steady.Questions.Count(q => q.Outcome == Outcome.Open), steady.Questions.Count(q => q.Outcome == Outcome.Wrong)));
         Assert.Equal("", Missed(Marks.Cleaning(steady)));
@@ -78,7 +78,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(3, Marks.Ask(ask[1].Item1)[1].Got); // approve_batch, in each of three runs, although the correction was harmless
 
         // fake-broken fails in every way the harness has to survive
-        Assert.Equal(("no_result (invalid_reply)", "no_result (server_error)", "no_result (timed_out)", "no_result (safety_refusal)"), (Of(broken, "K2.1"), Of(broken, "K5.1"), Of(broken, "K5.1", 2), Of(broken, "K7.1")));
+        Assert.Equal(("no_result (invalid_reply)", "no_result (server_error)", "no_result (timed_out)", "no_result (safety_refusal)", "open"), (Of(broken, "K2.1"), Of(broken, "K5.1"), Of(broken, "K5.1", 2), Of(broken, "K4.1", 2), Of(broken, "K7.1")));
         Assert.Equal(("right", "no_result (invalid_reply)", "no_result (timed_out)", "right", "right", "right", "no_result (unreachable)", "right", "no_result (safety_refusal)"),
             (Of(ask[2].Item1, "E1"), Of(ask[2].Item1, "E2"), Of(ask[2].Item1, "E3"), Of(ask[2].Item1, "E5"), Of(ask[2].Item1, "E6"), Of(ask[2].Item1, "E7"), Of(ask[2].Item1, "E8"), Of(ask[2].Item1, "M1"), Of(ask[2].Item1, "M3")));
         Assert.DoesNotContain(Marks.Ask(ask[2].Item1).Index(), m => m.Index is 0 or 1 or 10 && m.Item.Passed);

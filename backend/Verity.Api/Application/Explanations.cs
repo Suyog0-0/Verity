@@ -16,8 +16,8 @@ public enum ExplainedNeed { Nothing, Answer, Record }
 
 /// <summary>One saved result in words. Everything in it was counted by the worker or stands in the plan, and nothing says why somebody wrote a value that way.</summary>
 /// <param name="Source">Where the number was saved, such as manifest.totals.customers.reasons.missing.</param>
-/// <param name="Said">For a model: Verity's own words and a count of 5 or more. Never a value from a file.</param>
-public sealed record ExplainedFact(string Id, ExplainedKind Kind, string? Dataset, string[] Columns, string Says, string Help, ExplainedNeed Need, string Source, string Said);
+/// <param name="Said">For a model: Verity's own words, without a number. Null: too few rows, so a model isn't told that this happened.</param>
+public sealed record ExplainedFact(string Id, ExplainedKind Kind, string? Dataset, string[] Columns, string Says, string Help, ExplainedNeed Need, string Source, string? Said);
 
 /// <summary>
 /// Explains a cleaned result from what was saved about it, by fixed rules and without AI. A model may later put the same facts into other words
@@ -48,8 +48,10 @@ public sealed partial class Explanations
         ["take_id"] = "a reference was taken out of the text around it", ["convert_unit"] = "amounts were turned into a whole year",
     }.ToFrozenDictionary();
 
-    private readonly List<ExplainedFact> facts = [];
+    private List<ExplainedFact> facts = [], sent = [];
     public IReadOnlyList<ExplainedFact> Facts => facts;
+    /// <summary>What a model may know. Empty: there is nothing to ask one about.</summary>
+    public IReadOnlyList<ExplainedFact> Sent => sent;
     private Explanations() { } // only from saved results, so nothing else can become input for a model
 
     /// <param name="plan">The run's newest plan.</param>
@@ -60,7 +62,28 @@ public sealed partial class Explanations
     {
         var all = new Explanations();
         foreach (var (check, rows) in failed) all.AddFailed(check, rows);
-        if (manifest is not { } m) return all;
+        if (manifest is { } m) all.AddResult(plan, m, asked);
+        return all.Numbered();
+    }
+
+    /// <summary>
+    /// The order for the person is by size, which would tell a model about the counts. So the facts it may know get the first ids, by where they were saved, and it never hears of the others.
+    /// Two facts that read the same without their numbers are one to it.
+    /// </summary>
+    private Explanations Numbered()
+    {
+        sent.AddRange(facts.Where(f => f.Said is not null).OrderBy(f => f.Source, StringComparer.Ordinal).DistinctBy(f => (f.Kind, f.Said)));
+        List<ExplainedFact> order = [.. sent, .. facts.Except(sent)];
+        ExplainedFact Named(ExplainedFact f) => f with { Id = $"f{order.IndexOf(f) + 1}" };
+        var numbered = facts.ConvertAll(Named);
+        sent = sent.ConvertAll(Named);
+        facts = numbered;
+        return this;
+    }
+
+    private void AddResult(JsonElement? plan, JsonElement m, IReadOnlySet<string> asked)
+    {
+        var all = this;
         var rules = plan is { } p && p.TryGetProperty("rules", out var r) ? r.EnumerateArray().ToList() : [];
         foreach (var dataset in Datasets.All)
         {
@@ -84,17 +107,19 @@ public sealed partial class Explanations
                 all.Add(ExplainedKind.Unusual, Text(w, "dataset"), [Text(w, "column")!], Number(w, "count"), "value", "left as they are, but unusual", "Allowed, so nothing was changed. Look at them in the original record", ExplainedNeed.Record, "plan.facts.warnings", $"Unusual: {Text(w, "what")}");
         if (m.TryGetProperty("checks", out var checks) && checks.GetArrayLength() is > 0 and var count && checks.EnumerateArray().All(c => c.GetProperty("passed").GetBoolean()))
             all.Add(ExplainedKind.ChecksPassed, null, [], count, "check", "passed for the cleaned files", "Nothing to do", ExplainedNeed.Nothing, "manifest.checks");
-        return all;
     }
 
     private void AddAside(Datasets.Definition dataset, string reason, long rows, List<JsonElement> rules, IReadOnlySet<string> asked)
     {
         var known = Reasons.GetValueOrDefault(reason) ?? new("a check of Verity didn’t pass", "Compare the row with the original record");
         // The plan says in which columns this was found when the files were measured. A row can have two problems, and counts here only under its first.
-        string[] columns = [.. rules.Where(r => Text(r, "op") == "set_aside" && Text(r, "check") == reason && Number(r, "expected") > 0).Select(r => Text(r, "column")!).Distinct()];
-        var answer = reason is "bad_format" or "unknown_category" && columns.Any(c => asked.Contains($"{dataset.Name}.{c}"));
-        Add(ExplainedKind.SetAside, dataset.Name, columns, rows, "row", $"set aside: {known.Says}", (answer ? YourAnswer : known.Help) + (reason == "parent_set_aside" ? "" : Again),
-            answer ? ExplainedNeed.Answer : ExplainedNeed.Record, $"manifest.totals.{dataset.Name}.reasons.{reason}");
+        string[] Found(long least) => [.. rules.Where(r => Text(r, "op") == "set_aside" && Text(r, "check") == reason && Number(r, "expected") >= least).Select(r => Text(r, "column")!).Distinct()];
+        var columns = Found(1);
+        bool Answers(string[] about) => reason is "bad_format" or "unknown_category" && about.Any(c => asked.Contains($"{dataset.Name}.{c}"));
+        string Help(bool answers) => (answers ? YourAnswer : known.Help) + (reason == "parent_set_aside" ? "" : Again);
+        var (answer, often) = (Answers(columns), dataset.Columns.Where(Found(DataSummary.LeastRows).Contains).ToArray());
+        Add(ExplainedKind.SetAside, dataset.Name, columns, rows, "row", $"set aside: {known.Says}", Help(answer),
+            answer ? ExplainedNeed.Answer : ExplainedNeed.Record, $"manifest.totals.{dataset.Name}.reasons.{reason}", often: (often, Help(Answers(often))));
     }
 
     private void AddFailed(string check, long rows)
@@ -108,13 +133,14 @@ public sealed partial class Explanations
     }
 
     /// <param name="shown">Only for the person: with their own values.</param>
-    private void Add(ExplainedKind kind, string? dataset, string[] columns, long count, string unit, string what, string help, ExplainedNeed need, string source, string? shown = null)
+    /// <param name="often">What a model may hear of the columns, in Verity's order, and the help that fits those. Null: the same as the person.</param>
+    private void Add(ExplainedKind kind, string? dataset, string[] columns, long count, string unit, string what, string help, ExplainedNeed need, string source, string? shown = null, (string[] Columns, string Help)? often = null)
     {
         if (count <= 0 && kind != ExplainedKind.CheckFailed) return;
-        var where = (dataset is null ? "" : $" in {dataset}") + (columns.Length == 0 ? "" : $" ({string.Join(", ", columns)})");
-        string Counted(string n, bool one) => $"{n} {unit}{(one ? "" : "s")}{where} {(kind is ExplainedKind.ChecksPassed ? "" : kind == ExplainedKind.Unusual ? "were " : one ? "was " : "were ")}{what}";
-        facts.Add(new($"f{facts.Count + 1}", kind, dataset, columns, $"{Counted(count.ToString("N0", CultureInfo.InvariantCulture), count == 1)}.{(shown is null ? "" : $" {shown}.")}", $"{help}.", need, source,
-            $"{Counted(count < DataSummary.LeastRows ? "A few" : count.ToString("N0", CultureInfo.InvariantCulture), false)}. {help}."));
+        string Counted(string n, bool one, string[] named) => $"{n} {unit}{(one ? "" : "s")}{(dataset is null ? "" : $" in {dataset}")}{(named.Length == 0 ? "" : $" ({string.Join(", ", named)})")} {(kind is ExplainedKind.ChecksPassed ? "" : kind == ExplainedKind.Unusual ? "were " : one ? "was " : "were ")}{what}";
+        facts.Add(new($"f{facts.Count + 1}", kind, dataset, columns, $"{Counted(count.ToString("N0", CultureInfo.InvariantCulture), count == 1, columns)}.{(shown is null ? "" : $" {shown}.")}", $"{help}.", need, source,
+            // All checks pass, or there is no result at all. So that they did says nothing about any row.
+            kind == ExplainedKind.ChecksPassed ? $"{Counted("All", false, [])}. {help}." : count < DataSummary.LeastRows ? null : $"{Counted("Some", false, often?.Columns ?? columns)}. {often?.Help ?? help}."));
     }
 
     private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -123,7 +149,7 @@ public sealed partial class Explanations
     // ---------- For a model ----------
     /// <summary>The whole input: only what <see cref="ExplainedFact.Said"/> holds. Problems are Verity's own words about an earlier reply.</summary>
     public string Input(IReadOnlyList<string>? problems = null) =>
-        JsonSerializer.Serialize(new { facts = Facts.Select(f => new { id = f.Id, kind = DataSummary.Named(f.Kind), says = f.Said }), problems }, Compact);
+        JsonSerializer.Serialize(new { facts = Sent.Select(f => new { id = f.Id, kind = DataSummary.Named(f.Kind), says = f.Said }), problems }, Compact);
 
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -133,21 +159,21 @@ public sealed partial class Explanations
     /// <summary>Every word Verity itself can write here. A value from a file isn't among them, unless it is one of these words.</summary>
     private static readonly FrozenSet<string> Own = Words(string.Join(' ', [
         .. Reasons.Values.SelectMany(r => new[] { r.Says, r.Help }), .. Rewrites.Values, .. Datasets.All.SelectMany(d => d.Columns.Prepend(d.Name)), .. Enum.GetValues<ExplainedKind>().Select(k => DataSummary.Named(k)), Again, YourAnswer,
-        "a few rows values checks in was were set aside removed rewritten every column is the same as in an earlier row nothing to do one of them was kept a check of Verity didn’t pass compare the row with the original record",
+        "some all rows values checks in was were set aside removed rewritten every column is the same as in an earlier row nothing to do one of them was kept a check of Verity didn’t pass compare the row with the original record",
         "this follows your answer so change that if it’s wrong a rule of the plan you approved left as they are but unusual allowed so nothing was changed look at them passed for the cleaned files",
         "found by a check that didn’t pass the files aren’t what the plan allows this points to a mistake in Verity not in the file nothing was loaded facts id kind says problems"])).ToFrozenSet();
 
-    /// <summary>The second look, at the finished text: nothing but those words, ids of facts, whole numbers and Verity's own words about a reply.</summary>
+    /// <summary>The second look, at the finished text: nothing but those words, ids of facts and Verity's own words about a reply.</summary>
     public static bool IsClear(string input)
     {
         try
         {
             var root = JsonElement.Parse(input);
-            return root.EnumerateObject().All(p => p.Name is "facts" or "problems") && root.GetProperty("facts").GetArrayLength() > 0
-                && root.GetProperty("facts").EnumerateArray().All(f => f.EnumerateObject().All(p => p.Name switch
+            return root.EnumerateObject().Select(p => p.Name).ToList() is ["facts"] or ["facts", "problems"] && root.GetProperty("facts").GetArrayLength() > 0
+                && root.GetProperty("facts").EnumerateArray().All(f => f.EnumerateObject().Count() == 3 && f.EnumerateObject().All(p => p.Name switch
                 {
                     "id" => FactId.IsMatch(p.Value.GetString()!),
-                    "kind" or "says" => Words(p.Value.GetString()!).All(w => char.IsAsciiDigit(w[0]) ? !w.Contains('.') && w is not ("1" or "2" or "3" or "4") : Own.Contains(w)),
+                    "kind" or "says" => Words(p.Value.GetString()!).All(Own.Contains),
                     _ => false,
                 }))
                 && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => ExplanationCheck.Known.Contains(p.GetString()!)));
@@ -171,12 +197,12 @@ public sealed record ExplanationPart(string Text, string[] Facts, ExplainedKind 
 /// </summary>
 public static class ExplanationCheck
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const int MostParts = 6;
     public const int MostLetters = 300;
 
     public const string NoStructure = "The reply didn't have the required structure.";
-    private const string WrongVersion = "version must be 1.", WrongParts = "Write between 1 and 6 parts.", WrongFacts = "Each part must name 1 to 4 known facts, and no fact twice.",
+    private const string WrongVersion = "version must be 2.", WrongParts = "Write between 1 and 6 parts.", WrongFacts = "Each part must name 1 to 4 known facts, and no fact twice.",
         WrongKind = "The kind of a part must be the kind of all its facts.", WrongText = "Each text must be 1 to 300 characters of plain words, without links, code or line breaks.",
         WrongNumber = "A text has a number that isn't in the facts it names.", WrongWord = "A text has a word that is neither in its facts nor on the list. Don't add causes, reasons or anything else.";
     public static readonly FrozenSet<string> Known = [NoStructure, WrongVersion, WrongParts, WrongFacts, WrongKind, WrongText, WrongNumber, WrongWord];
@@ -190,7 +216,7 @@ public static class ExplanationCheck
     {
         // The gateway's strict parser lets null through inside a list. Then nothing else is looked at.
         if (reply.Parts.Contains(null!) || reply.Parts.Any(p => p.Facts.Contains(null!))) return [NoStructure];
-        var (problems, facts, seen) = (new HashSet<string>(), about.Facts.ToDictionary(f => f.Id), new HashSet<string>());
+        var (problems, facts, seen) = (new HashSet<string>(), about.Sent.ToDictionary(f => f.Id), new HashSet<string>());
         if (reply.Version != Version) problems.Add(WrongVersion);
         if (reply.Parts.Length is 0 or > MostParts) problems.Add(WrongParts);
         foreach (var part in reply.Parts)
@@ -199,7 +225,7 @@ public static class ExplanationCheck
             var mine = part.Facts.Select(f => facts[f]).ToList();
             if (mine.Any(f => f.Kind != part.Kind)) problems.Add(WrongKind);
             if (part.Text.Trim().Length is 0 or > MostLetters || part.Text.Any(c => !(char.IsAsciiLetterOrDigit(c) || " .,:;()'’_-".Contains(c)))) { problems.Add(WrongText); continue; }
-            var allowed = mine.SelectMany(f => Explanations.Words(f.Said)).ToHashSet();
+            var allowed = mine.SelectMany(f => Explanations.Words(f.Said!)).ToHashSet();
             foreach (var word in Explanations.Words(part.Text).Where(w => !allowed.Contains(w)))
                 if (char.IsAsciiDigit(word[0])) problems.Add(WrongNumber);
                 else if (!Joining.Contains(word)) problems.Add(WrongWord);

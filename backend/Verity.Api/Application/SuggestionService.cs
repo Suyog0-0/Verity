@@ -14,7 +14,7 @@ namespace Verity.Api.Application;
 /// </summary>
 public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
 {
-    public const string PromptVersion = "cleaning-suggestions-1"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
+    public const string PromptVersion = "cleaning-suggestions-2"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
     public static readonly string Prompt = ReadPrompt(PromptVersion);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
@@ -118,11 +118,13 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             var q = questions[a.Question];
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
-            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, a.Reason, a.Confidence, Shown(a.Evidence), [new(q.Behind[0].Id, decision)], []);
+            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, a.Reason, a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], []);
         }
         foreach (var m in reply.Meanings)
         {
-            var (q, means) = (questions[m.Question], m.Values.ToDictionary(v => v.Value, v => v.Means));
+            var q = questions[m.Question];
+            // The model knows only what Verity read. Here it becomes the values of the file again.
+            var means = m.Values.SelectMany(v => q.Values[v.Value].Select(own => (own, v.Means))).ToDictionary(v => v.own, v => v.Means);
             var (uses, used) = (new List<SuggestionUse>(), new HashSet<string>());
             foreach (var behind in q.Behind)
             {
@@ -131,7 +133,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
                 uses.Add(new(behind.Id, new JsonObject { ["map"] = new JsonObject(found.Select(v => KeyValuePair.Create(v, (JsonNode?)means[v]))) }));
                 used.UnionWith(found);
             }
-            yield return new("meaning", q.Dataset, q.Field, [], m.Values, DataSummary.Named(m.Operation), m.Ask, m.Reason, m.Confidence, Shown(m.Evidence), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
+            yield return new("meaning", q.Dataset, q.Field, [], [.. means.Select(v => new ValueMeaning(v.Key, v.Value))], DataSummary.Named(m.Operation), m.Ask, m.Reason, m.Confidence, Shown(m.Evidence), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
         }
         foreach (var u in reply.Unclear)
             yield return new("unclear", questions[u.Question].Dataset, questions[u.Question].Field, [], [], null, u.Ask, u.Reason, null, [], [], []);

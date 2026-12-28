@@ -82,9 +82,10 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     public void A_model_gets_no_value_of_a_file_and_no_small_number()
     {
         var input = About(null, ("customers.age.missing", 4)).Input();
-        foreach (var kept in new[] { "Rosalind", "Fairweather", "07700", "far from", "manifest", " 1 ", " 3 ", " 4 ", "\"4 " }) Assert.DoesNotContain(kept, input);
-        Assert.Contains("31 rows in customers (age) were set aside", input);
-        Assert.Contains("A few rows in customers were removed", input);
+        foreach (var kept in new[] { "Rosalind", "Fairweather", "07700", "far from", "manifest", "removed", "unusual", "didn’t pass" }) Assert.DoesNotContain(kept, input); // 1 row was removed, 3 are unusual and 4 failed a check
+        Assert.Contains("Some rows in customers (age) were set aside", input);
+        Assert.DoesNotMatch("[0-9]", input.Replace("YYYY-MM-DD", "").Replace("\"id\":\"f", "").Replace("1\",\"kind", "").Replace("2\",\"kind", "").Replace("3\",\"kind", "").Replace("4\",\"kind", "").Replace("5\",\"kind", ""));
+        Assert.Equal(5, About(null, ("customers.age.missing", 4)).Sent.Count);
         Assert.True(AiInput.Of(About()).Cleared);
         Assert.Equal(AiPurpose.Explanation, AiInput.Of(About()).Purpose);
     }
@@ -101,12 +102,12 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     // ---------- What a model may answer ----------
     private static List<string> Judge(string text, ExplainedKind kind = ExplainedKind.SetAside, params string[] facts) =>
-        ExplanationCheck.Problems(new(1, [new(text, facts.Length == 0 ? ["f1"] : facts, kind)]), About());
+        ExplanationCheck.Problems(new(ExplanationCheck.Version, [new(text, facts.Length == 0 ? ["f4"] : facts, kind)]), About());
 
     [Theory]
-    [InlineData("31 rows in customers have a missing age.")]
-    [InlineData("First look up the missing age for these 31 rows in the original record. Then upload the file again.")]
-    [InlineData("In customers, 31 rows and 12 rows were set aside.", "f1", "f2")]
+    [InlineData("Some rows in customers have a missing age.")]
+    [InlineData("First look up the missing age for these rows in the original record. Then upload the file again.")]
+    [InlineData("In customers, some rows were set aside.", "f4", "f5")]
     public void The_same_facts_in_other_words_pass(string text, params string[] facts) => Assert.Empty(Judge(text, facts: facts));
 
     [Theory]
@@ -114,7 +115,7 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("31 rows were set aside because customers forgot their age.")] [InlineData("31 ages are missing due to bad weather.")] [InlineData("Customers refused to say their age.")]
     [InlineData("The economy led to 31 missing rows.")] [InlineData("Age is missing since the system was moved.")] [InlineData("Customers must be older than the policy allows.")]
     // Numbers
-    [InlineData("32 rows in customers have a missing age.")] [InlineData("12 rows have a missing age.")] [InlineData("43 rows were set aside.")] [InlineData("3 percent of rows are missing.")] [InlineData("Thirty rows are missing.")]
+    [InlineData("31 rows in customers have a missing age.")] [InlineData("32 rows in customers have a missing age.")] [InlineData("12 rows have a missing age.")] [InlineData("43 rows were set aside.")] [InlineData("3 percent of rows are missing.")] [InlineData("Thirty rows are missing.")]
     [InlineData("All rows are missing.")] [InlineData("Most rows are missing.")] [InlineData("Half the rows are missing.")] [InlineData("31.5 rows are missing.")] [InlineData("-31 rows are missing €")]
     // Other results, contradictions, and actions nobody took
     [InlineData("31 rows in claims were set aside.")] [InlineData("31 rows were not set aside.")] [InlineData("31 rows were set aside and loaded.")] [InlineData("31 rows are correct.")] [InlineData("31 rows passed.")]
@@ -124,16 +125,33 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("31 rоws are missing")] [InlineData("31 ro\u200bws are missing")] // a letter of another alphabet, and a hidden one
     public void Anything_that_is_not_in_the_facts_is_refused(string text) => Assert.NotEmpty(Judge(text));
 
+    /// <summary>One more or one less row, or another order by size: from 5 rows on, a model can't tell two results apart.</summary>
+    [Fact]
+    public void Another_count_changes_nothing_that_is_sent()
+    {
+        string Sent(long missing, long unknown, long copies, long rewritten, string[]? asked = null)
+        {
+            var plan = Plan.Replace("\"expected\": 31", $"\"expected\": {missing}").Replace("\"expected\": 12", $"\"expected\": {unknown}");
+            var manifest = Manifest.Replace("\"missing\": 31", $"\"missing\": {missing}").Replace("\"unknown_category\": 12", $"\"unknown_category\": {unknown}").Replace("\"duplicates\": 1", $"\"duplicates\": {copies}").Replace("\"A01\": 7", $"\"A01\": {rewritten}");
+            return Explanations.Of(JsonElement.Parse(plan), JsonElement.Parse(manifest), [], (asked ?? ["customers.region"]).ToHashSet()).Input();
+        }
+        Assert.Single(Enumerable.Range(5, 96).Select(n => Sent(n, 105 - n, 5 + n % 7, 3 * n)).Distinct());
+        Assert.Single(Enumerable.Range(0, 5).Select(n => Sent(n, 50, n, 50)).Distinct()); // none and a few look the same as well
+        Assert.All(Enumerable.Range(0, 5), n => Assert.DoesNotContain("age", Sent(n, 50, 50, 50).Replace("page", "")));
+    }
+
     [Fact]
     public void Facts_and_kinds_have_to_fit()
     {
-        Assert.NotEmpty(Judge("31 rows were set aside.", ExplainedKind.ChecksPassed));
-        Assert.NotEmpty(Judge("31 rows were set aside.", ExplainedKind.SetAside, "f1", "f3")); // f3 was removed
-        Assert.NotEmpty(Judge("31 rows were set aside.", ExplainedKind.SetAside, "f99"));
-        Assert.NotEmpty(Judge("31 rows were set aside.", ExplainedKind.SetAside, "f1", "f1"));
-        Assert.NotEmpty(ExplanationCheck.Problems(new(2, [new("31 rows", ["f1"], ExplainedKind.SetAside)]), About()));
-        Assert.NotEmpty(ExplanationCheck.Problems(new(1, []), About()));
-        Assert.NotEmpty(ExplanationCheck.Problems(new(1, [new("31 rows", [], ExplainedKind.SetAside)]), About()));
+        Assert.NotEmpty(Judge("Some rows were set aside.", ExplainedKind.ChecksPassed));
+        Assert.NotEmpty(Judge("Some rows were set aside.", ExplainedKind.SetAside, "f4", "f1")); // f1 was rewritten
+        Assert.NotEmpty(Judge("Some rows were set aside.", ExplainedKind.Removed, "f6")); // one row only, so a model never heard of it
+        Assert.Contains(About().Facts, f => f.Id == "f6" && f.Kind == ExplainedKind.Removed);
+        Assert.NotEmpty(Judge("Some rows were set aside.", ExplainedKind.SetAside, "f99"));
+        Assert.NotEmpty(Judge("Some rows were set aside.", ExplainedKind.SetAside, "f4", "f4"));
+        Assert.NotEmpty(ExplanationCheck.Problems(new(1, [new("Some rows", ["f4"], ExplainedKind.SetAside)]), About()));
+        Assert.NotEmpty(ExplanationCheck.Problems(new(2, []), About()));
+        Assert.NotEmpty(ExplanationCheck.Problems(new(2, [new("Some rows", [], ExplainedKind.SetAside)]), About()));
         Assert.NotEmpty(Judge(string.Join(' ', Enumerable.Repeat("rows", 80))));
     }
 
@@ -169,8 +187,8 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
         return new(user, batch, run, http);
     }
 
-    private const string Good = """{"version": 1, "parts": [{"text": "31 rows in customers have a missing age.", "facts": ["f2"], "kind": "set_aside"}]}""";
-    private const string Invented = """{"version": 1, "parts": [{"text": "31 rows are missing because of the storm.", "facts": ["f2"], "kind": "set_aside"}]}""";
+    private const string Good = """{"version": 2, "parts": [{"text": "Some rows in customers have a missing age.", "facts": ["f5"], "kind": "set_aside"}]}""";
+    private const string Invented = """{"version": 2, "parts": [{"text": "31 rows are missing because of the storm.", "facts": ["f5"], "kind": "set_aside"}]}""";
 
     [Fact]
     public async Task Without_AI_the_explanations_are_complete_and_nobody_can_ask_a_model()
@@ -197,7 +215,7 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var app = Api(fake);
         var m = await Cleaned(app);
         var view = await m.Ask();
-        Assert.Equal(("31 rows in customers have a missing age.", "fake", "fake-1", null, 8, 1L), (view.Words!.Single().Text, view.Provider, view.Model, view.Failure, view.Facts.Length, await m.Calls()));
+        Assert.Equal(("Some rows in customers have a missing age.", "fake", "fake-1", null, 8, 1L), (view.Words!.Single().Text, view.Provider, view.Model, view.Failure, view.Facts.Length, await m.Calls()));
         Assert.Equal(ExplanationService.Prompt, fake.Last!.Instructions);
         Assert.DoesNotContain("Rosalind", fake.Last.Input);
         Assert.Null((await m.Get()).Words);
@@ -221,8 +239,8 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Theory]
-    [InlineData("not json", 2)] [InlineData("null", 2)] [InlineData("""{"version": 1, "parts": [null]}""", 2)] [InlineData("""{"version": 1, "parts": [{"text": "31 rows", "facts": [null], "kind": "set_aside"}]}""", 2)] [InlineData("""{"version": 1, "parts": [], "approve": true}""", 2)]
-    [InlineData("""{"version": 1, "parts": [{"text": "31 rows", "facts": ["f2"], "kind": "loaded"}]}""", 2)] [InlineData(null, 1)]
+    [InlineData("not json", 2)] [InlineData("null", 2)] [InlineData("""{"version": 2, "parts": [null]}""", 2)] [InlineData("""{"version": 2, "parts": [{"text": "31 rows", "facts": [null], "kind": "set_aside"}]}""", 2)] [InlineData("""{"version": 2, "parts": [], "approve": true}""", 2)]
+    [InlineData("""{"version": 2, "parts": [{"text": "31 rows", "facts": ["f2"], "kind": "loaded"}]}""", 2)] [InlineData(null, 1)]
     public async Task A_broken_reply_or_provider_leaves_the_facts(string? reply, int calls)
     {
         var fake = reply is null ? new FakeProvider(_ => throw new HttpRequestException("key=very-secret")) : new FakeProvider(reply);

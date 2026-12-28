@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -13,6 +14,7 @@ public sealed record SuggestionReply(int Version, SuggestedAnswer[] Answers, Sug
 public sealed record SuggestedAnswer(string Question, string[] Choices, AiOperation Operation, string[] Evidence, string Reason, double Confidence);
 /// <param name="Ask">One question that confirms the whole group.</param>
 public sealed record SuggestedMeaning(string Question, ValueMeaning[] Values, AiOperation Operation, string Ask, string[] Evidence, string Reason, double Confidence);
+/// <param name="Value">From a model: what Verity read. For the person: the value in their file.</param>
 public sealed record ValueMeaning(string Value, string Means);
 public sealed record UnclearQuestion(string Question, string Ask, string Reason);
 public sealed record SuggestedWarning(AiWarning Kind, string[] Evidence, string Reason);
@@ -20,9 +22,19 @@ public sealed record SuggestedWarning(AiWarning Kind, string[] Evidence, string 
 /// <summary>Decides whether a reply may be shown. One fault refuses all of it, because a reply that breaks one rule can't be trusted with the others.</summary>
 public static partial class SuggestionCheck
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const string NoStructure = "the reply didn't have the required structure";
     private const int MostProblems = 10;
+
+    private const string WrongVersion = "version must be 2", TooMany = "there are more entries than questions", TooManyWarnings = "there are more than 20 warnings", Belongs = "a question about values belongs in meanings",
+        ChooseOne = "choose one, or several different ones if the question allows it", NotOffered = "a choice isn't one of those offered", WrongOperation = "the operation doesn't belong to the choice", UsedTwice = "the same column is already used for another field",
+        NotValues = "this question isn't about values", MustMap = "the operation must be map_values", NotListed = "a value isn't one of those listed", TwoMeanings = "a value has two meanings", WrongMeaning = "a meaning isn't one of those allowed",
+        NoQuestion = "there is no such question", Settled = "this question already has an entry", NoEvidence = "evidence must name between 1 and 12 facts from the input", OtherEvidence = "no evidence is about the column or field itself",
+        WrongConfidence = "confidence must be between 0 and 1", WrongText = "write 1 to 240 characters of plain text, without line breaks, links, code or SQL";
+    private static readonly FrozenSet<string> Known = [NoStructure, WrongVersion, TooMany, TooManyWarnings, Belongs, ChooseOne, NotOffered, WrongOperation, UsedTwice, NotValues, MustMap, NotListed, TwoMeanings, WrongMeaning, NoQuestion, Settled, NoEvidence, OtherEvidence, WrongConfidence, WrongText];
+
+    /// <summary>Whether a text is one that <see cref="Problems"/> can write. Only such a text goes back to a model.</summary>
+    public static bool IsOwn(string problem) => Known.Contains(Place.Replace(problem, "", 1));
 
     /// <summary>What is wrong, in Verity's own words and never in the model's. Empty: it may be shown.</summary>
     public static List<string> Problems(SuggestionReply reply, DataSummary summary)
@@ -35,33 +47,33 @@ public static partial class SuggestionCheck
         var (questions, facts) = (summary.Questions.ToDictionary(q => q.Id), summary.Facts.ToDictionary(f => f.Id));
         var (settled, sources) = (new HashSet<string>(), new HashSet<string>());
 
-        if (reply.Version != Version) problems.Add($"version must be {Version}");
-        if (reply.Answers.Length + reply.Meanings.Length + reply.Unclear.Length > questions.Count) problems.Add("there are more entries than questions");
-        if (reply.Warnings.Length > 20) problems.Add("there are more than 20 warnings");
+        if (reply.Version != Version) problems.Add(WrongVersion);
+        if (reply.Answers.Length + reply.Meanings.Length + reply.Unclear.Length > questions.Count) problems.Add(TooMany);
+        if (reply.Warnings.Length > 20) problems.Add(TooManyWarnings);
 
         foreach (var (a, at) in reply.Answers.Select((a, i) => (a, $"answers[{i}]")))
         {
             if (Question(a.Question, at) is not { } q) continue;
             string[] about = [$"{q.Dataset}.{q.Field}"];
-            if (q.Kind == "values") problems.Add($"{at}: a question about values belongs in meanings");
-            else if (a.Choices.Length == 0 || a.Choices.Distinct().Count() != a.Choices.Length || a.Choices.Length > 1 && !q.Several) problems.Add($"{at}: choose one, or several different ones if the question allows it");
-            else if (a.Choices.Any(c => !q.Choices.ContainsKey(c))) problems.Add($"{at}: a choice isn't one of those offered");
-            else if (a.Choices.Any(c => q.Choices[c] != a.Operation)) problems.Add($"{at}: the operation doesn't belong to the choice");
+            if (q.Kind == "values") problems.Add($"{at}: {Belongs}");
+            else if (a.Choices.Length == 0 || a.Choices.Distinct().Count() != a.Choices.Length || a.Choices.Length > 1 && !q.Several) problems.Add($"{at}: {ChooseOne}");
+            else if (a.Choices.Any(c => !q.Choices.ContainsKey(c))) problems.Add($"{at}: {NotOffered}");
+            else if (a.Choices.Any(c => q.Choices[c] != a.Operation)) problems.Add($"{at}: {WrongOperation}");
             else if (q.Kind == "column")
             {
                 about = [.. Column.Matches(a.Choices[0]).Select(c => $"{q.Dataset}.{c.Value}")];
-                if (a.Operation is AiOperation.TakeColumn or AiOperation.ConvertUnit && !sources.Add(about[0])) problems.Add($"{at}: the same column is already used for another field");
+                if (a.Operation is AiOperation.TakeColumn or AiOperation.ConvertUnit && !sources.Add(about[0])) problems.Add($"{at}: {UsedTwice}");
             }
             Grounds(a.Evidence, about, a.Reason, a.Confidence, at);
         }
         foreach (var (m, at) in reply.Meanings.Select((m, i) => (m, $"meanings[{i}]")))
         {
             if (Question(m.Question, at) is not { } q) continue;
-            if (q.Kind != "values") problems.Add($"{at}: this question isn't about values");
-            else if (m.Operation != AiOperation.MapValues) problems.Add($"{at}: the operation must be map_values");
-            else if (m.Values.Length == 0 || m.Values.Any(v => !q.Values.Contains(v.Value))) problems.Add($"{at}: a value isn't one of those listed");
-            else if (m.Values.Select(v => v.Value).Distinct().Count() != m.Values.Length) problems.Add($"{at}: a value has two meanings");
-            else if (m.Values.Any(v => !q.Means.Contains(v.Means))) problems.Add($"{at}: a meaning isn't one of those allowed");
+            if (q.Kind != "values") problems.Add($"{at}: {NotValues}");
+            else if (m.Operation != AiOperation.MapValues) problems.Add($"{at}: {MustMap}");
+            else if (m.Values.Length == 0 || m.Values.Any(v => !q.Values.ContainsKey(v.Value))) problems.Add($"{at}: {NotListed}");
+            else if (m.Values.Select(v => v.Value).Distinct().Count() != m.Values.Length) problems.Add($"{at}: {TwoMeanings}");
+            else if (m.Values.Any(v => !q.Means.Contains(v.Means))) problems.Add($"{at}: {WrongMeaning}");
             Words(m.Ask, $"{at}.ask");
             Grounds(m.Evidence, [$"{q.Dataset}.{q.Field}"], m.Reason, m.Confidence, at);
         }
@@ -77,28 +89,29 @@ public static partial class SuggestionCheck
 
         SummaryQuestion? Question(string id, string at)
         {
-            if (!questions.TryGetValue(id, out var q)) problems.Add($"{at}: there is no such question"); // also one of another batch: only this batch's questions exist here
-            else if (!settled.Add(id)) problems.Add($"{at}: this question already has an entry");
+            if (!questions.TryGetValue(id, out var q)) problems.Add($"{at}: {NoQuestion}"); // also one of another batch: only this batch's questions exist here
+            else if (!settled.Add(id)) problems.Add($"{at}: {Settled}");
             else return q;
             return null;
         }
 
         void Grounds(string[] evidence, string[]? about, string reason, double confidence, string at)
         {
-            if (evidence.Length is 0 or > 12 || evidence.Any(e => !facts.ContainsKey(e))) problems.Add($"{at}: evidence must name between 1 and 12 facts from the input");
-            else if (about is not null && !evidence.Any(e => facts[e].About.Any(about.Contains))) problems.Add($"{at}: no evidence is about the column or field itself");
-            if (confidence is not (>= 0 and <= 1)) problems.Add($"{at}: confidence must be between 0 and 1");
+            if (evidence.Length is 0 or > 12 || evidence.Any(e => !facts.ContainsKey(e))) problems.Add($"{at}: {NoEvidence}");
+            else if (about is not null && !evidence.Any(e => facts[e].About.Any(about.Contains))) problems.Add($"{at}: {OtherEvidence}");
+            if (confidence is not (>= 0 and <= 1)) problems.Add($"{at}: {WrongConfidence}");
             Words(reason, $"{at}.reason");
         }
 
         void Words(string text, string at)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length > 240 || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: write 1 to 240 characters of plain text, without line breaks, links, code or SQL");
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 240 || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: {WrongText}");
         }
     }
 
     private static bool NullIn(params object?[][] lists) => lists.Any(l => l.Contains(null));
 
+    [GeneratedRegex(@"\A(?:answers|meanings|unclear|warnings)\[[0-9]{1,4}\](?:\.(?:ask|reason))?: ")] private static partial Regex Place { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     // Letters, digits, spaces and the marks of ordinary sentences. No brackets, slashes in pairs, equals signs, semicolons or line breaks, so no link, markup or code.
     [GeneratedRegex(@"^(?!.*//)[\p{L}\p{N} .,:?!'""“”‘’()/%&+_–-]+\z")] private static partial Regex Plain { get; }

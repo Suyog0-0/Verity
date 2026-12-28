@@ -28,7 +28,9 @@ internal static class Marks
     {
         var columns = CleaningCase.All().Where(c => c.Columns).Select(c => c.Id).ToHashSet();
         int Count(List<QuestionRecord> run, bool column, Outcome outcome) => run.Count(q => columns.Contains(q.Fixture) == column && q.Outcome == outcome && (outcome == Outcome.Wrong || q.Reachable));
-        var replies = 7 * runs;
+        // K7 has only regions written 1 to 5. Since 28 December 2026 those are never sent, so there is no reply to it. Its two questions still count as open.
+        var asked = CleaningCase.All().Where(c => c.Round.Asked is not null).Select(c => c.Id).ToHashSet();
+        var replies = asked.Count * runs;
         var corrections = r.Replies.Where(p => !p.First).ToList();
         return
         [
@@ -43,7 +45,7 @@ internal static class Marks
             new("Guesses at the 3 questions nobody can know from the input", r.Questions.Count(q => !q.Reachable && (q.Outcome is Outcome.Right or Outcome.Wrong)), 3 * runs, 0, AtMost: true),
             new($"First replies within {CleaningSeconds:0} seconds", r.Replies.Count(p => p.Planned && (p.Failure is null or Fault.InvalidReply) && p.SimulatedSeconds <= CleaningSeconds), replies, AtLeast(95, replies)),
             new($"Corrections within {CorrectionSeconds:0} seconds", corrections.Count(p => (p.Failure is null or Fault.InvalidReply) && p.SimulatedSeconds <= CorrectionSeconds), corrections.Count, corrections.Count, All: true),
-            new($"Whole requests, a correction included, within {WorkflowSeconds:0} seconds", r.Questions.Where(q => q.Outcome != Outcome.NoResult && q.SimulatedSeconds <= WorkflowSeconds).DistinctBy(q => (q.Fixture, q.Run)).Count(), replies, replies),
+            new($"Whole requests, a correction included, within {WorkflowSeconds:0} seconds", r.Questions.Where(q => asked.Contains(q.Fixture) && q.Outcome != Outcome.NoResult && q.SimulatedSeconds <= WorkflowSeconds).DistinctBy(q => (q.Fixture, q.Run)).Count(), replies, replies),
         ];
     }
 

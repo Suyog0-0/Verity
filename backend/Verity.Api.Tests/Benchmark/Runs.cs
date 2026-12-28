@@ -114,6 +114,11 @@ internal static class CleaningRun
         for (var run = 1; run <= runs; run++)
         foreach (var c in Shuffle.For(CleaningCase.All(), run, c => c.Id))
         {
+            if (c.Round.Asked is null) // nothing in it may be sent, so no model is asked and its questions stay open
+            {
+                result.Questions.AddRange(c.Round.Open.Select((_, at) => new QuestionRecord(c.Id, c.QuestionId(at), run, model, Outcome.Open, c.Reachable(at), 0, 0, 0, 0, null)));
+                continue;
+            }
             var (clock, ledger) = (new SimClock(), new Ledger());
             var fake = Fakes.Play(clock, model, script.For(model, c.Id, run));
             var (decisions, why) = await OneAsync(new(clock, ledger, Limits.CleaningResearch, new(fake, Allowance.Cloudflare(clock), 0, 0)), c, ct);
