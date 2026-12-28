@@ -3,7 +3,7 @@
 **No.** Everything that needs no AI provider is built and tested. No real model has ever been asked, so nobody knows how good its suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026. It releases nothing.
 
 > [!IMPORTANT]
-> **Whether any data may go to an outside AI company isn't decided.** Until the owner decides, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
+> **Whether any data may go to an outside AI company isn't decided.** Until the owner decides, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md). A [design for Ask](ask-result-blind-architecture.md) would keep every result here, so that only the question could leave. It isn't built, and it doesn't change this rule.
 
 [What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
 
@@ -39,15 +39,16 @@ Three kinds of results must never be mixed up:
 3. A larger invented dataset for Ask. With five customers the filter holds back every number.
 4. The benchmark has to run through the real Ask agent. Today it uses a loop and instructions of its own.
 5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
+6. If the owner wants it: [the Ask agent without results](ask-result-blind-architecture.md#13-phases). A model would then plan queries and never see a number.
 
 The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
 **Before a release**
 
-6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
-7. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
-8. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
-9. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
+7. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
+8. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
+9. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
+10. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
 
 ## What only the owner can do
 
