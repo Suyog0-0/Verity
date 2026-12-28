@@ -120,7 +120,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 4. **No record, no call.** Person, purpose, provider, model, prompt version, times and outcome. Never contents.
 5. **Limits:** 20,000 characters, 20 seconds, one correction, 50 calls for each person and day. The database counts, one at a time.
 6. **Strict replies.** Unknown, missing, repeated or null fields are refused.
-7. **Errors** are logged as a kind, never with their text.
+7. **Errors** are logged as a kind and a place in the code, never with their text. This holds for the whole API.
 8. **No model decides.** It can't approve, reject, load, send or change anything. The workers check a suggestion again and run only their 14 operations.
 
 ## What an adapter must do
@@ -236,5 +236,4 @@ The whole list: [Is V3 ready?](release-readiness.md)
 - **The shape of a question leaves,** and so do its time and length.
 - **Exact numbers about small groups stay visible to the person** whose data it is. That was decided so.
 - **It costs some help.** Codes with digits, unlisted places, other languages and uncertain limits get no AI. The [counts](privacy.md#results) are on the privacy page.
-- **An unexpected error in the API is logged in full,** as in V2, except in Ask and around AI. A database error can repeat a value there. It stays in the host's log and never goes to a model.
 - **The rules and nearly all tests have the same author.**

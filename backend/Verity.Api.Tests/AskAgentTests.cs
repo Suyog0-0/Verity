@@ -248,6 +248,23 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class { await Task.Delay(-1, ct); throw new InvalidOperationException(); }
     }
 
+    private sealed class Broken : IAiGateway
+    {
+        public bool IsAvailable => true;
+        public Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class => throw new InvalidOperationException("Rosalind Fairweather, 733.21", new FormatException("Rosalind's cause"));
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_is_logged_with_its_place_and_without_its_text()
+    {
+        await using var app = api.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IAiGateway>(new Broken())));
+        var answer = await Client(app, await PersonAsync()).PostAsJsonAsync("/api/ask/agent", new { question = "Tell me about claims" }, Ct);
+        Assert.Equal(HttpStatusCode.InternalServerError, answer.StatusCode);
+        Assert.DoesNotContain("Rosalind", await answer.Content.ReadAsStringAsync(Ct) + api.Logs.Text);
+        Assert.Contains("A request failed: InvalidOperationException, FormatException", api.Logs.Text);
+        Assert.Contains(nameof(AskPlanner), api.Logs.Text);
+    }
+
     [Fact]
     public async Task The_whole_question_has_an_end()
     {

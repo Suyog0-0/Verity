@@ -15,7 +15,7 @@ from verity_worker.prepare import __main__ as cli, engine, plan as plans, questi
 
 HERE = Path(__file__).parent
 PROPOSED = json.loads((HERE / "proposal.json").read_text())  # written by the API's own code: SuggestionTests.cs
-ABOUT = {"id": "5" * 8, "provider": "fake", "model": "fake-1", "promptVersion": "cleaning-suggestions-1", "schemaVersion": 1}
+ABOUT = {"id": "5" * 8, "provider": "fake", "model": "fake-1", "promptVersion": "cleaning-suggestions-2", "schemaVersion": 2}
 needs_db = pytest.mark.skipif(not DB, reason="needs a database: run scripts/test_db.sh")
 
 
@@ -135,9 +135,9 @@ def suggest(admin, owner, run, *answers, notes=(), of=None, provider="fake"):
     """What the API does: begin, ask, and end with a checked reply. The questions are all that are open now."""
     ids = dict(admin.execute("select key, id::text from app.questions where run_id = %s and retired_at is null", (run["run_id"],)).fetchall())
     mine, batch = admin.execute("select gen_random_uuid()").fetchone()[0], row(admin, run, "batch_id")[0]
-    assert person(owner, "start_suggestion", mine, run["run_id"], "cleaning-suggestions-1", 1, hashlib.sha256(str(mine).encode()).hexdigest()) == "ok"
+    assert person(owner, "start_suggestion", mine, run["run_id"], "cleaning-suggestions-2", 2, hashlib.sha256(str(mine).encode()).hexdigest()) == "ok"
     call = admin.execute("select gen_random_uuid()").fetchone()[0]
-    assert person(owner, "start_ai_call", call, "cleaning_plan", batch, mine, provider, f"{provider}-1", "cleaning-suggestions-1") == "ok"
+    assert person(owner, "start_ai_call", call, "cleaning_plan", batch, mine, provider, f"{provider}-1", "cleaning-suggestions-2") == "ok"
     proposal = {"questions": [ids[k] for k in of or ids], "notes": [*notes], "answers": [{"question": ids[a["key"]], **{k: v for k, v in a.items() if k not in ("key", "answer")}} for a in answers]}
     assert person(owner, "finish_suggestion", mine, None, Jsonb({"version": 1}), Jsonb(proposal)) is True
     return mine

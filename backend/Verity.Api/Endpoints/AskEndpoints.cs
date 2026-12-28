@@ -56,7 +56,7 @@ public static class AskEndpoints
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 // The response has begun, so the status can't change any more: the refusal is an event.
-                if (e is not ApiException) log.LogError("Ask failed: {Error}\n{Stack}", AiGateway.Kind(e), e.StackTrace); // not its message, which could repeat a value
+                Refusal.Log(log, e);
                 return new(Refusal.For(e), "problem");
             }
             finally

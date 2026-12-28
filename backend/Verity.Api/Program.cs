@@ -66,10 +66,11 @@ app.Use((context, next) =>
     });
     return next();
 });
-app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = e => e.Exception is ApiException, ExceptionHandler = async context => // a refusal isn't an error to log
+app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = _ => true, ExceptionHandler = async context => // the default would log the whole message
 {
-    // Refusals keep their message. Anything unexpected is logged in full and answered with a plain 500 or 503.
+    // Refusals keep their message. Anything unexpected is logged without its message and answered with a plain 500 or 503.
     var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    if (error is not null) Refusal.Log(app.Logger, error);
     var (status, code, message) = Refusal.For(error);
     await Results.Problem(message, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
 }});
