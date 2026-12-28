@@ -2,6 +2,9 @@
 
 **No.** Everything that needs no AI provider is built and tested. No real model has ever been asked, so nobody knows how good its suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026. It releases nothing.
 
+> [!IMPORTANT]
+> **Whether any data may go to an outside AI company isn't decided.** Until the owner decides, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
+
 [What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
 
 ## What is ready
@@ -37,6 +40,8 @@ Three kinds of results must never be mixed up:
 4. The benchmark has to run through the real Ask agent. Today it uses a loop and instructions of its own.
 5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
 
+The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
+
 **Before a release**
 
 6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
@@ -46,7 +51,7 @@ Three kinds of results must never be mixed up:
 
 ## What only the owner can do
 
-1. Decide whether a filtered file summary, and a question from Ask, may go to an outside model.
+1. Decide whether a filtered file summary, and a question from Ask, may go to an outside model. **Still open:** [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
 2. Open the free accounts without a card, accept their terms, and set them to keep no data.
 3. Make the keys and store them. They never belong in a chat or in Git.
 4. Allow the calls of the [benchmark](benchmark-plan.md#what-needs-a-separate-yes), and read the texts that code can't judge.
@@ -69,7 +74,7 @@ Batches on hold, the waiting emails and the test batch aren't part of a release,
 
 ## Known limits
 
-- **No filter finds everything.** [Limits of the filters](privacy.md#limits).
+- **No filter finds everything.** [Limits of the filters](privacy.md#limits). In a trial, three allowed results of one question gave away [one invented person's number](provider-data-boundary-review.md#6-the-privacy-filters).
 - **A list of words can't judge a sentence.** The facts and tables always stand beside a model's words, and they are right if the two differ.
 - **English only,** and only customers, policies and claims.
 - **The rules and most tests have the same author.** That finds fewer mistakes than a second pair of eyes.

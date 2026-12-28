@@ -1,7 +1,7 @@
 # V3 architecture
 
 > [!IMPORTANT]
-> **The [AI gateway](#ai-gateway), the [cleaning suggestions](#cleaning-suggestions) and their place in the [plan](#cleaning-agent) are built, without a provider and switched off.** Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
+> **The [AI gateway](#ai-gateway), the [cleaning suggestions](#cleaning-suggestions), their place in the [plan](#cleaning-agent), the [explanations](#explanations) and the [Ask agent](#ask-agent) are built, without a provider and switched off.** What could leave, and to whom, is in a [review of its own](provider-data-boundary-review.md). Everything else here is a plan, and V2 uses no AI. For what is live today, read the [current architecture](../learn/technical/architecture.md). For the order of the work, read the [roadmap](roadmap.md).
 
 [The main rule](#the-main-rule) · [The parts](#the-parts) · [AI gateway](#ai-gateway) · [Development database](#development-database) · [Cleaning suggestions](#cleaning-suggestions) · [Cleaning agent](#cleaning-agent) · [Ask agent](#ask-agent) · [Tools](#tools) · [What stays as it is](#what-stays-as-it-is) · [Security and privacy](#security-and-privacy) · [Testing](#testing) · [Not in V3](#not-in-v3)
 
