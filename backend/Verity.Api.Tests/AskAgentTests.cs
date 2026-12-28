@@ -193,6 +193,24 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.StartsWith("Verity makes no forecasts", AskAgent.Refusal(question, Today));
         Assert.True((await ask.AskAsync(Guid.NewGuid(), "Compare claims in 2024 and 2025 with premiums", Ct)).MayAskAi); // so AI was on
     }
+    /// <summary>The same through the real addresses, counted at the provider. The last question shows that the counter counts.</summary>
+    [Fact]
+    public async Task The_provider_gets_no_call_for_a_forecast()
+    {
+        var user = await PersonAsync();
+        var fake = Fake(Use(Run("r1", ByRegion)), Say("The North has {r1.North} claims."));
+        await using var app = Api(fake);
+        var http = Client(app, user);
+        foreach (var question in new[] { "What will our claims be in 2027?", "Predict our claims", "Estimate our claims", "Are more claims likely?", "Project our claims", "How many claims do we expect?", "Forecast our claims" })
+        {
+            var answer = await (await http.PostAsJsonAsync("/api/ask", new { question }, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<AskAnswer>(Ct);
+            Assert.True(answer is { Answered: false, Unclear: false, MayAskAi: false, Sql: null, Rows.Count: 0, KeyNumbers.Count: 0 }, question);
+            Assert.True(await AskAsync(http, question) is { Outcome: "refused", Evidence.Count: 0 }, question);
+        }
+        Assert.Equal((0, 0L), (fake.Calls, await Recorded(user)));
+        Assert.Equal("answered", (await AskAsync(http, "Tell me about claims in the North")).Outcome);
+        Assert.Equal((2, 2L), (fake.Calls, await Recorded(user)));
+    }
     private sealed class Day : TimeProvider { public override DateTimeOffset GetUtcNow() => new(Today, new(9, 0), TimeSpan.Zero); }
 
     [Fact]

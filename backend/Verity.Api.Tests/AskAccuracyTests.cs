@@ -188,6 +188,23 @@ public class AskAccuracyTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.NotEmpty(answer.FollowUps);
     }
 
+    /// <summary>A later date that is already in the data is counted: the first and last day of 2027, and not the day after.</summary>
+    [Fact]
+    public async Task Claims_already_recorded_in_a_later_year_are_counted_by_their_claim_date()
+    {
+        var user = Guid.NewGuid();
+        await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var later = Data.Replace("{0}", user.ToString()).Replace("'P000003', date '2024-06-15'", "'P000003', date '2027-01-01'").Replace("'P000004', date '2025-03-03'", "'P000004', date '2027-12-31'").Replace("'P000002', date '2023-12-31'", "'P000002', date '2028-01-01'");
+        await using var command = new NpgsqlCommand(later, connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var answer = await Ask(new Fixed()).AskAsync(user, "How many claims are already recorded in 2027?", TestContext.Current.CancellationToken);
+        Assert.True(answer.Answered, answer.Headline);
+        Assert.Equal(2.0, answer.Rows.Single().Single());
+        Assert.Contains("claim_date", answer.Sql);
+        Assert.Equal("Number of claims with claim date in 2027", answer.Detail!.Read);
+    }
+
     private sealed class Fixed : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
