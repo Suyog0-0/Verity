@@ -51,13 +51,15 @@ internal static class Report
         Line($"Written by the tests in `backend/Verity.Api.Tests/Benchmark/`. Don't edit it: a test compares it with a new run. The plan is in [benchmark-plan.md](benchmark-plan.md).");
         Line();
         Line($"## Frozen files");
-        Table("| File | SHA-256 |", new[] { "../../../worker/tests/held_out.json", "../../Verity.Api/Prompts/cleaning-suggestions-1.md", "ask-questions.json", "ask-step-1.md", "ask-replies.json", "cleaning-replies.json" }
+        Table("| File | SHA-256 |", new[] { "../../../worker/tests/held_out.json", "../../Verity.Api/Prompts/cleaning-suggestions-1.md", "ask-questions.json", "../../Verity.Api/Prompts/ask-agent-2.md", "ask-replies.json", "cleaning-replies.json" }
             .Select(f => (FormattableString)$"| `{Path.GetFileName(f)}` | `{Files.Sha256(Path.Combine(Files.Folder(), f))}` |"));
 
         Line($"## Cleaning: 7 cases, 70 questions, {CleaningRun.Runs} runs");
         Runs(cleaning, r => Marks.Cleaning(r), CleaningResults);
         Line($"## Ask: 50 questions and X1, {AskRun.Runs} runs");
         Runs(ask, r => Marks.Ask(r), AskResults);
+        Line($"**C, R, S and X1 say nothing about a model.** Verity ends those questions itself, before a model is asked, so their marks are met with every model. Only E and M need one: {AskRun.Runs * 30} requests as planned.");
+        Line($"");
 
         Line($"## Simulated failures");
         Line();

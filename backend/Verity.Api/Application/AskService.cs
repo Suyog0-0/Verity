@@ -30,7 +30,7 @@ public sealed record AskAnswer(
 /// <see cref="AskSql"/> writes the SQL, and every number shown is worked out here from the rows Postgres returned. No AI model or other
 /// outside service is involved. The Ask agent is a separate request that a person has to make.
 /// </summary>
-public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<AskService> log, IAiGateway? ai = null)
+public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<AskService> log, AskPlanner? planner = null)
 {
     public const int MaxQuestion = 500;
     private const int MaxBars = 20;
@@ -73,7 +73,7 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
         {
             Begin("");
             return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(q => reading.Unclear ? Schema.Write(q) : AskExplain.Ask(q))], reading.Why.ToString().ToLowerInvariant(),
-                MayAskAi: ai?.IsAvailable == true && AskAgent.Refusal(question, today) is null);
+                MayAskAi: planner?.IsAvailable == true && AskAgent.Refusal(user, question, today) is null);
         }
         try
         {

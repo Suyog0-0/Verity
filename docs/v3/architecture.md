@@ -20,8 +20,7 @@ flowchart TB
         CP["Cleaning planner"] --> GW["AI gateway"]
         AA["Ask agent"] --> GW
         EX["Explainer"] --> GW
-        AA --> TR["Tools: read or suggest only"]
-        TR --> V["Checks from V2"]
+        AA -->|"checked plan"| V["Runner: read only,<br/>checks from V2"]
     end
     GW -->|"as little as possible"| M["AI provider<br/>not chosen"]
     V --> RO[("Approved data<br/>read-only")]
@@ -214,64 +213,88 @@ The code is in [`Explanations.cs`](../../backend/Verity.Api/Application/Explanat
 
 ## Ask agent
 
+**The model plans. It never sees a result, and it never sees the person's own words.**
+
 ```mermaid
 flowchart TB
-    Q["Question"] --> G["Check for personal details"]
-    G --> R{"Do the fixed rules<br/>understand it?"}
+    Q["Question"] --> R{"Do the fixed rules<br/>understand it?"}
     R -->|yes| D["Answer as in V2, without AI"]
     R -->|no| B{"Does the person<br/>press Ask AI?"}
-    B -->|yes| A["Ask agent"]
-    A -->|unclear| C["Offer meanings"]
-    A --> T["Tools"]
-    T --> V["Checks from V2, read-only login"]
-    V --> A
-    A --> N["Check every number and word"]
-    N --> O["Answer with evidence"]
+    B -->|yes| O{"Can Verity take it apart<br/>into fixed terms?"}
+    O -->|"no"| N["Says why. Nothing is sent"]
+    O -->|"several meanings"| C["Offers meanings. Nothing is sent"]
+    O -->|yes| P["AskPlanner"]
+    P <-->|"fixed terms out, a plan back"| M["AI provider<br/>not chosen"]
+    P -->|"checked plan"| X["AskRunner"]
+    X <--> DB[("This person's data,<br/>read-only login")]
+    X --> A["Answer with exact numbers,<br/>in Verity's words"]
 ```
 
-**Built, and switched off.** There is no provider, so the button isn't on the page, and Ask works as in V2. Everything below was tested with fake replies. How good a real model would be hasn't been measured.
+**Built, and switched off.** There is no provider, so the button isn't on the page, and Ask works as in V2. Everything below was tested with fake replies. How good a real model would plan hasn't been measured.
 
-- **A person decides.** Only if the fixed rules have no answer, and the question may leave, the page offers "Ask AI" and says what is sent. V2's answers stay the same.
-- **The model fills in a typed query, never SQL.** Verity writes the SQL and checks it as it does today.
-- **Code does the arithmetic:** differences, changes in percent and shares. The person gets the exact number. The model gets one worked out from its rounded numbers.
-- **Limits:** at most 3 replies and 5 queries or calculations for one question, within 30 seconds. One wrong reply may be corrected, and that counts as a reply. The same query never runs twice. Three, because four calls of 8 seconds don't fit into 30 ([benchmark plan](benchmark-plan.md#the-20-second-limit)).
-- **No forecasts.** V2's rules read each question first. What they decline as a forecast is never offered to a model, and the agent refuses it too if it is asked directly. No query runs. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
+**Three parts, and one direction.** Results come after the last call to a model, and nothing leads back.
 
-**What a model's sentence must pass** before anyone sees it. Otherwise there is no answer:
+| Part | Does | Can't reach |
+|---|---|---|
+| [`AskOutline`](../../backend/Verity.Api/Application/Agent/AskOutline.cs) | Turns a question into a list of parts from closed lists, or stops | A model, or the database |
+| [`AskPlanner`](../../backend/Verity.Api/Application/Agent/AskPlanner.cs) | Sends the parts, and checks the plan that comes back | The database, any result, and the class that has them |
+| [`AskRunner`](../../backend/Verity.Api/Application/Agent/AskRunner.cs) | Runs the checked plan and writes the answer | A model, or the gateway |
 
-| Check | Example that is refused |
+[`AskAgent`](../../backend/Verity.Api/Application/Agent/AskAgent.cs) calls them in this order. A test reads the compiled code and fails if the planner ever mentions a type that can hold a result.
+
+**What the model gets,** all of it, besides fixed instructions:
+
+```json
+{"today":"2026-12-24","question":[{"kind":"link","is":"which"},{"kind":"group","is":"region"},{"kind":"link","is":"with"},
+ {"kind":"record","is":"claims"},{"kind":"compare","is":"above_average"}],"replies_left":2}
+```
+
+This was "Which regions have claims above the average?" The [privacy page](privacy.md#ask) says what is let through.
+
+**What it returns is a plan, complete from the start:**
+
+- **Up to 5 calls,** each a typed query or a calculation from fixed lists. Never SQL. Verity writes the SQL and checks it as it does today.
+- **One kind of conclusion,** such as "highest group", "more than" or "rose or fell", and which results it is about. There is no field for text or for a number about the data.
+- **Or it asks back** with queries to choose from, or gives one of four reasons why the data can't answer.
+
+**Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with the limit "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
+
+**Verity writes the answer** from the results, by fixed rules. Each number comes from a query or calculation shown below it.
+
+| Case | What the answer does |
 |---|---|
-| It writes no number, only a place for one. Verity fills it in, with its group and source | "There are 1,200 claims" |
-| Every word is in the query behind a number, or on a short list of joining words. So it can't name a cause or give advice | "... because of the weather" |
-| At most one comparison, and the exact numbers agree | "The South has the most", if it is the North |
-| "Rose" and "fell" need a change that was calculated from the earlier to the later period | Two numbers side by side |
-| Only groups that it was shown | A withheld group |
+| Two groups share the first place | Names both, and picks none |
+| Numbers are equal | "The same", neither more nor a change |
+| A number is missing | Says so. It never becomes 0. Only a complete count can say that a group has none |
+| A part of a percentage is missing or zero | No number |
+| The table was cut off | No highest or lowest group |
+| The plan has a limit the question doesn't name | Says which one the AI added |
+| An earlier step has no single result | Stops, and says so |
 
-If the model asks back or refuses, its own words aren't shown either. Verity offers the meanings, or says that the data can't answer.
+**Limits:** one plan and one correction, 5 calls, 30 seconds. A correction gets only Verity's fixed sentences about what was wrong with the plan. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
 
-An answer keeps these apart:
+**No second provider.** If the one that is set fails, the question ends. If two are registered by mistake, the other isn't asked.
 
-| Part | Rule |
-|---|---|
-| Counted | Each query with its whole table, exact, as Ask shows it. The sentence cites it as `[r1]` |
-| Calculated | What Verity worked out from those numbers, and from which |
-| Worded by AI | One sentence or two, marked as such. If it reads differently, the tables are right |
-| Not known | Asked for a reason, the page says that the data doesn't hold one. Possible reasons aren't shown at all |
+**No forecasts and no causes.** Verity refuses both before anything is sent. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
 
-**What it can still get wrong:** a list of words can't judge a sentence. It can leave out a limit, such as "in 2024", and good wording can be refused. The query stands beside each number for that reason.
+**What it can still get wrong:** a model can misread a question and choose a query that answers a different one. The numbers are then right for that query. So each query stands beside its result in plain words, and the page asks the person to check that it is what they meant.
 
-**What the model may see.** The question must pass a check, and a result reaches the model only as rounded totals about at least 10 people. Withheld groups are named as withheld, never as 0. The person still gets the exact numbers, which Verity fills in. If the question may not leave, there is no button. The [privacy page](privacy.md#ask) has the rules and tests. Neither the question nor the answer is saved. The record of calls has only the time, model, length and result.
+**What this costs,** compared with the agent that saw rounded results:
 
-The code is in [`AskAgent.cs`](../../backend/Verity.Api/Application/Agent/AskAgent.cs), the instructions in [`ask-agent-1.md`](../../backend/Verity.Api/Prompts/ask-agent-1.md), and the tests in [`AskAgentTests.cs`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
+- The model can't look at a result and then choose what to do next. Only the references above exist.
+- Answers use Verity's sentences, which are plainer than a model's.
+- Questions with a word that Verity doesn't know get no AI at all. [How many that are](privacy.md#ask-1).
+
+Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-2.md`](../../backend/Verity.Api/Prompts/ask-agent-2.md). Tests: [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
 
 ## Tools
 
 | Tool | Does | Changes anything? |
 |---|---|---|
-| `run_query` | Takes a typed query and returns totals | No |
-| `calculate` | A difference, a change in percent or a share, from two results | No |
+| `run_query` | Takes a typed query and returns totals **to Verity,** never to the model | No |
+| `calculate` | A difference, a change in percent, a share, or the average of all groups | No |
 
-The fields it may use stand in its instructions, so that needs no tool. The cleaning planner has no tools: its reply is a list of suggestions, saved for one batch.
+These are names in a plan. Verity runs them after the model is done. The fields a plan may use stand in the instructions, so that needs no tool. The cleaning planner has no tools: its reply is a list of suggestions, saved for one batch.
 
 There is **no tool** to approve, reject, hold, release, load, send an email or change the state of a batch. The batch and the person come from the signed-in session, never from the model.
 
@@ -291,8 +314,8 @@ V3 may add to these, but not weaken them:
 
 | Risk | Answer |
 |---|---|
-| Instructions hidden in a file | File contents are data. Only a filtered summary is sent, and the model has no powerful tool |
-| Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first, for files and for Ask. **No filter finds everything,** so the provider's terms matter |
+| Instructions hidden in a file | File contents are data. Only a filtered summary is sent, and the model has no powerful tool. In Ask, no text of the person leaves, so an order in a question can't either |
+| Personal details reach a provider | Invented data only, as little as possible, and [two checks](privacy.md) first: a filter for files, and fixed terms in place of a question in Ask. A model for Ask gets no result at all. **No filter finds everything,** so the provider's terms matter |
 | A wrong suggestion | Checked by code, then by a person, then by the final checks. Suggestions are never selected in advance |
 | Someone else's batch | Row-level security, also for new tables. For Ask, the gateway also refuses input that belongs to another person |
 | Endless calls or cost | A daily limit in the database, limits for each question, and the switch |

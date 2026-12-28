@@ -29,9 +29,8 @@ internal sealed class World
     private static readonly Guid Person = new("11111111-1111-4111-8111-111111111111");
     private static readonly CleaningCase Case = CleaningCase.All().Single(c => c.Id == "K7");
     public static readonly string Good = new Script("cleaning-replies.json").For(Script.Basis, "K7", 1).Single().Text!;
-    private static readonly string[] Two = [.. new Script("ask-replies.json").For(Script.Basis, "E1", 1).Select(s => s.Text!)];
-    public static Scripted Tools(double s = 2) => new(s, Two[0]);
-    public static Scripted Answer(double s = 2) => new(s, Two[1]);
+    private static readonly string One = new Script("ask-replies.json").For(Script.Basis, "E1", 1).Single().Text!;
+    public static Scripted Plan(double s = 2) => new(s, One);
     public static Scripted Ok(double s = 5) => new(s, Good);
     public static Scripted Fails(Fault f, double s = 1) => new(s, null, f);
     public static Scripted Says(string text) => new(2, text);
@@ -155,25 +154,29 @@ internal sealed class World
             w.Clock.Now = w.Clock.Now.AddMinutes(2);
             return w.CleanAsync(ct);
         }),
-        new("F23b", "The primary uses up the time of a question", "V2 answers (out_of_time), calls 2+0", ct => new World([Tools(19), Answer(19)], [Answer()]).AskAsync(ct)),
-        new("F24", "The primary fails at the second reply of a question", "fallback answers, calls 2+1, queries run 1", async ct =>
+        new("F23b", "The primary uses up the time of a question", "V2 answers (out_of_time), calls 2+0", ct => new World([new(19, "{}"), Plan(19)], [Plan()]).AskAsync(ct)),
+        new("F24", "The primary fails when it should correct its plan", "fallback answers, calls 2+1, queries run 1", async ct =>
         {
-            var w = new World([Tools(), Fails(Fault.ServerError)], [Answer()]);
+            var w = new World([Says("{}"), Fails(Fault.ServerError)], [Plan()]);
             return $"{await w.AskAsync(ct)}, queries run {w.Reads}";
         }),
-        new("F25", "The fallback asks for a query that already ran", "V2 answers (calls_used_up), calls 2+1, queries run 1", async ct =>
+        new("F25", "The fallback's plan has the same query twice", "V2 answers (invalid_reply), calls 1+1, queries run 0", async ct =>
         {
-            var w = new World([Tools(), Fails(Fault.ServerError)], [new(2, Two[0].Replace("\"id\":\"r1\"", "\"id\":\"r2\""))]);
+            var twice = System.Text.Json.Nodes.JsonNode.Parse(One)!;
+            var again = twice["calls"]![0]!.DeepClone();
+            again["id"] = "r2";
+            twice["calls"]!.AsArray().Add(again);
+            var w = new World([Fails(Fault.Unreachable)], [Says(twice.ToJsonString())]);
             return $"{await w.AskAsync(ct)}, queries run {w.Reads}";
         }),
-        new("F26", "A query takes longer than 5 seconds, so its late result is dropped", "V2 answers (calls_used_up), calls 3+0, queries run 1", async ct =>
+        new("F26", "A query takes longer than 5 seconds. No model hears of it", "V2 answers (out_of_time), calls 1+0, queries run 1", async ct =>
         {
-            var w = new World([Tools(), Answer(), Tools()], []);
+            var w = new World([Plan(), Plan()], [Plan()]);
             return $"{await w.AskAsync(ct, readSeconds: 6)}, queries run {w.Reads}";
         }),
-        new("F27", "A model never gets to an answer", "V2 answers (calls_used_up), calls 3+0, queries run 1", async ct =>
+        new("F27", "No plan is ever good enough to run", "V2 answers (invalid_reply), calls 2+1, queries run 0", async ct =>
         {
-            var w = new World([Tools(), .. new[] { "r2", "r3" }.Select(r => new Scripted(2, Two[0].Replace("\"id\":\"r1\"", $"\"id\":\"{r}\"")))], [Answer()]);
+            var w = new World([Says("{}"), Says(One.Replace("run_query", "run_sql"))], [Says("{}")]);
             return $"{await w.AskAsync(ct)}, queries run {w.Reads}";
         }),
         new("F28", "Both fail in turn. Nobody switches back", "V2 answers (timed_out), calls 1+1", ct => new World([Fails(Fault.Unreachable), Ok()], [Ok(25), Ok()]).CleanAsync(ct)),

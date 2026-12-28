@@ -32,7 +32,7 @@ public sealed class AskReader
     internal const string Point = $"(?:(?:{Months}) (?:of )?{Y}|{Y}-(?:0[1-9]|1[0-2])|(?:q[1-4]|(?:first|second|third|fourth|last) quarter) (?:of )?{Y}|{Y}|(?:last|this|next) (?:year|quarter|month))";
     private const string Starting = "starts?|started|starting|begins?|began|beginning", Ending = "ends?|ended|ending|expires?|expired|expiring", Joining = "joins?|joined|joining|signed up|sign up";
     private const string Subject = $"(?:(?<verb>{Starting}|{Ending}|{Joining}|(?:claim|join|start|end) dates?) )?";
-    private const string Bound = $"(?:(?:(?<over>over|above|exceed(?:s|ing)?|(?:more|greater|larger|bigger|higher|older) than|over the age of)|(?<under>under|below|(?:less|fewer|smaller|lower|younger|cheaper) than|under the age of)|(?<least>at least)|(?<most>at most|up to)|(?<exact>exactly|equal to)) (?<n>{N})|(?<n>{N}) (?:and|or) (?:(?<least>over|above|older|more)|(?<most>under|below|younger|less))|(?:between|from) (?<n>{N}) (?:and|to) (?<to>{N})|(?<n>{N})(?:-| to )(?<to>{N}))";
+    internal const string Bound = $"(?:(?:(?<over>over|above|exceed(?:s|ing)?|(?:more|greater|larger|bigger|higher|older) than|over the age of)|(?<under>under|below|(?:less|fewer|smaller|lower|younger|cheaper) than|under the age of)|(?<least>at least)|(?<most>at most|up to)|(?<exact>exactly|equal to)) (?<n>{N})|(?<n>{N}) (?:and|or) (?:(?<least>over|above|older|more)|(?<most>under|below|younger|less))|(?:between|from) (?<n>{N}) (?:and|to) (?<to>{N})|(?<n>{N})(?:-| to )(?<to>{N}))";
     private const string Made = "(?:(?:have|has|had) )?(?:made|filed|submitted|bought)";
     private const string HowMany = @"(?:(?<no>no|0)|(?:more than|over) (?<gt>\d+)|at least (?<ge>\d+)|(?<ge>\d+) or more|(?:no|not) more than (?<le>\d+)|(?<ge>\d+)(?:-| to )(?<le>\d+)|(?:fewer|less) than (?<lt>\d+)|(?:at most|up to) (?<le>\d+)|between (?<ge>\d+) and (?<le>\d+)|(?:exactly )?(?<eq>(?!(?:19|20)\d\d )\d+)|an?|any|some)";
 
@@ -162,17 +162,18 @@ public sealed class AskReader
     {
         _today = today;
         _goesOn = Regex.IsMatch(question, @"[?;]\W*(?!(?:thanks|thank you|please|verity)\W*$)\w", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        var plain = new List<string>();
-        foreach (var word in question.Replace('’', '\'').Replace('‘', '\'').Replace('–', '-').Replace('—', '-').ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            if (Plain(word).TrimStart() is { Length: > 0 } clean) plain.Add(clean); // not a question mark on its own
-        _words = [.. plain];
-        _all = AskWording.Plain(string.Join(' ', plain));
+        _words = Split(question);
+        _all = AskWording.Plain(string.Join(' ', _words));
         for (var at = 0; at >= 0 && _all.Length > 0; at = _all.IndexOf(' ', at) is >= 0 and var space ? space + 1 : -1) _starts.Add(at);
         _text = new(_all);
     }
 
     private static readonly string[] Digits = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
     private static readonly Regex Thousands = new(@"(?<=^\d{1,3}(,\d{3})*),(?=\d{3}(,|\D|$))", RegexOptions.CultureInvariant);
+
+    /// <summary>The question's own words in plain lower case.</summary>
+    internal static string[] Split(string question) => [.. question.Replace('’', '\'').Replace('‘', '\'').Replace('–', '-').Replace('—', '-').ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        .Select(w => Plain(w).TrimStart()).Where(w => w.Length > 0)]; // not a question mark on its own
 
     private static string Plain(string word)
     {
@@ -280,7 +281,7 @@ public sealed class AskReader
         });
         Take(Since, m =>
         {
-            var (from, before, _) = ReadPoint(m.Groups["a"].Value);
+            var (from, before, _) = ReadPoint(m.Groups["a"].Value, _today);
             if (m.Groups["before"].Success) Period(m, null, from);
             else Period(m, m.Groups["after"].Success ? before : from, null);
         });
@@ -293,9 +294,9 @@ public sealed class AskReader
         });
         Take(In, m =>
         {
-            var a = ReadPoint(m.Groups["a"].Value);
+            var a = ReadPoint(m.Groups["a"].Value, _today);
             if (!m.Groups["b"].Success) { Period(m, a.From, a.Before); return; }
-            var b = ReadPoint(m.Groups["b"].Value);
+            var b = ReadPoint(m.Groups["b"].Value, _today);
             var (first, second) = a.From < b.From ? (a, b) : (b, a);
             if (a.Grain != b.Grain || first.Before != second.From) throw new InvalidQuery("Verity can compare or add up periods of the same length that follow each other, such as 2024 and 2025.");
             (versus, grain, spanned) = (versus || m.Groups["or"].Success, a.Grain, !m.Groups["or"].Success);
@@ -762,7 +763,7 @@ public sealed class AskReader
     private static Entity EntityOf(Match m) => m.Groups["claim"].Success ? Entity.Claims : m.Groups["policy"].Success ? Entity.Policies : Entity.Customers;
     private static Entity EntityOf(string word) => word.StartsWith("claim", StringComparison.Ordinal) ? Entity.Claims : word.StartsWith("polic", StringComparison.Ordinal) ? Entity.Policies : Entity.Customers;
 
-    private static string ValueOf(string words)
+    internal static string ValueOf(string words)
     {
         foreach (var word in words.Split(' '))
             switch (word)
@@ -823,19 +824,19 @@ public sealed class AskReader
 
     private (DateOnly From, DateOnly Before) Range(Match m)
     {
-        var (from, before, _) = ReadPoint(m.Groups["a"].Value);
-        return (from, m.Groups["b"].Success ? ReadPoint(m.Groups["b"].Value).Before : before);
+        var (from, before, _) = ReadPoint(m.Groups["a"].Value, _today);
+        return (from, m.Groups["b"].Success ? ReadPoint(m.Groups["b"].Value, _today).Before : before);
     }
 
-    private (DateOnly From, DateOnly Before, Grain Grain) ReadPoint(string words)
+    internal static (DateOnly From, DateOnly Before, Grain Grain) ReadPoint(string words, DateOnly today)
     {
         var year = Regex.Match(words, Y) is { Success: true } y ? Whole(y.Value) : 0;
         if (year == 0)
         {
             var back = words[0] switch { 'l' => 1, 'n' => -1, _ => 0 };
-            if (words.EndsWith("year", StringComparison.Ordinal)) return Span(new(_today.Year - back, 1, 1), Grain.Year);
-            if (words.EndsWith("quarter", StringComparison.Ordinal)) return Span(new DateOnly(_today.Year, (_today.Month - 1) / 3 * 3 + 1, 1).AddMonths(-3 * back), Grain.Quarter);
-            return Span(new DateOnly(_today.Year, _today.Month, 1).AddMonths(-back), Grain.Month);
+            if (words.EndsWith("year", StringComparison.Ordinal)) return Span(new(today.Year - back, 1, 1), Grain.Year);
+            if (words.EndsWith("quarter", StringComparison.Ordinal)) return Span(new DateOnly(today.Year, (today.Month - 1) / 3 * 3 + 1, 1).AddMonths(-3 * back), Grain.Quarter);
+            return Span(new DateOnly(today.Year, today.Month, 1).AddMonths(-back), Grain.Month);
         }
         if (words.Length == 4) return Span(new(year, 1, 1), Grain.Year);
         if (words[4] == '-') return Span(new(year, Whole(words[5..]), 1), Grain.Month);

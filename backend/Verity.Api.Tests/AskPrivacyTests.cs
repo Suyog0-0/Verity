@@ -109,6 +109,10 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     private static readonly Lazy<Task<World>> Loaded = new(() => LoadAsync(regionName: "Sales region"));
     /// <summary>For the Ask agent's tests: a person with enough invented customers for something to be sent.</summary>
     internal static async Task<Guid> PersonAsync() => (await Loaded.Value).User;
+    /// <summary>Somebody else, with other numbers.</summary>
+    internal static async Task<Guid> PersonAsync(int people) => (await LoadAsync(people)).User;
+    /// <summary>What the older filter would have given a model. The product can't send it any more: <see cref="AiInput"/> takes only an outline for Ask.</summary>
+    private static AiInput Sent(AskContext context) => context.Input() is var text ? Inputs.Raw(text, cleared: AskContext.IsClear(text), owner: context.User) : null!;
     private AskEvidence Evidence => new(api.Services.GetRequiredService<AskDb>(), api.Services.GetRequiredService<TenantDb>());
     private static AskContext For(Guid user, string question = "Compare the claims in the North and the South") => AskContext.Of(user, question, Today).Context!;
 
@@ -186,7 +190,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
             var full = await Evidence.AddAsync(context, c.Query, Ct);
             var safe = Assert.Single(context.Results);
             var truth = c.Rows(world).GroupBy(c.Key).ToDictionary(g => g.Key, g => g.ToList());
-            var text = AiInput.Of(context);
+            var text = Sent(context);
             Assert.True(text.Cleared, $"{c.Name}: {text.Text}");
             var anyUnsafe = false;
             var kept = new List<string>();
@@ -269,7 +273,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
             Assert.NotEmpty(context.Results[0].Cells);
             Assert.True(context.Results[^1].Cells.Count == 0, context.Input());
             Assert.False(context.Results[^1].Complete);
-            Assert.True(AiInput.Of(context).Cleared);
+            Assert.True(Sent(context).Cleared);
         }
         AskQuery[][] ordinary =
         [
@@ -319,7 +323,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         Assert.Empty(result.Cells);
         Assert.False(result.Complete);
         Assert.NotEmpty(context.Withheld);
-        Assert.True(AiInput.Of(context).Cleared);
+        Assert.True(Sent(context).Cleared);
     }
 
     [Fact]
@@ -335,7 +339,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         var context = For(Guid.NewGuid());
         for (var i = 0; i < AskContext.MostResults; i++) Simple(context, 100 * (i + 1));
         Assert.Throws<InvalidOperationException>(() => Simple(context, 900));
-        Assert.True(AiInput.Of(context).Cleared);
+        Assert.True(Sent(context).Cleared);
     }
     private static SafeResult Simple(AskContext context, double people) =>
         context.Add(new(new Count(Entity.Customers), [], []), Rows(["number_of_customers"], [people]), Rows(Six, [people, people, 0d, people, 0.01, 1d]), Open);
@@ -364,7 +368,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         var result = context.Add(new(new Count(Entity.Customers), [new(Field.Region)], []), Rows(["region", "number_of_customers"], Of("North", 100), Of(label, 200)),
             Rows(["g1", .. Six], Of("North", 100, 100, 0, 100, 0.01, 1), Of(label, 200, 200, 0, 200, 0.01, 1)), Open);
         Assert.Empty(result.Cells);
-        if (label is { Length: > 1 }) Assert.DoesNotContain(label.Trim(), string.Join(' ', AiInput.Of(context).Text.Split("\"results\":")[1], string.Join(' ', context.Withheld)));
+        if (label is { Length: > 1 }) Assert.DoesNotContain(label.Trim(), string.Join(' ', Sent(context).Text.Split("\"results\":")[1], string.Join(' ', context.Withheld)));
     }
 
     // ---------- What the file called the column ----------
@@ -387,7 +391,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         Assert.Equal(open, context.Results[0].Cells.Any(c => c.Value is not null));
         Assert.Equal(open, context.Results[1].Cells.Count > 0);
         Assert.NotEmpty(context.Results[2].Cells); // all claims: no column is needed for that
-        var text = AiInput.Of(context);
+        var text = Sent(context);
         Assert.True(text.Cleared);
         if (!open) Assert.DoesNotContain("region", text.Text);
     }
@@ -395,7 +399,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     // ---------- Questions ----------
 
     /// <summary>Written for this test, not for the older check of questions. Every one has something about a person in it.</summary>
-    private static readonly string[] Personal =
+    internal static readonly string[] Personal =
     [
         // names, also under a harmless word, in small letters, with initials, and from several languages
         "How many claims does Priya Raman have?", "claims for priya raman", "total premium of Mr. Okafor", "How much did O'Brien claim in 2024?", "claims by J.K. in the North", "claims of jk",
@@ -416,7 +420,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     ];
 
     /// <summary>What people ask. Nothing in them is about one person.</summary>
-    private static readonly string[] Harmless =
+    internal static readonly string[] Harmless =
     [
         "How many customers do we have in each region?", "Compare total premium in the North and the South", "What is the average claim amount by policy type?", "How did claims develop from 2023 to 2025?", "What share of claims was rejected in 2024?",
         "Which region has the most claims?", "Which policy type has the highest average premium?", "How many women have a motor policy?", "average premium for customers over 60", "claims by month in 2025", "Are there more claims in winter?",
@@ -458,7 +462,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         var fake = new FakeProvider("""{"done":true}""");
         await using var app = api.WithWebHostBuilder(b => { b.UseSetting("AI_ENABLED", "true"); b.ConfigureTestServices(s => s.AddSingleton<IAiProvider>(fake)); });
         var gateway = app.Services.GetRequiredService<IAiGateway>();
-        AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Read the results.", AiInput.Of(c));
+        AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Read the results.", Sent(c));
 
         var identifiers = world.Customers.Select(c => c.Id).Concat(world.Policies.Select(p => p.Id)).Concat(world.Claims.Select(c => c.Id)).Append(world.User.ToString()).ToHashSet();
         // Exact amounts of single records. Below 1,000 a rounded average can be equal by chance, so only those with cents count.
@@ -531,7 +535,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
             var after = await ask.AskAsync(world.User, query.Question, Ct);
             all++;
             if (JsonSerializer.Serialize(before) == JsonSerializer.Serialize(after) && JsonSerializer.Serialize(before.Rows) == JsonSerializer.Serialize(rows.Rows)) same++;
-            Assert.True(AiInput.Of(context).Cleared, context.Input());
+            Assert.True(Sent(context).Cleared, context.Input());
             var cells = context.Results[0].Cells;
             if (cells.Count == 0) none++; else if (context.Results[0].Complete) full++; else part++;
         }
@@ -563,7 +567,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
                 watch.Restart();
                 var context = For(world.User);
                 context.Add(c.Query, result, support, Open);
-                Assert.True(AiInput.Of(context).Cleared);
+                Assert.True(Sent(context).Cleared);
                 if (round > 0) { alone.Add(first); filtered.Add(second); rules.Add(watch.Elapsed.TotalMilliseconds); } // the first round only warms up
             }
         string Show(List<double> t) { t.Sort(); return string.Create(CultureInfo.InvariantCulture, $"median {t[t.Count / 2]:0.00} ms, slowest of 20 {t[t.Count * 95 / 100]:0.00} ms"); }

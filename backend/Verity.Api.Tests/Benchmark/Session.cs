@@ -103,8 +103,8 @@ internal sealed record Limits(int Calls, TimeSpan Call, TimeSpan? Whole, int Out
     /// <summary>For the research runs only. It isn't the gateway's 20 seconds, and nothing in the product uses it.</summary>
     public static readonly TimeSpan Research = TimeSpan.FromSeconds(120);
     public static readonly TimeSpan Gateway = TimeSpan.FromSeconds(20);
-    public static readonly Limits CleaningResearch = new(2, Research, null, 3_000), AskResearch = new(3, Research, null, 1_500);
-    public static readonly Limits Cleaning = new(3, Gateway, TimeSpan.FromSeconds(50), 3_000), Ask = new(3, Gateway, TimeSpan.FromSeconds(30), 1_500);
+    public static readonly Limits CleaningResearch = new(2, Research, null, 3_000), AskResearch = new(AskPlanner.MostReplies, Research, null, 1_500);
+    public static readonly Limits Cleaning = new(3, Gateway, TimeSpan.FromSeconds(50), 3_000), Ask = new(3, Gateway, TimeSpan.FromSeconds(30), 1_500); // with one for the fallback
 }
 
 /// <param name="Slot">Which reply of the request this is, corrections not counted.</param>

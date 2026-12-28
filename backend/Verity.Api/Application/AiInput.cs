@@ -1,8 +1,10 @@
+using Verity.Api.Application.Agent;
+
 namespace Verity.Api.Application;
 
 /// <summary>
 /// The only kind of data the gateway takes. It can't be made from a text, only from something that was filtered, so there is no way around the filter,
-/// for the first provider or for one that stands in. Cleaning is filtered by <see cref="DataSummary"/>, explanations are made only of <see cref="Explanations"/>, Ask is filtered by <see cref="AskContext"/>.
+/// for the first provider or for one that stands in. Cleaning is filtered by <see cref="DataSummary"/>, explanations are made only of <see cref="Explanations"/>, Ask sends only an <see cref="AskOutline"/>, which has no result in it.
 /// </summary>
 public sealed class AiInput
 {
@@ -12,7 +14,7 @@ public sealed class AiInput
     public string Text { get; }
     /// <summary>False: the second look found something that Verity didn't write. The gateway then asks nobody.</summary>
     public bool Cleared { get; }
-    /// <summary>Ask: whose data was read. Cleaning has a batch in its place, and the database checks whose that is.</summary>
+    /// <summary>Ask: whose question it is. Cleaning has a batch in its place, and the database checks whose that is.</summary>
     public Guid? Owner { get; }
 
     /// <param name="problems">Verity's own words about an earlier reply.</param>
@@ -28,9 +30,9 @@ public sealed class AiInput
         return new(AiPurpose.Explanation, text, Explanations.IsClear(text));
     }
 
-    public static AiInput Of(AskContext context, int? left = null, IReadOnlyList<string>? problems = null)
+    public static AiInput Of(AskOutline outline, int left, IReadOnlyList<string>? problems = null)
     {
-        var text = context.Input(left, problems);
-        return new(AiPurpose.Ask, text, AskContext.IsClear(text), context.User);
+        var text = outline.Input(left, problems);
+        return new(AiPurpose.Ask, text, AskOutline.IsClear(text), outline.User);
     }
 }

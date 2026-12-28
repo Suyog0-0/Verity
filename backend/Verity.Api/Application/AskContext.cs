@@ -20,7 +20,10 @@ public sealed record SafeCell(string Label, double? Value);
 public sealed record SafeResult(string Id, Guid Execution, string Read, string? Metric, IReadOnlyList<string> Dimensions, bool Complete, IReadOnlyList<SafeCell> Cells);
 
 /// <summary>
-/// Everything a model may know about one question in Ask: the question if it passes, and totals about enough people. Built by fixed rules, never by a model.
+/// Not used by the Ask agent any more, except <see cref="Problem"/>, the older check of a question: a model gets an <see cref="AskOutline"/> now, and no result at all. <see cref="AiInput"/>
+/// doesn't take a context, so nothing from here can leave. The rules for results stay until the owner decides to remove them.
+///
+/// They were: everything a model may know about one question in Ask, the question if it passes, and totals about enough people. Built by fixed rules, never by a model.
 /// The person still sees their full result: nothing here changes a query or its numbers. What isn't certain to be allowed is withheld.
 ///
 /// It lowers what can be learned about somebody. It doesn't make data anonymous. The rules and their limits are explained in docs/v3/privacy.md.
@@ -393,7 +396,7 @@ public sealed partial class AskContext
             {
                 if (!Only(s, "id", "kind", "left", "right", "value", "withheld") || !Reference.IsMatch(s.GetProperty("id").GetString()!)) return false;
                 var args = new CalculationArgs(Enum.GetValues<CalculationKind>().Single(k => DataSummary.Named(k) == s.GetProperty("kind").GetString()), s.GetProperty("left").GetString()!, s.GetProperty("right").GetString()!);
-                if (new[] { args.Left, args.Right }.Any(r => r.Split('.', 2) is var p && (!cells.ContainsKey(p[0]) || p.Length == 2 && !Label(p[1])))) return false;
+                if (new[] { args.Left, args.Right! }.Any(r => r.Split('.', 2) is var p && (!cells.ContainsKey(p[0]) || p.Length == 2 && !Label(p[1])))) return false;
                 var value = Near(args.Kind, Contract.Work(cells, args));
                 if (value != (s.TryGetProperty("value", out var v) ? v.GetDouble() : null) || !cells.TryAdd(s.GetProperty("id").GetString()!, [new("", value)])) return false;
             }
@@ -406,8 +409,8 @@ public sealed partial class AskContext
                 && Problem(root.GetProperty("question").GetString()!) is null
                 && root.GetProperty("results").GetArrayLength() <= MostResults && root.GetProperty("results").EnumerateArray().All(Result)
                 && (!root.TryGetProperty("calculations", out var sums) || Sums(root.GetProperty("results"), sums))
-                && (!root.TryGetProperty("replies_left", out var left) || left.GetInt32() is >= 1 and <= AskAgent.MostReplies)
-                && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => AskAgent.Known.Contains(p.GetString()!)));
+                && (!root.TryGetProperty("replies_left", out var left) || left.GetInt32() is >= 1 and <= 3)
+                && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => Contract.Known.Contains(p.GetString()!)));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or NullReferenceException) { return false; }
     }

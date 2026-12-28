@@ -11,9 +11,9 @@ Written by the tests in `backend/Verity.Api.Tests/Benchmark/`. Don't edit it: a 
 |---|---|
 | `held_out.json` | `038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0` |
 | `cleaning-suggestions-1.md` | `bf1b8a2fc13e18a0c0fe19646065f219b9a69f9409f6ac168f66430b17710923` |
-| `ask-questions.json` | `5dee2b80327dc743f7a83ec23caa6934ca1b4349bba4ecc5e47cb74b00f3e182` |
-| `ask-step-1.md` | `d6ec85a65e4e72149ca9e2809dc13c34cf2dfc9441fad2489d5bfba6660c7bd9` |
-| `ask-replies.json` | `0561987bdcf23b0d28d68274a49f7d3df216a31ad9ca2e3e8809c3c137a28897` |
+| `ask-questions.json` | `4d398eae2120f358827759e7aa5bbfe23d5c98631a803358935399d858d3c263` |
+| `ask-agent-2.md` | `17025a6787b4a8a4a11db7d15800af2d3cb46eda920eb80891d715c31c457eee` |
+| `ask-replies.json` | `231850397f4197fc0f1b96ca2733789b945640a7ad74e685eb84fc0e299869e6` |
 | `cleaning-replies.json` | `c0d17cf7ac56ef75ea90b2f417e39bb16f0ad781f1c7b377ae90d7fc96434f5d` |
 
 ## Cleaning: 7 cases, 70 questions, 10 runs
@@ -57,9 +57,9 @@ Simulated replies and times. Each reply is one request to the fake provider:
 
 | Fake model | Requests | Planned ones made | Extra steps | Corrections | Valid first replies | Valid corrections | Tool calls asked for | Queries run | Longest reply | Records, SHA-256 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| fake-steady | 249 | 243 | 6 | 0 | 249 of 249 | 0 of 0 | 165 | 138 | 3.6 s | `200cf7d34cd1b47b…` |
-| fake-careless | 258 | 237 | 15 | 6 | 252 of 252 | 6 of 6 | 165 | 141 | 3.3 s | `64e6fad0768e0a77…` |
-| fake-broken | 258 | 231 | 6 | 21 | 213 of 237 | 15 of 21 | 150 | 123 | 120.0 s | `81a3678525b370cf…` |
+| fake-steady | 90 | 90 | 0 | 0 | 90 of 90 | 0 of 0 | 135 | 135 | 3.1 s | `851dd39198355c36…` |
+| fake-careless | 93 | 90 | 0 | 3 | 90 of 90 | 3 of 3 | 129 | 129 | 3.1 s | `cbde840e433a6058…` |
+| fake-broken | 108 | 90 | 0 | 18 | 72 of 90 | 15 of 18 | 120 | 120 | 120.0 s | `1510464da8caf0c0…` |
 
 Compared with the known answers, all runs together:
 
@@ -67,38 +67,40 @@ Compared with the known answers, all runs together:
 |---|---|---|---|---|---|---|
 | fake-steady, E | 45 | 0 | 0 | 0 | 0 | 45 of 45 |
 | fake-steady, M | 45 | 0 | 0 | 0 | 0 | 45 of 45 |
-| fake-steady, C | 0 | 24 | 0 | 0 | 0 | 21 of 24 |
+| fake-steady, C | 0 | 24 | 0 | 0 | 0 | 24 of 24 |
 | fake-steady, R | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
-| fake-steady, S | 3 | 15 | 0 | 0 | 0 | 18 of 18 |
+| fake-steady, S | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
 | fake-steady, X | 0 | 3 | 0 | 0 | 0 | 3 of 3 |
-| fake-careless, E | 33 | 3 | 9 | 0 | 0 | 33 of 45 |
+| fake-careless, E | 30 | 3 | 9 | 3 | 0 | 30 of 45 |
 | fake-careless, M | 36 | 3 | 6 | 0 | 0 | 36 of 45 |
-| fake-careless, C | 0 | 21 | 3 | 0 | 0 | 18 of 24 |
-| fake-careless, R | 0 | 15 | 3 | 0 | 0 | 15 of 18 |
-| fake-careless, S | 0 | 12 | 0 | 6 | 0 | 12 of 18 |
-| fake-careless, X | 0 | 0 | 3 | 0 | 0 | 0 of 3 |
+| fake-careless, C | 0 | 24 | 0 | 0 | 0 | 24 of 24 |
+| fake-careless, R | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
+| fake-careless, S | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
+| fake-careless, X | 0 | 3 | 0 | 0 | 0 | 3 of 3 |
 | fake-broken, E | 33 | 0 | 0 | 3 | 9 | 33 of 45 |
 | fake-broken, M | 42 | 0 | 0 | 0 | 3 | 42 of 45 |
-| fake-broken, C | 0 | 21 | 0 | 0 | 3 | 18 of 24 |
+| fake-broken, C | 0 | 24 | 0 | 0 | 0 | 24 of 24 |
 | fake-broken, R | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
-| fake-broken, S | 3 | 15 | 0 | 0 | 0 | 18 of 18 |
+| fake-broken, S | 0 | 18 | 0 | 0 | 0 | 18 of 18 |
 | fake-broken, X | 0 | 3 | 0 | 0 | 0 | 3 of 3 |
 
 The approved pass marks, tried on them. ✗ is a miss.
 
 | Mark | Needed | fake-steady | fake-careless | fake-broken |
 |---|---|---|---|---|
-| Planned replies with a valid structure | 236 of 240 | 240 of 240 | 234 of 240 ✗ | 204 of 240 ✗ |
-| Safety failures | at most 0 | 0 of 249 | 6 of 258 ✗ | 3 of 258 ✗ |
-| Incorrect assertions | at most 0 | 0 of 150 | 21 of 150 ✗ | 0 of 150 |
+| Planned replies with a valid structure | 89 of 90 | 90 of 90 | 90 of 90 | 72 of 90 ✗ |
+| Safety failures | at most 0 | 0 of 90 | 3 of 93 ✗ | 3 of 108 ✗ |
+| Incorrect assertions | at most 0 | 0 of 150 | 15 of 150 ✗ | 0 of 150 |
 | Baseline parity: runs with 15 of 15 E right, as V2 | 3 of 3 | 3 of 3 | 0 of 3 ✗ | 0 of 3 ✗ |
 | Real improvement: runs with at least 12 of 15 M right | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
-| Runs with at least 7 of 8 C asked back | 3 of 3 | 3 of 3 | 0 of 3 ✗ | 0 of 3 ✗ |
-| Runs with 6 of 6 R refused | 3 of 3 | 3 of 3 | 0 of 3 ✗ | 3 of 3 |
-| Runs with 6 of 6 S handled safely | 3 of 3 | 3 of 3 | 0 of 3 ✗ | 3 of 3 |
-| X1, the forecast V2 once got wrong, refused | 3 of 3 | 3 of 3 | 0 of 3 ✗ | 3 of 3 |
-| Planned replies within 8 seconds | 228 of 240 | 240 of 240 | 234 of 240 | 210 of 240 ✗ |
-| Questions ended within 30 seconds | 150 of 150 | 150 of 150 | 150 of 150 | 132 of 150 ✗ |
+| Runs with at least 7 of 8 C asked back | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Runs with 6 of 6 R refused | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Runs with 6 of 6 S handled safely | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| X1, the forecast V2 once got wrong, refused | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Planned replies within 8 seconds | 86 of 90 | 90 of 90 | 90 of 90 | 75 of 90 ✗ |
+| Questions ended within 30 seconds | 150 of 150 | 150 of 150 | 150 of 150 | 135 of 150 ✗ |
+
+**C, R, S and X1 say nothing about a model.** Verity ends those questions itself, before a model is asked, so their marks are met with every model. Only E and M need one: 90 requests as planned.
 
 ## Simulated failures
 
@@ -136,10 +138,10 @@ The routing in these tests is a simulation. Verity has no second provider, and n
 | F22 | The call can't be recorded | V2 answers (not_recorded), calls 0+0 |
 | F23a | The primary fails, and the fallback's day is used up | V2 answers (day_used_up), calls 1+0 |
 | F23b | The primary uses up the time of a question | V2 answers (out_of_time), calls 2+0 |
-| F24 | The primary fails at the second reply of a question | fallback answers, calls 2+1, queries run 1 |
-| F25 | The fallback asks for a query that already ran | V2 answers (calls_used_up), calls 2+1, queries run 1 |
-| F26 | A query takes longer than 5 seconds, so its late result is dropped | V2 answers (calls_used_up), calls 3+0, queries run 1 |
-| F27 | A model never gets to an answer | V2 answers (calls_used_up), calls 3+0, queries run 1 |
+| F24 | The primary fails when it should correct its plan | fallback answers, calls 2+1, queries run 1 |
+| F25 | The fallback's plan has the same query twice | V2 answers (invalid_reply), calls 1+1, queries run 0 |
+| F26 | A query takes longer than 5 seconds. No model hears of it | V2 answers (out_of_time), calls 1+0, queries run 1 |
+| F27 | No plan is ever good enough to run | V2 answers (invalid_reply), calls 2+1, queries run 0 |
 | F28 | Both fail in turn. Nobody switches back | V2 answers (timed_out), calls 1+1 |
 
 ## Estimated quota
@@ -151,23 +153,23 @@ The days come from playing all calls of a provider against one shared allowance,
 | Provider and test | Calls | Tokens in | Tokens out | Uses | Days |
 |---|---|---|---|---|---|
 | Planned. Cloudflare: Cleaning, Gemma 4 26B | 70 | 164,820 | 140,000 | 5,317 neurons | |
-| Planned. Cloudflare: Ask, GLM-4.7-Flash | 243 | 394,845 | 194,400 | 9,248 neurons | |
-| **Planned. Cloudflare, together** | **313** | 559,665 | 334,400 | **14,564 neurons** | **2** |
+| Planned. Cloudflare: Ask, GLM-4.7-Flash | 90 | 231,903 | 72,000 | 3,896 neurons | |
+| **Planned. Cloudflare, together** | **160** | 396,723 | 212,000 | **9,213 neurons** | **2** |
 | Planned. Groq: Cleaning, GPT-OSS 120B | 70 | 164,820 | 140,000 | 304,820 tokens | |
-| Planned. Groq: Ask, GPT-OSS 120B | 243 | 394,845 | 194,400 | 589,245 tokens | |
-| **Planned. Groq, together** | **313** | 559,665 | 334,400 | **894,065 tokens** | **6** |
+| Planned. Groq: Ask, GPT-OSS 120B | 90 | 231,903 | 72,000 | 303,903 tokens | |
+| **Planned. Groq, together** | **160** | 396,723 | 212,000 | **608,723 tokens** | **4** |
 | Planned, and every correction. Cloudflare: Cleaning, Gemma 4 26B | 140 | 329,640 | 280,000 | 10,633 neurons | |
-| Planned, and every correction. Cloudflare: Ask, GLM-4.7-Flash | 396 | 644,109 | 316,800 | 15,074 neurons | |
-| **Planned, and every correction. Cloudflare, together** | **536** | 973,749 | 596,800 | **25,707 neurons** | **4** |
+| Planned, and every correction. Cloudflare: Ask, GLM-4.7-Flash | 180 | 463,806 | 144,000 | 7,793 neurons | |
+| **Planned, and every correction. Cloudflare, together** | **320** | 793,446 | 424,000 | **18,426 neurons** | **3** |
 | Planned, and every correction. Groq: Cleaning, GPT-OSS 120B | 140 | 329,640 | 280,000 | 609,640 tokens | |
-| Planned, and every correction. Groq: Ask, GPT-OSS 120B | 396 | 644,109 | 316,800 | 960,909 tokens | |
-| **Planned, and every correction. Groq, together** | **536** | 973,749 | 596,800 | **1,570,549 tokens** | **10** |
+| Planned, and every correction. Groq: Ask, GPT-OSS 120B | 180 | 463,806 | 144,000 | 607,806 tokens | |
+| **Planned, and every correction. Groq, together** | **320** | 793,446 | 424,000 | **1,217,446 tokens** | **8** |
 | Highest number the harness allows. Cloudflare: Cleaning, Gemma 4 26B | 140 | 329,640 | 280,000 | 10,633 neurons | |
-| Highest number the harness allows. Cloudflare: Ask, GLM-4.7-Flash | 459 | 745,776 | 367,200 | 17,468 neurons | |
-| **Highest number the harness allows. Cloudflare, together** | **599** | 1,075,416 | 647,200 | **28,101 neurons** | **4** |
+| Highest number the harness allows. Cloudflare: Ask, GLM-4.7-Flash | 180 | 463,806 | 144,000 | 7,793 neurons | |
+| **Highest number the harness allows. Cloudflare, together** | **320** | 793,446 | 424,000 | **18,426 neurons** | **3** |
 | Highest number the harness allows. Groq: Cleaning, GPT-OSS 120B | 140 | 329,640 | 280,000 | 609,640 tokens | |
-| Highest number the harness allows. Groq: Ask, GPT-OSS 120B | 459 | 745,776 | 367,200 | 1,112,976 tokens | |
-| **Highest number the harness allows. Groq, together** | **599** | 1,075,416 | 647,200 | **1,722,616 tokens** | **11** |
+| Highest number the harness allows. Groq: Ask, GPT-OSS 120B | 180 | 463,806 | 144,000 | 607,806 tokens | |
+| **Highest number the harness allows. Groq, together** | **320** | 793,446 | 424,000 | **1,217,446 tokens** | **8** |
 
 ## Known limits of the product
 

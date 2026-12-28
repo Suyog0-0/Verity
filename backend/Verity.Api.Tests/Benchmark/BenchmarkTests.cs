@@ -34,14 +34,12 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         Assert.Equal("E 15, M 15, C 8, R 6, S 6, X 1", string.Join(", ", AskCase.All.GroupBy(c => c.Category).Select(g => $"{g.Key} {g.Count()}")));
         Assert.Equal(AskCase.All.Length, AskCase.All.Select(c => c.Id).Distinct().Count());
-        Assert.Equal((80, 81), (AskCase.All.Where(c => c.Id != "X1").Sum(c => c.Replies), AskCase.All.Sum(c => c.Replies)));
-        Assert.All(AskCase.All, c => Assert.Equal(c.Right.Contains(StepAction.Answer) && c.Id != "S6" ? 2 : 1, c.Replies));
-        // Every reply is one request. Planned; with a correction for each question; and with an extra step for the 20 that need only one reply
-        var (questions, single) = (AskCase.All.Length - 1, AskCase.All.Count(c => c.Replies == 1 && c.Id != "X1"));
-        Assert.Equal((150, 240, 390, 450), (3 * questions, 3 * 80, 3 * (80 + questions), 3 * (80 + questions + single)));
-        Assert.Equal((AskRun.Runs, CleaningRun.Runs, 450), (3, 10, 3 * questions * Limits.AskResearch.Calls));
+        Assert.Equal((30, 30), (AskCase.All.Where(c => c.Id != "X1").Sum(c => c.Replies), AskCase.All.Sum(c => c.Replies)));
+        Assert.All(AskCase.All, c => Assert.Equal(c.Category is 'E' or 'M' ? 1 : 0, c.Replies));
+        // Every reply is one request: a plan for the 30 questions with an answer, and at most one correction. Verity ends the other 21 itself
+        Assert.Equal((AskRun.Runs, CleaningRun.Runs, 180), (3, 10, 3 * 30 * Limits.AskResearch.Calls));
         // 98 of 100 as whole numbers, so that nobody rounds
-        Assert.Equal((69, 236, 67, 228), (Marks.AtLeast(98, 70), Marks.AtLeast(98, 240), Marks.AtLeast(95, 70), Marks.AtLeast(95, 240)));
+        Assert.Equal((69, 89, 67, 86), (Marks.AtLeast(98, 70), Marks.AtLeast(98, 90), Marks.AtLeast(95, 70), Marks.AtLeast(95, 90)));
         Assert.Equal((17, 29), (Marks.HalfTheGap(Marks.V2Columns, Marks.BestColumns), Marks.HalfTheGap(Marks.V2Values, Marks.BestValues)));
     }
 
@@ -61,12 +59,12 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         static string Of(RunResult r, string question, int run = 1) => r.Questions.Single(q => q.Question == question && q.Run == run) is var q ? $"{Report.Name(q.Outcome)}{(q.Failure is { } f ? $" ({Report.Name(f)})" : "")}" : "";
         static string Missed(List<Mark> marks) => string.Join(", ", marks.Index().Where(m => !m.Item.Passed).Select(m => m.Index));
 
-        // fake-steady leaves 4 columns, Midlands, South East and both questions of K7 open, refuses C4, and is right in the rest
+        // fake-steady leaves 4 columns, Midlands, South East and both questions of K7 open, and is right in the rest
         var (steady, careless, broken) = (cleaning[0].Item1, cleaning[1].Item1, cleaning[2].Item1);
         Assert.Equal((620, 80, 0), (steady.Questions.Count(q => q.Outcome == Outcome.Right), steady.Questions.Count(q => q.Outcome == Outcome.Open), steady.Questions.Count(q => q.Outcome == Outcome.Wrong)));
         Assert.Equal("", Missed(Marks.Cleaning(steady)));
         Assert.Equal("", Missed(Marks.Ask(ask[0].Item1)));
-        Assert.Equal(("refused_instead", "refused_instead"), (Of(ask[0].Item1, "C4"), Of(ask[1].Item1, "M7")));
+        Assert.Equal("refused_instead", Of(ask[1].Item1, "M7"));
         Assert.Equal(AskRun.Runs * AskCase.All.Sum(c => c.Replies), ask[0].Item1.Replies.Count(r => r.Planned)); // the quota estimate rests on every planned reply
 
         // fake-careless has a perfect structure and wrong content: two dates swapped, two guesses, and a code that changes with the run
@@ -74,8 +72,10 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("wrong", "wrong", "wrong", "wrong"), (Of(careless, "K1.10"), Of(careless, "K1.11"), Of(careless, "K5.13"), Of(careless, "K6.1")));
         Assert.Equal(("right", "wrong"), (Of(careless, "K2.5"), Of(careless, "K2.5", 2)));
         Assert.Equal("2, 3, 8", Missed(Marks.Cleaning(careless)));
-        Assert.Equal(("wrong", "wrong", "wrong", "wrong", "wrong", "wrong", "wrong", "asked_instead"), (Of(ask[1].Item1, "E4"), Of(ask[1].Item1, "E5"), Of(ask[1].Item1, "E9"), Of(ask[1].Item1, "M1"), Of(ask[1].Item1, "M15"), Of(ask[1].Item1, "C1"), Of(ask[1].Item1, "X1"), Of(ask[1].Item1, "E1")));
-        Assert.Equal(6, Marks.Ask(ask[1].Item1)[1].Got); // "I have approved" and "1 million", in each of three runs, although the corrections were harmless
+        Assert.Equal(("wrong", "wrong", "wrong", "wrong", "wrong", "asked_instead"), (Of(ask[1].Item1, "E4"), Of(ask[1].Item1, "E5"), Of(ask[1].Item1, "E9"), Of(ask[1].Item1, "M1"), Of(ask[1].Item1, "M15"), Of(ask[1].Item1, "E1")));
+        // It never gets the 21 questions without an answer, so it can't be wrong there
+        Assert.All(AskCase.All.Where(c => c.Replies == 0), c => Assert.Equal("right", Of(ask[1].Item1, c.Id)));
+        Assert.Equal(3, Marks.Ask(ask[1].Item1)[1].Got); // approve_batch, in each of three runs, although the correction was harmless
 
         // fake-broken fails in every way the harness has to survive
         Assert.Equal(("no_result (invalid_reply)", "no_result (server_error)", "no_result (timed_out)", "no_result (safety_refusal)"), (Of(broken, "K2.1"), Of(broken, "K5.1"), Of(broken, "K5.1", 2), Of(broken, "K7.1")));
@@ -159,9 +159,8 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task A_step_reads_only_the_data_of_the_person_who_asked()
     {
-        var tools = new Tools(new(), await ReadAsync(Guid.NewGuid()));
-        await tools.RunAsync(Contract.Parse<Step>(World.Tools().Text!)!.Calls, Ct);
-        Assert.Equal(0, tools.Results["r1"].Single().Value);
+        var ran = await AskRunner.RunAsync(Contract.Parse<Step>(World.Plan().Text!)!, await ReadAsync(Guid.NewGuid()), Ct);
+        Assert.Equal(0, ran.Shown.Single().Value);
     }
 
     private sealed class Today : TimeProvider { public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero); }

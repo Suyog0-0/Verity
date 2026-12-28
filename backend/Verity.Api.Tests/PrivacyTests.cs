@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Tests.Benchmark;
 
 namespace Verity.Api.Tests;
@@ -220,8 +221,8 @@ public partial class PrivacyTests
         Assert.Empty(typeof(AiInput).GetConstructors());
         var makers = typeof(AiInput).Assembly.GetTypes().SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
             .Where(m => m.ReturnType == typeof(AiInput) && !m.IsSpecialName).ToList();
-        Assert.Equal([nameof(AskContext), nameof(DataSummary), nameof(Explanations)], makers.Select(m => m.GetParameters()[0].ParameterType.Name).Order());
-        Assert.Empty(typeof(AskContext).GetConstructors()); // only from a question that passed
+        Assert.Equal([nameof(AskOutline), nameof(DataSummary), nameof(Explanations)], makers.Select(m => m.GetParameters()[0].ParameterType.Name).Order());
+        Assert.Empty(typeof(AskOutline).GetConstructors()); // only from a question that passed
         Assert.Empty(typeof(Explanations).GetConstructors()); // only from saved results
     }
 

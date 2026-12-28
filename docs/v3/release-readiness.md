@@ -14,8 +14,8 @@
 | [Gateway](architecture.md#ai-gateway) | Built: strict replies, 20 seconds, 50 calls for each person and day, a record without contents, and a switch that is off |
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. A model may only reword them |
-| [Ask agent](architecture.md#ask-agent) | Built: typed queries, exact numbers from Verity, checks for each sentence. Forecasts are declined by V2's fixed rules first, and the agent can't overrule them |
-| [Privacy filters](privacy.md) | Built for cleaning and Ask. They reduce what leaves. They don't make it anonymous |
+| [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result or the person's words. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
+| [Privacy](privacy.md) | A filter for cleaning. For Ask, fixed terms in place of the question, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
 | Database | Five changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
@@ -36,8 +36,8 @@ Three kinds of results must never be mixed up:
 
 1. A class for each provider. The gateway knows only one provider at a time. It can't yet use one model for cleaning and another for Ask.
 2. A second model when the first fails. When it may take over is [written down](benchmark-plan.md#candidates), but only the benchmark plays it through. The product shows its answer without AI instead.
-3. A larger invented dataset for Ask. With five customers the filter holds back every number.
-4. The benchmark has to run through the real Ask agent. Today it uses a loop and instructions of its own.
+3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
+4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
 5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
 
 The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
@@ -47,11 +47,11 @@ The review also lists [what has to be built](provider-data-boundary-review.md#9-
 6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
 7. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
 8. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
-9. Timing with a real model and with several people at once. Only the filter's own time is [measured](privacy.md#what-it-costs).
+9. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
 
 ## What only the owner can do
 
-1. Decide whether a filtered file summary, and a question from Ask, may go to an outside model. **Still open:** [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
+1. Decide whether a filtered file summary, and the list of terms of a question in Ask, may go to an outside model. **Still open:** [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
 2. Open the free accounts without a card, accept their terms, and set them to keep no data.
 3. Make the keys and store them. They never belong in a chat or in Git.
 4. Allow the calls of the [benchmark](benchmark-plan.md#what-needs-a-separate-yes), and read the texts that code can't judge.
@@ -74,7 +74,8 @@ Batches on hold, the waiting emails and the test batch aren't part of a release,
 
 ## Known limits
 
-- **No filter finds everything.** [Limits of the filters](privacy.md#limits). In a trial, three allowed results of one question gave away [one invented person's number](provider-data-boundary-review.md#6-the-privacy-filters).
-- **A list of words can't judge a sentence.** The facts and tables always stand beside a model's words, and they are right if the two differ.
+- **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are still open: codes for illnesses, exact counts, and short orders in column names can leave in a summary.
+- **A model can misread a question for Ask.** Its queries stand beside the numbers, so that the person can check them.
+- **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
 - **English only,** and only customers, policies and claims.
 - **The rules and most tests have the same author.** That finds fewer mistakes than a second pair of eyes.

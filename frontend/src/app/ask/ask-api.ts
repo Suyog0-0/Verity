@@ -33,18 +33,18 @@ export interface AskAnswer {
   mayAskAi?: boolean;
 }
 
-/** What came of asking an AI. It chose the queries and worded the headline. Verity checked both, and every number is Verity's. */
+/** What came of asking an AI. It only chose the queries. Every number and every word here is Verity's, and the AI saw no result. */
 export interface AgentAnswer {
   question: string;
   outcome: 'answered' | 'unclear' | 'refused' | 'unavailable';
   headline: string;
-  /** Every query that ran, as Ask itself shows it. The headline cites it by its id. */
+  /** Every query that ran, as Ask itself shows it. A calculation names it by its id. */
   evidence: { id: string; result: AskAnswer }[];
   calculations: { id: string; says: string; value: string }[];
   choices: string[];
   notes: string[];
-  /** What the AI wasn't shown. The person sees all of it. */
-  withheld: string[];
+  /** All that an AI was given about the question. Empty: none was asked. */
+  sent: string[];
   provider?: string | null;
 }
 

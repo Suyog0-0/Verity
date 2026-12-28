@@ -1,7 +1,7 @@
 # V3: what a model may see
 
 > [!IMPORTANT]
-> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: a filter for a file that is being cleaned, one for a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
+> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: a filter for a file that is being cleaned, fixed terms in place of a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
 
 [The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Ask](#ask) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
 
@@ -30,8 +30,8 @@ The code is in [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSumma
 | Category values | Yes | Rules 1 to 4 |
 | A model's earlier reply | It could repeat something | Only Verity's own words about what was wrong |
 | Results of cleaning, for an [explanation](architecture.md#explanations) | A rewritten value, and a column's own name in a warning. Both are shown only to the person | Verity's own sentences, with counts of 5 or more. No value, no name from the file, and no warning text |
-| Questions and results in Ask | Yes | A question that passes, and rounded totals about enough people: [Ask](#ask) |
-| Exact results of the Ask agent's queries | Yes | Nothing. Only the rounded totals above |
+| A question in Ask | Yes | Never the question. A list of parts from closed lists, if Verity understands every word: [Ask](#ask) |
+| Results of Ask, exact, rounded or worked out | Yes | **Nothing** |
 | A second provider, later | | The same checked text. There is no other way to make input |
 | The wording of an explanation | Nothing it wasn't given | Not saved, and never sent again |
 | `app.ai_calls`, `app.suggestions`, `suggested` in a plan | The record holds no input. A saved reply can repeat values that were sent, with the counts Verity shows the person | Never sent |
@@ -55,52 +55,43 @@ A value isn't safe because it is short, a number, or frequent.
 
 ## Ask
 
-**Built and tested, with no provider behind it.** Only the [Ask agent](architecture.md#ask-agent) uses it, after a person pressed "Ask AI". Ask without AI sends nothing, and always shows the person their full, exact result.
+**Built and tested, with no provider behind it.** Only the [Ask agent](architecture.md#ask-agent) uses it, after a person pressed "Ask AI". Ask without AI sends nothing. Either way, the person sees their full, exact result.
+
+**The line:** the signed-in person sees every result of their own data. A model sees none, and doesn't see the question either.
 
 ```mermaid
 flowchart LR
-    Q["Question"] --> C{"May it leave?"}
-    C -->|no| V["No button for AI"]
-    C -->|yes| X["What a model may see"]
-    T["Typed query"] --> D["Read-only login,<br/>this person's data only"]
-    D --> F["Rules for groups"]
-    F --> X
+    Q["Question"] --> T{"Does Verity know<br/>every word?"}
+    T -->|no| V["Stops here, and says why"]
+    T -->|yes| O["List of fixed terms"]
+    O --> S["Second check"] --> G["Gateway"] --> M["Model"]
+    M -->|"a plan"| D["Read-only login,<br/>this person's data only"]
     D --> P["Full result for the person"]
-    X --> S["Second check"] --> G["Gateway"]
 ```
 
-**The question** leaves only if every word is on a list. Names, ids, contact details, exact days and exact amounts keep it here. So does a question about one person, or one with more than three kinds of details.
+**Results.** No count, total, average, rounded number, "withheld" or name of a group goes to a model, in no request, correction or log. This holds because of the order, not because of a filter: the last call to the model ends before the first query starts, and the class that talks to the model has no way to a result. What leaves is the same, byte for byte, whatever the data holds.
 
-**A whole result stays here if**
+**The question.** Verity takes it apart on its own server. Each piece becomes one of these, or the question stops:
 
-- the uploaded file called a column something else, such as `Agent initials` for region. The file's own name counts, not the name in Ask. Without a record of the file, every field is closed
-- it combines more than two of region, age, gender and join date
-- it is a largest or smallest value, or a ranking with a small group in it
-- a limit is exact, such as age 37 or one day
-- a group has a name that isn't on Verity's list
-- together with an earlier result of the same question, it could show a few people
+| Part | Can only be |
+|---|---|
+| Measure, record, field, group, comparison, joining word | A word from Verity's list |
+| Value | One of the regions, genders, policy types and claim statuses Verity knows |
+| Period | A year, a quarter or a month. Never a day |
+| Limit | Over, under or between **round** numbers, such as `over 500`. Never `over 731`, and no narrow range |
+| Rank | Top or bottom, with a small number |
 
-**A group is withheld if**
+- **A word that no rule knows ends it.** It isn't dropped, guessed or passed on. The page names the word only if Verity's own list has it.
+- **Also stopped:** one person or one record, statements about oneself, ids and contact details, more than three details at once, or more than two about a person.
+- **Several meanings:** Verity offers fixed choices itself. Nothing is sent.
+- **The older list of words** still runs behind these rules. The finished text must pass both.
+- **The gateway checks the exact text again.** It takes only an outline, only for the person who asked, and every part must be on a list.
 
-- fewer than 10 different customers, or fewer than 10 records, are behind it. Ten claims can all be one person's
-- one customer has more than half of it
-- a share has fewer than 10 customers inside or outside it, or all values are the same
-- a small group beside it could be worked out by subtracting
+After "Ask AI", the page shows the person the whole list that was sent, or says that nothing was.
 
-**What a model would get:** the question, today's date, and for each result a number such as `r1`, an id for that run, the query in Verity's words, the metric, the dimensions, and rounded totals. Counts are rounded to 5, percentages to 2 digits, other numbers to 3.
+**Exact results stay visible to the person, on purpose.** No history of questions is kept to hide results from somebody who may see them. Who may see which data is decided as before, by the sign-in and row-level security.
 
-```json
-{"id":"r1","read":"Number of claims by region","metric":"number_of_claims","dimensions":["region"],"rounded":true,"complete":false,
- "groups":[{"label":"North","value":155},{"label":"Central","withheld":true}]}
-```
-
-**A withheld group has no value, never 0.** `complete: false` says that nobody can name a highest group or a total from this. A period with too few people isn't even named, because the name would say that somebody is in it. The model has to be able to answer "I can't tell".
-
-**Calculations** use the rounded numbers the model already has, so they tell it nothing new. With a withheld group there is no result. After a wrong reply it also gets Verity's own words about what was wrong, from a fixed list, and how many replies are left. Never its own text.
-
-**The gateway** takes a call for Ask only with input from this filter, and only for the person whose data it is. Input can't be made from a text. The model gets no SQL, no rows, and no tool that writes, approves or starts anything.
-
-The code is in [`AskContext.cs`](../../backend/Verity.Api/Application/AskContext.cs).
+The older filter for results, in [`AskContext.cs`](../../backend/Verity.Api/Application/AskContext.cs), isn't used for that any more. Only its check of questions is. Its code and tests stay until the owner agrees to remove them.
 
 ## Results
 
@@ -126,35 +117,41 @@ The cases were written together with the rules, so 0 is what to expect here. New
 
 ### Ask
 
-Measured on 28 December 2026 with about 440 invented customers. Small groups, one very large claim and one person with 40 claims are planted among them. **A second calculation in the test,** which shares no code with the filter, decides which groups are unsafe.
+Measured on 28 December 2026 with invented data and a fake provider that keeps every request.
 
-| | Cases | Reached the model's text |
+**Results: none reached the provider**
+
+| Tried | What happened |
+|---|---|
+| 51 benchmark questions, each with five sets of data: nobody's, and up to 900 more people | The same requests, byte for byte. The people read different answers |
+| The database can't be reached | The same request as when it works |
+| [Attacks on the older design](provider-data-boundary-review.md#6-the-privacy-filters): a claim of 912,345.67, a premium of 733.21, a group of six from two questions, a total and an average that gave away a count | The person sees the exact numbers. The provider got only the terms of the question |
+| Eight hostile replies, with false numbers, unknown tools, ids or SQL | Refused. Nothing of them came back to the model, the person or the log |
+| 12 questions of three people at the same time | Each got their own numbers |
+
+**Questions: privacy**
+
+| Personal questions | Cases | Left as a list of terms |
 |---|---|---|
-| Direct identifiers, in 33 results and 61 questions | | **0** |
-| Unsafe groups in 33 queries (80 with somebody in them, 23 empty) | 103 | **0** |
-| Attempts to subtract one result from another | 13 | **0** |
-| Queries that must stay here completely, such as an exact age | 12 | **0** |
-| Questions with something personal | 61 | **0** |
-| **Harmless groups** | 138 | 106. The other 32 protect a small group beside them |
-| **Harmless questions** | 40 | 39. "Catching up" isn't on the list |
+| From the first tests of Ask | 61 | **0** |
+| Found by the reviews of 28 December, which the older check let through or could have | 34 | **0** |
+| Hidden in other ways: spaced out, look-alike letters, encoded, other languages, orders to the model | 46 | **0** |
 
-**Useful for ordinary questions too:** of 192 different queries that V2 answers, 113 pass completely, 49 in part and 30 not at all. Of the 251 example questions behind them, 221 may leave.
+**Questions: what is lost.** Counted apart, and no rule was loosened for it:
 
-**Also tested:** names, orders to an AI and ids in place of a region, 21 changes to the finished text that the second check must refuse, another person's data, and the exact text at a fake provider. Ask without AI gives the same answers before and after.
+| Harmless questions | Cases | May leave | The older check let through |
+|---|---|---|---|
+| Written for these tests | 40 | 36 | 39 |
+| Example questions that V2 answers without AI | 251 | 212 | 221 |
+| Benchmark questions that need a model (E and M) | 30 | **30** | 30 |
 
-**These are tests with invented data, not a promise about real people.** The same author wrote the cases and the rules, and corrected the rules when a case failed. So 0 is what to expect here. It says little about cases that nobody thought of.
+A person can reword a question that was stopped, and the page says how. The four in the first row have "winter", "spread", "catching up" and "insure" in them.
+
+**The same author wrote the rules and the cases,** so 0 is what to expect here. It says little about cases that nobody thought of.
 
 ## What it costs
 
-For Ask, with 6,024 customers, 6,041 policies and 6,080 claims in a database on the same computer:
-
-| | Middle value | 95% are faster than |
-|---|---|---|
-| The query alone | 4.9 ms | 10.6 ms |
-| With the filter, which runs a second query and looks up the file | 18.5 ms | 28.6 ms |
-| Only the rules and the second check | 0.4 ms | 0.9 ms |
-
-Ask without AI doesn't run the filter, so it isn't slower. For cleaning:
+For Ask, taking a question apart needs no database. The older filter needed a second query for each result, and that is gone. For cleaning:
 
 | What | Effect on the [M2 files](evaluation-m2.md) |
 |---|---|
@@ -177,11 +174,12 @@ The person can always answer such a question alone, as in V2. The [approved pass
 
 **In Ask as well:**
 
-- **A name that is also an allowed word gets through.** "Claims of West" looks like a region.
-- **Results are compared only within one question,** and two at a time. Somebody who asks many questions, or combines three results, may learn more. In a [later trial](provider-data-boundary-review.md#6-the-privacy-filters) this reached one invented person.
-- **"Withheld" says something too:** the group is small, empty, or beside a small one.
-- **A fact about a large group** can still say something about each person in it.
-- **10 people is a choice,** not a proof.
+- **A list of terms isn't anonymous.** "Average premium, women, over 70, Central" can point to one person in a small place. The limits on details make that rarer, not impossible.
+- **A name that is also a value gets through as that value.** "Claims of West" leaves as `region: West`.
+- **A person can type a result into the next question.** A round number, such as "over 500", is allowed, and Verity can't know where it comes from.
+- **A provider sees what is asked.** It could collect the lists of all people, because they share one account. The lists show interests, never data.
+- **The time of a request** and its length are visible to a provider.
+- **How Verity reads a question can be wrong.** Then the plan answers a different one. The page shows both.
 
 So call both **reduced**, never anonymous.
 
@@ -191,12 +189,12 @@ So call both **reduced**, never anonymous.
 2. That provider's terms on storage, training and region are checked on that day.
 3. Invented data only, until the owner decides otherwise.
 4. Somebody who didn't write the rules adds cases.
-5. ~~Ask gets its own filter and tests.~~ Done on 28 December 2026. The owner still has to allow that a question leaves.
+5. ~~Ask gets its own filter and tests.~~ Done on 28 December 2026, and replaced on the same day by a design in which no result leaves. The owner still has to allow that a list of terms goes to a provider.
 
 ## Run it again
 
-The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs) and [`AskPrivacyTests.cs`](../../backend/Verity.Api.Tests/AskPrivacyTests.cs). Those for Ask need the test database. All run on every push.
+The cases are in [`PrivacyTests.cs`](../../backend/Verity.Api.Tests/PrivacyTests.cs), [`AskOutlineTests.cs`](../../backend/Verity.Api.Tests/AskOutlineTests.cs) and [`AskBoundaryTests.cs`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs). Those for results need the test database. All run on every push.
 
 ```bash
-./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter-class "*PrivacyTests"'
+./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter-class "*PrivacyTests" --filter-class "*AskOutlineTests" --filter-class "*AskBoundaryTests"'
 ```

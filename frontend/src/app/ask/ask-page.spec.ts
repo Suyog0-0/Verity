@@ -233,9 +233,9 @@ describe('AskPage', () => {
 
   // ---------- The Ask agent ----------
   const given = (change: Partial<AgentAnswer> = {}): AgentAnswer => ({
-    question: 'Did claims go up?', outcome: 'answered', headline: 'Claims rose from 138 [r1] to 153 [r2], by 10.9% [r3].',
+    question: 'Did claims go up?', outcome: 'answered', headline: 'Number of claims rose by 10.9%, from 138 (in 2024) to 153 (in 2025).',
     evidence: [{ id: 'r1', result: answer({ question: 'Number of claims with claim date in 2024' }) }], calculations: [{ id: 'r3', says: 'Change from r1 to r2', value: '10.9%' }],
-    choices: [], notes: ['Your data doesn’t say why.'], withheld: ['Central has fewer than 10 people.'], provider: 'cloudflare', ...change,
+    choices: [], notes: ['The AI added a limit.'], sent: ['record: claims', 'compare: rise'], provider: 'cloudflare', ...change,
   });
   async function agent(reply: () => Observable<AgentAnswer>, mayAskAi = true) {
     const ask = vi.fn(() => of({ answer: answer({ question: 'Did claims go up?', answered: false, headline: 'Verity can’t place a word.', columns: [], rows: [], sql: null, followUps: [], mayAskAi }) }));
@@ -255,12 +255,13 @@ describe('AskPage', () => {
   it('asks an AI only when a person presses the button, and shows where each number comes from', async () => {
     const { askAi, page, press, text } = await agent(() => of(given()));
     expect(askAi).not.toHaveBeenCalled();
-    expect(text()).toContain('Your question is sent to the AI service');
+    expect(text()).toContain('never your own words or any number from your data');
     await press('Ask AI');
     expect(askAi.mock.calls).toEqual([['Did claims go up?']]);
-    for (const part of ['Answer, worded by AI', 'by 10.9% [r3].', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'Your data doesn’t say why.', 'What the AI wasn’t shown']) expect(text()).toContain(part);
+    for (const part of ['rose by 10.9%', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'The AI added a limit.', 'What the AI was given', 'compare: rise']) expect(text()).toContain(part);
     expect(page.querySelectorAll('app-ask-agent td').length).toBeGreaterThan(0);
     expect(text()).not.toContain('Simulated');
+    expect(text()).not.toContain('No AI was asked');
   });
 
   it('never shows the words of a test program as those of an AI', async () => {
@@ -268,7 +269,17 @@ describe('AskPage', () => {
     await press('Ask AI');
     expect(text()).toContain('Simulated answer');
     expect(text()).toContain('No AI was asked.');
-    expect(text()).not.toContain('worded by AI');
+    expect(text()).not.toContain('An AI chose');
+  });
+
+  it('says that no AI was asked when Verity ended the question itself', async () => {
+    for (const change of [{ outcome: 'unclear' as const, choices: ['Number of claims by region'] }, { outcome: 'refused' as const }, { outcome: 'unavailable' as const }]) {
+      const { press, text } = await agent(() => of(given({ evidence: [], calculations: [], notes: [], sent: [], provider: null, ...change })));
+      await press('Ask AI');
+      expect(text()).toContain('No AI was asked, and nothing was sent.');
+      expect(text()).not.toContain('What the AI was given');
+      TestBed.resetTestingModule();
+    }
   });
 
   it('has no button for an AI when the API doesn’t offer one', async () => {

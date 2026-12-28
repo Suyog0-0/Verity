@@ -8,7 +8,7 @@ import { Icon } from '../ui/icon';
 import { AnswerTable } from './answer-table';
 import { AgentAnswer, AskApi } from './ask-api';
 
-const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?', refused: 'No answer to that', unavailable: 'No answer this time' };
+const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No answer to that', unavailable: 'No answer this time' };
 
 /** For a question that Verity's own rules can't read. Nothing is sent until a person presses the button. */
 @Component({
@@ -18,7 +18,7 @@ const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?'
     <section aria-labelledby="agent">
       <h2 id="agent" class="text-base">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
       @if (!answer()) {
-        <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. Verity checks and runs them, and works out every number. Your question is sent to the AI service, and then rounded results of larger groups, never single records.</p>
+        <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. It gets a list of fixed terms, such as “region: North”, and never your own words or any number from your data. Verity checks and runs the queries, and writes the answer.</p>
         <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button>
       }
       <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -26,6 +26,7 @@ const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?'
         @if (answer(); as a) {
           @if (test()) { <p class="notice mt-3 bg-marker-tint"><app-icon name="alert" /><span>This comes from a test program. No AI was asked.</span></p> }
           <p class="mt-3 max-w-[65ch] wrap-anywhere" [class]="a.outcome === 'answered' ? 'display text-answer' : 'text-lg'">{{ a.headline }}</p>
+          @if (!a.sent.length) { <p class="mt-3 max-w-[65ch] text-muted">No AI was asked, and nothing was sent.</p> }
           @for (n of a.notes; track n) { <p class="mt-3 max-w-[65ch] text-muted">{{ n }}</p> }
         }
       </div>
@@ -40,7 +41,7 @@ const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?'
         }
         @if (a.outcome === 'answered') {
           <h3 class="mt-8 text-base font-semibold">What the numbers are</h3>
-          <p class="mt-1 max-w-[65ch] text-muted">Verity counted these in your data. Its checks of the wording above can miss something. If it reads differently, the tables are right.</p>
+          <p class="mt-1 max-w-[65ch] text-muted">{{ test() ? 'A test program' : 'An AI' }} chose these queries, and Verity counted the numbers in your data. Check that the queries ask what you mean.</p>
           <ul class="mt-3 border-t border-line">
             @for (e of a.evidence; track e.id) {
               <li class="border-b border-line py-4"><p class="wrap-anywhere"><span class="mr-2 font-semibold">[{{ e.id }}]</span>{{ e.result.question }}</p>
@@ -53,9 +54,10 @@ const TITLES = { answered: 'Answer, worded by AI', unclear: 'Which do you mean?'
             }
           </ul>
         }
-        @if (a.withheld.length) {
-          <details class="mt-4"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What the AI wasn’t shown</summary>
-            <ul class="max-w-[65ch] text-muted">@for (w of a.withheld; track w) { <li class="py-1">{{ w }}</li> }</ul></details>
+        @if (a.sent.length) {
+          <details class="mt-4"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What the AI was given</summary>
+            <p class="max-w-[65ch] text-muted">This list and today’s date. No result was sent.</p>
+            <ul class="max-w-[65ch] text-muted">@for (part of a.sent; track $index) { <li class="py-1">{{ part }}</li> }</ul></details>
         }
       }
     </section>
