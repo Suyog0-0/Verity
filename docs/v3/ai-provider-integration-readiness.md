@@ -50,7 +50,7 @@ Prompt [`cleaning-suggestions-2`](../../backend/Verity.Api/Prompts/cleaning-sugg
 | `questions[].id` | So that a reply can name the question | `q1`, `q2` … in Verity's order |
 | `questions[].dataset` | Which of the three kinds of files | `customers`, `policies`, `claims` |
 | `questions[].field` | Which of Verity's own fields | A field of Verity |
-| `questions[].kind` | What is asked | `column`, `value`, `date`, `number`, `id` and the like: a closed list |
+| `questions[].kind` | What is asked | `column`, `values`, `date`, `number` or `id` |
 | `questions[].several` | If more than one choice is allowed | `true`, or missing |
 | `questions[].choices[].choice` | What may be chosen | A place such as `c3`, or one of Verity's formats |
 | `questions[].choices[].operation` | What Verity would do then | One of 8 operations |
