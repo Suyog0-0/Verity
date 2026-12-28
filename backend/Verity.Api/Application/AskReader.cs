@@ -29,7 +29,7 @@ public sealed class AskReader
     private const string Times = "years?|quarters?|months?", Time = $"(?:(?:claim|join|start|end) )?(?:{Times})";
     internal const string Dimension = $"(?:{Category}|{Time})", Grouping = $"(?:{Category}|ages?|{Time})";
     internal const string Months = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec";
-    internal const string Point = $"(?:(?:{Months}) (?:of )?{Y}|{Y}-(?:0[1-9]|1[0-2])|(?:q[1-4]|(?:first|second|third|fourth|last) quarter) (?:of )?{Y}|{Y}|(?:last|this) (?:year|quarter|month))";
+    internal const string Point = $"(?:(?:{Months}) (?:of )?{Y}|{Y}-(?:0[1-9]|1[0-2])|(?:q[1-4]|(?:first|second|third|fourth|last) quarter) (?:of )?{Y}|{Y}|(?:last|this|next) (?:year|quarter|month))";
     private const string Starting = "starts?|started|starting|begins?|began|beginning", Ending = "ends?|ended|ending|expires?|expired|expiring", Joining = "joins?|joined|joining|signed up|sign up";
     private const string Subject = $"(?:(?<verb>{Starting}|{Ending}|{Joining}|(?:claim|join|start|end) dates?) )?";
     private const string Bound = $"(?:(?:(?<over>over|above|exceed(?:s|ing)?|(?:more|greater|larger|bigger|higher|older) than|over the age of)|(?<under>under|below|(?:less|fewer|smaller|lower|younger|cheaper) than|under the age of)|(?<least>at least)|(?<most>at most|up to)|(?<exact>exactly|equal to)) (?<n>{N})|(?<n>{N}) (?:and|or) (?:(?<least>over|above|older|more)|(?<most>under|below|younger|less))|(?:between|from) (?<n>{N}) (?:and|to) (?<to>{N})|(?<n>{N})(?:-| to )(?<to>{N}))";
@@ -50,7 +50,6 @@ public sealed class AskReader
     private static readonly (Regex Words, string Reason, Why Why)[] Missing =
     [
         (Phrase("agents?|brokers?|branch|branches|advis[eo]rs?|channels?|employees?"), "The loaded data has no agents, brokers or branches.", Why.Missing),
-        (Phrase("predict|prediction|next (?:year|quarter|month)|tomorrow|forecasts?|expect|expected|estimate|likely|likelihood|probability|chance|risks?|risky"), "Verity counts and adds up what is loaded. It doesn’t predict or estimate.", Why.Missing),
         (Phrase("why|causes?|caused|reasons?|because"), "Verity can show the numbers, but the data doesn’t say why something happened.", Why.Missing),
         (Phrase("renewals?|renewed|renew|lapsed?|cancel|cancell?ed|cancellations?"), "The loaded data doesn’t say whether a policy was renewed or cancelled.", Why.Missing),
         (Phrase("fraud|fraudulent|discounts?|commissions?|refunds?|refunded|deductibles?|currency|dollars?|euros?|pounds?"), "The loaded data doesn’t hold that. It has regions, ages, genders, premiums, dates, claim amounts and claim statuses.", Why.Missing),
@@ -58,12 +57,20 @@ public sealed class AskReader
         (Phrase("policy status(?:es)?|status of (?:the |a |our )?(?:policy|policies)"), "A policy has no status in the loaded data, only a start date and an end date. A claim has a status.", Why.Missing),
         (Phrase("(?:the |at )(?:end|start|beginning|middle|close) of|at (?:the )?(?:end|start|beginning)(?! dates?)"), "Verity works with whole months, quarters and years, not with their beginning or end. Write “active in December 2024” or “before 2025”.", Why.Unclear),
         (Phrase("the last (?:year|quarter|month)(?! (?:of )?(?:19|20)\\d\\d)"), "Verity can’t tell whether that means the calendar year, quarter or month before this one, or the time up to today. Write “last year”, or a start such as “since March 2025”.", Why.Unclear),
+        (Phrase("the next (?:year|quarter|month)"), "Verity can’t tell whether that means the calendar year, quarter or month after this one, or the time from today. Write “next year”, or a time such as “in January 2027”.", Why.Unclear),
         (Phrase($"by (?:the )?(?:customer|client|person|policy|claim)(?! (?:types?|kinds?|status|amounts?|sizes?|values?|costs?|prices?|counts?|years?|quarters?|months?|dates?|age)(?!\\S))|{Records} by (?:the |their )?(?:total|average|avg|mean|median|number|highest|lowest|largest|smallest)|(?:top|bottom|highest|lowest|largest|biggest|smallest) \\d+ (?:(?:largest|biggest|highest|smallest|lowest|most expensive|cheapest|{Types}|{Statuses}) )*(?:{Records}|{Women}|{Men})(?! (?:types?|kinds?|status|age)(?!\\S))"), "Verity answers about groups, such as regions or policy types, not about single customers, policies or claims.", Why.Records),
         (Phrase($"(?:(?:which|what) {Records}|who) (?:have|has|had|made|filed) (?:the )?(?:most|fewest|least) (?:{Policies}|{Claims})(?!.* or )"), "Verity answers about groups, such as regions or age groups, not about single customers, policies or claims.", Why.Records),
         (Phrase($"amounts? of (?:(?!claims?(?!\\S))\\S+ )*?(?:{Customers}|{Policies})"), "“Amount” could mean how many there are, or money. Ask “how many policies”, or for the total or average premium.", Why.Unclear),
         (Phrase($"(?:monthly|quarterly|weekly|daily) (?:(?:insurance|policy|{Types}) )*premiums?"), "A premium is the price of a policy for one whole year. The loaded data has no price for a month or a quarter.", Why.Missing),
         (Phrase("settle|settled|settlement|processed|processing"), "The loaded data has the date of a claim, but not when it was decided or paid.", Why.Missing),
     ];
+    private const string NoForecast = "Verity describes the data that is loaded. It doesn’t predict, forecast or estimate.";
+    private static readonly Regex
+        Predicting = Phrase("predict(?:s|ed|ing|ions?)?|forecast(?:s|ed|ing)?|project(?:s|ed|ing|ions?)?|expect(?:s|ed|ing|ations?)?|estimat(?:es?|ed|ing|ions?)|anticipat(?:es?|ed|ing)|extrapolat(?:es?|ed|ing|ions?)|outlook|tomorrow|likely|likelihood|probability|chance|risks?|risky"),
+        Will = Phrase("will(?! (?:you|verity)(?!\\S))|shall|going to|\\S+'ll"), // not "will you show me"
+        Later = Phrase("future|(?:up)?coming (?:years?|quarters?|months?|claims?|premiums?)"), Unfinished = Phrase("(?:this|next) (?:\\S+ )?(?:years?|quarters?|months?)"),
+        // When a loaded policy starts and ends is written down, so asking for it isn't a forecast.
+        PolicyDates = Phrase($"{Starting}|{Ending}|(?:start|end) dates?|active|in force"), PolicyEnds = Phrase($"{Ending}|end dates?");
     private const string YearOrAmount = "Verity can’t tell whether that number is a year or an amount. For years, write “from 2023 to 2025” or “since 2024”. For amounts, write “with claim amount over 2000” or “with premium over 2000”.";
     private static bool IsYear(decimal n) => n is >= 1990 and <= 2100 && n % 1 == 0;
     private const string PremiumIsAPrice = "The premium is the agreed price of a policy for one year. The loaded data doesn’t say whether anyone paid it, so Verity can’t tell what was collected, earned or is still owed.";
@@ -210,6 +217,12 @@ public sealed class AskReader
 
     private Reading Read()
     {
+        var recorded = PolicyDates.IsMatch(_all) && Regex.IsMatch(_all, "polic(?:y|ies)") && !_all.Contains("claim", StringComparison.Ordinal);
+        var will = Will.IsMatch(_all);
+        var ahead = Later.IsMatch(_all) || will && (Unfinished.IsMatch(_all) || Regex.Matches(_all, Y).Any(y => Whole(y.Value) >= _today.Year));
+        if (Predicting.IsMatch(_all) || ahead && !recorded)
+            return new(null, NoForecast, [new(new Count(Entity.Claims), [new(Field.ClaimDate, Grain.Year)], []), new(new Calculation(Aggregate.Average, Field.Amount), [new(Field.ClaimDate, Grain.Year)], []),
+                new(new Count(Entity.Policies), [], [new During(Field.EndDate, new(_today.Year + 1, 1, 1), new(_today.Year + 2, 1, 1))])], Why: Why.Missing);
         foreach (var (words, reason, kind) in Missing)
             if (words.IsMatch(_all)) return new(null, reason, Examples, Why: kind);
         if (Money.IsMatch(_all))
@@ -624,6 +637,12 @@ public sealed class AskReader
         if (deepest == Entity.Customers && open && stated.Count == 0)
             (dates, why) = ([Field.JoinDate], "The only date of a customer is the day they joined. Is that what you mean?");
         var asking = deepest == Entity.Customers && open && stated.Count == 0;
+        // "claims in 2027" before 2027: a forecast, or what is loaded with such a date? "with claim date in 2027" says which.
+        if (will && !(recorded && PolicyEnds.IsMatch(_all)) || _periods.Any(x => x.From > _today && (x.Field is null ? dates[0] is not (null or Field.EndDate) : verbs.Any(v => v.At == x.At && v.Field == Field.JoinDate))))
+        {
+            asking = true;
+            if (dates.Count == 1 && steps.Count == 1 && measures.Count == 1) why = "Verity doesn’t forecast. It can show what the loaded data already holds for that. Is that what you mean?";
+        }
 
         // ---------- Every meaning that fits ----------
         if (broken && _by.Count == 0) return Unclear("What should it be split by?", [.. new[] { Field.Region, Field.AgeGroup, Field.Gender }.Select(f => Meaning(first, _filters, dates[0], null, f))]);
@@ -813,7 +832,7 @@ public sealed class AskReader
         var year = Regex.Match(words, Y) is { Success: true } y ? Whole(y.Value) : 0;
         if (year == 0)
         {
-            var back = words.StartsWith("last", StringComparison.Ordinal) ? 1 : 0;
+            var back = words[0] switch { 'l' => 1, 'n' => -1, _ => 0 };
             if (words.EndsWith("year", StringComparison.Ordinal)) return Span(new(_today.Year - back, 1, 1), Grain.Year);
             if (words.EndsWith("quarter", StringComparison.Ordinal)) return Span(new DateOnly(_today.Year, (_today.Month - 1) / 3 * 3 + 1, 1).AddMonths(-3 * back), Grain.Quarter);
             return Span(new DateOnly(_today.Year, _today.Month, 1).AddMonths(-back), Grain.Month);

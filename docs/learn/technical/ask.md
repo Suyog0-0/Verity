@@ -100,7 +100,7 @@ Then `AskReader` takes over. It has a list of phrases for each thing it knows. E
 | Groups, one or two at a time | region, age group, gender, policy type, claim status, year, quarter, month |
 | Limits | *over 1,000*, *between 18 and 29*, *women*, *in the North*, *not paid* |
 | Who has what | *customers with no policy*, *policies with more than one claim* |
-| Time | *in March 2025*, *Q3 2025*, *since 2024*, *from 2023 to 2025*, *last year*, *active in 2024* |
+| Time | *in March 2025*, *Q3 2025*, *since 2024*, *from 2023 to 2025*, *last year*, *next year*, *active in 2024* |
 | Order | *top 3 regions*, *highest first*, *which region has the fewest* |
 | Comparisons | *Are home claims more expensive than motor claims?*, *2024 compared to 2025* |
 | Words that connect | *among*, *across*, *within*, *between*, *throughout*, *region-wise*, *for each*, *only*, *either*, *except* |
@@ -122,6 +122,21 @@ It also declines where a quick reading would be wrong:
 | *Policies at the end of 2024* | Verity works with whole months, quarters and years |
 | *Total claim amount and paid claim amount* | Two numbers in one question |
 | *Claims over 2000* | It could be an amount or a year |
+
+### Forecasts
+
+Ask describes loaded data. It has no way to forecast, so it must not answer a forecast with a count. *What will our claims be in 2027?* was once read as *claims in 2027* and answered with 0, because *will* was on the list of words that change nothing.
+
+A later date alone doesn't make a forecast. What counts is what the question asks for:
+
+| Question, asked in 2026 | What happens |
+|---|---|
+| *Predict*, *forecast*, *project*, *expect*, *estimate* or *likely*, about anything | Declined |
+| *What will our claims be in 2027?*, *Which region will have the most claims next quarter?* | Declined: *will* or *going to* with a time that isn't over |
+| *How many claims in 2027?*, *What will our claims be?*, *How many policies will start in 2027?* | Verity asks whether you mean what is already loaded |
+| *How many policies will expire in 2027?*, *Claims with claim date in 2027* | Answered: the date is in the data |
+
+A declined forecast runs no query. It offers claims by year, the average claim amount by year, and the policies that end next year. "Today" comes from the API's `TimeProvider`, so the tests use a fixed day.
 
 **The premium** is the agreed price of a policy for one year. The data doesn't say whether it was paid, so questions about collected premium, income, profit or loss ratio are declined.
 

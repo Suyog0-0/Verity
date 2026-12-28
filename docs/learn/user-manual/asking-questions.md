@@ -74,7 +74,17 @@ A good question says **what** to measure, **how** to group it, and **which** per
 
 Ask for one number at a time, and for groups rather than a list of customers or claims.
 
-Verity knows a limited set of words. If it doesn't understand one, it tells you which word it was and shows questions that work. If the word looks like a typing slip, it offers the corrected question. It doesn't guess. It also can't predict the future or explain why something happened.
+Verity knows a limited set of words. If it doesn't understand one, it tells you which word it was and shows questions that work. If the word looks like a typing slip, it offers the corrected question. It doesn't guess. It also can't explain why something happened.
+
+**About the future:** Verity describes the data that is loaded. It doesn't forecast.
+
+| You ask | You get |
+|---|---|
+| *What will our claims be in 2027?* | No answer, because that would be a forecast. Verity offers questions that work, such as claims by year |
+| *How many claims in 2027?*, asked before 2027 | A question back: do you want the claims already loaded with a date in 2027? |
+| *How many policies will expire in 2027?* | An answer. The end date of a loaded policy is already known |
+
+The last answer counts only policies that are loaded today. Policies you sell later aren't in it.
 
 **About premiums:** a premium is the agreed price for one year of an insurance policy, not proof of payment. Verity can't tell you what was collected or is still owed. These questions work:
 

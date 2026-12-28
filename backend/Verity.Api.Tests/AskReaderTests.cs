@@ -368,4 +368,87 @@ public class AskReaderTests
         Assert.False(reading.Unclear);
         Assert.NotEmpty(reading.Message);
     });
+
+    // ---------- Forecasts. Today is 24 December 2026 ----------
+    [Theory]
+    [InlineData("What will our claims be in 2027?")] // once read as "claims in 2027", and answered with 0
+    [InlineData("What will our claims be next year?")]
+    [InlineData("What'll our claims be in 2031?")]
+    [InlineData("How many claims will we have by 2028?")]
+    [InlineData("How many claims are we going to get in Q1 2027?")]
+    [InlineData("What will our claims be this year?")]
+    [InlineData("Will claims be higher in 2027 than in 2026?")]
+    [InlineData("Which region will have the most claims next quarter?")]
+    [InlineData("How much will we pay out in 2027?")]
+    [InlineData("What will the average premium be in 2027?")]
+    [InlineData("How many customers will join in 2027?")]
+    [InlineData("How many policies will we have in 2027?")]
+    [InlineData("How many claims will there be in 2027 for policies ending in 2027?")]
+    [InlineData("Predict our claims for next year.")]
+    [InlineData("Can you predict the total premium?")]
+    [InlineData("How many claims should we expect next quarter?")]
+    [InlineData("Expected number of new customers next month")]
+    [InlineData("Forecast the total claims for the next financial year.")]
+    [InlineData("Forecasted premium by region")]
+    [InlineData("Project future claim volumes.")]
+    [InlineData("What is the projected claim amount for 2027?")]
+    [InlineData("What are our future claims?")]
+    [InlineData("Estimate claims for the coming year")]
+    [InlineData("Claims in the coming quarter")]
+    public void A_forecast_is_refused_with_questions_that_work(string question)
+    {
+        var reading = Read(question);
+        Assert.True(reading is { Query: null, Unclear: false, Why: Why.Missing }, reading.Message);
+        Assert.Contains("doesn’t predict, forecast or estimate", reading.Message);
+        Assert.Equal(["Number of claims by claim year", "Average claim amount by claim year", "Number of policies with end date in 2027"], reading.Choices.Select(Schema.Write));
+    }
+
+    [Theory]
+    [InlineData("How many policies will expire in 2027?", "Number of policies with end date in 2027")]
+    [InlineData("How many policies will expire next year?", "Number of policies with end date in 2027")]
+    [InlineData("How many policies end next quarter?", "Number of policies with end date in Q1 2027")]
+    [InlineData("Policies expiring next month by region", "Number of policies with end date in January 2027 by region")]
+    [InlineData("How many policies start in 2027?", "Number of policies with start date in 2027")]
+    [InlineData("How many policies are active in 2027?", "Number of policies with cover active in 2027")]
+    [InlineData("How many claims have a claim date in 2027?", "Number of claims with claim date in 2027")]
+    [InlineData("Number of claims with claim date in 2027", "Number of claims with claim date in 2027")]
+    [InlineData("How many claims were there in 2025?", "Number of claims with claim date in 2025")]
+    [InlineData("How many claims this year?", "Number of claims with claim date in 2026")]
+    [InlineData("Compare claims in 2024 and 2025", "Number of claims with claim date from 2024 to 2025 by claim year")]
+    [InlineData("Number of claims by year", "Number of claims by claim year")]
+    [InlineData("Will you show me claims by region?", "Number of claims by region")]
+    public void What_is_recorded_is_no_forecast(string question, string expected) =>
+        Assert.Equal(expected, Read(question) is var reading && reading.Query is { } query ? Schema.Write(query) : reading.Message);
+
+    [Theory]
+    [InlineData("How many claims in 2027?", "Number of claims with claim date in 2027")]
+    [InlineData("Claims next year", "Number of claims with claim date in 2027")]
+    [InlineData("Average claim amount by region after 2026", "Average claim amount with claim date since 2027 by region")]
+    [InlineData("How many customers are joining in 2027?", "Number of customers with join date in 2027")]
+    [InlineData("How many new policies in 2027?", "Number of policies with start date in 2027")]
+    [InlineData("What will our claims be?", "Number of claims")]
+    [InlineData("Which region will have the most claims?", "Number of claims by region, highest first")]
+    [InlineData("How many policies will start in 2027?", "Number of policies with start date in 2027")]
+    [InlineData("How many policies will be active in 2027?", "Number of policies with cover active in 2027")]
+    public void What_could_be_a_forecast_is_asked_about(string question, string choice)
+    {
+        var reading = Read(question);
+        Assert.True(reading is { Query: null, Unclear: true }, reading.Message);
+        Assert.StartsWith("Verity doesn’t forecast.", reading.Message);
+        Assert.Equal([choice], reading.Choices.Select(Schema.Write));
+        Assert.Equal(choice, Schema.Write(Read(choice).Query!)); // choosing it answers it, and doesn't ask again
+    }
+
+    [Fact]
+    public void The_next_year_could_be_two_things() =>
+        Assert.True(Read("Policies expiring in the next year") is { Query: null, Why: Why.Unclear } reading && reading.Message.Contains("from today"));
+
+    /// <summary>The same question on two days: what has begun is counted, what hasn't is asked about.</summary>
+    [Fact]
+    public void Whether_a_time_is_still_to_come_depends_on_the_day()
+    {
+        Assert.True(AskReader.Read("How many claims in 2027?", new(2026, 12, 31)).Unclear);
+        Assert.NotNull(AskReader.Read("How many claims in 2027?", new(2027, 1, 1)).Query);
+        Assert.Null(AskReader.Read("What will our claims be in 2030?", new(2029, 6, 1)).Query);
+    }
 }

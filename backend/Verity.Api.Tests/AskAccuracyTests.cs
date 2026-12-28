@@ -174,6 +174,25 @@ public class AskAccuracyTests(ApiFixture api) : IClassFixture<ApiFixture>
         if (expected == "-") Assert.Equal("No loaded data matches that question.", answer.Headline);
     }
 
+    /// <summary>"What will our claims be in 2027?" was once answered with 0. The clock is fixed, so the year stays in the future.</summary>
+    [Theory]
+    [InlineData("What will our claims be in 2027?", false)]
+    [InlineData("How many claims in 2027?", true)]
+    public async Task No_query_runs_for_what_has_not_happened_yet(string question, bool unclear)
+    {
+        var steps = new List<string>();
+        var answer = await Ask(new Fixed()).AskAsync(await Loaded.Value, question, TestContext.Current.CancellationToken, step => steps.Add(step.Stage));
+        Assert.Equal((false, unclear, 0, 0, null), (answer.Answered, answer.Unclear, answer.Rows.Count, answer.KeyNumbers.Count, answer.Sql));
+        Assert.DoesNotMatch(@"\b0\b", answer.Headline);
+        Assert.Equal(["read"], steps.Distinct()); // it never got as far as a query
+        Assert.NotEmpty(answer.FollowUps);
+    }
+
+    private sealed class Fixed : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
+    }
+
     /// <summary>A year is a label. It once was a number, so the headline named the year instead of what was counted.</summary>
     [Theory]
     [InlineData("Claims by year in 2024", "2024: number of claims 4", null)]
@@ -216,5 +235,5 @@ public class AskAccuracyTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("No loaded data matches that question.", answer.Headline);
     }
 
-    private AskService Ask() => new((AskDb)api.Services.GetService(typeof(AskDb))!, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance);
+    private AskService Ask(TimeProvider? clock = null) => new((AskDb)api.Services.GetService(typeof(AskDb))!, clock ?? TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AskService>.Instance);
 }
