@@ -40,7 +40,7 @@ Three kinds of results must never be mixed up:
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
 5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
 
-The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
+**[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these five. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
 **Before a release**
 

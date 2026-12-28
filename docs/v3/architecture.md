@@ -45,7 +45,7 @@ One module in the API makes every call to a model. The cleaning planner, the Ask
 | Concern | Built | Still to come |
 |---|---|---|
 | Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, once the owner approves it |
-| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch, instructions and their version. The data is kept apart from the instructions. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
+| Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch and checked data. The gateway itself takes the instructions and their version by purpose, so a caller can't put anything into them. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
 | Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
 | Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Three calls and 30 seconds for [one question](#ask-agent) |

@@ -33,7 +33,7 @@ public sealed class ExplanationService(TenantDb db, IAiGateway ai, ILogger<Expla
         ExplanationsView view = new(run, true, Shown(about), Failure: "invalid_response");
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            var result = await ai.AskAsync<ExplanationReply>(user, new(AiPurpose.Explanation, batchId, id, PromptVersion, Prompt, AiInput.Of(about, problems)), ct);
+            var result = await ai.AskAsync<ExplanationReply>(user, new(AiPurpose.Explanation, batchId, id, AiInput.Of(about, problems)), ct);
             if (result.Failure is { } f and not AiFailure.InvalidResponse) return view with { Failure = DataSummary.Named(f) };
             problems = result.Value is { } value ? ExplanationCheck.Problems(value, about) : [ExplanationCheck.NoStructure];
             if (problems.Count == 0)

@@ -25,7 +25,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     private sealed record Row(string Purpose, Guid? Batch, Guid Correlation, string Provider, string Model, string Version, string? Outcome, int? Duration, int? Input, int? Output);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static AiRequest Ask(Guid user, string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Suggest a column.", Inputs.Raw(input, owner: user));
+    private static AiRequest Ask(Guid user, string input = Secret) => new(AiPurpose.Ask, null, Guid.NewGuid(), Inputs.Raw(input, owner: user));
 
     private WebApplicationFactory<Program> With(IAiProvider? provider, string? enabled = "true", string environment = "Testing") => api.WithWebHostBuilder(b =>
     {
@@ -106,7 +106,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task A_good_reply_becomes_a_value_and_a_record_without_its_content()
     {
         var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good));
-        var request = new AiRequest(AiPurpose.CleaningPlan, await BatchAsync(user), Guid.NewGuid(), "plan-1", "Suggest a column.", Inputs.Raw(Secret, AiPurpose.CleaningPlan));
+        var request = new AiRequest(AiPurpose.CleaningPlan, await BatchAsync(user), Guid.NewGuid(), Inputs.Raw(Secret, AiPurpose.CleaningPlan));
         using var web = new WebRequests();
         var result = await CallAsync(fake, user, request);
         Assert.Empty(web.Seen);
@@ -114,14 +114,14 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Single(web.Seen); // so it does hear, also in the background
         Assert.Null(result.Failure);
         Assert.Equal(("region", Kind.CodeList, "N,S"), (result.Value!.Column, result.Value.Kind, string.Join(',', result.Value.Values)));
-        Assert.Equal((request.Instructions, request.Input.Text), (fake.Last!.Instructions, fake.Last.Input)); // kept apart
+        Assert.Equal((SuggestionService.Prompt, request.Input.Text), (fake.Last!.Instructions, fake.Last.Input)); // kept apart
         var schema = fake.Last.Schema.ToJsonString();
         Assert.Contains("code_list", schema);
         Assert.Contains("\"additionalProperties\":false", schema);
 
         var row = await RowAsync(user);
         Assert.InRange(row.Duration!.Value, 0, 20_000);
-        Assert.Equal(new Row("cleaning_plan", request.BatchId, request.CorrelationId, "fake", "fake-1", "plan-1", "succeeded", row.Duration, 12, 34), row);
+        Assert.Equal(new Row("cleaning_plan", request.BatchId, request.CorrelationId, "fake", "fake-1", SuggestionService.PromptVersion, "succeeded", row.Duration, 12, 34), row);
         Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls where id = $1", result.CallId!));
         await NothingLeakedAsync(user);
     }

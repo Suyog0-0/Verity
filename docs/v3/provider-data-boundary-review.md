@@ -6,7 +6,7 @@
 > [!NOTE]
 > **Ask has changed since.** It now sends a list of fixed terms in place of the question, without its limits, and no result at all: [what a model may see](privacy.md#ask). So section 4 and findings 1 to 3 describe the older design.
 >
-> **Files have changed too, on 28 December 2026.** No count, value, code or column name leaves any more, only [sentences that Verity writes](privacy.md#the-rules). So section 3 and the trials with files in section 6 describe the older version, and finding 7 is fixed. Finding 6 is smaller, but still there.
+> **Files have changed too, on 28 December 2026.** No count, value, code or column name leaves any more, only [sentences that Verity writes](privacy.md#the-rules). So section 3 and the trials with files in section 6 describe the older version, and finding 7 is fixed. Finding 6 is smaller, but still there. For finding 10, the gateway now takes the instructions itself.
 
 [1 Summary](#1-summary) · [2 How data would flow](#2-how-data-would-flow) · [3 Data preparation](#3-data-preparation-what-would-be-sent) · [4 Ask](#4-ask-what-would-be-sent) · [5 Gateway and logs](#5-the-gateway-and-the-logs) · [6 Privacy filters](#6-the-privacy-filters) · [7 Providers](#7-the-providers) · [8 Three options](#8-three-options) · [9 What has to be built](#9-what-has-to-be-built) · [10 Findings](#10-findings-most-important-first) · [11 Decisions](#11-what-only-the-owner-can-decide) · [12 Conclusion](#12-conclusion)
 

@@ -462,7 +462,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
         var fake = new FakeProvider("""{"done":true}""");
         await using var app = api.WithWebHostBuilder(b => { b.UseSetting("AI_ENABLED", "true"); b.ConfigureTestServices(s => s.AddSingleton<IAiProvider>(fake)); });
         var gateway = app.Services.GetRequiredService<IAiGateway>();
-        AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), "test-1", "Read the results.", Sent(c));
+        AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), Sent(c));
 
         // Other classes ask for this person too, and a day has 50 calls.
         await ApiFixture.ScalarAsync<long>("with gone as (delete from app.ai_calls where owner_id = $1 returning 1) select count(*) from gone", world.User);

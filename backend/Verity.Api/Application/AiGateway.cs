@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using Npgsql;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Application;
@@ -14,9 +15,9 @@ public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarg
 
 /// <summary>
 /// One call to a model. Cleaning and explanations belong to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
-/// Instructions are Verity's own text, in the version named. Input is data from files or people that was filtered, and never becomes an instruction.
+/// Input is data from files or people that was filtered, and never becomes an instruction. The instructions aren't here: the gateway takes them by purpose, so no caller can put anything into them.
 /// </summary>
-public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, string PromptVersion, string Instructions, AiInput Input);
+public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, AiInput Input);
 
 /// <summary>Either a value that has the required structure, or the reason there is none. CallId names the row in app.ai_calls, if the call began.</summary>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId) where T : class;
@@ -61,13 +62,19 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             log.LogError("An AI call was refused, because its input didn't pass the privacy check"); // never what it was
             return new(null, AiFailure.NotCleared, null);
         }
-        if (request.Instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
+        var (version, instructions) = request.Purpose switch
+        {
+            AiPurpose.CleaningPlan => (SuggestionService.PromptVersion, SuggestionService.Prompt),
+            AiPurpose.Explanation => (ExplanationService.PromptVersion, ExplanationService.Prompt),
+            _ => (AskPlanner.PromptVersion, AskPlanner.Prompt),
+        };
+        if (instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
         var id = Guid.NewGuid();
         try
         {
             var started = await db.RunAsync(user, async c => (await c.QueryAsync("select app.start_ai_call($1, $2, $3::uuid, $4, $5, $6, $7)", r => r.GetString(0), ct,
-                id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, provider.Name, provider.Model, request.PromptVersion))[0], ct);
+                id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, provider.Name, provider.Model, version))[0], ct);
             if (started != "ok") return new(null, started == "limit_reached" ? AiFailure.LimitReached : AiFailure.NotAllowed, null);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
@@ -85,7 +92,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(Timeout);
         try
         {
-            var prompt = new AiPrompt(request.Instructions, request.Input.Text, Json.GetJsonSchemaAsNode(typeof(T)));
+            var prompt = new AiPrompt(instructions, request.Input.Text, Json.GetJsonSchemaAsNode(typeof(T)));
             reply = await provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;
             if (value is null) failure = AiFailure.InvalidResponse;
@@ -119,5 +126,5 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
     }
 
     /// <summary>The kind of error only. Its message could repeat the input, the reply or a key.</summary>
-    private static string Kind(Exception e) => e is PostgresException { SqlState: var state } ? $"PostgresException {state}" : e.GetType().Name;
+    internal static string Kind(Exception e) => e is PostgresException { SqlState: var state } ? $"PostgresException {state}" : e.GetType().Name;
 }

@@ -84,7 +84,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         IReadOnlyList<string>? problems = null;
         for (var attempt = 1; ; attempt++)
         {
-            var result = await ai.AskAsync<SuggestionReply>(user, new(AiPurpose.CleaningPlan, batchId, id, PromptVersion, Prompt, AiInput.Of(summary, problems)), ct);
+            var result = await ai.AskAsync<SuggestionReply>(user, new(AiPurpose.CleaningPlan, batchId, id, AiInput.Of(summary, problems)), ct);
             if (result.Failure is { } f and not AiFailure.InvalidResponse) return (null, DataSummary.Named(f));
             problems = result.Value is { } value ? SuggestionCheck.Problems(value, summary) : [SuggestionCheck.NoStructure];
             if (problems.Count == 0) return (result.Value, "");

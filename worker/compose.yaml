@@ -53,8 +53,6 @@ services:
     environment:
       <<: [*database, *storage]
       TMPDIR: ${WORK_DIR:-/var/lib/verity-work}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      MODEL_CHAIN: ${MODEL_CHAIN:-}
 
   load:
     <<: *worker

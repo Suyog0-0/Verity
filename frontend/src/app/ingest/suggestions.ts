@@ -29,7 +29,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
         <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
         @if (v.status === 'none' || v.status === 'failed') {
           @if (v.left) {
-            <p class="mt-2 max-w-[70ch] text-muted">AI can suggest answers. It gets counts, column names and short codes, but never rows. Verity leaves out what looks personal, though no filter finds everything.</p>
+            <p class="mt-2 max-w-[70ch] text-muted">AI can suggest answers. It gets sentences that Verity writes about your files, such as “the name of c3 is about region”. It never gets a row, a count, or a name or value as your file has it. Verity leaves out what looks personal, though no filter finds everything.</p>
             <button class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [disabled]="asking() || busy()" (click)="ask()"><app-doing [busy]="asking()" now="Asking…">{{ v.status === 'failed' ? 'Try again' : 'Suggest answers' }}</app-doing></button>
           } @else { <p class="mt-2 text-muted">Suggestions can’t be made again for this preparation.</p> }
         }
