@@ -280,7 +280,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     // ---------- From the question through the gateway to the stand-in ----------
     /// <summary>The API with the candidates' routes, as it will be put together one day, but at the stand-in.</summary>
-    private WebApplicationFactory<Program> App(StandIn at, Clock? clock = null, double seconds = 20, string cleaning = "true", string ask = "true", params (string, string?)[] limits) => api.WithWebHostBuilder(b =>
+    private WebApplicationFactory<Program> App(StandIn at, Clock? clock = null, double seconds = 20, string cleaning = "true", string ask = "true", bool alone = false, params (string, string?)[] limits) => api.WithWebHostBuilder(b =>
     {
         // Each test begins with new accounts, because the count and the pauses are in the database
         ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool ~ '^(cloudflare|groq):') select 1").GetAwaiter().GetResult();
@@ -290,7 +290,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         b.UseSetting("AI_CLEANING_ENABLED", cleaning).UseSetting("AI_ASK_ENABLED", ask).UseSetting("AI_EXPLANATIONS_ENABLED", "true");
         b.ConfigureTestServices(s =>
         {
-            foreach (var route in AiRoutes.Candidates(Config(limits), clock ?? TimeProvider.System, at.Cloudflare, at.Groq)) s.AddSingleton(route);
+            foreach (var route in AiRoutes.Candidates(Config(limits), clock ?? TimeProvider.System, at.Cloudflare, at.Groq)) s.AddSingleton(alone ? route with { Second = null } : route);
             s.AddSingleton<IAiGateway>(p => new AiGateway(p.GetRequiredService<IConfiguration>(), p.GetRequiredService<TenantDb>(), p.GetRequiredService<ILogger<AiGateway>>(), p.GetServices<AiRoute>()) { Timeout = TimeSpan.FromSeconds(seconds) });
         });
     });
@@ -366,6 +366,20 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(at.All, g => Assert.DoesNotContain(user.ToString(), g.Everything));
         // And no log has any of it
         foreach (var never in (string[])["SENTINEL", start, "\"calls\"", AskPlanner.Prompt[..60], "127.0.0.1:" + at.Groq.Port, "chat/completions"]) Assert.DoesNotContain(never, api.Logs.Text);
+    }
+
+    /// <summary>As in the first pilot: without a second model in the route nothing goes to Groq, whatever happens. And without room for the day nobody is asked.</summary>
+    [Theory]
+    [InlineData("bad", "2+0")]
+    [InlineData("down", "1+0")]
+    [InlineData("slow", "1+0")]
+    [InlineData("no room", "0+0")]
+    public async Task With_one_model_there_is_no_fallback(string what, string calls)
+    {
+        await using var at = await StandIn.StartAsync(what switch { "bad" => [Bad, Bad], "down" => [Down], "slow" => [StandIn.Hangs], _ => [] }, Good);
+        await using var app = App(at, seconds: what == "slow" ? 1 : 20, alone: true, limits: ("AI_CLOUDFLARE_NEURONS_PER_DAY", what == "no room" ? "50" : "2000"));
+        var plan = await PlanAsync(app, Guid.NewGuid());
+        Assert.Equal((null, calls), (plan.Step, at.Calls));
     }
 
     [Fact]

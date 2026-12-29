@@ -483,7 +483,7 @@ All of them are reported apart. In the simulation, checks and queries take no ti
 | 0 | The owner approves this page | None |
 | 1 | Write the runner, the Ask step and the scoring. Prove them with fake replies, without a provider. Freeze the hashes. **Built, and the pass marks are approved** | None |
 | 2 | The owner opens free accounts and stores the keys. Check limits, data settings and country in the accounts | None |
-| 3 | Try each model with an invented mini case that isn't scored: does it accept a schema, can reasoning be limited, what is reported? | 10 at most for each model |
+| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? | 10 at most for each model |
 | 4 | The scored tests, within the daily stops | 320 planned, 640 with every correction, which is the most |
 | 5 | The failure tests again, with the real routing, after that is approved | None |
 | 6 | Report: measured, simulated and estimated apart, with every miss | None |
