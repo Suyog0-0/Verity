@@ -219,7 +219,8 @@ public sealed class QuotaTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static Task<long> CallsAsync(Guid user) => ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls where owner_id = $1", user);
     private static async Task<object?> AsAsync(string sql, Guid user, string role = "verity_api")
     {
-        await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString(role));
+        // Not kept open afterwards: the login allows 15, and the next tests need them
+        await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString(role) + ";Pooling=false");
         await connection.OpenAsync(Ct);
         await connection.ExecuteAsync("select set_config('app.user_id', $1, false)", Ct, user.ToString());
         await using var command = new NpgsqlCommand(sql, connection);
