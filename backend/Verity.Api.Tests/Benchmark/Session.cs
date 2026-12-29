@@ -176,7 +176,7 @@ internal sealed class Session(SimClock clock, Ledger ledger, Limits limits, Rout
         var allowed = limits.Whole is { } whole && whole - (clock.Now - _began) < limits.Call ? whole - (clock.Now - _began) : limits.Call;
         if (_calls >= limits.Calls) return (null, Fault.CallsUsedUp, []);
         if (allowed <= TimeSpan.Zero) return (null, Fault.OutOfTime, []);
-        var input = Tokens(prompt.Instructions.Length + prompt.Input.Length + prompt.Schema.ToJsonString().Length);
+        var input = Tokens(prompt.Instructions.Length + prompt.Input.Length + ChatProvider.Plain(prompt.Schema).ToJsonString().Length); // the form as it is sent
         if (_now.Allowance.Refuses(input + limits.Output, _now.Units(input, limits.Output)) is { } closed) return (null, closed, []);
 
         Attempt attempt;

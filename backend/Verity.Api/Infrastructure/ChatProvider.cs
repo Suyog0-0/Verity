@@ -37,7 +37,7 @@ public abstract class ChatProvider : IAiProvider
     private sealed record Reply(Choice[]? Choices, Usage? Usage);
     private sealed record Choice(Message? Message, string? Finish_reason);
     private sealed record Message(string? Content, string? Refusal, JsonElement? Tool_calls);
-    private sealed record Usage(int? Prompt_tokens, int? Completion_tokens);
+    private sealed record Usage(int? Prompt_tokens, int? Completion_tokens, int? Total_tokens);
 
     public async Task<AiReply> CompleteAsync(AiPrompt prompt, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ public abstract class ChatProvider : IAiProvider
         {
             using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, Json)) { Headers = { ContentType = new("application/json") } };
             using var response = await _http.PostAsync("chat/completions", content, ct); // reads the whole reply, up to the limit
-            (status, retryAfter, bytes) = (response.StatusCode, response.Headers.RetryAfter?.Delta, await response.Content.ReadAsByteArrayAsync(ct));
+            (status, retryAfter, bytes) = (response.StatusCode, response.Headers.RetryAfter is { } wait ? wait.Delta ?? wait.Date - DateTimeOffset.UtcNow : null, await response.Content.ReadAsByteArrayAsync(ct));
         }
         catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded) { return new(""); } // too long to be a reply
         catch (HttpRequestException) { throw new AiProviderException(AiFault.Unreachable); }
@@ -74,14 +74,13 @@ public abstract class ChatProvider : IAiProvider
         Reply? reply;
         try { reply = JsonSerializer.Deserialize<Reply>(bytes, JsonSerializerOptions.Web); }
         catch (JsonException) { return new(""); }
-        AiReply Of(string text) => new(text, Count(reply?.Usage?.Prompt_tokens), Count(reply?.Usage?.Completion_tokens));
+        // No size, or one that can't be true: none. Every request has a text and every reply took some work. If the parts are less than the whole, the rest counts as output, which costs more.
+        AiReply Of(string text) => reply?.Usage is { Prompt_tokens: int tokensIn and > 0, Completion_tokens: int tokensOut and > 0 } usage ? new(text, tokensIn, Math.Max(tokensOut, (usage.Total_tokens ?? 0) - tokensIn)) : new(text);
         if (reply?.Choices is not [{ Message: { } message } choice]) return Of("");
         if (message.Refusal is { Length: > 0 } || choice.Finish_reason == "content_filter") throw new AiProviderException(AiFault.Refused);
         var tools = message.Tool_calls is { ValueKind: not JsonValueKind.Null } calls && (calls.ValueKind != JsonValueKind.Array || calls.GetArrayLength() > 0);
         return Of(choice.Finish_reason == "stop" && !tools ? message.Content ?? "" : ""); // "length": cut off
     }
-
-    private static int? Count(int? tokens) => tokens >= 0 ? tokens : null;
 
     /// <summary>What a failure means. Null: the provider threw away the model's own reply, because it didn't fit the form.</summary>
     private AiFault? Failed(int status, byte[] body)

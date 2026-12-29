@@ -459,6 +459,8 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         {
             var view = (await (await w.Ask(http)).Content.ReadFromJsonAsync<SuggestionsView>(Ct))!;
             Assert.Equal(("failed", "provider_failed", i, 4 - i), (view.Status, view.Failure, fake.Calls, view.Left));
+            // Enough time passes that the provider isn't paused: QuotaTests is about that
+            await ApiFixture.ScalarAsync<int>("with p as (update app.ai_quota_pools set failures = '{}' where pool ~ '^t.*:tests$') select 1");
         }
         await Refused(HttpStatusCode.TooManyRequests, "limit_reached", await w.Ask(http));
         Assert.Equal(4, fake.Calls);
@@ -581,7 +583,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("VERITY_API_DB", (string?)"Host=127.0.0.1;Port=5"), KeyValuePair.Create("SUPABASE_S3_ENDPOINT", (string?)"http://localhost:9000")]).Build().RefuseHosted(false);
         var folder = Path.Combine(Path.GetDirectoryName(Here())!, "../../supabase/migrations");
         var files = Directory.GetFiles(folder).Where(f => string.CompareOrdinal(Path.GetFileName(f), "20261229") > 0).ToList();
-        Assert.Equal(6, files.Count);
+        Assert.Equal(7, files.Count);
         foreach (var file in files)
         {
             await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));

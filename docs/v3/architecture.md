@@ -70,7 +70,7 @@ Refused calls aren't in the record, because no model was asked. The model is rec
 
 ## Development database
 
-V3 has six database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql) and [`20270103090000_ai_quota.sql`](../../supabase/migrations/20270103090000_ai_quota.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has seven database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql), [`20270103090000_ai_quota.sql`](../../supabase/migrations/20270103090000_ai_quota.sql) and [`20270104090000_ai_quota_limits.sql`](../../supabase/migrations/20270104090000_ai_quota_limits.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh

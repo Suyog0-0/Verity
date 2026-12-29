@@ -29,14 +29,7 @@ internal static class TestAi
 
     public static AiRoute[] Routes(IAiProvider first, IAiProvider? second = null) =>
         [.. Enum.GetValues<AiPurpose>().Select(p => new AiRoute(p, Model(first), second is null ? null : Model(second)))];
-    private static AiModel Model(IAiProvider provider) => new(provider, new(provider.Name, new("tests", 1e9, 1_000_000), new Hurried()), 3_000);
-
-    /// <summary>Six minutes pass between two looks, so failures never add up to a pause. ProviderTests is about those.</summary>
-    private sealed class Hurried : TimeProvider
-    {
-        private long _looks;
-        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMinutes(6 * Interlocked.Increment(ref _looks));
-    }
+    private static AiModel Model(IAiProvider provider) => new(provider, new($"t{Guid.NewGuid():N}"[..20], new("tests", 1e9, 1_000_000), TimeProvider.System), 3_000); // an account of its own, so no test pauses another one
 }
 
 /// <summary>Answers what it is told to, always the same.</summary>

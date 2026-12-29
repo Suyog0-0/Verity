@@ -207,7 +207,10 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Theory]
     [InlineData("null", null, null)]
     [InlineData("{}", null, null)]
-    [InlineData("""{"prompt_tokens":-5,"completion_tokens":7}""", null, 7)]
+    [InlineData("""{"prompt_tokens":-5,"completion_tokens":7}""", null, null)]
+    [InlineData("""{"prompt_tokens":0,"completion_tokens":7}""", null, null)] // nothing is given back for a size that can't be true
+    [InlineData("""{"prompt_tokens":5,"completion_tokens":0}""", null, null)]
+    [InlineData("""{"prompt_tokens":5,"completion_tokens":7,"total_tokens":40}""", 5, 35)] // the parts leave something out
     [InlineData("""{"prompt_tokens":5,"completion_tokens":7,"neurons":3.5}""", 5, 7)]
     public async Task Sizes_are_taken_only_if_they_make_sense(string usage, int? tokensIn, int? tokensOut)
     {
@@ -257,6 +260,15 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(new AiReply(""), await Provider(true, at).CompleteAsync(Prompt<Conclusion>(), Ct));
     }
 
+    /// <summary>The other way to write it: a time of day.</summary>
+    [Fact]
+    public async Task A_wait_until_a_time_is_understood_too()
+    {
+        await using var at = await StandIn.StartAsync([], StandIn.Status(429, "", ("Retry-After", DateTimeOffset.UtcNow.AddMinutes(10).ToString("R"))));
+        var e = await Assert.ThrowsAsync<AiProviderException>(() => Provider(true, at).CompleteAsync(Prompt<Conclusion>(), Ct));
+        Assert.InRange(e.RetryAfter!.Value, TimeSpan.FromMinutes(9), TimeSpan.FromMinutes(10));
+    }
+
     [Fact]
     public async Task A_redirect_is_not_followed_and_a_closed_door_is_a_kind_too()
     {
@@ -270,7 +282,10 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// <summary>The API with the candidates' routes, as it will be put together one day, but at the stand-in.</summary>
     private WebApplicationFactory<Program> App(StandIn at, Clock? clock = null, double seconds = 20, string cleaning = "true", string ask = "true", params (string, string?)[] limits) => api.WithWebHostBuilder(b =>
     {
-        var pool = Guid.NewGuid().ToString("N"); // an account of its own for each test, because the count is in the database
+        // Each test begins with new accounts, because the count and the pauses are in the database
+        ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool ~ '^(cloudflare|groq):') select 1").GetAwaiter().GetResult();
+        ApiFixture.ScalarAsync<int>("with p as (delete from app.ai_quota_pools where pool ~ '^(cloudflare|groq):') select 1").GetAwaiter().GetResult();
+        var pool = Guid.NewGuid().ToString("N");
         limits = [("AI_CLOUDFLARE_POOL", pool), ("AI_GROQ_POOL", pool), .. limits];
         b.UseSetting("AI_CLEANING_ENABLED", cleaning).UseSetting("AI_ASK_ENABLED", ask).UseSetting("AI_EXPLANATIONS_ENABLED", "true");
         b.ConfigureTestServices(s =>
@@ -473,11 +488,12 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var clock = new Clock();
         await using var at = await StandIn.StartAsync([Down, Down, Down, Good], Good, Good, Good, Good);
-        await using var app = App(at, clock);
+        var pool = Guid.NewGuid().ToString("N");
+        await using var app = App(at, clock, limits: ("AI_CLOUDFLARE_POOL", pool));
         var user = Guid.NewGuid();
         foreach (var (minutes, calls) in new[] { (0, "1+1"), (1, "2+2"), (1, "3+3"), (9, "3+4"), (2, "4+4") })
         {
-            clock.Now = clock.Now.AddMinutes(minutes);
+            await QuotaTests.LaterAsync($"cloudflare:{pool}", TimeSpan.FromMinutes(minutes));
             Assert.NotNull((await PlanAsync(app, user)).Step);
             Assert.Equal(calls, at.Calls);
         }
@@ -498,6 +514,8 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("AI_CLOUDFLARE_REQUESTS_PER_MINUTE", "0", "0+1")]
     [InlineData("AI_CLOUDFLARE_NEURONS_PER_DAY", "-1", "0+1")]
     [InlineData("AI_CLOUDFLARE_NEURONS_PER_DAY", "a lot", "0+1")]
+    [InlineData("AI_CLOUDFLARE_NEURONS_PER_DAY", "99999999", "0+1")]
+    [InlineData("AI_CLOUDFLARE_LONG_WINDOW_SECONDS", "0", "0+1")]
     [InlineData("AI_CLOUDFLARE_POOL", null, "0+1")]
     [InlineData("AI_CLOUDFLARE_POOL", "Has Spaces", "0+1")]
     [InlineData("*", null, "0+0")]

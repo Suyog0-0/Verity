@@ -214,7 +214,8 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 | | One call, longest | Cloudflare, stop at 8,000 neurons | Groq, stop at 160,000 tokens |
 |---|---|---|---|
 | Cleaning | 3,420 tokens in, 3,000 out | 113 neurons, **70 calls a day** | 6,420 tokens, **24 calls a day**, 1 a minute |
-| Ask | 2,600 tokens in, 1,500 out | 69 neurons, **115 calls a day** | 4,100 tokens, **39 calls a day**, 1 a minute |
+| Ask | 2,930 tokens in, 1,500 out | 71 neurons, **112 calls a day** | 4,430 tokens, **36 calls a day**, 1 a minute |
+| The same if no reply says its size | About 195 neurons for cleaning, 114 for Ask | **41 and 70 calls a day** | 15,500 and 12,300 tokens, **10 and 13 calls a day** |
 
 Each number is for one use alone. **Both uses share both limits,** and all people share them too. So this is enough for a test and a few users, not for many.
 
@@ -310,17 +311,17 @@ So there are **3 calls at most.** Each is recorded and counts towards the person
 - The second model gets **exactly the first request again.** It hears nothing about the first reply. So Ask tells it that two replies are left, although it has one.
 - **No second model** after a rejected key, a refusal for safety, a request the provider doesn't accept, a failed privacy check, the person's own limit, or when the person leaves.
 - A call takes 20 seconds at most, a question 30, cleaning 48. **With less than 8 seconds left, no further call begins.**
-- After three failures in 5 minutes a provider rests for 10. Then one call tries it again.
+- After three failures in 5 minutes a provider rests for 10. Then [one call tries it again](#one-allowance-for-everybody).
 - **A model still gets no SQL, no way to write, start a worker, approve or change a privacy setting.** An adapter returns a text, and Verity's checks decide what it is worth.
 
 ### One allowance for everybody
 
-**Cloudflare and Groq each count a whole account,** not a person. So does Verity, [in the database](../../supabase/migrations/20270103090000_ai_quota.sql). Both Cloudflare models take from one count. At Groq, cleaning and Ask take from one count too.
+**Cloudflare and Groq each count a whole account,** not a person. So does Verity, in the database ([count](../../supabase/migrations/20270103090000_ai_quota.sql), [limits and pauses](../../supabase/migrations/20270104090000_ai_quota_limits.sql)). Both Cloudflare models take from one count. At Groq, cleaning and Ask take from one count too.
 
 | Question | Answer |
 |---|---|
-| Restart of the API | The count stays |
-| Several copies of the API | One count for all of them. They need the same name and numbers in their settings |
+| Restart of the API | The count, the pauses and a rejected key stay |
+| Several copies of the API | They share all of it. They need the same name and numbers in their settings |
 | Many people at once | They take turns at one row for each account, so together they can't pass a limit |
 | Database can't be reached, or the count fails | **No call.** There is no second count in memory |
 | Person's own 50 calls a day | Counted apart, and checked first. A refusal by one takes nothing from the other |
@@ -328,22 +329,57 @@ So there are **3 calls at most.** Each is recorded and counts towards the person
 **One call, step by step:**
 
 1. The switch, the settings and the privacy check.
-2. In one transaction: the record of the call, and room for its longest reply. If one of them fails, neither is saved.
+2. In one transaction: the record of the call, and room for it. If one of them fails, neither is saved.
 3. The provider is asked.
-4. The size it reports takes the place of the reservation, also if it is larger.
+4. In one transaction: the end of the call, the size it reports in place of the reservation, and what the call says about the provider's health.
 
-- **Nothing is given back on a guess.** After a timeout, an error, a lost connection or a stop of the API, the whole reservation stays. The provider may have done the work.
-- **Each request counts once,** by its id. A correction and the second model are requests of their own, and are counted.
-- **A day is any 24 hours, a minute any 60 seconds,** by the database's clock. So it holds whenever a provider's day begins. Groq's is UNKNOWN. The lengths are fixed. A plan with another period would need a change of the code.
-- **The provider has the last word.** After "used up" at Cloudflare the account is closed until 00:00 UTC, as its page says. After a 429 it is closed for as long as `retry-after` says, for every copy.
-- **No room means no call,** and nobody waits in a line.
-- **It holds no person, text or key:** the account's name, the call's id, times and sizes. Rows older than a day are deleted with the next call.
-- **In memory are only a pause after failures and a rejected key.** After a restart, that can cost a few refused calls. They are counted.
+**How much room a call takes:**
+
+- **For the day, the most it could use.** A token stands for one byte of text or more, so a text can't have more tokens than bytes. To that come 500 tokens for what a provider may add, and the longest reply.
+- **For the minute, the likely size,** with 3.5 characters for a token. The largest would never fit into Groq's 7,000 tokens a minute. Passing this limit costs an error 429, not money.
+- **If a provider reports more than the most,** Verity's sum for it is wrong. The use is counted in full, and the account stops until the owner has looked. At worst, the calls that were already on their way come on top.
+- **Nothing is given back on a guess.** After a timeout, an error, a lost connection, a stop of the API, or a size that is missing or can't be true, the whole reservation stays. The provider may have done the work.
+- **Each request counts once,** by its id, and ends once. A correction and the second model are requests of their own, and are counted.
+- **It holds no person, text or key:** the account's name, the call's id, times, sizes and the state below. A use is kept for 31 days.
+
+**When a provider isn't asked:**
+
+| What happened | How long, for every copy | How it opens again |
+|---|---|---|
+| No room for the day or the minute | Until enough of it is older than the length in the settings | By itself |
+| 429 with `retry-after` | As long as it says, a day at most. Without a number, a minute | By itself |
+| "Used up" at Cloudflare | Until 00:00 UTC, as its page says | By itself |
+| Three failures in 5 minutes: too slow, not reachable, a server error, busy, or 429 | 10 minutes | **One** call tries it, and the others wait for what it finds. If it fails, the pause lasts twice as long, up to a day |
+| Rejected key (401, 403) | **Until the owner has looked** | By hand, below. Not by a restart and not by a new key |
+| More used than reserved | **Until the owner has looked** | By hand, below |
+| A setting is missing or makes no sense | Until it is repaired | With a restart of the API |
+| Another account name in the settings | Until it is the old one again, or the owner renames it | By hand, below |
+
+Nobody waits in a line and nothing repeats by itself: a try is always a person's own request. People only read that AI isn't available. The log names the provider and the reason, never its words.
+
+**By hand,** by the owner in the database, after the cause is repaired:
+
+```sql
+update app.ai_quota_pools set blocked = null where pool = 'groq:main';
+update app.ai_quota_pools set pool = 'groq:new' where pool = 'groq:main'; -- another name. The count goes along
+```
 
 > [!WARNING]
-> **What is exact and what isn't.** Requests are exact. Tokens are what the provider reports, and before that an estimate from the length of the text. **Neurons are never reported to Verity.** It works them out from the tokens and the prices on Cloudflare's page. So its stop for neurons is a precaution, and no proof that Cloudflare counts the same. That has to be compared with the account's own page during the first trial calls. Use of the same account outside Verity isn't seen at all.
+> **This is not the provider's own count, and no guarantee that a provider's limit is never reached.**
+>
+> | | |
+> |---|---|
+> | **Exact** | The number of Verity's own requests, and that they never pass the limits for requests in the settings |
+> | **Held, as long as a provider keeps to the longest reply and adds no more than 500 tokens** | Verity's limit for units of a day. If not, the account stops |
+> | **As the provider says** | Tokens, after a reply with a size |
+> | **Estimated** | Tokens before a reply, and after one without a size |
+> | **Calculated** | **Neurons, always.** The reply holds tokens, and no page was found that promises neurons in it. Verity multiplies the tokens with the prices on Cloudflare's page |
+> | **Decided outside** | The real limits, their periods, what counts, and the prices. A provider can change them at any time |
+> | **Invisible** | Every other use of the same account: another program, the provider's own test page, a colleague |
+>
+> So the stops below are lower than the free limits, and the accounts must be used for nothing else. During the first trial calls, compare with the account's own page.
 
-The numbers are settings, because a free plan can change. **If one is missing or unreadable, that provider isn't asked.** They have no built-in value. Read the provider's page again before setting them:
+The numbers are settings, because a free plan can change. **If one is missing, zero, negative, above 10 million or unreadable, that provider isn't asked.** They have no built-in value. Read the provider's page again before setting them:
 
 | Setting | The page said on 29 December 2026 | Proposed stop |
 |---|---|---|
@@ -354,8 +390,13 @@ The numbers are settings, because a free plan can change. **If one is missing or
 | `AI_GROQ_REQUESTS_PER_MINUTE` | 10 | 8 |
 | `AI_GROQ_TOKENS_PER_MINUTE` | 8,000 | 7000 |
 | `AI_CLOUDFLARE_POOL`, `AI_GROQ_POOL` | | A name for the account, such as `main`: small letters, digits and `-`. **Never a key** |
+| `AI_CLOUDFLARE_SHORT_WINDOW_SECONDS`, `AI_GROQ_SHORT_WINDOW_SECONDS` | A minute | Leave out: 60. Otherwise 1 to 3600. What "per minute" means above |
+| `AI_CLOUDFLARE_LONG_WINDOW_SECONDS`, `AI_GROQ_LONG_WINDOW_SECONDS` | A day | Leave out: 86400. Otherwise up to 2678400, which is 31 days, and not shorter than the other. What "per day" means above |
 
-What a token costs in neurons stands beside the models in the code, with the same date. **No plan with costs, no payment method and no other model ever starts by itself.**
+- **Both lengths end now and move with the database's clock.** So no time zone matters, and it holds whenever a provider's day begins. Groq's is UNKNOWN.
+- **A change never forgets a use.** Limits and lengths are applied to the same list of the last 31 days.
+
+What a token costs in neurons stands beside the models in the code, with the same date. **No plan with costs, no payment method and no other model ever starts by itself.** Whatever is unknown, used up or broken ends with V2's way, without AI.
 
 ### Keys
 
@@ -376,12 +417,17 @@ Not built: no adapter takes a key.
 | Timeout, cut-off reply, 401, 403, 429, 500, a redirect and wrong JSON end as planned, without a repeat | Tested |
 | The [failure tests](benchmark-plan.md#failure-tests), now against the real routing | Tested, except F18. F13, F14, F17 and F22 are tests of the gateway. F25 and F26 are about queries and stay simulated |
 | Many people at once can't pass the shared count, with three copies of the API, and a restart keeps it | [Tested](../../backend/Verity.Api.Tests/QuotaTests.cs) in the real database |
+| Pauses, waiting times and a rejected key hold for every copy and over a restart. After a pause, one of 20 calls at once tries it | Tested in the real database |
+| A use above the reservation stops the account. The largest possible call stays within its reservation | Tested |
+| Other lengths, other limits or another name never forget a use | Tested |
 | Without the database, or if only the count fails, nobody is asked | Tested |
 | Switched off, or without numbers, no connection is opened | Tested |
 | V2 answers when both fail | Tested |
 | The same request pressed twice at once | **Not for Ask.** For cleaning the database allows one at a time |
 
 ### What is still missing before a real call
+
+**The count is ready for a controlled test with invented data.** Nothing below is about it:
 
 1. The owner's [decisions](#decisions) 2, 3, 5 and 6.
 2. A place for the key, and the change that allows a provider's address.
@@ -424,7 +470,7 @@ Each can be answered alone. "Suggested" is advice, not a choice made for the own
 Each step ends with a stop. None starts by itself.
 
 1. **Done:** the owner answered decision 1.
-2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count in the database. [What was tested](#what-was-tested).
+2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count with its limits and pauses in the database. [What was tested](#what-was-tested).
 3. **Repair the texts:** the explanation button says what it does, and all three name the company.
 4. **The owner answers 2, 3, 5 and 6,** opens the accounts, switches on zero retention at Groq, and stores the keys.
 5. **Up to 10 trial calls** for each model with an invented case. They settle most of the UNKNOWNs: form of the reply, true limits, if failed calls count, speed.
@@ -435,7 +481,7 @@ Each step ends with a stop. None starts by itself.
 ## Before a release
 
 - Levels C and D were each allowed, and the models passed.
-- The six database changes of V3 were rehearsed on a copy, and a backup exists. They refuse every database without the mark for throwaway ones. `supabase db push` is never run from `v3-dev`.
+- The seven database changes of V3 were rehearsed on a copy, and a backup exists. They refuse every database without the mark for throwaway ones. `supabase db push` is never run from `v3-dev`.
 - `VERITY_ALLOW_HOSTED=yes` is set only in the host, only at the release. Never on a developer's computer.
 - The API goes first, then the website. AI stays off until V2's features were checked.
 - The owner can see calls, failures and what is left of each allowance.

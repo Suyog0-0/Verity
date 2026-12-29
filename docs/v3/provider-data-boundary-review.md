@@ -276,7 +276,7 @@ These replace the older notes on quotas in the [benchmark plan](benchmark-plan.m
 | Time limits and retries for each provider | One limit of 20 seconds for all |
 | First and second choice | Only in the benchmark's simulation. No switch to a second model after a refusal for privacy or safety |
 | One count for the shared Groq quota | Not when this was written. Since 29 December 2026 there is [one count for each account](ai-provider-integration-readiness.md#one-allowance-for-everybody) in the database |
-| Pause a provider that keeps failing | None |
+| Pause a provider that keeps failing | Not when this was written. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody) since |
 | Limits for requests and cost | 50 calls for each person and day, fixed in the database. **No limit for everybody together** |
 | Private audit log | Built, without contents. No rule for how long it is kept |
 | Check the form of a reply | Built. Never tried with a real model |

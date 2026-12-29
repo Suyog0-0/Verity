@@ -1,3 +1,4 @@
+using System.Text;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Application;
@@ -8,7 +9,10 @@ namespace Verity.Api.Application;
 public sealed record AiModel(IAiProvider Provider, AiQuota Quota, int MaxOutput, double UnitsIn = 1, double UnitsOut = 1)
 {
     private const double CharactersPerToken = 3.5; // an assumption. A reply says the real size
+    private const int Added = 500; // also an assumption: what a provider puts around a prompt by itself
     public static int Tokens(int characters) => (int)Math.Ceiling(characters / CharactersPerToken);
+    /// <summary>A token stands for one byte or more, so a text can't have more tokens than bytes.</summary>
+    public static int Most(string text) => Encoding.UTF8.GetByteCount(text) + Added;
     public double Units(int tokensIn, int tokensOut) => tokensIn * UnitsIn + tokensOut * UnitsOut;
 }
 

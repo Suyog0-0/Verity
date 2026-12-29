@@ -85,8 +85,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         if (instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
         var schema = Json.GetJsonSchemaAsNode(typeof(T));
-        var size = AiModel.Tokens(instructions.Length + request.Input.Text.Length + schema.ToJsonString().Length);
-        if (model.Quota.Closed() is { } closed) return new(null, closed == AiFault.KeyRejected ? AiFailure.ProviderFailed : AiFailure.NoRoom, null, closed);
+        var whole = instructions + request.Input.Text + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
         var id = Guid.NewGuid();
         try
@@ -96,13 +95,18 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             {
                 var started = (await c.QueryAsync("select app.start_ai_call($1, $2, $3::uuid, $4, $5, $6, $7)", r => r.GetString(0), ct,
                     id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, model.Provider.Name, model.Provider.Model, version))[0];
-                if (started == "ok") started = await model.Quota.ReserveAsync(c, id, size + model.MaxOutput, model.Units(size, model.MaxOutput), ct);
+                if (started == "ok") started = await model.Quota.ReserveAsync(c, id, AiModel.Tokens(whole.Length) + model.MaxOutput, model.Units(AiModel.Most(whole), model.MaxOutput), ct);
                 return started == "ok" ? started : throw new NotStarted(started);
             }, ct);
         }
         catch (NotStarted e) when (e.Why is "limit_reached") { return new(null, AiFailure.LimitReached, null); }
         catch (NotStarted e) when (e.Why is "not_allowed") { return new(null, AiFailure.NotAllowed, null); }
-        catch (NotStarted e) when (e.Why is "used_up" or "rate_limited") { return new(null, AiFailure.NoRoom, null, e.Why == "used_up" ? AiFault.UsedUp : AiFault.RateLimited); }
+        catch (NotStarted e) when (e.Why is "used_up" or "rate_limited" or "paused") { return new(null, AiFailure.NoRoom, null, e.Why switch { "used_up" => AiFault.UsedUp, "paused" => AiFault.Paused, _ => AiFault.RateLimited }); }
+        catch (NotStarted e) when (e.Why is "key_rejected" or "overrun" or "other_account")
+        {
+            log.LogError("{Provider} isn't asked until a person has looked: {Reason}. See docs/v3/ai-provider-integration-readiness.md", model.Provider.Name, e.Why);
+            return e.Why == "key_rejected" ? new(null, AiFailure.ProviderFailed, null, AiFault.KeyRejected) : new(null, AiFailure.NoRoom, null, AiFault.UsedUp);
+        }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
             // Without a record and a reservation there is no call.
@@ -115,14 +119,14 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         AiFailure? failure = null;
         AiFault? fault = null;
         AiReply? reply = null;
-        TimeSpan? close = null;
+        (string? Health, TimeSpan? Close) means = default;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
             var prompt = new AiPrompt(instructions, request.Input.Text, schema, model.MaxOutput);
             reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
-            model.Quota.Worked();
+            means = ("worked", null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;
             if (value is null) failure = AiFailure.InvalidResponse;
         }
@@ -131,7 +135,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             failure = limit.IsCancellationRequested ? AiFailure.TimedOut : reply is null ? AiFailure.ProviderFailed : e is JsonException ? AiFailure.InvalidResponse : AiFailure.Internal;
             fault = (e as AiProviderException)?.Fault;
             // A person who left says nothing about the provider.
-            if (reply is null && !ct.IsCancellationRequested) close = model.Quota.Failed(failure == AiFailure.TimedOut ? null : fault ?? AiFault.Unreachable, (e as AiProviderException)?.RetryAfter);
+            if (reply is null && !ct.IsCancellationRequested) means = model.Quota.Failed(failure == AiFailure.TimedOut ? null : fault ?? AiFault.Unreachable, (e as AiProviderException)?.RetryAfter);
             log.Log(fault == AiFault.KeyRejected ? LogLevel.Error : LogLevel.Warning, "AI call {Call} failed: {Failure}, {Error}, {Fault}", id, failure, Kind(e), fault);
         }
 
@@ -149,8 +153,8 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             await db.RunAsync(user, async c =>
             {
                 // Without a size, as after a timeout, nothing is given back: the provider may have done the work.
-                if (reply is { InputTokens: { } tokensIn, OutputTokens: { } tokensOut }) await AiQuota.SettleAsync(c, id, tokensIn + tokensOut, model.Units(tokensIn, tokensOut), null, CancellationToken.None);
-                else if (close is not null) await AiQuota.SettleAsync(c, id, null, null, close, CancellationToken.None);
+                if (reply is { InputTokens: { } tokensIn, OutputTokens: { } tokensOut }) await AiQuota.SettleAsync(c, id, (int)Math.Min(int.MaxValue, (long)tokensIn + tokensOut), model.Units(tokensIn, tokensOut), means, CancellationToken.None);
+                else await AiQuota.SettleAsync(c, id, null, null, means, CancellationToken.None);
                 return await c.ExecuteAsync("select app.finish_ai_call($1, $2, $3, $4::int, $5::int)", CancellationToken.None,
                     id, outcome, (int)watch.ElapsedMilliseconds, reply?.InputTokens, reply?.OutputTokens);
             }, CancellationToken.None);
