@@ -267,7 +267,9 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
 
     private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20)
     {
-        await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool = 'cloudflare:pilot'), p as (delete from app.ai_quota_pools where pool = 'cloudflare:pilot') select 1");
+        // The database knows one account for each provider, so another test's has to go first
+        await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool like 'cloudflare:%') select 1");
+        await ApiFixture.ScalarAsync<int>("with p as (delete from app.ai_quota_pools where pool like 'cloudflare:%') select 1");
         await using var at = await StandIn.StartAsync(replies);
         var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
         try
