@@ -29,7 +29,7 @@ internal static class TestAi
 
     public static AiRoute[] Routes(IAiProvider first, IAiProvider? second = null) =>
         [.. Enum.GetValues<AiPurpose>().Select(p => new AiRoute(p, Model(first), second is null ? null : Model(second)))];
-    private static AiModel Model(IAiProvider provider) => new(provider, new(new(1e9, 1_000_000), new Hurried()), 3_000);
+    private static AiModel Model(IAiProvider provider) => new(provider, new(provider.Name, new("tests", 1e9, 1_000_000), new Hurried()), 3_000);
 
     /// <summary>Six minutes pass between two looks, so failures never add up to a pause. ProviderTests is about those.</summary>
     private sealed class Hurried : TimeProvider

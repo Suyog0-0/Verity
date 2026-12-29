@@ -98,6 +98,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = "8000", ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "200",
         ["AI_GROQ_TOKENS_PER_DAY"] = "160000", ["AI_GROQ_REQUESTS_PER_MINUTE"] = "8", ["AI_GROQ_REQUESTS_PER_DAY"] = "80", ["AI_GROQ_TOKENS_PER_MINUTE"] = "7000",
+        ["AI_CLOUDFLARE_POOL"] = "test", ["AI_GROQ_POOL"] = "test",
     };
     private static IConfiguration Config(params (string Name, string? Value)[] changes)
     {
@@ -269,6 +270,8 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// <summary>The API with the candidates' routes, as it will be put together one day, but at the stand-in.</summary>
     private WebApplicationFactory<Program> App(StandIn at, Clock? clock = null, double seconds = 20, string cleaning = "true", string ask = "true", params (string, string?)[] limits) => api.WithWebHostBuilder(b =>
     {
+        var pool = Guid.NewGuid().ToString("N"); // an account of its own for each test, because the count is in the database
+        limits = [("AI_CLOUDFLARE_POOL", pool), ("AI_GROQ_POOL", pool), .. limits];
         b.UseSetting("AI_CLEANING_ENABLED", cleaning).UseSetting("AI_ASK_ENABLED", ask).UseSetting("AI_EXPLANATIONS_ENABLED", "true");
         b.ConfigureTestServices(s =>
         {
@@ -328,6 +331,8 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         if (plan.Step is null) Assert.Equal((expected, null), (plan.Failure, plan.Call));
         else Assert.Equal((expected, null), (await ApiFixture.ScalarAsync<string>("select provider from app.ai_calls where id = $1", plan.Call!), plan.Failure));
         Assert.Equal($"{record} / 1", await RecordAsync(user));
+        // Every request took room once, a correction and a second model too. Only a reply with a size gives some back
+        Assert.Equal((long)at.All.Count, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls c join app.ai_quota_uses u on u.call_id = c.id where c.owner_id = $1 and (u.settled_at is not null) = (c.output_tokens is not null)", user));
 
         // Nothing left this computer, and everything that was sent says the same
         Assert.Equal(["127.0.0.1"], web.Seen.Distinct());
@@ -451,11 +456,13 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var clock = new Clock();
         await using var at = await StandIn.StartAsync([StandIn.Status(429, """{"errors":[{"code":3036}]}"""), Good], Good, Good);
-        await using var app = App(at, clock);
+        var pool = Guid.NewGuid().ToString("N");
+        await using var app = App(at, clock, limits: ("AI_CLOUDFLARE_POOL", pool));
         var user = Guid.NewGuid();
         foreach (var (hours, calls) in new[] { (0, "1+1"), (14.9, "1+2"), (0.2, "2+2") }) // 09:00, 23:54 and 00:06 UTC
         {
             clock.Now = clock.Now.AddHours(hours);
+            await QuotaTests.LaterAsync($"cloudflare:{pool}", TimeSpan.FromHours(hours));
             Assert.NotNull((await PlanAsync(app, user)).Step);
             Assert.Equal(calls, at.Calls);
         }
@@ -491,6 +498,8 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("AI_CLOUDFLARE_REQUESTS_PER_MINUTE", "0", "0+1")]
     [InlineData("AI_CLOUDFLARE_NEURONS_PER_DAY", "-1", "0+1")]
     [InlineData("AI_CLOUDFLARE_NEURONS_PER_DAY", "a lot", "0+1")]
+    [InlineData("AI_CLOUDFLARE_POOL", null, "0+1")]
+    [InlineData("AI_CLOUDFLARE_POOL", "Has Spaces", "0+1")]
     [InlineData("*", null, "0+0")]
     public async Task Without_a_limit_there_is_no_call(string name, string? value, string calls)
     {
@@ -508,63 +517,16 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var clock = new Clock();
         await using var at = await StandIn.StartAsync([Down, Down], StandIn.Status(200, StandIn.Chat(SuggestionTests.Good(SuggestionTests.Values), usage: "null")), Good); // without a size, so all of it stays counted
-        await using var app = App(at, clock);
+        var pool = Guid.NewGuid().ToString("N");
+        await using var app = App(at, clock, limits: [("AI_CLOUDFLARE_POOL", pool), ("AI_GROQ_POOL", pool)]);
         var w = await SuggestionTests.Wait(SuggestionTests.Values);
         (await w.Ask(SuggestionTests.Client(app, w.User))).EnsureSuccessStatusCode();
         var plan = await PlanAsync(app, Guid.NewGuid());
         Assert.Equal((null, "provider_failed", "2+1"), (plan.Step, plan.Failure, at.Calls)); // no room in this minute, and nobody waits for it
-    }
-
-    [Fact]
-    public void Room_is_counted_before_a_call_and_corrected_after_it()
-    {
-        var clock = new Clock();
-        var quota = new AiQuota(new(1_000, 5, 6, 500), clock);
-        AiFault? Take(int tokens) => quota.Reserve(tokens, tokens).Why;
-        var first = quota.Reserve(400, 400).Use!;
-        Assert.Equal(AiFault.RateLimited, Take(101)); // tokens of a minute
-        quota.Worked(first, 100, 100);
-        Assert.Null(Take(400));
-        quota.Release(quota.Reserve(0, 0).Use!);
-        clock.Now = clock.Now.AddMinutes(1);
-        Assert.Null(Take(500)); // 1,000 of the day
-        clock.Now = clock.Now.AddMinutes(1);
-        Assert.Equal(AiFault.UsedUp, Take(1));
-        clock.Now = clock.Now.AddHours(24).AddMinutes(-2); // the first two calls are a day old
-        for (var i = 0; i < 5; i++) Assert.Null(Take(1));
-        Assert.Equal(AiFault.UsedUp, Take(1)); // six requests of a day
-        clock.Now = clock.Now.AddMinutes(1);
-        Assert.Null(Take(1));
-
-        var minute = new AiQuota(new(1_000, 2), clock);
-        Assert.Equal([null, null, AiFault.RateLimited], Enumerable.Range(0, 3).Select(_ => minute.Reserve(1, 1).Why));
-    }
-
-    [Fact]
-    public void What_a_provider_says_about_waiting_is_followed()
-    {
-        var clock = new Clock();
-        var quota = new AiQuota(new(1_000, 100), clock);
-        bool Open() => quota.Reserve(1, 1).Why is null;
-        void Later(double seconds) => clock.Now = clock.Now.AddSeconds(seconds);
-        quota.Failed(AiFault.RateLimited, TimeSpan.FromSeconds(90)); Assert.False(Open()); Later(89); Assert.False(Open()); Later(1); Assert.True(Open());
-        quota.Failed(AiFault.RateLimited); Later(59); Assert.False(Open()); Later(1); Assert.True(Open()); // no number: a minute
-        quota.Failed(AiFault.RateLimited, TimeSpan.FromDays(900)); Later(86_400); Assert.True(Open()); // never longer than a day
-        foreach (var fault in (AiFault[])[AiFault.Busy, AiFault.Refused, AiFault.Rejected]) for (var i = 0; i < 4; i++) quota.Failed(fault);
-        Assert.True(Open());
-        // Too slow three times: it rests. Then one call at a time tries it
-        for (var i = 0; i < 3; i++) quota.Failed(null);
-        Later(599); Assert.False(Open()); Later(1); Assert.True(Open()); Assert.False(Open());
-        quota.Failed(AiFault.ServerError); Later(599); Assert.False(Open()); Later(1); // one failure is enough now
-        var use = quota.Reserve(1, 1).Use!; quota.Worked(use, null, null); Assert.True(Open()); Assert.True(Open());
-    }
-
-    [Fact]
-    public async Task Many_at_once_do_not_pass_the_limit()
-    {
-        var quota = new AiQuota(new(1_000, 1_000, 10), TimeProvider.System);
-        var all = await Task.WhenAll(Enumerable.Range(0, 200).Select(_ => Task.Run(() => quota.Reserve(1, 1).Why, Ct)));
-        Assert.Equal(10, all.Count(w => w is null));
+        // Two models at Cloudflare and one account. Two uses at Groq and one account
+        Assert.Equal("ask @cf/zai-org/glm-4.7-flash, cleaning_plan @cf/google/gemma-4-26b-a4b-it", await UsesAsync($"cloudflare:{pool}"));
+        Assert.Equal("cleaning_plan openai/gpt-oss-120b", await UsesAsync($"groq:{pool}"));
+        static Task<string> UsesAsync(string name) => ApiFixture.ScalarAsync<string>("select string_agg(c.purpose || ' ' || c.model, ', ' order by c.purpose) from app.ai_quota_uses u join app.ai_calls c on c.id = u.call_id where u.pool = $1", name);
     }
 
     /// <summary>Verity's own limit for a person comes first. It takes nothing from the provider's, and the second one isn't a way around it.</summary>

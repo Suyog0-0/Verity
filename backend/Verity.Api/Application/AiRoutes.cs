@@ -26,7 +26,7 @@ public static class AiRoutes
 
     public static AiRoute[] Candidates(IConfiguration config, TimeProvider clock, Uri cloudflare, Uri groq, HttpMessageHandler? transport = null)
     {
-        AiQuota first = new(AiLimits.Cloudflare(config), clock), second = new(AiLimits.Groq(config), clock);
+        AiQuota first = new("cloudflare", AiLimits.Cloudflare(config), clock), second = new("groq", AiLimits.Groq(config), clock);
         var gptOss = new GroqProvider(GptOss, groq, transport);
         // Neurons for a token: Cloudflare's prices, read on 29 December 2026
         return

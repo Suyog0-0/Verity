@@ -48,19 +48,19 @@ One module in the API makes every call to a model. The cleaning planner, the Ask
 | Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch and checked data. The gateway itself takes the instructions and their version by purpose, so a caller can't put anything into them. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
 | Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then the second model once, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
-| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation. A [shared count](ai-provider-integration-readiness.md#one-allowance-for-everybody) for each provider, only in memory | Three calls and 30 seconds for [one question](#ask-agent) |
+| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation. A [shared count](ai-provider-integration-readiness.md#one-allowance-for-everybody) for each provider, also in the database | Three calls and 30 seconds for [one question](#ask-agent) |
 | Switch | [One for each use](ai-provider-integration-readiness.md#switches). Anything but `true` means off | |
 | Record | One row for each call in `app.ai_calls` | A page that shows it |
 | New model | | Only after it passes the [evaluation](#testing) |
 
 ### What happens in a call
 
-1. **Is it on?** Without `true` in the switch of this use it stops here. If it is on but has no model, it also stops, and the log says why. The rest of the API keeps working. Then it reserves room at the provider, and without room nobody is asked.
-2. **May this person do it, and is there room today?** The database decides both and writes the record. A call for cleaning or an explanation needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
+1. **Is it on?** Without `true` in the switch of this use it stops here. If it is on but has no model, it also stops, and the log says why. The rest of the API keeps working.
+2. **May this person do it, and is there room today?** The database decides both, writes the record and [reserves room at the provider](ai-provider-integration-readiness.md#one-allowance-for-everybody), all or nothing. A call for cleaning or an explanation needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
 3. **Ask the provider,** without holding a database connection.
 4. **Check the reply** and complete the record.
 
-If the record can't be written, the model isn't asked. Every call that began counts towards the limit, also a failed one. If the API stops during a call, the record stays without an outcome, and still counts.
+If the record or the reservation can't be written, the model isn't asked. Every call that began counts towards the limit, also a failed one. If the API stops during a call, the record stays without an outcome, and still counts.
 
 | The record holds | It never holds |
 |---|---|
@@ -70,7 +70,7 @@ Refused calls aren't in the record, because no model was asked. The model is rec
 
 ## Development database
 
-V3 has five database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql) and [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has six database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql) and [`20270103090000_ai_quota.sql`](../../supabase/migrations/20270103090000_ai_quota.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh

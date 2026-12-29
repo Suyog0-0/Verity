@@ -34,11 +34,11 @@ Three kinds of results must never be mixed up:
 
 **Before a real model can be tested**
 
-1. A class for each provider. The gateway knows only one provider at a time. It can't yet use one model for cleaning and another for Ask.
-2. A second model when the first fails. When it may take over is [written down](benchmark-plan.md#candidates), but only the benchmark plays it through. The product shows its answer without AI instead.
+1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested only against a stand-in. Nothing is connected.
+2. A second model when the first fails. [Built](ai-provider-integration-readiness.md#who-is-asked), with the same limit.
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
-5. A limit for all people together. The daily limit counts each person, but a free provider account has one shared quota.
+5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), but not yet compared with what a provider really counts.
 
 **[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these five. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
@@ -64,7 +64,7 @@ Each needs a yes of its own. None of them has been done.
 
 1. Take a backup, and rehearse on a copy.
 2. Merge `v3-dev` into `main`, without rewriting history.
-3. Remove the guard from the five database changes, and apply them.
+3. Remove the guard from the six database changes, and apply them.
 4. Set `VERITY_ALLOW_HOSTED=yes` in Render. Leave the [switches for AI](ai-provider-integration-readiness.md#switches) off.
 5. Release the API, then the website. To go back, take the website first, then the API.
 6. Check that everything works as in V2. Only then switch AI on.
