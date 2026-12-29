@@ -63,7 +63,7 @@ internal static class Report
 
         Line($"## Simulated failures");
         Line();
-        Line($"The routing in these tests is a simulation. Verity has no second provider, and no routing. \"Calls 1+0\" means one to the primary and none to the fallback.");
+        Line($"The routing in these tests is a simulation. Verity's own came later, on 29 December 2026, and has [its own tests](ai-provider-integration-readiness.md#what-was-tested). \"Calls 1+0\" means one to the primary and none to the fallback.");
         Table("| | What happens | What the simulation did |", failures.Select(f => (FormattableString)$"| {f.Scenario.Id} | {f.Scenario.What} | {f.Seen} |"));
 
         Line($"## Estimated quota");
