@@ -160,7 +160,12 @@ internal static class AskRun
         if (AskOutline.Of(Person, question, Today) is not { Outline: { } outline } asked) return new(StepAction.Ask, [], Verdict.None, [], null); // Verity asks back itself
         var (step, why) = await session.NextAsync(problems => new(AskPlanner.Prompt,
             AiInput.Of(outline, Math.Min(session.Left, AskPlanner.MostReplies), problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<Step>(), Limits.Ask.Output), text => Contract.Check(text, outline), ct);
-        if (step is null) return new(null, [], Verdict.None, [], why);
+        return step is null ? new(null, [], Verdict.None, [], why) : await EndAsync(outline, step, tools, ct);
+    }
+
+    /// <summary>What a checked step becomes, through the product's runner.</summary>
+    public static async Task<AskEnd> EndAsync(AskOutline outline, Step step, Tools tools, CancellationToken ct)
+    {
         if (step.Action != StepAction.Plan) return new(step.Action, [], Verdict.None, [], null);
         try
         {

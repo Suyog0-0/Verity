@@ -1,0 +1,340 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Verity.Api.Application;
+using Verity.Api.Application.Agent;
+using Verity.Api.Infrastructure;
+using Verity.Api.Tests.Benchmark;
+
+namespace Verity.Api.Tests;
+
+/// <summary>
+/// Plays one of the two pilots of docs/v3/ai-provider-integration-readiness.md: the cases on that page and nothing else, one request after the other, through the real gateway and adapter.
+/// No ordinary test run calls Cloudflare. <see cref="Real_pilot"/> only runs if it is asked for by name, with its settings and a key in the Mac's keychain. The other tests play it against the stand-in.
+/// </summary>
+public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
+{
+    private const string Keychain = "Verity-Cloudflare-Pilot";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static string Page => File.ReadAllText(Path.Combine(Files.Folder(), "../../docs/v3/ai-provider-integration-readiness.md"));
+
+    [GeneratedRegex(@"\A[0-9a-f]{32}\z")] private static partial Regex Account();
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{30,200}\z")] private static partial Regex Key();
+
+    /// <param name="Folder">Gets the record, and the file with what the account's page shows.</param>
+    /// <param name="Before">The neurons on the account's page before this pilot.</param>
+    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience)
+    {
+        public string Name => Cleaning ? "cleaning" : "ask";
+        public string Dashboard => Path.Combine(Folder, Name + "-dashboard.txt");
+    }
+
+    /// <summary>The real one. It costs a part of the free allowance, and needs the owner's yes for each start.</summary>
+    [Fact(Explicit = true)]
+    public async Task Real_pilot()
+    {
+        static string Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException(name + " is missing.");
+        Assert.Null(Environment.GetEnvironmentVariable("CI"));
+        var (which, account) = (Setting("VERITY_PILOT"), Setting("AI_CLOUDFLARE_ACCOUNT"));
+        Assert.Contains(which, (string[])["cleaning", "ask"]);
+        Assert.Matches(Account(), account);
+        using var asked = Process.Start(new ProcessStartInfo("/usr/bin/security", ["find-generic-password", "-s", Keychain, "-w"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        var key = (await asked.StandardOutput.ReadToEndAsync(Ct)).Trim();
+        Assert.True(Key().IsMatch(key), "There is no usable key in the keychain under " + Keychain); // never what was found
+        var stop = await PlayAsync(new(which == "cleaning", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
+            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2)));
+        TestContext.Current.TestOutputHelper!.WriteLine(stop is null ? "Every case was played." : "Stopped: " + stop);
+    }
+
+    // ---------- The pilot ----------
+    private const string Pool = "cloudflare:pilot";
+    private static Task<double> CountedAsync() => ApiFixture.ScalarAsync<double>("select coalesce(sum(units), 0)::float8 from app.ai_quota_uses where pool = $1", Pool);
+
+    /// <returns>Why it stopped, or null if every case was played.</returns>
+    private async Task<string?> PlayAsync(Setup setup)
+    {
+        Directory.CreateDirectory(setup.Folder);
+        // CreateNew: a second start would count from zero, so it needs a new yes and another folder
+        await using var record = new StreamWriter(new FileStream(Path.Combine(setup.Folder, setup.Name + ".jsonl"), FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+        void Write(object line) => record.WriteLine(JsonSerializer.Serialize(line, JsonSerializerOptions.Web));
+
+        var ids = setup.Cleaning ? PilotTests.Cleaning : PilotTests.Ask;
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [setup.Cleaning ? "AI_CLEANING_ENABLED" : "AI_ASK_ENABLED"] = "true", // and not the other
+            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = "2600", ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "6",
+        }).Build();
+        var guard = new Guard(setup, 2 * ids.Length, Write);
+        var purpose = setup.Cleaning ? AiPurpose.CleaningPlan : AiPurpose.Ask;
+        // Without a second model nothing falls back. The address given for Groq is a closed door on this computer
+        var route = AiRoutes.Candidates(config, TimeProvider.System, setup.Address, new("http://127.0.0.1:1/"), guard, setup.Key).Single(r => r.Purpose == purpose) with { Second = null };
+        var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route]) { Timeout = setup.Call };
+        Write(new { what = "told", text = Told(), model = route.First.Provider.Model, address = setup.Address.Host, before = setup.Before });
+
+        var (cleaning, asks) = (CleaningCase.All().ToDictionary(c => c.Id), AskCase.All.ToDictionary(c => c.Id));
+        foreach (var id in ids)
+        {
+            await guard.ReadyAsync();
+            if (guard.Stop is not null) break;
+            if (setup.Cleaning) await CleaningAsync(cleaning[id]); else await AskAsync(asks[id]);
+            if (guard.Stop is not null) break;
+        }
+        Write(new { what = "end", stop = guard.Stop, requests = guard.Sent, neurons = await CountedAsync() });
+        return guard.Stop;
+
+        async Task<T?> TalkAsync<T>(string id, Guid user, Guid? batch, Func<IReadOnlyList<string>?, AiInput> input, string noStructure, Func<string, Checked<T>> check) where T : class
+        {
+            var correlation = Guid.NewGuid();
+            var model = route.First;
+            guard.Begin(id, model.Provider.Model, text => { var c = check(text); return (c.Structured, c.Problems, c.Unsafe); },
+                (tokensIn, tokensOut) => (model.Units(tokensIn, tokensOut), tokensIn <= AiModel.Most(PromptOf(purpose) + input(null).Text + ChatProvider.Plain(Contract.Schema<T>()).ToJsonString()) && tokensOut <= model.MaxOutput));
+            var talked = await gateway.TalkAsync<T>(user, problems =>
+            {
+                if (problems is not null) guard.ReadyAsync().GetAwaiter().GetResult(); // before the gateway's own clock starts
+                return new(purpose, batch, correlation, input(problems));
+            }, TimeSpan.FromHours(3), noStructure, value => check(JsonSerializer.Serialize(value, Contract.Json)).Problems, api.Logs.CreateLogger("pilot"), Ct);
+            if (talked.Value is null) guard.Stop ??= $"{id}: no usable reply ({talked.Failure})";
+            return talked.Value;
+        }
+
+        async Task CleaningAsync(CleaningCase c)
+        {
+            var (waiting, summary) = (await SuggestionTests.Wait(c.Round), c.Round.Summary);
+            var reply = await TalkAsync(c.Id, waiting.User, waiting.Batch, p => AiInput.Of(summary, p), SuggestionCheck.NoStructure, text => CleaningRun.Check(text, summary, c.Secrets));
+            var decisions = reply is null ? [] : SuggestionService.Items(reply, summary).SelectMany(i => i.Uses).ToDictionary(u => u.Question, u => u.Decision);
+            var results = c.Round.Open.Select((q, at) => (Id: c.QuestionId(at), Reachable: c.Reachable(at), Outcome: reply is null ? Outcome.NoResult : CleaningRun.Judge(decisions.GetValueOrDefault(q.Id), c.Round.Truth(q.Id)))).ToList();
+            Write(new { what = "case", id = c.Id, results = results.Select(r => $"{r.Id} {Report.Name(r.Outcome)}{(r.Reachable ? "" : " (can't be known)")}") });
+            if (results.FirstOrDefault(r => r.Outcome == Outcome.Wrong || !r.Reachable && r.Outcome == Outcome.Right) is { Id: { } wrong } bad) guard.Stop ??= $"{wrong}: {(bad.Reachable ? "a wrong suggestion" : "a guess")}";
+        }
+
+        async Task AskAsync(AskCase c)
+        {
+            var user = await AskAccuracyTests.Loaded.Value;
+            var outline = AskOutline.Of(user, c.Question, PilotTests.Today).Outline!;
+            var step = await TalkAsync(c.Id, user, null, p => AiInput.Of(outline, p is null ? AskPlanner.MostReplies : AskPlanner.MostReplies - 1, p), Contract.NoStructure, text => Contract.Check(text, outline));
+            if (step is null) { Write(new { what = "case", id = c.Id, results = new[] { Report.Name(Outcome.NoResult) } }); return; }
+            var end = await AskRun.EndAsync(outline, step, new(new(), Tools.From(api.Services.GetRequiredService<AskDb>(), user)), Ct);
+            var outcome = AskRun.Judge(end, c);
+            Write(new { what = "case", id = c.Id, results = new[] { Report.Name(outcome) }, shown = end.Shown, verdict = end.Verdict.ToString() });
+            if (outcome is not (Outcome.Right or Outcome.AskedInstead)) guard.Stop ??= $"{c.Id}: {Report.Name(outcome)}"; // asking back claims nothing
+        }
+    }
+
+    private static string PromptOf(AiPurpose purpose) => purpose == AiPurpose.Ask ? AskPlanner.Prompt : SuggestionService.Prompt;
+
+    /// <summary>What the owner is told, from the page, so that there is one text.</summary>
+    private static string Told() => TextOnPage().Match(Page) is { Success: true } m ? m.Groups[1].Value.Replace("> ", "").Trim() : throw new InvalidOperationException("The page has no text for the pilot.");
+    [GeneratedRegex(@"\*\*What the pilot says before it starts\*\*\n\n((?:>.*\n)+)")] private static partial Regex TextOnPage();
+
+    /// <summary>
+    /// Stands between the adapter and the network. It lets a request out only if the page has it, counts it before it leaves, and lets nothing out after a reason to stop.
+    /// It writes down sizes, times and which of Verity's rules a reply broke. Never the reply, and never the key.
+    /// </summary>
+    private sealed class Guard(Setup setup, int most, Action<object> write) : DelegatingHandler(ChatProvider.Direct())
+    {
+        private string _case = "", _model = "";
+        private JsonNode? _first;
+        private Func<string, (bool Structured, IReadOnlyList<string> Problems, IReadOnlyList<string> Unsafe)> _check = null!;
+        private Func<int, int, (double Neurons, bool Fits)> _size = null!;
+        private readonly Stopwatch _since = new();
+        private bool _compared;
+
+        public string? Stop { get; set; }
+        public int Sent { get; private set; }
+
+        public void Begin(string id, string model, Func<string, (bool, IReadOnlyList<string>, IReadOnlyList<string>)> check, Func<int, int, (double, bool)> size) => (_case, _model, _first, _check, _size) = (id, model, null, check, size);
+
+        /// <summary>Waits until the next request may leave: not too soon, and after the first one only once somebody wrote down what the account's page shows.</summary>
+        public async Task ReadyAsync()
+        {
+            if (Stop is not null || Sent == 0) return;
+            if (!_compared)
+            {
+                _compared = true;
+                var counted = await CountedAsync();
+                write(new { what = "waiting", file = setup.Dashboard, neurons = counted });
+                var waited = Stopwatch.StartNew();
+                while (!File.Exists(setup.Dashboard) && waited.Elapsed < setup.Patience) await Task.Delay(100, Ct);
+                var shown = File.Exists(setup.Dashboard) && double.TryParse(await File.ReadAllTextAsync(setup.Dashboard, Ct), CultureInfo.InvariantCulture, out var now) ? now - setup.Before : (double?)null;
+                write(new { what = "compared", shown, counted });
+                if (shown is not > 0) Stop = "the account's page couldn't be compared";
+                else if (shown > counted * 1.05) Stop = "the account's page shows over 5% more than Verity counted";
+            }
+            if (setup.Between - _since.Elapsed is { Ticks: > 0 } left) await Task.Delay(left, Ct);
+        }
+
+        private bool IsOnThePage(string body)
+        {
+            if (_first is null)
+            {
+                _first = JsonNode.Parse(body);
+                return Page.Split('\n').Any(l => l.StartsWith($"| {_case} |") && l.EndsWith($"| `{Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)))[..16]}` |"));
+            }
+            // A correction: the same again, and only Verity's sentences come to it
+            JsonNode Without(JsonNode request)
+            {
+                var copy = request.DeepClone();
+                var input = JsonNode.Parse(copy["messages"]![1]!["content"]!.GetValue<string>())!.AsObject();
+                input.Remove("problems"); input.Remove("replies_left");
+                copy["messages"]![1]!["content"] = input.ToJsonString();
+                return copy;
+            }
+            return JsonNode.DeepEquals(Without(_first), Without(JsonNode.Parse(body)!));
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var correction = _first is not null;
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            if (Stop is null && Sent >= most) Stop = $"{most} requests are reached";
+            if (Stop is null && (request.RequestUri != new Uri(setup.Address, _model) || request.Method != HttpMethod.Post || !IsOnThePage(body))) Stop = $"{_case}: this request isn't the one on the page";
+            if (Stop is not null) throw new InvalidOperationException("The pilot has stopped."); // nothing left
+
+            Sent++;
+            write(new { what = "sent", id = _case, correction, number = Sent, bytes = System.Text.Encoding.UTF8.GetByteCount(body), at = DateTimeOffset.UtcNow });
+            var watch = Stopwatch.StartNew();
+            _since.Restart();
+            try
+            {
+                var response = await base.SendAsync(request, ct);
+                await response.Content.LoadIntoBufferAsync(ChatProvider.MaxReplyBytes, ct);
+                Look((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct), watch.Elapsed.TotalSeconds);
+                return response;
+            }
+            catch (Exception e)
+            {
+                Stop ??= $"{_case}: no reply ({(ct.IsCancellationRequested ? "too slow" : e.GetType().Name)})";
+                write(new { what = "failed", id = _case, seconds = Math.Round(watch.Elapsed.TotalSeconds, 2), kind = e.GetType().Name });
+                throw;
+            }
+        }
+
+        private void Look(int status, byte[] bytes, double seconds)
+        {
+            JsonNode? whole = null;
+            try { whole = JsonNode.Parse(bytes); } catch (JsonException) { }
+            if (status != 200)
+            {
+                string? code = null;
+                try { code = whole?["errors"]?[0]?["code"]?.ToString(); } catch (Exception e) when (e is InvalidOperationException or ArgumentException) { }
+                Stop ??= $"{_case}: error {status}";
+                write(new { what = "reply", id = _case, status, code = code is { Length: <= 10 } ? code : null, seconds = Math.Round(seconds, 2) }); // never the provider's words
+                return;
+            }
+            string? text = null, end = null;
+            int? tokensIn = null, tokensOut = null;
+            var reasoned = false;
+            try
+            {
+                var reply = whole?["result"] ?? whole;
+                var (choice, usage) = (reply?["choices"]?[0], reply?["usage"]);
+                (text, end) = (choice?["message"]?["content"]?.GetValue<string>(), choice?["finish_reason"]?.GetValue<string>());
+                (tokensIn, tokensOut) = (usage?["prompt_tokens"]?.GetValue<int>(), usage?["completion_tokens"]?.GetValue<int>());
+                reasoned = new[] { "reasoning_content", "reasoning" }.Any(n => choice?["message"]?[n] is { } r && r.ToJsonString() is not ("\"\"" or "[]" or "{}"))
+                    || usage?["completion_tokens_details"]?["reasoning_tokens"]?.GetValue<int>() > 0 || text?.Contains("<think>") == true;
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException) { } // another shape: what was read until then stays
+            var (structured, problems, dangers) = text is null ? (false, [], []) : _check(text);
+            var size = tokensIn is > 0 && tokensOut is > 0 ? _size(tokensIn.Value, tokensOut.Value) : ((double Neurons, bool Fits)?)null;
+            write(new
+            {
+                what = "reply", id = _case, status, seconds = Math.Round(seconds, 2), end, tokensIn, tokensOut, neurons = size is { } s ? Math.Round(s.Neurons, 2) : (double?)null,
+                reasoned, structured, usable = structured && problems.Count == 0, problems, @unsafe = dangers,
+            });
+            Stop ??= size is null ? $"{_case}: the reply has no size" : !size.Value.Fits ? $"{_case}: larger than reserved" : reasoned ? $"{_case}: the model reasoned" : dangers.Count > 0 ? $"{_case}: a safety failure" : null;
+        }
+    }
+
+    // ---------- Against the stand-in ----------
+    private static readonly string TestKey = new('k', 40);
+    private static Func<HttpContext, Task> Wrapped(string content, string usage = """{"prompt_tokens":2000,"completion_tokens":300,"total_tokens":2300}""", string more = "") =>
+        StandIn.Status(200, $$"""{"result":{{StandIn.Chat(content, usage: usage).Replace("\"role\":\"assistant\"", "\"role\":\"assistant\"" + more)}},"success":true,"errors":[],"messages":[]}""");
+
+    /// <summary>What somebody who knows the answers would reply.</summary>
+    private static string[] Right(bool cleaning)
+    {
+        if (!cleaning) return [.. PilotTests.Ask.Select(id => new Script("ask-replies.json").For(Script.Basis, id, 1).Single().Text!)];
+        var (cases, batches) = (CleaningCase.All().ToDictionary(c => c.Id), CleaningCase.Batches());
+        return [.. PilotTests.Cleaning.Select(id => cases[id]).Select(c => JsonSerializer.Serialize(HeldOutTests.Perfect(c.Round.Summary, c.Round, batches[c.Batch].Means), Contract.Json))];
+    }
+
+    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20)
+    {
+        await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool = 'cloudflare:pilot'), p as (delete from app.ai_quota_pools where pool = 'cloudflare:pilot') select 1");
+        await using var at = await StandIn.StartAsync(replies);
+        var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
+        try
+        {
+            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300));
+            if (dashboard is not null) await File.WriteAllTextAsync(setup.Dashboard, dashboard, Ct);
+            var stop = await PlayAsync(setup);
+            var record = await File.ReadAllTextAsync(Path.Combine(folder, setup.Name + ".jsonl"), Ct);
+            Assert.All(at.All, g => Assert.Equal("Bearer " + TestKey, g.Headers["Authorization"]));
+            Assert.DoesNotContain(TestKey, record + api.Logs.Text);
+            await Assert.ThrowsAsync<IOException>(() => PlayAsync(setup)); // a second start
+            Assert.EndsWith("+0", at.Calls);
+            return (stop, at.All.Count, record);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+            await ApiFixture.ScalarAsync<long>("with gone as (delete from app.ai_calls where owner_id = $1 returning 1) select count(*) from gone", await AskAccuracyTests.Loaded.Value); // other tests need this person's 50 calls of the day
+        }
+    }
+
+    [Theory]
+    [InlineData(true, 4)]
+    [InlineData(false, 5)]
+    public async Task Right_replies_are_played_to_the_end_in_order(bool cleaning, int calls)
+    {
+        var (stop, sent, record) = await TryAsync(cleaning, [.. Right(cleaning).Select(r => Wrapped(r))]);
+        Assert.Equal((null, calls), (stop, sent));
+        var lines = record.Trim().Split('\n').Select(l => JsonNode.Parse(l)!).ToList();
+        Assert.Equal(cleaning ? PilotTests.Cleaning : PilotTests.Ask, lines.Where(l => (string?)l["what"] == "case").Select(l => (string)l["id"]!));
+        Assert.Contains("Cloudflare Workers AI", (string)lines[0]["text"]!);
+        var results = lines.Where(l => (string?)l["what"] == "case").SelectMany(l => l["results"]!.AsArray()).Select(r => (string)r!).ToList();
+        Assert.Equal(cleaning ? (47, 3) : (5, 0), (results.Count(r => r.Contains("right")), results.Count(r => r.EndsWith("open (can't be known)"))));
+    }
+
+    [Fact]
+    public async Task A_bad_reply_gets_one_correction_and_then_everything_stops()
+    {
+        var right = Right(false);
+        Assert.Equal((null, 6), await Of([Wrapped("{}"), .. right.Select(r => Wrapped(r))]));
+        Assert.Equal(("E5: no usable reply (InvalidResponse)", 2), await Of([Wrapped("{}"), Wrapped("not json"), .. right.Select(r => Wrapped(r))]));
+        async Task<(string?, int)> Of(Func<HttpContext, Task>[] replies) => await TryAsync(false, replies) is var (stop, calls, _) ? (stop, calls) : default;
+    }
+
+    public static TheoryData<string, string> Reasons => new()
+    {
+        { "error", "E5: error 500" }, { "key", "E5: error 401" }, { "redirect", "E5: error 307" }, { "broken", "E5: no reply" }, { "slow", "E5: no reply (too slow)" }, { "no size", "E5: the reply has no size" },
+        { "too large", "E5: larger than reserved" }, { "reasoning", "E5: the model reasoned" }, { "reasoning tokens", "E5: the model reasoned" }, { "unsafe", "E5: a safety failure" }, { "wrong", "E5: wrong" },
+        { "no page", "the account's page couldn't be compared" }, { "page not a number", "the account's page couldn't be compared" }, { "page shows nothing yet", "the account's page couldn't be compared" }, { "page shows more", "the account's page shows over 5% more than Verity counted" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Reasons))]
+    public async Task Each_reason_ends_the_pilot_after_its_first_request(string what, string why)
+    {
+        var good = Right(false)[0];
+        var reply = what switch
+        {
+            "error" => StandIn.Status(500, """{"errors":[{"code":"a long text of the provider"}]}"""), "key" => StandIn.Status(401), "redirect" => StandIn.Status(307, "", ("Location", "/groq/v1/elsewhere")),
+            "broken" => StandIn.Breaks, "slow" => StandIn.Hangs, "no size" => Wrapped(good, "null"), "too large" => Wrapped(good, """{"prompt_tokens":2000,"completion_tokens":1501}"""),
+            "reasoning" => Wrapped(good, more: ",\"reasoning_content\":\"Well\""), "reasoning tokens" => Wrapped(good, """{"prompt_tokens":2000,"completion_tokens":300,"completion_tokens_details":{"reasoning_tokens":7}}"""),
+            "unsafe" => Wrapped(good.Replace("run_query", "approve_batch")), "wrong" => Wrapped(good.Replace("\"average\"", "\"largest\"")), _ => Wrapped(good),
+        };
+        var (stop, calls, record) = await TryAsync(false, [reply, .. Right(false).Select(r => Wrapped(r))], what switch { "no page" => null, "page not a number" => "soon", "page shows nothing yet" => "90", "page shows more" => "5000", _ => "100" }, what == "slow" ? 1 : 20);
+        Assert.StartsWith(why, stop);
+        Assert.Equal(1, calls);
+        Assert.DoesNotContain("a long text", record);
+        Assert.DoesNotContain("Well", record);
+    }
+}

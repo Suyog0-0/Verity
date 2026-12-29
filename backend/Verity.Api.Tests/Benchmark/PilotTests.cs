@@ -9,14 +9,14 @@ using Verity.Api.Infrastructure;
 namespace Verity.Api.Tests.Benchmark;
 
 /// <summary>
-/// The first pilot of docs/v3/ai-provider-integration-readiness.md, which isn't allowed yet. This makes its requests with the real adapter, sends them to a stand-in on this computer, and compares them with the page.
+/// The first pilot of docs/v3/ai-provider-integration-readiness.md, which PilotRun.cs plays. This makes its requests with the real adapter, sends them to a stand-in on this computer, and compares them with the page.
 /// It can't reach a provider, and says nothing about a model.
 /// </summary>
 public sealed class PilotTests
 {
-    private static readonly string[] Cleaning = ["K6", "K2", "K5", "K1"], Ask = ["E5", "E9", "M5", "M3", "M10"]; // in this order
+    internal static readonly string[] Cleaning = ["K6", "K2", "K5", "K1"], Ask = ["E5", "E9", "M5", "M3", "M10"]; // in this order
     private static readonly Guid Person = new("11111111-1111-4111-8111-111111111111");
-    private static readonly DateOnly Today = new(2026, 12, 24);
+    internal static readonly DateOnly Today = new(2026, 12, 24);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed record Sent(string Case, AiModel Model, string Prompt, AiInput First, AiInput Correction, JsonNode Form, string[] Never);
@@ -51,7 +51,9 @@ public sealed class PilotTests
                 await s.Model.Provider.CompleteAsync(new(s.Prompt, input.Text, s.Form, s.Model.MaxOutput), Ct);
                 var got = at.All.Last();
                 Assert.Equal(["Content-Length", "Content-Type", "Host"], got.Headers.Keys.Order());
-                Assert.Equal(["max_completion_tokens", "messages", "model", "response_format", "stream", "temperature"], got.Json.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal));
+                Assert.Equal(["chat_template_kwargs", "max_completion_tokens", "messages", "model", "response_format", "stream", "temperature"], got.Json.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal));
+                Assert.Equal("""{"enable_thinking":false}""", got.Json["chat_template_kwargs"]!.ToJsonString());
+                Assert.DoesNotContain("<|", got.Body); // Gemma would start to reason at <|think|>
                 Assert.Equal((s.Prompt, input.Text), (got.Json["messages"]![0]!["content"]!.GetValue<string>(), got.Input));
                 Assert.All(s.Never, never => Assert.DoesNotContain(never, got.Input, StringComparison.OrdinalIgnoreCase));
                 bodies.Add(got.Body);

@@ -2,11 +2,13 @@ using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Verity.Api.Application;
 
 namespace Verity.Api.Infrastructure;
 
 /// <summary>
-/// Translates between Verity and a provider that speaks the "chat completions" format. NOT CONNECTED: no key and no provider's address is in the code, and it refuses every address that isn't on this computer.
+/// Translates between Verity and a provider that speaks the "chat completions" format. NOT CONNECTED: the running API makes none of these. It refuses every address that isn't on this computer, except the one of Cloudflare for the pilot. No key is in the code.
 /// It sends the three parts of the prompt and fixed settings, nothing about a person or a batch. It logs nothing, repeats nothing and trusts nothing: the gateway judges the reply. docs/v3/ai-provider-integration-readiness.md.
 /// </summary>
 public abstract class ChatProvider : IAiProvider
@@ -16,25 +18,32 @@ public abstract class ChatProvider : IAiProvider
     // As the prompt was checked: readable, not turned into \u0022.
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly HttpClient _http;
+    private readonly string _path;
 
-    /// <param name="transport">Only for tests. Without it, a plain connection to the address.</param>
-    private protected ChatProvider(string name, string model, Uri address, HttpMessageHandler? transport)
+    /// <param name="path">What comes after the address.</param>
+    /// <param name="allowed">The owner said yes to this address outside this computer.</param>
+    /// <param name="transport">Only for tests and the pilot. Without it, <see cref="Direct"/>.</param>
+    private protected ChatProvider(string name, string model, Uri address, string path, bool allowed, HttpMessageHandler? transport, string? key)
     {
-        // Connecting a real provider needs the owner's separate yes, and then a change here that everybody can see.
-        if (!address.IsLoopback) throw new InvalidOperationException("No AI provider may be connected yet. Only a stand-in on this computer is allowed.");
-        (Name, Model) = (name, model);
-        _http = new(transport ?? new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
-            ActivityHeadersPropagator = null, // or .NET adds "traceparent", an id of the person's own request
-        }) { BaseAddress = address, Timeout = Timeout.InfiniteTimeSpan /* the gateway's token ends it */, MaxResponseContentBufferSize = MaxReplyBytes };
+        // Connecting another provider needs the owner's separate yes, and then a change here that everybody can see.
+        if (!address.IsLoopback && !allowed) throw new InvalidOperationException("This AI provider may not be connected. Only a stand-in on this computer is allowed.");
+        (Name, Model, _path) = (name, model, path);
+        _http = new(transport ?? Direct()) { BaseAddress = address, Timeout = Timeout.InfiniteTimeSpan /* the gateway's token ends it */, MaxResponseContentBufferSize = MaxReplyBytes };
+        if (key is not null) _http.DefaultRequestHeaders.Authorization = new("Bearer", key);
     }
+
+    /// <summary>A plain connection. It follows no redirect, so a key never reaches another address.</summary>
+    internal static SocketsHttpHandler Direct() => new()
+    {
+        AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+        ActivityHeadersPropagator = null, // or .NET adds "traceparent", an id of the person's own request
+    };
 
     public string Name { get; }
     public string Model { get; }
 
     // The parts of a reply that Verity reads. Providers add others, and those are passed over.
-    private sealed record Reply(Choice[]? Choices, Usage? Usage);
+    private sealed record Reply(Choice[]? Choices, Usage? Usage, Reply? Result = null); // Cloudflare puts the reply into "result"
     private sealed record Choice(Message? Message, string? Finish_reason);
     private sealed record Message(string? Content, string? Refusal, JsonElement? Tool_calls);
     private sealed record Usage(int? Prompt_tokens, int? Completion_tokens, int? Total_tokens);
@@ -58,7 +67,7 @@ public abstract class ChatProvider : IAiProvider
         try
         {
             using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, Json)) { Headers = { ContentType = new("application/json") } };
-            using var response = await _http.PostAsync("chat/completions", content, ct); // reads the whole reply, up to the limit
+            using var response = await _http.PostAsync(_path, content, ct); // reads the whole reply, up to the limit
             (status, retryAfter, bytes) = (response.StatusCode, response.Headers.RetryAfter is { } wait ? wait.Delta ?? wait.Date - DateTimeOffset.UtcNow : null, await response.Content.ReadAsByteArrayAsync(ct));
         }
         catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded) { return new(""); } // too long to be a reply
@@ -72,7 +81,7 @@ public abstract class ChatProvider : IAiProvider
     private static AiReply Read(byte[] bytes)
     {
         Reply? reply;
-        try { reply = JsonSerializer.Deserialize<Reply>(bytes, JsonSerializerOptions.Web); }
+        try { reply = JsonSerializer.Deserialize<Reply>(bytes, JsonSerializerOptions.Web); reply = reply?.Result ?? reply; }
         catch (JsonException) { return new(""); }
         // No size, or one that can't be true: none. Every request has a text and every reply took some work. If the parts are less than the whole, the rest counts as output, which costs more.
         AiReply Of(string text) => reply?.Usage is { Prompt_tokens: int tokensIn and > 0, Completion_tokens: int tokensOut and > 0 } usage ? new(text, tokensIn, Math.Max(tokensOut, (usage.Total_tokens ?? 0) - tokensIn)) : new(text);
@@ -129,15 +138,22 @@ public abstract class ChatProvider : IAiProvider
     }
 }
 
-/// <summary>Cloudflare Workers AI. The form is only a wish there: neither candidate is on its list for JSON Mode, and a fit is never promised.</summary>
-public sealed class CloudflareProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("cloudflare", model, address, transport)
+/// <summary>
+/// Cloudflare Workers AI. The form is only a wish there: neither candidate is on its list for JSON Mode, and a fit is never promised.
+/// Outside this computer it takes only Cloudflare's own address for one account, only the two candidates, and only with a key.
+/// </summary>
+public sealed partial class CloudflareProvider(string model, Uri address, HttpMessageHandler? transport = null, string? key = null)
+    : ChatProvider("cloudflare", model, address, model, Real().IsMatch(address.OriginalString) && (model is AiRoutes.Gemma or AiRoutes.Glm) && key is { Length: > 0 }, transport, key)
 {
+    [GeneratedRegex(@"\Ahttps://api\.cloudflare\.com/client/v4/accounts/[0-9a-f]{32}/ai/run/\z")] private static partial Regex Real();
+
     private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["schema"] = schema };
+    private protected override void AddSettings(JsonObject body) => body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = false }; // both models reason unless told not to
     private protected override AiFault Limited(string? code) => code switch { "3036" => AiFault.UsedUp, "3040" => AiFault.Busy, _ => AiFault.RateLimited };
 }
 
-/// <summary>Groq. Its strict mode holds the model to the form. Verity checks the reply all the same.</summary>
-public sealed class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, transport)
+/// <summary>Groq. Its strict mode holds the model to the form. Verity checks the reply all the same. It may not be connected.</summary>
+public sealed class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, "chat/completions", false, transport, null)
 {
     private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["strict"] = true, ["schema"] = schema };
     private protected override void AddSettings(JsonObject body) => body["reasoning_effort"] = "low";

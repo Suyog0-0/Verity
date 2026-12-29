@@ -38,7 +38,7 @@ fi
 echo "ok: placeholders only"
 
 echo "== built frontend contains no server secrets"
-if [ -d frontend/dist ] && grep -rEl 'postgresql://|sb_secret_|SMTP_APP_PASSWORD|SUPABASE_S3_|VERITY_(API|WORKER|READER)_DB|AI_[A-Z]+_ENABLED|AIza[0-9A-Za-z_-]{20,}' frontend/dist; then
+if [ -d frontend/dist ] && grep -rEl 'postgresql://|sb_secret_|SMTP_APP_PASSWORD|SUPABASE_S3_|VERITY_(API|WORKER|READER)_DB|AI_[A-Z]+_ENABLED|AI_(CLOUDFLARE|GROQ)_|api\.cloudflare\.com|Verity-Cloudflare-Pilot|AIza[0-9A-Za-z_-]{20,}' frontend/dist; then
   echo "FAIL: secret-looking string in frontend/dist"; exit 1
 fi
 echo "ok: frontend/dist clean"

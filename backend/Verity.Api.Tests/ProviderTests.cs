@@ -112,7 +112,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static ChatProvider Provider(bool groq, StandIn at) => groq ? new GroqProvider(AiRoutes.GptOss, at.Groq) : new CloudflareProvider(AiRoutes.Glm, at.Cloudflare);
 
     [Theory]
-    [InlineData(false, """{"model":"@cf/zai-org/glm-4.7-flash","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false}""")]
+    [InlineData(false, """{"model":"@cf/zai-org/glm-4.7-flash","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false,"chat_template_kwargs":{"enable_thinking":false}}""")]
     [InlineData(true, """{"model":"openai/gpt-oss-120b","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","strict":true,"schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false,"reasoning_effort":"low"}""")]
     public async Task The_request_has_these_bytes_and_no_others(bool groq, string expected)
     {
@@ -124,7 +124,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         var got = Assert.Single(at.All);
         const string form = """{"type":"object","properties":{"kind":{"enum":["show","top","bottom","change","is_more","is_less","same_top","at_top","at_bottom","where_more","where_less"],"type":"string"},"on":{"type":"array","items":{"type":"string"}}},"required":["kind","on"],"additionalProperties":false}""";
         Assert.Equal(expected.Replace("FORM", form), got.Body);
-        Assert.Equal(("POST", $"/{got.Side}/v1/chat/completions"), (got.Method, got.Path));
+        Assert.Equal(("POST", groq ? "/groq/v1/chat/completions" : "/cloudflare/v1/@cf/zai-org/glm-4.7-flash"), (got.Method, got.Path));
         Assert.Equal(["Content-Length", "Content-Type", "Host"], got.Headers.Keys.Order()); // no trace id, no cookie, no name of a program
         Assert.Equal("application/json", got.Headers["Content-Type"]);
     }
@@ -169,13 +169,42 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Throws<InvalidOperationException>(() => AiRoutes.Candidates(Config(), TimeProvider.System, new("http://127.0.0.1:1/"), new(address)));
     }
 
+    private const string Real = "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/";
+
+    /// <summary>The owner said yes to one address, for two models and with a key. Nothing here is asked: making a provider opens no connection.</summary>
+    [Fact]
+    public void Of_Cloudflare_only_the_one_address_is_accepted()
+    {
+        foreach (var model in (string[])[AiRoutes.Gemma, AiRoutes.Glm]) Assert.Equal(model, new CloudflareProvider(model, new(Real), key: "k").Model);
+        foreach (var other in (string[])[Real.Replace("https", "http"), Real.Replace(".com", ".com.example.net"), Real.Replace("api.", "api.x@evil."), Real.Replace("https://", "https://a:b@"), Real.Replace(".com/", ".com:8443/"), Real.Replace("api.cloudflare.com", "apiXcloudflare.com"),
+            Real.Replace("ai/run", "ai/v1"), Real.Replace("abcdef/", "abcde/"), Real.Replace("abcdef/", "ABCDEF/"), Real + "x/", Real + "?a=b", Real.TrimEnd('/'), Real.Replace("/ai/run/", "/../../ai/run/")])
+            Assert.Throws<InvalidOperationException>(() => new CloudflareProvider(AiRoutes.Gemma, new(other), key: "k"));
+        foreach (var key in (string?[])[null, ""]) Assert.Throws<InvalidOperationException>(() => new CloudflareProvider(AiRoutes.Gemma, new(Real), key: key));
+        foreach (var model in (string[])[AiRoutes.GptOss, "@cf/openai/gpt-oss-120b", "", AiRoutes.Glm + "/../x"]) Assert.Throws<InvalidOperationException>(() => new CloudflareProvider(model, new(Real), key: "k"));
+        Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new(Real)));
+        Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new("https://api.groq.com/openai/v1/")));
+    }
+
+    /// <summary>The key is in one header of requests to Cloudflare, and Groq never sees it. Cloudflare's own address answers inside "result".</summary>
+    [Fact]
+    public async Task The_key_goes_only_to_Cloudflare_and_its_wrapped_reply_is_read()
+    {
+        await using var at = await StandIn.StartAsync([StandIn.Status(200, $$"""{"result":{{StandIn.Chat("{}")}},"success":true,"errors":[],"messages":[]}""")], StandIn.Says("{}"));
+        var route = AiRoutes.Candidates(Config(), TimeProvider.System, at.Cloudflare, at.Groq, key: Sentinel)[0];
+        Assert.Equal(new AiReply("{}", 12, 34), await route.First.Provider.CompleteAsync(Prompt<Conclusion>(), Ct));
+        await route.Second!.Provider.CompleteAsync(Prompt<Conclusion>(), Ct);
+        var (cloudflare, groq) = (at.All.First(), at.All.Last());
+        Assert.Equal("Bearer " + Sentinel, cloudflare.Headers["Authorization"]);
+        Assert.DoesNotContain(Sentinel, cloudflare.Path + cloudflare.Body + groq.Everything);
+    }
+
     [Fact]
     public void The_program_holds_no_address_of_a_provider_and_only_the_candidates()
     {
         var bytes = File.ReadAllBytes(typeof(Program).Assembly.Location);
         var text = Encoding.Unicode.GetString(bytes) + Encoding.Unicode.GetString(bytes, 1, bytes.Length - 1) + Encoding.UTF8.GetString(bytes);
         Assert.Contains(AiRoutes.Gemma, text); // so the search finds things
-        foreach (var never in (string[])["api.cloudflare", "api.groq", "groq.com", "workers.dev", "openrouter", "qwen"]) Assert.DoesNotContain(never, text, StringComparison.OrdinalIgnoreCase);
+        foreach (var never in (string[])["api.groq", "groq.com", "workers.dev", "openrouter", "qwen"]) Assert.DoesNotContain(never, text, StringComparison.OrdinalIgnoreCase);
 
         var routes = AiRoutes.Candidates(Config(), TimeProvider.System, new("http://127.0.0.1:1/"), new("http://127.0.0.1:1/"));
         Assert.Equal([(AiPurpose.CleaningPlan, "cloudflare @cf/google/gemma-4-26b-a4b-it", "groq openai/gpt-oss-120b"), (AiPurpose.Ask, "cloudflare @cf/zai-org/glm-4.7-flash", "groq openai/gpt-oss-120b")],

@@ -1,7 +1,7 @@
 # V3: ready for a provider?
 
 > [!IMPORTANT]
-> **Nothing is connected, and nothing here allows a call.** No account or key exists, no provider is connected, and AI is off. Two [adapters](#the-adapters) are written and were tested only against a stand-in on the same computer. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 29 December 2026.
+> **AI is off, and the running API is connected to no provider.** The owner allowed one thing on 29 December 2026: the [first pilot](#the-first-pilot), with invented data, Cloudflare only and 18 requests at most. Its program is started by hand on the owner's computer. Two [adapters](#the-adapters) are written. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 29 December 2026.
 >
 > **Three kinds of statements:** *What leaves*, *What stays*, *The gateway* and *The adapters* describe what is **built** and tested, unless they say otherwise. What people are told, and everything about accounts and keys, is a **proposal**. What nobody could check is marked **UNKNOWN**.
 
@@ -14,8 +14,8 @@ A later level always needs a yes of its own. Reaching A or B never allows C or D
 | Level | Means | State |
 |---|---|---|
 | **A** Privacy work done | What leaves is a closed list, checked twice and tested | Built and tested |
-| **B** Adapters written | The classes for both providers and the routing exist, and were tested without calling one | Built and tested. Nothing is connected |
-| **C** Calls with invented data | A real model may be asked, with invented data only | **Not allowed.** The owner decides, separately for each provider |
+| **B** Adapters written | The classes for both providers and the routing exist, and were tested without calling one | Built and tested. The running API uses neither |
+| **C** Calls with invented data | A real model may be asked, with invented data only | **Only the [first pilot](#the-first-pilot),** at Cloudflare. Everything else, and Groq, needs a new yes |
 | **D** Real data | A summary of real files, or a real question, may go to a provider | **Not allowed.** More decisions, and everything in [Before a release](#before-a-release) |
 
 Passing tests don't make data anonymous, and say nothing about how good a model is. No real model was ever asked. So [M2, M5 and M6](roadmap.md#milestones) stay open.
@@ -197,7 +197,17 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 - **If Groq may be asked as well,** both need one more line: "If Cloudflare doesn't answer, the same text goes to **Groq**. It doesn't normally keep it, but may do so for up to 30 days to solve errors or look into abuse." The last part goes away once [zero retention](#the-providers) is on, and not before.
 - **Explanations** need no text, because they have no model.
 - **Asking for a yes, suggested:** pressing the button is the yes, for this one request. Nothing is ticked in advance or remembered, and nothing new has to be saved: the [record of a call](#the-gateway) already has the person, the time and the provider. Real data may need more. That is [decision 7](#decisions).
-- **The pilot needs neither text,** because only the owner starts it and no page is involved.
+- **The pilot has its own text,** because only the owner starts it and no page is involved:
+
+**What the pilot says before it starts**
+
+> This sends invented data to **Cloudflare Workers AI**, to one model: Gemma 4 26B for data preparation, or GLM-4.7-Flash for Ask.
+> Sent, for data preparation: sentences that Verity writes about invented files, and the answers to choose from. For Ask: a list of fixed terms. Also Verity's instructions, the form of the reply and the settings.
+> Stays in Verity: rows, values and column names as written, file names, counts, the words and limits of a question, and every result.
+> What could still show: an ordinary word can be the same as a value in a file. That is accepted for these invented files only.
+> Cloudflare chooses the country, and sees the account, the time, the sizes and the internet address of this computer.
+> Cloudflare says that it doesn't keep the texts after the reply or train models on them. It keeps technical data, and has exceptions for security and the law.
+> This is optional. Verity works without it.
 
 **What the product can't do yet:**
 
@@ -222,7 +232,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 | **Do failed calls count?** | **UNKNOWN** | **UNKNOWN** for the limits. Server errors aren't charged [G13], which is about money |
 | **Text in and out** | Gemma 256,000 tokens, GLM 131,072, both together [C2] [C3] | 131,072, of which 65,536 out [G11] |
 | **JSON in a given form** | **UNKNOWN** if it works. Both model pages describe the setting in the shape Verity sends [C2] [C3], but neither model is on the list for "JSON Mode", and a fit is never promised [C14] | Yes, with a strict mode for this model [G12] |
-| **Reasoning** | **On, unless a request says otherwise** [C2] [C3]. It counts towards the longest reply. Verity's request doesn't switch it off yet | Low, as Verity asks for |
+| **Reasoning** | **On, unless a request says otherwise** [C2] [C3]. Verity's request switches it off | Low, as Verity asks for |
 | **Size in the reply** | Tokens in, out and together. **No neurons** [C2] [C3]. Neurons are on the account's own page [C9] | Tokens in, out and together [G14] |
 | **Keeps texts** | No, except for features that store and for legal duties [C1] | Not by default, but up to 30 days to solve errors or look into abuse [G1]. The trust page says it more broadly: may be stored 30 days [G2] |
 | **Zero retention** | Stated for the service and on both model pages [C1] [C2] [C3] | **A setting the owner must switch on.** For "all customers" [G1] [G2], but the contract says "eligible" ones [G3] |
@@ -277,6 +287,9 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 | C19 | [Address and key](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) | | |
 | C20 | [Rights of a key](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) | | |
 | C21 | [Making a key](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) | | |
+| C22 | Technical description of [Gemma](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/sync-input.json) and [GLM](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/sync-input.json) | | |
+| C23 | [Gemma 4 from Google](https://huggingface.co/google/gemma-4-26B-A4B-it), licence [Apache 2.0](https://ai.google.dev/gemma/docs/gemma_4_license) | | |
+| C24 | [GLM-4.7-Flash from its maker](https://huggingface.co/zai-org/GLM-4.7-Flash), licence MIT | | |
 
 ## The gateway
 
@@ -293,13 +306,13 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 
 ## The adapters
 
-**Built on 29 December 2026 and tested only against a stand-in on the same computer. Not connected.** The running API makes no adapter and has no route to a model. No key and no provider's address is in the code, and an adapter refuses every address that isn't on this computer.
+**Built on 29 December 2026 and tested against a stand-in on the same computer.** The running API makes no adapter and has no route to a model. Outside this computer the adapter for Cloudflare takes one [address](#keys), for the two candidates and only with a key. The one for Groq takes none. No key is in the code.
 
 | | State |
 |---|---|
 | Adapters, routing, one switch for each use, shared count | **Built** |
 | How a provider behaves | **Simulated.** The stand-in answers what a test wrote down, from the providers' pages. A real one may differ |
-| Connection to a provider | **None, and not allowed.** It needs a change of the code, an account, a key and the owner's yes |
+| Connection to a provider | **Only for the [first pilot](#the-first-pilot),** started by hand. The running API has none |
 | Quality of a model | **Not measured.** M2, M5 and M6 stay open |
 
 ### The two providers
@@ -318,14 +331,14 @@ The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#c
 
 [`ChatProvider.cs`](../../backend/Verity.Api/Infrastructure/ChatProvider.cs) has one class for what both share, and a small one for each provider.
 
-- **It sends** the instructions, the input and the form of the reply as they are, and fixed settings: model, longest reply (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), temperature 0, no streaming, and at Groq low reasoning. A changed setting is a changed model.
-- **It adds nothing.** The only headers are `Host`, `Content-Type` and `Content-Length`. .NET would have added `traceparent`, an id of the person's own request. That is switched off, and a test looks at the real bytes.
+- **It sends** the instructions, the input and the form of the reply as they are, and fixed settings: model, longest reply (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), temperature 0, no streaming, at Cloudflare no reasoning (`"chat_template_kwargs":{"enable_thinking":false}`, in the technical description of both models [C22] and in what their makers publish [C23] [C24]), and at Groq low reasoning. A changed setting is a changed model.
+- **It adds nothing.** The only headers are `Host`, `Content-Type` and `Content-Length`, and at Cloudflare the key. .NET would have added `traceparent`, an id of the person's own request. That is switched off, and a test looks at the real bytes.
 - **It asks for JSON in the given form, but doesn't rely on it.** At Groq the strict mode is on. At Cloudflare the form is only a wish. The form is rewritten without references, because the strict mode doesn't describe them.
 - **It takes exactly one finished reply.** Cut off, empty, two at once, a tool call, a stream, a web page or more than 256 KB: thrown away, never repaired.
 - **It repeats nothing,** follows no redirect, uses no proxy, keeps no cookie and logs nothing.
 - **Every failure becomes a kind.** The provider's words are dropped, because they could repeat the input.
 
-**What only a real call can settle:** if both Cloudflare models keep to the form, if GLM takes separate messages (its page shows them, but the technical description there leaves them out), if the error numbers 3036 and 3040 look like this at this address, and how much of a reply their reasoning uses up.
+**What only a real call can settle:** if both Cloudflare models keep to the form, if GLM takes separate messages (its page shows them, but the technical description there leaves them out), if the error numbers 3036 and 3040 look like this at this address, and if the reasoning really stays off.
 
 ### Switches
 
@@ -439,20 +452,26 @@ What a token costs in neurons stands beside the models in the code, with the sam
 
 ### Keys
 
-**Not built: no adapter takes a key, and none exists.** This is the smallest setup for each provider:
+**For Cloudflare built, for the pilot only. For Groq not built.** This is the smallest setup for each provider:
 
 | | Cloudflare, for the pilot | Groq, later |
 |---|---|---|
 | Account | Free, without a payment method, used for nothing else | The same. Zero retention switched on before the first call |
-| Address, the only one allowed | `https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/` [C19] | `https://api.groq.com/openai/v1/` |
+| Address, the only one allowed | `https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/` and one of the two models [C20] | `https://api.groq.com/openai/v1/` |
 | Rights of the key | "Workers AI Read" and "Workers AI Edit" for this one account [C20], nothing else | Groq has one kind of key. Its own project, if the account offers that |
 | Limits of the key | It ends after 7 days, and works only from the owner's own internet address, if that is fixed [C21] | **UNKNOWN** |
-| Settings | `AI_CLOUDFLARE_KEY`, `AI_CLOUDFLARE_ACCOUNT` (32 letters and digits) | `AI_GROQ_KEY` |
+| Settings | `AI_CLOUDFLARE_ACCOUNT` (32 letters and digits). The key has no setting: the program reads it from the keychain, under `Verity-Cloudflare-Pilot` | `AI_GROQ_KEY` |
 | Turned on by | [Switch](#switches) of the one use, and its [limits](#one-allowance-for-everybody) and account name | The same |
 
 - **Where a key is kept:** for the pilot in the Mac's own keychain, given to the one program that needs it. Later in the settings of the host. Never in the website, the workers, `.env` of the repository, a log, a chat, an error or Git.
-- **What the code has to check:** the address is exactly one of the two, with `https`. The account has the right form. Without a key the provider isn't asked. The key goes into one header and nowhere else.
-- **Scan:** the [secret scan](../../scripts/secret_scan.sh) learns the new names first.
+- **What the code checks:** the address is exactly this one, with `https`. The account has the right form. Without a key the provider isn't asked. The key goes into one header and nowhere else. No redirect is followed.
+- **To put it there,** the owner types this in a terminal of their own and pastes the key when asked. It then stands in no command and no history:
+
+```bash
+security add-generic-password -U -s Verity-Cloudflare-Pilot -a verity -w
+```
+
+- **Scan:** the [secret scan](../../scripts/secret_scan.sh) also looks for the address and the names in the website.
 - **New key:** make the new one, put it in place, restart, delete the old one at the provider. The count stays, because the account's name doesn't change. After a rejected key, also [open the account by hand](#one-allowance-for-everybody).
 - **Remove it:** switch off the use, delete the key at the provider, then the setting. V2's way needs none.
 - **If it leaks:** delete it at the provider first and look for the cause afterwards. A free account without a payment method can't get a bill.
@@ -481,12 +500,11 @@ What a token costs in neurons stands beside the models in the code, with the sam
 
 **The count is ready for a controlled test with invented data.** Nothing below is about it:
 
-1. The owner's answers to [P1 to P6](#what-the-owner-decides-for-the-pilot).
-2. After that, a change of the code of its own: the [key and the address](#keys), and the program that plays the pilot.
+1. The owner's account at Cloudflare and a [key](#keys).
 
 ## The first pilot
 
-**Not allowed yet.** It is the third stage of the [benchmark plan](benchmark-plan.md#order-of-work), which allows 10 calls for each model at most. Two pilots, which can be allowed, run and stopped apart from each other. Both use only Cloudflare: **no Groq account is needed, and no second model is asked.**
+**Allowed by the owner on 29 December 2026, for 18 requests at most.** It is the third stage of the [benchmark plan](benchmark-plan.md#order-of-work), which allows 10 calls for each model at most. Two pilots, which can be allowed, run and stopped apart from each other. Both use only Cloudflare: **no Groq account is needed, and no second model is asked.**
 
 | | A: Data preparation | B: Ask |
 |---|---|---|
@@ -522,20 +540,20 @@ A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these req
 
 | Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
 |---|---|---|---|---|---|
-| K6 | 2,602 | 8,133 | 2,114 | 154 | `a6aeb509f9bbbbc6` |
-| K2 | 2,186 | 7,675 | 1,995 | 150 | `a74809b669299c48` |
-| K5 | 2,472 | 7,979 | 2,077 | 153 | `72f2fd0acbd39c44` |
-| K1 | 7,110 | 13,391 | 3,402 | 195 | `7ffb0b6b3603e310` |
-| E5 | 132 | 10,371 | 2,861 | 113 | `62b6358d1584d860` |
-| E9 | 180 | 10,435 | 2,874 | 113 | `4266105e3bb17545` |
-| M5 | 188 | 10,443 | 2,877 | 113 | `515209eb2c363bd7` |
-| M3 | 341 | 10,636 | 2,920 | 114 | `483f15fa6cde5267` |
-| M10 | 334 | 10,629 | 2,918 | 114 | `5c1d385b90f22ffe` |
+| K6 | 2,602 | 8,182 | 2,114 | 154 | `557c71b5e52fc280` |
+| K2 | 2,186 | 7,724 | 1,995 | 150 | `c7241c80a897deb1` |
+| K5 | 2,472 | 8,028 | 2,077 | 153 | `83c4cb664375a41a` |
+| K1 | 7,110 | 13,440 | 3,402 | 195 | `63f9e3b7f8f6eaeb` |
+| E5 | 132 | 10,420 | 2,861 | 113 | `67437fba8d652b2e` |
+| E9 | 180 | 10,484 | 2,874 | 113 | `4387786ca36114f0` |
+| M5 | 188 | 10,492 | 2,877 | 113 | `806d4cf5742c345f` |
+| M3 | 341 | 10,685 | 2,920 | 114 | `041008215bd2a0f1` |
+| M10 | 334 | 10,678 | 2,918 | 114 | `51028987a39e6389` |
 
 The whole of E9, with only the two fixed parts shortened. "Compare claims in 2024 and 2025" was asked:
 
 ```json
-{"model":"@cf/zai-org/glm-4.7-flash","messages":[{"role":"system","content":"<the instructions, ask-agent-3.md>"},{"role":"user","content":"{\"question\":[{\"kind\":\"compare\",\"is\":\"compare\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"filter\",\"is\":\"t1\"},{\"kind\":\"link\",\"is\":\"and\"},{\"kind\":\"filter\",\"is\":\"t2\"}],\"replies_left\":2}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","schema":{"<the form of a plan>":""}}},"max_completion_tokens":1500,"temperature":0,"stream":false}
+{"model":"@cf/zai-org/glm-4.7-flash","messages":[{"role":"system","content":"<the instructions, ask-agent-3.md>"},{"role":"user","content":"{\"question\":[{\"kind\":\"compare\",\"is\":\"compare\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"filter\",\"is\":\"t1\"},{\"kind\":\"link\",\"is\":\"and\"},{\"kind\":\"filter\",\"is\":\"t2\"}],\"replies_left\":2}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","schema":{"<the form of a plan>":""}}},"max_completion_tokens":1500,"temperature":0,"stream":false,"chat_template_kwargs":{"enable_thinking":false}}
 ```
 
 A part of the input of K5:
@@ -552,8 +570,8 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 
 | | |
 |---|---|
-| **Goes to** | `POST` to `chat/completions` at the one [address](#keys) of Cloudflare |
-| **Sent** | Model, instructions, input, form of the reply, longest reply, temperature, no streaming. Headers: `Host`, `Content-Type`, `Content-Length`, and the key once it exists |
+| **Goes to** | `POST` to the one [address](#keys) of Cloudflare, with the name of the model at its end |
+| **Sent** | Model, instructions, input, form of the reply, longest reply, temperature, no streaming. Headers: `Host`, `Content-Type`, `Content-Length` and the key |
 | **Not sent** | [Everything that stays](#what-stays): rows, values and column names as written, counts, the question, its limits, results, ids of a person or batch |
 | **A correction** | The same request and one or more of Verity's fixed sentences. For Ask also `replies_left` 1. Never the model's words |
 | **Limits** | 20,000 characters for instructions and input together, and for a reply. 256 KB for everything that comes back |
@@ -561,6 +579,14 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 | **Expected back** | One reply, `finish_reason` "stop", and `usage` with `prompt_tokens`, `completion_tokens` and `total_tokens`. No neurons |
 
 ### How it runs
+
+The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in the test project, not in the API. It has no page and opens no port. An ordinary test run and GitHub never start it. It takes no question, model or address from anybody. Its other tests play it against the stand-in, with every reason to stop.
+
+```bash
+VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
+```
+
+`VERITY_PILOT` is `cleaning` or `ask`. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then.
 
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
@@ -581,6 +607,8 @@ The database exists only as long as the program runs, so a second start would co
 - a request that differs from the table, or goes anywhere else
 - a bill, a request for a card, or a term that doesn't fit this page
 - 8 or 10 requests are reached, or 2,600 neurons
+- the model reasoned although it was switched off
+- a reply that still isn't valid after its one correction
 
 **What is written down,** for each request: case, first try or correction, hash, time, HTTP status or kind of failure, tokens in and out, neurons calculated and reserved, if the structure was valid, which of Verity's rules it broke, and right, wrong or open for each question. **Not the reply,** as in the [benchmark](benchmark-plan.md#rules).
 
@@ -607,18 +635,18 @@ The database exists only as long as the program runs, so a second start would co
 
 The results are reported as measured, apart from all simulated numbers, and never count towards the 60 and 90. **No prompt is changed to suit these nine cases.** If one has to change, the benchmark needs new cases in their place.
 
-### What the owner decides for the pilot
+### What the owner decided for the pilot
 
-Each needs a yes. A yes to A isn't one to B.
+**Yes to all six,** on 29 December 2026.
 
-| | Question | Suggested |
+| | Question | It was suggested |
 |---|---|---|
 | P1 | Will you open a free **Cloudflare** account, without a card and for nothing else, and accept its terms? Part of decision 5 | Yes |
 | P2 | May the **4 cleaning texts** (8 requests at most) go to Cloudflare? Part of decision 2 | Yes |
 | P3 | May the **5 Ask texts** (10 requests at most) go to Cloudflare? Part of decision 3 | Yes |
 | P4 | Is it acceptable that Cloudflare chooses the **country**, and sees your home's internet address? Decision 6 | For invented data yes |
 | P5 | May the code be changed for it: one [address, one key](#keys) and the program that plays the pilot? As a pull request of its own, without a key in it | Yes |
-| P6 | **Reasoning off** for both models? It is on by default and uses up the same 1,500 or 3,000 tokens and the time. Off adds `"chat_template_kwargs":{"enable_thinking":false}` to each request, 49 bytes. The hashes above then change, and the reservations don't | **Off.** On, a reply could be cut off before it begins. It is a changed setting, so it then holds for the whole benchmark |
+| P6 | **Reasoning off** for both models? It is on by default and uses up the same 1,500 or 3,000 tokens and the time. Off adds `"chat_template_kwargs":{"enable_thinking":false}` to each request, 49 bytes | **Off.** On, a reply could be cut off before it begins. It holds for the whole benchmark too |
 
 ## Test with invented data
 
@@ -642,11 +670,11 @@ Each can be answered alone. "Suggested" is advice, not a choice made for the own
 | | Decision | Suggested | Until then |
 |---|---|---|---|
 | 1 | May the adapters be written and tested against a stand-in on the same computer? No account, no key, nothing leaves | | **Yes, on 29 December 2026.** Done |
-| 2 | May **cleaning sentences** from invented files go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
-| 3 | May **Ask terms** from invented questions go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
+| 2 | May **cleaning sentences** from invented files go to Cloudflare? To Groq? | Yes to both, for the benchmark only | **For the pilot yes: 4 texts to Cloudflare.** Otherwise nothing leaves |
+| 3 | May **Ask terms** from invented questions go to Cloudflare? To Groq? | Yes to both, for the benchmark only | **For the pilot yes: 5 texts to Cloudflare.** Otherwise nothing leaves |
 | 4 | May **explanation sentences** leave? | No. No model, no test, little use | Nothing leaves |
-| 5 | Will the owner open the free accounts (for the pilot only Cloudflare), without a card, and check there: Nepal, the limits, zero retention at Groq? | Yes, as the next step | No account |
-| 6 | Is it acceptable that a free account can't choose the country? | For invented data yes | No |
+| 5 | Will the owner open the free accounts (for the pilot only Cloudflare), without a card, and check there: Nepal, the limits, zero retention at Groq? | Yes, as the next step | **Cloudflare yes, for the pilot.** No account at Groq |
+| 6 | Is it acceptable that a free account can't choose the country? | For invented data yes | **For the pilot yes** |
 | 7 | How are people told, and is a yes needed once, for each file or each time? | The two [drafts](#three-permissions), and each time the button is pressed. Before real data | They aren't asked, so AI stays off |
 | 8 | How long are records and saved replies kept? | Before real data | No rule |
 | 9 | Is $0 still the limit? | Yes | Yes |
@@ -659,7 +687,7 @@ Each step ends with a stop. None starts by itself.
 1. **Done:** the owner answered decision 1.
 2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count with its limits and pauses in the database. [What was tested](#what-was-tested).
 3. **Repair the texts** on the website after the owner approved the [drafts](#three-permissions), and let the explanation button say what it does. The pilot doesn't need it.
-4. **The owner answers [P1 to P6](#what-the-owner-decides-for-the-pilot).** Then the change of the code, the account at Cloudflare and the key.
+4. **Done:** the owner answered [P1 to P6](#what-the-owner-decided-for-the-pilot), and the code was changed. Then the account at Cloudflare and the key.
 5. **The [first pilot](#the-first-pilot):** 18 requests at most. It settles the form of a reply, the count and the speed. Then the same for GPT-OSS at Groq, with zero retention on.
 6. **The benchmark,** within the daily stops.
 7. **The owner reads the report** and chooses models, or none.
