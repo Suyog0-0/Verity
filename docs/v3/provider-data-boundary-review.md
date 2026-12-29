@@ -210,7 +210,7 @@ They are candidates for a test, not choices. **All pages were read on 28 Decembe
 
 **Three things to know before a decision:**
 
-- **Groq's numbers don't fit together.** The page with the limits above calls them the base for the *Developer* plan [G7]. The page of the models shows much higher ones for that plan [G9]. So the true free limits can only be seen inside an account.
+- **Settled on 29 December 2026:** the page has a tab for each plan, and the numbers above are the free ones. [What the pages say today](ai-provider-integration-readiness.md#the-providers). It read before: **Groq's numbers don't fit together.** The page with the limits above calls them the base for the *Developer* plan [G7]. The page of the models shows much higher ones for that plan [G9]. So the true free limits can only be seen inside an account.
 - **Groq is one quota, not two.** Both agents would share it, and more accounts to get around a limit are forbidden [G10]. If one question takes 3 replies, 100 requests are about 33 questions a day for everybody. Verity allows each person 50 calls, so two people could use it up.
 - **Groq forbids** automated decisions with a serious effect on people in insurance without human supervision [G10]. Verity's three human decisions have to stay for this reason too.
 

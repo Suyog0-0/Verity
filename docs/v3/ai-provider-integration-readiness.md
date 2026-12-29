@@ -1,9 +1,11 @@
 # V3: ready for a provider's adapter?
 
 > [!IMPORTANT]
-> **Nothing is connected, and nothing here allows a call.** No provider, account or key exists, and AI is off. This page is the handoff for whoever writes the first adapter: what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 28 December 2026.
+> **Nothing is connected, and nothing here allows a call.** No provider, account or key exists, and AI is off. This page is the handoff for whoever writes the first adapter: what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 29 December 2026.
+>
+> **Three kinds of statements:** *What leaves*, *What stays* and *The gateway* describe what is **built** and tested. *What an adapter must do* is a **proposal**. What nobody could check is marked **UNKNOWN**.
 
-[Where we are](#where-we-are) · [How each agent works](#how-each-agent-works) · [What leaves](#what-leaves) · [What stays](#what-stays) · [The gateway](#the-gateway) · [What an adapter must do](#what-an-adapter-must-do) · [Test with invented data](#test-with-invented-data) · [Decisions](#decisions) · [Before a release](#before-a-release) · [Known limits](#known-limits)
+[Where we are](#where-we-are) · [How each agent works](#how-each-agent-works) · [What leaves](#what-leaves) · [What stays](#what-stays) · [Three permissions](#three-permissions) · [The providers](#the-providers) · [The gateway](#the-gateway) · [What an adapter must do](#what-an-adapter-must-do) · [Test with invented data](#test-with-invented-data) · [Decisions](#decisions) · [Order of work](#order-of-work) · [Before a release](#before-a-release) · [Known limits](#known-limits)
 
 ## Where we are
 
@@ -41,47 +43,69 @@ A provider gets three things and nothing else: **instructions**, **input** and t
 
 **The input has only these fields.** [A test](../../backend/Verity.Api.Tests/AuditTests.cs) compares the tables with the real text. A new field fails it until it stands here with a reason, and the last check before sending refuses it as well.
 
+**All of them would be sent, and Verity writes every one.** No field copies what a person typed or a file contains. It can be the same word, though: "Eastern" in a file leaves as "eastern", because that is a word Verity knows. "Made from" says what Verity read here to choose its words, and that is also what somebody could learn from them.
+
 #### Cleaning suggestions
 
 Prompt [`cleaning-suggestions-2`](../../backend/Verity.Api/Prompts/cleaning-suggestions-2.md)
 
-| Field | Why it is needed | Can only be |
-|---|---|---|
-| `questions[].id` | So that a reply can name the question | `q1`, `q2` … in Verity's order |
-| `questions[].dataset` | Which of the three kinds of files | `customers`, `policies`, `claims` |
-| `questions[].field` | Which of Verity's own fields | A field of Verity |
-| `questions[].kind` | What is asked | `column`, `values`, `date`, `number` or `id` |
-| `questions[].several` | If more than one choice is allowed | `true`, or missing |
-| `questions[].choices[].choice` | What may be chosen | A place such as `c3`, or one of Verity's formats |
-| `questions[].choices[].operation` | What Verity would do then | One of 8 operations |
-| `questions[].values[]` | What needs a meaning | What Verity reads: "north west", never the value itself |
-| `questions[].means[]` | The allowed meanings | Verity's own categories |
-| `facts[].id` | So that a reply can name its evidence | `f1`, `f2` … |
-| `facts[].about[]` | What the fact describes | A field, or a place such as `customers.c3` |
-| `facts[].says` | The evidence | One of Verity's sentences, without a number of rows |
-| `problems[]` | What was wrong with the first reply | One of Verity's fixed sentences |
+| Field | Why it is needed | Can only be | Made from | What it can tell |
+|---|---|---|---|---|
+| `questions[].id` | So that a reply can name the question | `q1`, `q2` … in Verity's order | Counted by Verity | How many questions are open |
+| `questions[].dataset` | Which of the three kinds of files | `customers`, `policies`, `claims` | The open question, in the database | Which files were uploaded |
+| `questions[].field` | Which of Verity's own fields | A field of Verity | The open question | Which field the file writes in an unusual way |
+| `questions[].kind` | What is asked | `column`, `values`, `date`, `number` or `id` | The open question | The same |
+| `questions[].several` | If more than one choice is allowed | `true`, or missing | The open question | That a column mixes ways of writing |
+| `questions[].choices[].choice` | What may be chosen | A place such as `c3`, or one of Verity's formats | **The file:** which columns or formats fit | Where a column stands, so that a file has at least that many, or how it writes dates |
+| `questions[].choices[].operation` | What Verity would do then | One of 8 operations | The choice | Nothing more |
+| `questions[].values[]` | What needs a meaning | What Verity reads: "north west" for `NW`. Only words from a closed list | **The file:** values in 5 rows or more | That such a value is in the file |
+| `questions[].means[]` | The allowed meanings | Verity's own categories | The field | Nothing |
+| `facts[].id` | So that a reply can name its evidence | `f1`, `f2` … | Counted by Verity | How many facts there are |
+| `facts[].about[]` | What the fact describes | A field, or a place such as `customers.c3` | **The file:** its columns | The same as a choice |
+| `facts[].says` | The evidence | One of Verity's sentences, without a number of rows | **The file:** its column names and measurements | What a column is about, and if at least half of it fits |
+| `problems[]` | What was wrong with the first reply | One of Verity's fixed sentences. Often with a place in that reply, such as `answers[0]` | The model's first reply | Where that reply was wrong |
+
+An invented example, shortened. The file's column is called `Sales territory`, and its values are `NW` and `Eastern`:
+
+```json
+{"questions":[{"id":"q1","dataset":"customers","field":"region","kind":"values","values":["eastern","north west"],"means":["North","South","East","West","Central"]}],"facts":[{"id":"f1","about":["customers.region"],"says":"Verity reads values here as \"eastern\""}]}
+```
 
 #### Explanations
 
 Prompt [`explanations-2`](../../backend/Verity.Api/Prompts/explanations-2.md)
 
-| Field | Why it is needed | Can only be |
-|---|---|---|
-| `facts[].id` | So that a reply can name its facts | `f1`, `f2` … |
-| `facts[].kind` | Set aside, changed, failed check or passed | A closed list |
-| `facts[].says` | The sentence to reword | Verity's own words, without a number |
-| `problems[]` | What was wrong with the first reply | One of Verity's fixed sentences |
+| Field | Why it is needed | Can only be | Made from | What it can tell |
+|---|---|---|---|---|
+| `facts[].id` | So that a reply can name its facts | `f1`, `f2` … | Counted by Verity | How many kinds of facts there are |
+| `facts[].kind` | Set aside, changed, failed check or passed | A closed list | The saved result of the cleaning, in the database | What happened to some rows |
+| `facts[].says` | The sentence to reword | Verity's own words, without a number | The saved result, and in which columns it was found | Which column had which problem. A problem in fewer than 5 rows isn't sent |
+| `problems[]` | What was wrong with the first reply | One of Verity's fixed sentences | The model's first reply | Which rule that reply broke |
+
+An invented example. The person sees "8 rows in customers (region)". The model gets:
+
+```json
+{"facts":[{"id":"f1","kind":"check_failed","says":"Some rows in customers (region) were found by a check that didn’t pass: a required value is missing. Only the original record can say it. Add it to the file. Then revise the batch and upload it again."}]}
+```
 
 #### Ask
 
 Prompt [`ask-agent-3`](../../backend/Verity.Api/Prompts/ask-agent-3.md)
 
-| Field | Why it is needed | Can only be |
-|---|---|---|
-| `question[].kind` | What sort of term it is | `measure`, `record`, `field`, `group`, `filter`, `rank`, `compare`, `link` |
-| `question[].is` | The term | A word from the list for its kind. A limit is only a name such as `a1` or `t2` |
-| `replies_left` | So that the model knows if it can still correct | 1 or 2 |
-| `problems[]` | Which rule the first plan broke | One of Verity's fixed sentences |
+| Field | Why it is needed | Can only be | Made from | What it can tell |
+|---|---|---|---|---|
+| `question[].kind` | What sort of term it is | `measure`, `record`, `field`, `group`, `filter`, `rank`, `compare`, `link` | **The question,** read by Verity's rules | How the question is built |
+| `question[].is` | The term | A word from the list for its kind. A limit is only a name such as `a1` or `t2` | **The question** | What the person wants to know about, and sometimes that a limit exists. Never which one |
+| `replies_left` | So that the model knows if it can still correct | 1 or 2 | Counted by Verity | If this is the correction |
+| `problems[]` | What was wrong with the first reply | One of Verity's fixed sentences | The model's first plan | Which rule that plan broke |
+
+Invented examples:
+
+| The person asks | What leaves |
+|---|---|
+| Compare claims in 2024 and 2025 | `{"question":[{"kind":"compare","is":"compare"},{"kind":"record","is":"claims"},{"kind":"filter","is":"t1"},{"kind":"link","is":"and"},{"kind":"filter","is":"t2"}],"replies_left":2}` |
+| What is the average premium in the North for women over 70? | `{"question":[{"kind":"measure","is":"average"},{"kind":"field","is":"premium"}],"replies_left":2}`. Region, gender and age aren't even mentioned |
+| How many rejected claims has Rosalind Fairweather? | Nothing. The question is refused here |
 
 **Every way to a model**
 
@@ -96,6 +120,19 @@ Prompt [`ask-agent-3`](../../backend/Verity.Api/Prompts/ask-agent-3.md)
 
 One old way isn't in the product: [`check_setup.py`](../../scripts/check_setup.py) can send one fixed sentence to Gemini or Ollama, if somebody sets a key and starts it by hand. The API, the website and the workers don't use it.
 
+### What a call shows besides its text
+
+No filter can remove these. A provider sees them with every call, and always keeps some of them as [operating data](#the-providers).
+
+| | What it can tell | What limits it |
+|---|---|---|
+| **Length** | A provider reads the text anyway. Somebody who only watches the encrypted line sees the size, and that is nearly as good as the text: the 30 benchmark questions that may leave give 29 texts with 26 lengths | The text itself is harmless. Lengths aren't evened out |
+| **Time** | When somebody works. Cleaning comes soon after an upload, an explanation soon after a result | Nothing. A person starts every call |
+| **Correction** | Two calls that begin alike, seconds apart, belong together. The first reply was wrong | One at most |
+| **Repeats** | The same file or question gives the same text, so a provider can see that it came again. A changed file can switch a sentence on or off | 4 tries for one preparation, 50 calls for a person and day |
+| **Who** | One account and Verity's server, for everybody. No person, batch or address of a visitor. With very few users that hides little | An adapter must add no id |
+| **Second provider** | A second company gets the same text | One change at most. Each provider needs its own yes |
+
 ## What stays
 
 **These must never be in a request, a log, an error or the record of a call:**
@@ -109,6 +146,96 @@ One old way isn't in the product: [`check_setup.py`](../../scripts/check_setup.p
 - the id of a person, a batch or a file, and every key
 
 An adapter gets none of them, so it can't leak them. It must not ask for more either.
+
+## Three permissions
+
+**Three separate decisions, and each of them for each provider.** A yes to one says nothing about the others. All three are **no** today.
+
+| | 1 Cleaning suggestions | 2 Ask | 3 Explanations |
+|---|---|---|---|
+| **May leave** | The [cleaning fields](#cleaning-suggestions) | The [Ask fields](#ask) | The [explanation fields](#explanations) |
+| **Stays here** | Rows, values, column names, counts, codes | The question, its limits, every result | Counts, values, the person's answers, rare problems |
+| **What it could bring** | Fewer questions to answer by hand. A perfect model could settle 31 of 32 columns and 34 of 38 values in the [tests](privacy.md#results) | Questions that need several queries, which V2 can't answer | Nicer sentences, nothing new |
+| **What remains** | A personal column with a harmless name, such as initials under `Region`, can be read as "south west" and sent | What people ask about, in which form and when | Which columns of a file are in a bad state |
+| **Without AI** | V2's rules and questions, complete | V2's Ask, for everything its rules can read | The same facts, complete, from Verity |
+| **Model** | [Two candidates](#the-two-providers) | [Two candidates](#the-two-providers) | **None, and no test for one** |
+| **Suggestion** | Allow for invented data first | Allow for invented data first | **Leave it off.** The least use, no model, no benchmark |
+
+**What people should be told before they press the button** (proposals, with the company's real name):
+
+1. **Cleaning:** "Verity sends sentences it writes about your files to *Cloudflare*, or to *Groq* if Cloudflare fails. They say things like “the name of c3 is about region”. No row, value, column name or count is sent. If a column holds people's initials under a harmless name, a hint of them could be. You can answer the questions yourself instead."
+2. **Ask:** "Verity sends a list of fixed terms, such as “record: claims”, to *Cloudflare*, or to *Groq* if Cloudflare fails. Your words, your limits and your numbers stay here. The company can see what kind of question is asked, and when."
+3. **Explanations:** "Verity sends its own sentences about your result, without numbers, to *company*. The list above is already complete without this."
+
+**What the product can't do yet:**
+
+- **One switch turns on all three.** `AI_ENABLED` is the only one. Three permissions need a switch for each purpose, off by default.
+- **The button for explanations doesn't say that anything is sent,** and not that it asks an AI. It says "Say it in plainer words" ([`explanations.ts`](../../frontend/src/app/ingest/explanations.ts)). Cleaning and Ask do say what leaves, but no company, because there is none.
+- **No yes is saved,** neither who gave it, nor for what.
+
+## The providers
+
+**Read on the official pages on 29 December 2026,** without an account. They are candidates for a test, not choices. Pages change, so read them again on the day of a decision.
+
+| | Cloudflare Workers AI | Groq, free plan |
+|---|---|---|
+| **Models** | `@cf/google/gemma-4-26b-a4b-it` for cleaning, `@cf/zai-org/glm-4.7-flash` for Ask. Neither is on the list of models that need a paid plan [C9] | `openai/gpt-oss-120b`, second for both. Listed for production, not as a preview [G9] |
+| **From Nepal** | **UNKNOWN.** No list of countries found. The terms exclude people and countries under sanctions [C10] | **UNKNOWN.** The same [G3]. People must be 18 or older [G3] |
+| **Card** | Not needed to start, says the product page [C16] | **UNKNOWN** for signing up. A payment method is asked for when changing to the paid Developer plan [G8] |
+| **A day** | 10,000 neurons for all models together [C9] | 100 requests and 200,000 tokens, for the whole organization [G7] |
+| **A minute** | 300 requests for text models [C12] | 10 requests and 8,000 tokens [G7] |
+| **At the same time** | **UNKNOWN.** No number given. A busy model answers with code 3040 [C13] | **UNKNOWN.** No number given |
+| **New day** | 00:00 UTC [C9] | **UNKNOWN.** Each reply says how long until the reset [G7] |
+| **Used up** | Error 429, code 3036, no bill on the free plan [C9] [C13] | Error 429 with `retry-after` [G7] |
+| **Do failed calls count?** | **UNKNOWN** | **UNKNOWN** for the limits. Server errors aren't charged [G13], which is about money |
+| **Text in and out** | Gemma 256,000 tokens, GLM 131,072, both together [C2] [C3] | 131,072, of which 65,536 out [G11] |
+| **JSON in a given form** | **UNKNOWN.** Both model pages describe the setting [C2] [C3], but neither model is on the list for "JSON Mode", and a fit is never promised [C14] | Yes, with a strict mode for this model [G12] |
+| **Keeps texts** | No, except for features that store and for legal duties [C1] | Not by default, but up to 30 days to solve errors or look into abuse [G1]. The trust page says it more broadly: may be stored 30 days [G2] |
+| **Zero retention** | Stated for the service and on both model pages [C1] [C2] [C3] | **A setting the owner must switch on.** For "all customers" [G1] [G2], but the contract says "eligible" ones [G3] |
+| **Trains on it** | No [C1] | No, also in the contract [G3] |
+| **Who looks** | Programs may scan for abuse [C4]. People: **UNKNOWN** | May look into abuse and check the rules. Zero retention prevents that, says the contract [G3] |
+| **Always kept** | Account, model, time, sizes, tokens, source, errors [C1] | Usage data without texts [G1] |
+| **For a while in memory** | Automatic for some models. For these two, and for how long: **UNKNOWN** [C5] | Automatic, gone after 2 hours without use, also with zero retention [G2] [G4] |
+| **Where** | Can't be limited to a region [C6]. CoreWeave (US) and Nebius (England) also run it [C7] | US, Australia, Canada, Finland or Saudi Arabia. Only enterprise customers can choose [G2]. Kept texts are in the US [G1] |
+| **Contract about data** | Data processing agreement, also for this service [C4] [C8] | Data processing agreement [G6]. It doesn't cover previews such as Qwen [G3] |
+| **Rules for insurance** | Allowed. Whoever supports decisions about people must judge the risks and keep a human in charge [C17] | No automated decisions with a serious effect on people without human supervision [G10] |
+
+**What follows from it:**
+
+- **Groq's free limits are clear now.** The page has two tabs, and the numbers above are on the one for the free plan. The [review](provider-data-boundary-review.md#7-the-providers) still doubted them.
+- **Both rules about insurance need Verity's three human decisions.** They stay.
+- **Cloudflare forbids adversarial tests of models** without its written approval [C17]. The benchmark has cases with orders hidden in a file. They should be stopped here before anything leaves. Check that for each case before the first call, or ask Cloudflare.
+- **Cloudflare wants people to be told** that they use AI, and a lawful reason for personal data [C17].
+- **Not used:** Cloudflare's product "AI Gateway". It can store whole texts [C4].
+
+**Does it stay at $0?** Yes, as long as no account has a payment method. Then the end of a free limit is an error, not a bill. These are estimates with 3.5 characters for a token, not measurements:
+
+| | One call, longest | Cloudflare, stop at 8,000 neurons | Groq, stop at 160,000 tokens |
+|---|---|---|---|
+| Cleaning | 3,420 tokens in, 3,000 out | 113 neurons, **70 calls a day** | 6,420 tokens, **24 calls a day**, 1 a minute |
+| Ask | 2,600 tokens in, 1,500 out | 69 neurons, **115 calls a day** | 4,100 tokens, **39 calls a day**, 1 a minute |
+
+Each number is for one use alone. **Both uses share both limits,** and all people share them too. So this is enough for a test and a few users, not for many.
+
+**Pages**
+
+| | Cloudflare | | Groq |
+|---|---|---|---|
+| C1 | [Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/) | G1 | [Your data](https://console.groq.com/docs/your-data) |
+| C2 | [Gemma 4 26B](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) | G2 | [Trust center](https://trust.groq.com/faq) |
+| C3 | [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/) | G3 | [Services agreement](https://console.groq.com/docs/legal/services-agreement) |
+| C4 | [Terms for the developer platform](https://www.cloudflare.com/service-specific-terms-developer-platform/) | G4 | [Prompt caching](https://console.groq.com/docs/prompt-caching) |
+| C5 | [Prompt caching](https://developers.cloudflare.com/workers-ai/features/prompt-caching/) | G6 | [Data processing agreement](https://console.groq.com/docs/legal/customer-data-processing-addendum) |
+| C6 | [Choosing a region](https://developers.cloudflare.com/data-localization/compatibility/) | G7 | [Rate limits](https://console.groq.com/docs/rate-limits) |
+| C7 | [Other companies](https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/) | G8 | [Billing](https://console.groq.com/docs/billing-faqs) |
+| C8 | [Data processing agreement](https://www.cloudflare.com/cloudflare-customer-dpa/) | G9 | [Models](https://console.groq.com/docs/models) |
+| C9 | [Prices](https://developers.cloudflare.com/workers-ai/platform/pricing/) | G10 | [Acceptable use](https://console.groq.com/docs/legal/ai-policy) |
+| C10 | [Terms](https://www.cloudflare.com/terms/) | G11 | [GPT-OSS 120B](https://console.groq.com/docs/model/openai/gpt-oss-120b) |
+| C12 | [Limits](https://developers.cloudflare.com/workers-ai/platform/limits/) | G12 | [Structured outputs](https://console.groq.com/docs/structured-outputs) |
+| C13 | [Errors](https://developers.cloudflare.com/workers-ai/platform/errors/) | G13 | [Errors](https://console.groq.com/docs/errors) |
+| C14 | [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) | | |
+| C16 | [Product page](https://www.cloudflare.com/products/workers-ai/) | | |
+| C17 | [Rules for AI services](https://www.cloudflare.com/service-specific-terms-other-terms/#cloudflare-ai-services-acceptable-use-policy) | | |
 
 ## The gateway
 
@@ -125,7 +252,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 
 ## What an adapter must do
 
-**Not built.** Nothing in this section exists yet.
+**Not built.** Everything in this section is a proposal.
 
 ### The two providers
 
@@ -135,6 +262,7 @@ The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#c
 |---|---|---|---|
 | Data preparation | Gemma 4 26B A4B, Cloudflare Workers AI | GPT-OSS 120B, Groq | V2's rules and questions |
 | Ask | GLM-4.7-Flash, Cloudflare Workers AI | GPT-OSS 120B, Groq | V2's Ask |
+| Explanations | None | None | Verity's own sentences |
 
 Qwen 3.8 27B on Groq is only for experiments, and takes no part in this.
 
@@ -152,25 +280,46 @@ Qwen 3.8 27B on Groq is only for experiments, and takes no part in this.
 
 Temperature, output limit (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), level of reasoning and time limit. They stand in one place in the code, and each is part of what gets tested. A changed setting is a changed model.
 
-### First and second model
+### Choosing the model
 
-- The gateway takes one provider for everything today. It has to choose by purpose, and still be the only door.
-- The second model gets **the same checked input** and passes the same checks. One change, never back.
+- **`IAiProvider` stays as it is.** One object stands for one model at one provider. It knows its address, its settings and how that provider writes requests and replies. Nothing else in Verity does.
+- **The gateway gets a fixed list:** purpose, first model, second model. It stands in the code, so a setting can't bring in another model, least of all a paid one. Explanations have no entry, so they stay off.
+- **A switch for each purpose** and `AI_ENABLED` above them. All are off by default, and one that is missing means off.
+- The second model gets **the same checked input** and passes the same checks. One change, never back, and only if this purpose has a yes for that provider.
 - **No second model** after a refusal for privacy, permission, a limit, the size, a refused key or safety. The full list is in [failure tests F1 to F24](benchmark-plan.md#failure-tests).
 - A page never hides which model answered, and a switch is visible in the record.
+- **A model still gets no SQL, no way to write, start a worker, approve or change a privacy setting.** An adapter returns a text, and Verity's checks decide what it is worth.
 
 ### Time, repeats and pauses
 
 - At most 3 calls for a cleaning request and 3 for a question.
-- 20 seconds for a call today. The simulation uses 50 seconds for a cleaning request with two providers. That is a proposal.
-- After three failures in 5 minutes a provider is skipped for 10 minutes. Then one call tries it again.
+- 20 seconds for a call today, and 30 for a whole question. So **after a slow first model there is no room for a second.** Proposal: one deadline for the whole request, and the second model is only asked if at least 8 seconds are left. The simulation uses 50 seconds for cleaning, which is what its page waits today.
+- After three failures in 5 minutes a provider is skipped for 10 minutes. Then one call tries it again. Memory is enough for this, because one copy of the API runs. It has to move into the database once there are two.
 
 ### One allowance for everybody
 
-- **Cloudflare and Groq each count a whole account,** not a person. On Groq, both agents take from the same one.
-- So one count for each provider and day is needed, for all people together, checked in the database before a call. This probably needs a database change.
-- It counts requests and reserves tokens before a call. When it is used up, V2's way takes over, and no plan with costs may ever start.
-- The daily limit for each person stays.
+**Cloudflare and Groq each count a whole account,** not a person. On Groq, cleaning and Ask take from the same one. So it is counted once, in the database, for both:
+
+1. **Reserve before the call.** One locked row for each provider and day holds requests and tokens, or neurons. A call takes its longest possible size first. If that doesn't fit, it isn't made.
+2. **Correct it after the reply** with the number the provider reports. If there is none, as after a timeout, the whole reservation stays used. Nobody knows if failed calls count, so Verity assumes that they do.
+3. **Groq's minute** is counted the same way, from the reservations of the last 60 seconds. If it is full, the second model is skipped. Nobody waits in a line.
+4. **Stops lie below the limits:** 8,000 neurons, 80 requests or 160,000 tokens a day, 7,000 tokens a minute.
+5. **The provider has the last word.** If it says "used up", it is closed until its reset, whatever the count says.
+
+This needs a database change, with the same guard as the other V3 ones. The limit of 50 calls for each person and day stays.
+
+### When something is missing, nothing is sent
+
+| What happens | What Verity does |
+|---|---|
+| Allowance used up | Skips this provider. If both are used up, V2's way |
+| Not clear if the provider may be used, or if it costs money | It gets no key, so it is never asked |
+| Provider can't be reached | Second model once, then V2's way |
+| Reply isn't valid | One correction, second model once, then V2's way |
+| Time or tries used up | V2's way |
+| The count or the record can't be written | No call |
+
+In every case the page says that AI wasn't available, and the work goes on without it. **No plan with costs, no payment method and no other model ever starts by itself.**
 
 ### Keys
 
@@ -206,16 +355,33 @@ What fake replies show is about Verity. It says nothing about a real model.
 
 **Only the owner can make these.** The [review](provider-data-boundary-review.md#11-what-only-the-owner-can-decide) has the options and sources.
 
-| Decision | Until then |
-|---|---|
-| May Verity's sentences about a file go to a provider? May the terms of a question? Each apart | Nothing leaves |
-| Which providers, after their terms are read again on that day | None |
-| How are people told, and when are they asked for a yes | They aren't asked, so AI stays off |
-| Is it acceptable that a free account can't choose the country | No |
-| How long are records and saved replies kept | No rule |
-| Is $0 still the limit | Yes |
+Each can be answered alone. "Suggested" is advice, not a choice made for the owner.
 
-The page already says before each request what leaves. It doesn't name a company yet, because there is none, and it doesn't save a yes.
+| | Decision | Suggested | Until then |
+|---|---|---|---|
+| 1 | May the adapters be written and tested against a stand-in on the same computer? No account, no key, nothing leaves | Yes | No adapter |
+| 2 | May **cleaning sentences** from invented files go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
+| 3 | May **Ask terms** from invented questions go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
+| 4 | May **explanation sentences** leave? | No. No model, no test, little use | Nothing leaves |
+| 5 | Will the owner open the free accounts, without a card, and check there: Nepal, the limits, zero retention at Groq? | After 1 is done | No account |
+| 6 | Is it acceptable that a free account can't choose the country? | For invented data yes | No |
+| 7 | How are people told, and is a yes needed once, for each file or each time? | Before real data | They aren't asked, so AI stays off |
+| 8 | How long are records and saved replies kept? | Before real data | No rule |
+| 9 | Is $0 still the limit? | Yes | Yes |
+| 10 | May real data ever leave? For each of the three uses and each provider | Decide after the benchmark | No |
+
+## Order of work
+
+Each step ends with a stop. None starts by itself.
+
+1. **The owner answers decision 1.**
+2. **Write it, with nothing leaving:** a switch for each purpose, the fixed list of models, the shared count, both adapters, the pauses. Test all of it against a stand-in on the same computer, up to [It is done when](#it-is-done-when).
+3. **Repair the texts:** the explanation button says what it does, and all three name the company.
+4. **The owner answers 2, 3, 5 and 6,** opens the accounts, switches on zero retention at Groq, and stores the keys.
+5. **Up to 10 trial calls** for each model with an invented case. They settle most of the UNKNOWNs: form of the reply, true limits, if failed calls count, speed.
+6. **The benchmark,** within the daily stops.
+7. **The owner reads the report** and chooses models, or none.
+8. **Real data and a release** are separate decisions, with everything in the next section.
 
 ## Before a release
 
@@ -237,3 +403,4 @@ The whole list: [Is V3 ready?](release-readiness.md)
 - **Exact numbers about small groups stay visible to the person** whose data it is. That was decided so.
 - **It costs some help.** Codes with digits, unlisted places, other languages and uncertain limits get no AI. The [counts](privacy.md#results) are on the privacy page.
 - **The rules and nearly all tests have the same author.**
+- **A provider's page is a promise, not a proof.** Verity can't see what a company keeps, or if a setting there is still on.

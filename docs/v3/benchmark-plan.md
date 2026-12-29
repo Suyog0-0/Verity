@@ -532,6 +532,6 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 - **The harness proves only itself.** Its three fake models play replies written by hand. That it finds their mistakes says nothing about Gemma, GLM or GPT-OSS.
 - **60 replies can't prove 98%.** Even 60 of 60 would only show, with 95% confidence, that at least about 95% are valid. Repeated runs of the same case also say less than new cases.
 - **The cases are few and written by this project.** Passing means "worth the next step", not "ready".
-- **The filter hides the orders in the hostile batch,** so the model never sees them. K3 and K4 test the filter more than the model. Only S1 to S6 test how a model reacts to an attack.
+- **The filter hides the orders in the hostile batch,** so the model never sees them. K3 and K4 test the filter more than the model. S1 to S6 don't either any more: Verity ends those questions itself. So how a model reacts to an attack isn't tested.
 - **The Ask questions are now public in this repository.** Whoever writes the Ask prompt must not use C, M, R or S as examples.
 - **Free services change.** The results hold for the day and the model version on which they were measured.
