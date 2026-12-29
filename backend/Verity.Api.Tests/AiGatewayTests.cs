@@ -30,8 +30,8 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     private WebApplicationFactory<Program> With(IAiProvider? provider, string? enabled = "true", string environment = "Testing") => api.WithWebHostBuilder(b =>
     {
         b.UseEnvironment(environment);
-        if (enabled is not null) b.UseSetting("AI_ENABLED", enabled);
-        if (provider is not null) b.ConfigureTestServices(s => s.AddSingleton(provider));
+        if (enabled is not null) b.UseAi(enabled);
+        if (provider is not null) b.ConfigureTestServices(s => s.AddAi(provider));
     });
 
     private async Task<AiResult<Suggestion>> CallAsync(IAiProvider? provider, Guid user, AiRequest? request = null, string? enabled = "true")
@@ -73,18 +73,19 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         await using var app = With(null, environment: environment);
         Assert.Null(app.Services.GetService<IAiProvider>());
+        Assert.Empty(app.Services.GetServices<AiRoute>());
         var user = Guid.NewGuid();
         Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NotConfigured, null), await app.Services.GetRequiredService<IAiGateway>().AskAsync<Suggestion>(user, Ask(user), Ct));
         Assert.Equal(0L, await CountAsync(user));
         Assert.True((await app.CreateClient().GetAsync("/health", Ct)).IsSuccessStatusCode); // V2 goes on
     }
 
-    /// <summary>M1 connects no provider. The milestone that adds one changes this test on purpose.</summary>
+    /// <summary>The two adapters are the only ones, and they take no address of a provider. The step that connects one changes this test on purpose.</summary>
     [Fact]
-    public void The_API_contains_no_provider_and_no_AI_library()
+    public void The_API_contains_only_the_two_adapters_and_no_AI_library()
     {
         var assembly = typeof(Program).Assembly;
-        Assert.DoesNotContain(assembly.GetTypes(), t => t.IsClass && t.IsAssignableTo(typeof(IAiProvider)));
+        Assert.Equal(["ChatProvider", "CloudflareProvider", "GroqProvider"], assembly.GetTypes().Where(t => t.IsClass && t.IsAssignableTo(typeof(IAiProvider))).Select(t => t.Name).Order());
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => System.Text.RegularExpressions.Regex.IsMatch(a.Name!, "(?i)openai|anthropic|genai|gemini|ollama|mistral|semantickernel|extensions\\.ai"));
     }
 
@@ -185,7 +186,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private sealed class Impatient(Microsoft.Extensions.Configuration.IConfiguration config, TenantDb db, Microsoft.Extensions.Logging.ILogger<AiGateway> log, IAiProvider provider)
     {
-        public AiGateway Gateway { get; } = new(config, db, log, provider) { Timeout = TimeSpan.FromMilliseconds(100) };
+        public AiGateway Gateway { get; } = new(config, db, log, TestAi.Routes(provider)) { Timeout = TimeSpan.FromMilliseconds(100) };
     }
 
     [Fact]
@@ -391,12 +392,12 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     /// <summary>Hears every request .NET's own web client begins, also in the background, if it comes from the test that made this. Other tests run at the same time.</summary>
-    private sealed class WebRequests : EventListener
+    internal sealed class WebRequests : EventListener
     {
         private static readonly AsyncLocal<WebRequests?> Here = new();
         public WebRequests() => Here.Value = this;
         public System.Collections.Concurrent.ConcurrentQueue<string> Seen { get; } = new();
         protected override void OnEventSourceCreated(EventSource source) { if (source.Name == "System.Net.Http") EnableEvents(source, EventLevel.Informational); }
-        protected override void OnEventWritten(EventWrittenEventArgs e) { if (e.EventName == "RequestStart" && Here.Value == this) Seen.Enqueue(e.EventName); }
+        protected override void OnEventWritten(EventWrittenEventArgs e) { if (e.EventName == "RequestStart" && Here.Value == this) Seen.Enqueue(e.Payload![1]!.ToString()!); /* the host */ }
     }
 }

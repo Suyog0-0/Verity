@@ -147,7 +147,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var good = Api(works);
         Assert.Equal("answered", (await AskAsync(Client(good, user), "claims by region")).Outcome);
         // A reader that nobody can reach: every query fails
-        await using var bad = api.WithWebHostBuilder(b => b.UseSetting("AI_ENABLED", "true").UseSetting("VERITY_READER_DB", "Host=127.0.0.1;Port=1;Database=postgres;Username=verity_reader;Password=test-only;Timeout=1").ConfigureTestServices(s => s.AddSingleton<IAiProvider>(breaks)));
+        await using var bad = api.WithWebHostBuilder(b => b.UseAi().UseSetting("VERITY_READER_DB", "Host=127.0.0.1;Port=1;Database=postgres;Username=verity_reader;Password=test-only;Timeout=1").ConfigureTestServices(s => s.AddAi(breaks)));
         var answer = await (await Client(bad, user).PostAsJsonAsync("/api/ask/agent", new { question = "claims by region" }, Ct)).Content.ReadAsStringAsync(Ct);
         Assert.DoesNotContain("\"answered\"", answer);
         Assert.Equal(Assert.Single(works.Got), Assert.Single(breaks.Got));
@@ -257,7 +257,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(people, p => Assert.DoesNotContain(p.ToString(), tap.Got[0]));
     }
 
-    /// <summary>There is no second provider, no matter how the first one fails. One more that is registered is never asked.</summary>
+    /// <summary>Without a second model in the route, a failure ends it, no matter how the first one fails. One more provider that is registered is never asked.</summary>
     [Fact]
     public async Task A_failure_ends_the_question_and_wakes_no_other_provider()
     {
@@ -265,7 +265,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         foreach (var (reply, failure, calls) in new (Func<AiPrompt, Task<string>>, string, int)[] { (_ => throw new HttpRequestException("SENTINEL 912345"), "provider_failed", 1), (_ => throw new OperationCanceledException(), "provider_failed", 1), (_ => Task.FromResult("no"), "invalid_response", 2) })
         {
             var tap = new Tap(reply);
-            await using var app = api.WithWebHostBuilder(b => b.UseSetting("AI_ENABLED", "true").ConfigureTestServices(s => { s.AddSingleton<IAiProvider>(other); s.AddSingleton<IAiProvider>(tap); }));
+            await using var app = api.WithWebHostBuilder(b => b.UseAi().ConfigureTestServices(s => { s.AddSingleton<IAiProvider>(other); s.AddAi(tap); }));
             var answer = await AskAsync(Client(app, Guid.NewGuid()), "claims by region");
             Assert.Equal(("unavailable", failure, 0, null, calls), (answer.Outcome, answer.Failure, answer.Evidence.Count, answer.Provider, tap.Got.Count));
             Assert.DoesNotContain("SENTINEL", api.Logs.Text);

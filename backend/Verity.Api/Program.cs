@@ -31,7 +31,7 @@ builder.Services.AddSingleton<ActivityService>();
 builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
-builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a provider
+builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a route to any model
 builder.Services.AddSingleton<SuggestionService>();
 builder.Services.AddSingleton<ExplanationService>();
 builder.Services.AddSingleton<AskPlanner>();

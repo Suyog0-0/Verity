@@ -120,8 +120,8 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly HeldOutTests.Batch Codes = HeldOutTests.All()["codes"];
-    private static readonly HeldOutTests.Round Columns = Codes.Rounds[0], Values = Codes.Rounds[1];
-    private static string Good(HeldOutTests.Round round) => JsonSerializer.Serialize(HeldOutTests.Perfect(round.Summary, round, Codes.Means), Json);
+    internal static readonly HeldOutTests.Round Columns = Codes.Rounds[0], Values = Codes.Rounds[1];
+    internal static string Good(HeldOutTests.Round round) => JsonSerializer.Serialize(HeldOutTests.Perfect(round.Summary, round, Codes.Means), Json);
 
     // ---------- What is refused ----------
     /// <summary>With an entry of every kind and every list filled, so that each list can get a null.</summary>
@@ -262,17 +262,17 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     // ---------- From the button to the answer ----------
     private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b =>
     {
-        b.UseSetting("AI_ENABLED", enabled);
-        if (provider is not null) b.ConfigureTestServices(s => s.AddSingleton(provider));
+        b.UseAi(enabled);
+        if (provider is not null) b.ConfigureTestServices(s => s.AddAi(provider));
     });
 
-    private sealed record Waiting(Guid User, Guid Batch, Guid Run)
+    internal sealed record Waiting(Guid User, Guid Batch, Guid Run)
     {
         public Task<HttpResponseMessage> Ask(HttpClient http, Guid? run = null) => http.PostAsJsonAsync($"/api/batches/{Batch}/suggestions", new { runId = run ?? Run }, Ct);
         public async Task<SuggestionsView> Get(HttpClient http) => (await http.GetFromJsonAsync<SuggestionsView>($"/api/batches/{Batch}/suggestions", Ct))!;
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> app, Guid user)
+    internal static HttpClient Client(WebApplicationFactory<Program> app, Guid user)
     {
         var http = app.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", ApiFixture.Token(user));
@@ -280,7 +280,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     /// <summary>A batch as the real worker left it, with the questions and measurements it recorded.</summary>
-    private static async Task<Waiting> Wait(HeldOutTests.Round round)
+    internal static async Task<Waiting> Wait(HeldOutTests.Round round)
     {
         var (user, batch) = (Guid.NewGuid(), Guid.NewGuid());
         var run = await ApiFixture.ScalarAsync<Guid>(

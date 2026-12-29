@@ -275,11 +275,11 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public void The_api_has_no_client_for_other_servers_of_its_own() // so there is nothing to fall back to, in Ask or anywhere else
+    public void The_api_has_no_client_for_other_servers_but_the_two_adapters_that_nothing_connects() // so there is nothing to fall back to, in Ask or anywhere else. AiGatewayTests: no route to them is registered
     {
         var all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
         Type[] clients = [typeof(HttpClient), typeof(HttpMessageHandler), typeof(IHttpClientFactory)];
-        Assert.DoesNotContain(typeof(AskService).Assembly.GetTypes(), t => t.GetFields(all).Select(f => f.FieldType).Concat(t.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)).Any(used => clients.Any(c => c.IsAssignableFrom(used))));
+        Assert.Equal(["ChatProvider", "CloudflareProvider", "GroqProvider"], typeof(AskService).Assembly.GetTypes().Where(t => t.GetFields(all).Select(f => f.FieldType).Concat(t.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)).Any(used => clients.Any(c => c.IsAssignableFrom(used)))).Select(t => t.Name).Order());
     }
 
     [Fact]

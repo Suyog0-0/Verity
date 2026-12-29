@@ -39,8 +39,8 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         return new(_ => Task.FromResult(new AiReply(JsonSerializer.Serialize(left.Count > 1 ? left.Dequeue() : left.Peek(), Contract.Json), 1, 1))); // the last one again and again
     }
 
-    internal static WebApplicationFactory<Program> Api(ApiFixture api, IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b => b.UseSetting("AI_ENABLED", enabled)
-        .ConfigureTestServices(s => { if (provider is not null) s.AddSingleton(provider); }));
+    internal static WebApplicationFactory<Program> Api(ApiFixture api, IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b => b.UseAi(enabled)
+        .ConfigureTestServices(s => { if (provider is not null) s.AddAi(provider); }));
     private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => Api(api, provider, enabled);
     internal static HttpClient Client(WebApplicationFactory<Program> app, Guid user)
     {
@@ -244,13 +244,13 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
     private sealed class Silent : IAiGateway
     {
-        public bool IsAvailable => true;
+        public bool IsAvailable(AiPurpose purpose) => true;
         public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class { await Task.Delay(-1, ct); throw new InvalidOperationException(); }
     }
 
     private sealed class Broken : IAiGateway
     {
-        public bool IsAvailable => true;
+        public bool IsAvailable(AiPurpose purpose) => true;
         public Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class => throw new InvalidOperationException("Rosalind Fairweather, 733.21", new FormatException("Rosalind's cause"));
     }
 

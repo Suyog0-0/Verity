@@ -11,31 +11,36 @@ namespace Verity.Api.Application;
 public enum AiPurpose { CleaningPlan, Ask, Explanation }
 
 /// <summary>Why there is no value. The caller then goes on as V2 does, without AI.</summary>
-public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarge, LimitReached, TimedOut, ProviderFailed, InvalidResponse, Internal }
+/// <remarks>LimitReached: the person's own calls of the day. NoRoom: this model can't be asked now, because its provider is used up, busy with others or paused.</remarks>
+public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarge, LimitReached, NoRoom, TimedOut, ProviderFailed, InvalidResponse, Internal }
 
 /// <summary>
 /// One call to a model. Cleaning and explanations belong to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
 /// Input is data from files or people that was filtered, and never becomes an instruction. The instructions aren't here: the gateway takes them by purpose, so no caller can put anything into them.
 /// </summary>
-public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, AiInput Input);
+/// <param name="Second">Ask the second model of this purpose. It passes the same checks as the first.</param>
+/// <param name="Left">What is left of the time for the whole request. Null: only the gateway's own limit counts.</param>
+public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid CorrelationId, AiInput Input, bool Second = false, TimeSpan? Left = null);
 
 /// <summary>Either a value that has the required structure, or the reason there is none. CallId names the row in app.ai_calls, if the call began.</summary>
-public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId) where T : class;
+/// <param name="Fault">What the provider's failure was, if it said.</param>
+public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId, AiFault? Fault = null) where T : class;
 
 public interface IAiGateway
 {
-    /// <summary>Switched on and with a provider. If not, a feature hides itself instead of failing.</summary>
-    bool IsAvailable { get; }
+    /// <summary>This use is switched on and has a model. If not, the feature hides itself instead of failing.</summary>
+    bool IsAvailable(AiPurpose purpose);
 
-    /// <summary>Asks for data shaped like T. Refusals and failures are results. Only the caller's own cancellation throws.</summary>
+    /// <summary>One call to one model, for data shaped like T. Refusals and failures are results. Only the caller's own cancellation throws.</summary>
     Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class;
 }
 
 /// <summary>
-/// The only place that may call a model. It is off unless AI_ENABLED is "true" and a provider is registered, which only the tests do.
+/// The only place that may call a model. Each use has a switch of its own, and is off unless that says "true" and a route is registered, which only the tests do.
+/// A switch is not a person's consent: that, and telling them what is sent, is still missing.
 /// The database checks whose batch it is, counts the day's calls and keeps the record. Nothing here logs or stores the input, the reply or a provider's words.
 /// </summary>
-public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGateway> log, IAiProvider? provider = null) : IAiGateway
+public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGateway> log, IEnumerable<AiRoute> routes) : IAiGateway
 {
     public const int MaxCharacters = 20_000; // instructions and input together, and also a reply
 
@@ -45,18 +50,27 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20); // the API ends a request after 30
 
-    private bool IsOn => string.Equals(config["AI_ENABLED"], "true", StringComparison.OrdinalIgnoreCase);
-    public bool IsAvailable => IsOn && provider is not null;
+    private readonly Dictionary<AiPurpose, AiRoute> _routes = routes.ToDictionary(r => r.Purpose);
+
+    private static string Switch(AiPurpose purpose) => purpose switch
+    {
+        AiPurpose.CleaningPlan => "AI_CLEANING_ENABLED",
+        AiPurpose.Ask => "AI_ASK_ENABLED",
+        _ => "AI_EXPLANATIONS_ENABLED", // no model is chosen for it, so in the running API it changes nothing
+    };
+    private bool IsOn(AiPurpose purpose) => string.Equals(config[Switch(purpose)], "true", StringComparison.OrdinalIgnoreCase);
+    public bool IsAvailable(AiPurpose purpose) => IsOn(purpose) && _routes.ContainsKey(purpose);
 
     public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class
     {
-        if (!IsOn) return new(null, AiFailure.Disabled, null);
-        if (provider is null)
+        if (!IsOn(request.Purpose)) return new(null, AiFailure.Disabled, null);
+        if (user == Guid.Empty || !Enum.IsDefined(request.Purpose)) return new(null, AiFailure.NotAllowed, null);
+        if (!_routes.TryGetValue(request.Purpose, out var route))
         {
-            log.LogError("AI_ENABLED is true, but no AI provider is registered. AI stays off");
+            log.LogError("{Switch} is true, but no AI model is registered for it. It stays off", Switch(request.Purpose));
             return new(null, AiFailure.NotConfigured, null);
         }
-        if (user == Guid.Empty) return new(null, AiFailure.NotAllowed, null);
+        if ((request.Second ? route.Second : route.First) is not { } model) return new(null, AiFailure.NotConfigured, null);
         if (request.Input is not { Cleared: true } || request.Input.Purpose != request.Purpose || request.Purpose == AiPurpose.Ask && request.Input.Owner != user)
         {
             log.LogError("An AI call was refused, because its input didn't pass the privacy check"); // never what it was
@@ -70,12 +84,19 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         };
         if (instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
+        var schema = Json.GetJsonSchemaAsNode(typeof(T));
+        var size = AiModel.Tokens(instructions.Length + request.Input.Text.Length + schema.ToJsonString().Length);
+        var (use, full) = model.Quota.Reserve(size + model.MaxOutput, model.Units(size, model.MaxOutput));
+        if (use is null) return new(null, full == AiFault.KeyRejected ? AiFailure.ProviderFailed : AiFailure.NoRoom, null, full);
+
         var id = Guid.NewGuid();
+        var recorded = false;
         try
         {
             var started = await db.RunAsync(user, async c => (await c.QueryAsync("select app.start_ai_call($1, $2, $3::uuid, $4, $5, $6, $7)", r => r.GetString(0), ct,
-                id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, provider.Name, provider.Model, version))[0], ct);
+                id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, model.Provider.Name, model.Provider.Model, version))[0], ct);
             if (started != "ok") return new(null, started == "limit_reached" ? AiFailure.LimitReached : AiFailure.NotAllowed, null);
+            recorded = true;
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -83,24 +104,34 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             log.LogError("An AI call could not be recorded, so it was not made: {Error}", Kind(e));
             return new(null, AiFailure.Internal, null);
         }
+        finally
+        {
+            if (!recorded) model.Quota.Release(use);
+        }
 
         var watch = Stopwatch.StartNew();
         T? value = null;
         AiFailure? failure = null;
+        AiFault? fault = null;
         AiReply? reply = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(Timeout);
+        limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
-            var prompt = new AiPrompt(instructions, request.Input.Text, Json.GetJsonSchemaAsNode(typeof(T)));
-            reply = await provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
+            var prompt = new AiPrompt(instructions, request.Input.Text, schema, model.MaxOutput);
+            reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
+            var known = reply is { InputTokens: not null, OutputTokens: not null };
+            model.Quota.Worked(use, known ? reply.InputTokens + reply.OutputTokens : null, known ? model.Units(reply.InputTokens!.Value, reply.OutputTokens!.Value) : null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;
             if (value is null) failure = AiFailure.InvalidResponse;
         }
         catch (Exception e)
         {
             failure = limit.IsCancellationRequested ? AiFailure.TimedOut : reply is null ? AiFailure.ProviderFailed : e is JsonException ? AiFailure.InvalidResponse : AiFailure.Internal;
-            log.LogWarning("AI call {Call} failed: {Failure}, {Error}", id, failure, Kind(e));
+            fault = (e as AiProviderException)?.Fault;
+            // A person who left says nothing about the provider.
+            if (reply is null && !ct.IsCancellationRequested) model.Quota.Failed(failure == AiFailure.TimedOut ? null : fault ?? AiFault.Unreachable, (e as AiProviderException)?.RetryAfter);
+            log.Log(fault == AiFault.KeyRejected ? LogLevel.Error : LogLevel.Warning, "AI call {Call} failed: {Failure}, {Error}, {Fault}", id, failure, Kind(e), fault);
         }
 
         var outcome = ct.IsCancellationRequested ? "cancelled" : failure switch
@@ -122,7 +153,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             log.LogError("The end of AI call {Call} could not be recorded: {Error}", id, Kind(e)); // it began and it counts, so the limit holds
         }
         ct.ThrowIfCancellationRequested();
-        return new(value, failure, id);
+        return new(value, failure, id, fault);
     }
 
     /// <summary>The kind of error only. Its message could repeat the input, the reply or a key.</summary>

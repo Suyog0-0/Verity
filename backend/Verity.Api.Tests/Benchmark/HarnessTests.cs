@@ -37,7 +37,9 @@ public sealed class HarnessTests
         var sources = Directory.GetFiles(Files.Folder(), "*.cs").Where(f => !f.EndsWith("HarnessTests.cs")).ToList();
         Assert.True(sources.Count >= 8);
         Assert.All(sources, f => Assert.DoesNotMatch(@"Http|Socket|WebRequest|GetEnvironmentVariable|IConfiguration|\.env\b|Process\.Start|api[_-]?key", File.ReadAllText(f)));
-        Assert.DoesNotContain(typeof(AiGateway).Assembly.GetTypes(), t => t.IsClass && t.IsAssignableTo(typeof(IAiProvider)));
+        // The product has the two adapters, and a route takes none of them
+        Assert.All(typeof(AiGateway).Assembly.GetTypes().Where(t => t.IsClass && t.IsAssignableTo(typeof(IAiProvider))), t => Assert.True(t.IsAssignableTo(typeof(ChatProvider))));
+        Assert.Throws<InvalidOperationException>(() => new Route(new GroqProvider("m", new("file:///")), Allowance.Groq(new())));
     }
 
     // ---------- The contract ----------
@@ -157,7 +159,7 @@ public sealed class HarnessTests
     [Fact]
     public async Task The_gateway_keeps_its_20_seconds_and_a_plan_with_its_correction_and_a_fallback_fits_into_a_question()
     {
-        var gateway = new AiGateway(null!, null!, null!);
+        var gateway = new AiGateway(null!, null!, null!, []);
         Assert.Equal((TimeSpan.FromSeconds(20), Limits.Gateway), (gateway.Timeout, gateway.Timeout));
         Assert.NotEqual(gateway.Timeout, Limits.Research);
         Assert.Equal((30, 3), (Limits.Ask.Whole!.Value.TotalSeconds, Limits.Ask.Calls));

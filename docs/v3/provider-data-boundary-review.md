@@ -112,7 +112,7 @@ If approved, this would go to Cloudflare (GLM), or Groq (GPT-OSS) as the second 
 |---|---|
 | Is anything sent if a check fails? | No. Switched off, no provider, wrong person, unchecked input, too large, no record, or limit reached: each ends before the only sending line. No path was found that sends anyway |
 | Does it try again? | Not the gateway. The callers do, after a reply in the wrong form: at most 2 calls for a suggestion or an explanation, 3 for a question. Each counts, and sends the input again |
-| Is there a second provider? | Not in the product. After a failure people get the answer without AI |
+| Is there a second provider? | Not when this was written. Since 29 December 2026 there is [a route to a second model](ai-provider-integration-readiness.md#who-is-asked), not connected. It gets the same text |
 | What does the time limit do? | It stops waiting after 20 seconds ([`AiGateway.cs:45`](../../backend/Verity.Api/Application/AiGateway.cs#L45)). **It can't take back what was sent** |
 | How is a reply checked? | Size, exact form, no unknown fields. Then each part has its own checks. A reply can't start anything |
 | What is recorded? | Purpose, provider, model, version, time, tokens and outcome in `app.ai_calls`. No question, input or reply |
@@ -285,7 +285,7 @@ These replace the older notes on quotas in the [benchmark plan](benchmark-plan.m
 | Show that AI is off, busy or failed | Partly. The cause isn't shown for each provider |
 | See calls, failures and limits | The record exists. Nothing shows it |
 | Tell people what leaves, and ask them | Partly: [finding 4](#10-findings-most-important-first). No yes is stored |
-| A switch for each purpose | One switch for all |
+| A switch for each purpose | Built on 29 December 2026. Before that, one switch for all |
 
 ## 10 Findings, most important first
 

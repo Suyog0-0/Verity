@@ -141,7 +141,7 @@ public class AuditTests
         Assert.Equal((true, false, false), (DataSummary.IsClear(file), Explanations.IsClear(file), AskOutline.IsClear(file)));
         Assert.Equal((false, true, false), (DataSummary.IsClear(facts), Explanations.IsClear(facts), AskOutline.IsClear(facts)));
         Assert.Equal((false, false, true), (DataSummary.IsClear(question), Explanations.IsClear(question), AskOutline.IsClear(question)));
-        // The three prompts belong to three purposes, and the gateway picks by purpose. A request has no place for a text of its own.
-        Assert.Equal([typeof(AiPurpose), typeof(Guid?), typeof(Guid), typeof(AiInput)], typeof(AiRequest).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => p.PropertyType));
+        // The three prompts belong to three purposes, and the gateway picks by purpose. A request has no place for a text of its own, only for which model and how much time.
+        Assert.Equal([typeof(AiPurpose), typeof(Guid?), typeof(Guid), typeof(AiInput), typeof(bool), typeof(TimeSpan?)], typeof(AiRequest).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => p.PropertyType));
     }
 }

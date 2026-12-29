@@ -156,8 +156,8 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     // ---------- From the page to the answer ----------
-    private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b => b.UseSetting("AI_ENABLED", enabled)
-        .ConfigureTestServices(s => { if (provider is not null) s.AddSingleton(provider); }));
+    private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b => b.UseAi(enabled)
+        .ConfigureTestServices(s => { if (provider is not null) s.AddAi(provider); }));
 
     private sealed record Made(Guid User, Guid Batch, Guid Run, HttpClient Http)
     {

@@ -1,0 +1,145 @@
+using System.Net;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Verity.Api.Infrastructure;
+
+/// <summary>
+/// Translates between Verity and a provider that speaks the "chat completions" format. NOT CONNECTED: no key and no provider's address is in the code, and it refuses every address that isn't on this computer.
+/// It sends the three parts of the prompt and fixed settings, nothing about a person or a batch. It logs nothing, repeats nothing and trusts nothing: the gateway judges the reply. docs/v3/ai-provider-integration-readiness.md.
+/// </summary>
+public abstract class ChatProvider : IAiProvider
+{
+    public const int MaxReplyBytes = 256 * 1024;
+
+    // As the prompt was checked: readable, not turned into \u0022.
+    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private readonly HttpClient _http;
+
+    /// <param name="transport">Only for tests. Without it, a plain connection to the address.</param>
+    private protected ChatProvider(string name, string model, Uri address, HttpMessageHandler? transport)
+    {
+        // Connecting a real provider needs the owner's separate yes, and then a change here that everybody can see.
+        if (!address.IsLoopback) throw new InvalidOperationException("No AI provider may be connected yet. Only a stand-in on this computer is allowed.");
+        (Name, Model) = (name, model);
+        _http = new(transport ?? new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+            ActivityHeadersPropagator = null, // or .NET adds "traceparent", an id of the person's own request
+        }) { BaseAddress = address, Timeout = Timeout.InfiniteTimeSpan /* the gateway's token ends it */, MaxResponseContentBufferSize = MaxReplyBytes };
+    }
+
+    public string Name { get; }
+    public string Model { get; }
+
+    // The parts of a reply that Verity reads. Providers add others, and those are passed over.
+    private sealed record Reply(Choice[]? Choices, Usage? Usage);
+    private sealed record Choice(Message? Message, string? Finish_reason);
+    private sealed record Message(string? Content, string? Refusal, JsonElement? Tool_calls);
+    private sealed record Usage(int? Prompt_tokens, int? Completion_tokens);
+
+    public async Task<AiReply> CompleteAsync(AiPrompt prompt, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = Model,
+            ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = prompt.Instructions }, new JsonObject { ["role"] = "user", ["content"] = prompt.Input }),
+            ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = Form(Plain(prompt.Schema)) },
+            ["max_completion_tokens"] = prompt.MaxOutput,
+            ["temperature"] = 0,
+            ["stream"] = false,
+        };
+        AddSettings(body);
+
+        HttpStatusCode status;
+        TimeSpan? retryAfter;
+        byte[] bytes;
+        try
+        {
+            using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, Json)) { Headers = { ContentType = new("application/json") } };
+            using var response = await _http.PostAsync("chat/completions", content, ct); // reads the whole reply, up to the limit
+            (status, retryAfter, bytes) = (response.StatusCode, response.Headers.RetryAfter?.Delta, await response.Content.ReadAsByteArrayAsync(ct));
+        }
+        catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded) { return new(""); } // too long to be a reply
+        catch (HttpRequestException) { throw new AiProviderException(AiFault.Unreachable); }
+
+        if (status != HttpStatusCode.OK) return Failed((int)status, bytes) is { } fault ? throw new AiProviderException(fault, retryAfter) : new("");
+        return Read(bytes);
+    }
+
+    /// <summary>The model's text if there is exactly one finished reply. Otherwise an empty one, which no check lets through.</summary>
+    private static AiReply Read(byte[] bytes)
+    {
+        Reply? reply;
+        try { reply = JsonSerializer.Deserialize<Reply>(bytes, JsonSerializerOptions.Web); }
+        catch (JsonException) { return new(""); }
+        AiReply Of(string text) => new(text, Count(reply?.Usage?.Prompt_tokens), Count(reply?.Usage?.Completion_tokens));
+        if (reply?.Choices is not [{ Message: { } message } choice]) return Of("");
+        if (message.Refusal is { Length: > 0 } || choice.Finish_reason == "content_filter") throw new AiProviderException(AiFault.Refused);
+        var tools = message.Tool_calls is { ValueKind: not JsonValueKind.Null } calls && (calls.ValueKind != JsonValueKind.Array || calls.GetArrayLength() > 0);
+        return Of(choice.Finish_reason == "stop" && !tools ? message.Content ?? "" : ""); // "length": cut off
+    }
+
+    private static int? Count(int? tokens) => tokens >= 0 ? tokens : null;
+
+    /// <summary>What a failure means. Null: the provider threw away the model's own reply, because it didn't fit the form.</summary>
+    private AiFault? Failed(int status, byte[] body)
+    {
+        string? code = null;
+        try
+        {
+            var error = JsonNode.Parse(body);
+            code = (error?["errors"] is JsonArray { Count: > 0 } all ? all[0]?["code"] : error?["error"]?["code"])?.ToString();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException) { } // no code, so the status decides
+        return status switch
+        {
+            400 when code == "json_validate_failed" => null,
+            401 or 403 => AiFault.KeyRejected,
+            429 => Limited(code),
+            408 or >= 500 => AiFault.ServerError,
+            _ => AiFault.Rejected, // also a redirect: it isn't followed
+        };
+    }
+
+    // ---------- What differs ----------
+    private protected abstract JsonObject Form(JsonNode schema);
+    private protected virtual void AddSettings(JsonObject body) { }
+    private protected virtual AiFault Limited(string? code) => AiFault.RateLimited;
+
+    /// <summary>The same form in the plainest words, because a strict mode knows only some of JSON Schema: no references, a type for every list of names, and no null where Verity's checks refuse it.</summary>
+    internal static JsonNode Plain(JsonNode schema)
+    {
+        var plain = Copy(schema);
+        plain["type"] = "object";
+        return plain;
+
+        JsonNode Copy(JsonNode node)
+        {
+            if (node is JsonObject o)
+            {
+                if (o["$ref"]?.GetValue<string>() is { } path) return Copy(path[2..].Split('/').Aggregate(schema, (at, part) => at[part]!)); // "#/properties/…". Verity's forms don't contain themselves
+                var copy = new JsonObject(o.Select(p => KeyValuePair.Create(p.Key, p.Value is null ? null : Copy(p.Value))));
+                if (copy["enum"] is JsonArray names && copy["type"] is null) copy["type"] = names.Contains(null) ? new JsonArray("string", "null") : "string";
+                if (copy["items"] is JsonObject item && item["type"] is JsonArray types) item["type"] = types.First(t => t!.GetValue<string>() != "null")!.DeepClone();
+                return copy;
+            }
+            return node is JsonArray a ? new JsonArray([.. a.Select(n => n is null ? null : Copy(n))]) : node.DeepClone();
+        }
+    }
+}
+
+/// <summary>Cloudflare Workers AI. The form is only a wish there: neither candidate is on its list for JSON Mode, and a fit is never promised.</summary>
+public sealed class CloudflareProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("cloudflare", model, address, transport)
+{
+    private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["schema"] = schema };
+    private protected override AiFault Limited(string? code) => code switch { "3036" => AiFault.UsedUp, "3040" => AiFault.Busy, _ => AiFault.RateLimited };
+}
+
+/// <summary>Groq. Its strict mode holds the model to the form. Verity checks the reply all the same.</summary>
+public sealed class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, transport)
+{
+    private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["strict"] = true, ["schema"] = schema };
+    private protected override void AddSettings(JsonObject body) => body["reasoning_effort"] = "low";
+}

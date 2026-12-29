@@ -460,7 +460,7 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     {
         var world = await Loaded.Value;
         var fake = new FakeProvider("""{"done":true}""");
-        await using var app = api.WithWebHostBuilder(b => { b.UseSetting("AI_ENABLED", "true"); b.ConfigureTestServices(s => s.AddSingleton<IAiProvider>(fake)); });
+        await using var app = api.WithWebHostBuilder(b => { b.UseAi(); b.ConfigureTestServices(s => s.AddAi(fake)); });
         var gateway = app.Services.GetRequiredService<IAiGateway>();
         AiRequest Request(AskContext c) => new(AiPurpose.Ask, null, Guid.NewGuid(), Sent(c));
 

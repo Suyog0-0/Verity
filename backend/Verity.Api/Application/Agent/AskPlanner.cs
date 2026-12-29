@@ -14,28 +14,19 @@ internal sealed record Planned(Step? Step, Guid? Call, bool Asked, string? Failu
 /// </summary>
 public sealed class AskPlanner(IAiGateway ai, TimeProvider clock, ILogger<AskPlanner> log)
 {
-    public const int MostReplies = 2; // the plan, and one correction
+    public static readonly TimeSpan Longest = TimeSpan.FromSeconds(30); // for the whole question
+    public const int MostReplies = 2; // the plan, and one correction. A second model gets the same first request
     public const string PromptVersion = "ask-agent-3";
     public static readonly string Prompt = SuggestionService.ReadPrompt(PromptVersion);
 
-    public bool IsAvailable => ai.IsAvailable;
+    public bool IsAvailable => ai.IsAvailable(AiPurpose.Ask);
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
     internal async Task<Planned> PlanAsync(AskOutline outline, CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        IReadOnlyList<string>? problems = null;
-        var asked = false;
-        for (var left = MostReplies; left > 0; left--)
-        {
-            var result = await ai.AskAsync<Step>(outline.User, new(AiPurpose.Ask, null, id, AiInput.Of(outline, left, problems)), ct);
-            asked |= result.CallId is not null;
-            if (result.Failure is { } f and not AiFailure.InvalidResponse) return new(null, null, asked, DataSummary.Named(f));
-            var read = result.Value is { } value ? Contract.Check(JsonSerializer.Serialize(value, Contract.Json), outline) : new(null, false, [Contract.NoStructure], []);
-            if (read is { Value: { } step, Problems.Count: 0 }) return new(step, result.CallId, asked);
-            problems = read.Problems;
-            log.LogWarning("A plan for question {Id} was refused: {Problems}", id, string.Join("; ", problems)); // Verity's own words
-        }
-        return new(null, null, asked, "invalid_response");
+        var talked = await ai.TalkAsync<Step>(outline.User, problems => new(AiPurpose.Ask, null, id, AiInput.Of(outline, problems is null ? MostReplies : MostReplies - 1, problems)), Longest, Contract.NoStructure,
+            step => Contract.Check(JsonSerializer.Serialize(step, Contract.Json), outline).Problems, log, ct);
+        return new(talked.Value, talked.Call, talked.Asked, talked.Failure is { } f ? DataSummary.Named(f) : null);
     }
 }

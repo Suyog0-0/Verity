@@ -40,22 +40,22 @@ The API and the workers still meet only in the database. The workers get no AI k
 
 One module in the API makes every call to a model. The cleaning planner, the Ask agent and the explainer share it. The website and the workers never call a model.
 
-**M1 built the gateway, M2 its first user,** the [cleaning suggestions](#cleaning-suggestions), **and M4 the second,** the [explanations](#explanations). It can't reach a model, because no provider exists.
+**M1 built the gateway, M2 its first user,** the [cleaning suggestions](#cleaning-suggestions), **and M4 the second,** the [explanations](#explanations). It can't reach a model: the two [adapters](ai-provider-integration-readiness.md#the-adapters) are written, but nothing connects them.
 
 | Concern | Built | Still to come |
 |---|---|---|
-| Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). The only class behind it is a fake in the test project | A real one, once the owner approves it |
+| Provider | A small interface, [`IAiProvider`](../../backend/Verity.Api/Infrastructure/IAiProvider.cs). Behind it are [two adapters](../../backend/Verity.Api/Infrastructure/ChatProvider.cs), which accept only an address on the same computer, and a fake in the test project | A connection, once the owner approves it |
 | Request | [`AiRequest`](../../backend/Verity.Api/Application/AiGateway.cs): purpose, batch and checked data. The gateway itself takes the instructions and their version by purpose, so a caller can't put anything into them. At most 20,000 characters. Prompts are files in the repository. The data must come from the [privacy filter](privacy.md), or the call is refused before it is recorded | |
-| Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then it stops | |
+| Reply | Must match the expected structure exactly. An unknown, missing or repeated field is refused. One correction, then the second model once, then it stops | |
 | Failure | A reason instead of an answer, after 20 seconds at the latest. The provider's own words are never logged | The V2 way without AI, in each feature |
-| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation | Three calls and 30 seconds for [one question](#ask-agent) |
-| Switch | `AI_ENABLED`. Anything but `true` means off | |
+| Cost | 50 calls for each person and day (UTC), counted in the database. Four attempts for each preparation. A [shared count](ai-provider-integration-readiness.md#one-allowance-for-everybody) for each provider, only in memory | Three calls and 30 seconds for [one question](#ask-agent) |
+| Switch | [One for each use](ai-provider-integration-readiness.md#switches). Anything but `true` means off | |
 | Record | One row for each call in `app.ai_calls` | A page that shows it |
 | New model | | Only after it passes the [evaluation](#testing) |
 
 ### What happens in a call
 
-1. **Is it on?** Without `AI_ENABLED=true` it stops here. If the switch is on but no provider exists, it also stops, and the log says why. The rest of the API keeps working.
+1. **Is it on?** Without `true` in the switch of this use it stops here. If it is on but has no model, it also stops, and the log says why. The rest of the API keeps working. Then it reserves room at the provider, and without room nobody is asked.
 2. **May this person do it, and is there room today?** The database decides both and writes the record. A call for cleaning or an explanation needs a batch of one's own. A call for Ask has none. Calls at the same moment wait for each other, so together they can't pass the limit.
 3. **Ask the provider,** without holding a database connection.
 4. **Check the reply** and complete the record.
@@ -276,7 +276,7 @@ This was "Which regions have claims above the average?" If the question has a li
 
 **Limits:** one plan and one correction, 5 calls, 30 seconds. A correction gets only Verity's fixed sentences about what was wrong with the plan. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
 
-**No second provider.** If the one that is set fails, the question ends. If two are registered by mistake, the other isn't asked.
+**One second model at most.** If the first one fails, the second gets the same outline once. Then the question ends. A provider that isn't in the route is never asked.
 
 **No forecasts and no causes.** Verity refuses both before anything is sent. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
 

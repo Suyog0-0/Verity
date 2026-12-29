@@ -104,7 +104,7 @@ The approved pass marks, tried on them. ✗ is a miss.
 
 ## Simulated failures
 
-The routing in these tests is a simulation. Verity has no second provider, and no routing. "Calls 1+0" means one to the primary and none to the fallback.
+The routing in these tests is a simulation. Verity's own came later, on 29 December 2026, and has [its own tests](ai-provider-integration-readiness.md#what-was-tested). "Calls 1+0" means one to the primary and none to the fallback.
 
 | | What happens | What the simulation did |
 |---|---|---|

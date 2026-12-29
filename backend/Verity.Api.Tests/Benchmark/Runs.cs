@@ -75,7 +75,7 @@ internal static class CleaningRun
     public const int Runs = 10;
 
     public static AiPrompt Prompt(DataSummary summary, IReadOnlyList<string>? problems) => new(SuggestionService.Prompt,
-        AiInput.Of(summary, problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<SuggestionReply>());
+        AiInput.Of(summary, problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<SuggestionReply>(), Limits.Cleaning.Output);
 
     /// <summary>The product's own check. A reply with null inside a list counts as one without the structure, so it never gets there.</summary>
     public static Checked<SuggestionReply> Check(string text, DataSummary summary, string[] secrets)
@@ -159,7 +159,7 @@ internal static class AskRun
         if (AskAgent.Refusal(Person, question, Today) is not null) return new(StepAction.Refuse, [], Verdict.None, [], null);
         if (AskOutline.Of(Person, question, Today) is not { Outline: { } outline } asked) return new(StepAction.Ask, [], Verdict.None, [], null); // Verity asks back itself
         var (step, why) = await session.NextAsync(problems => new(AskPlanner.Prompt,
-            AiInput.Of(outline, Math.Min(session.Left, AskPlanner.MostReplies), problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<Step>()), text => Contract.Check(text, outline), ct);
+            AiInput.Of(outline, Math.Min(session.Left, AskPlanner.MostReplies), problems) is { Cleared: true } input ? input.Text : throw new InvalidOperationException("This input didn't pass the privacy check."), Contract.Schema<Step>(), Limits.Ask.Output), text => Contract.Check(text, outline), ct);
         if (step is null) return new(null, [], Verdict.None, [], why);
         if (step.Action != StepAction.Plan) return new(step.Action, [], Verdict.None, [], null);
         try

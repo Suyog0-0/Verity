@@ -1,11 +1,11 @@
-# V3: ready for a provider's adapter?
+# V3: ready for a provider?
 
 > [!IMPORTANT]
-> **Nothing is connected, and nothing here allows a call.** No provider, account or key exists, and AI is off. This page is the handoff for whoever writes the first adapter: what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 29 December 2026.
+> **Nothing is connected, and nothing here allows a call.** No account or key exists, no provider is connected, and AI is off. Two [adapters](#the-adapters) are written and were tested only against a stand-in on the same computer. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 29 December 2026.
 >
-> **Three kinds of statements:** *What leaves*, *What stays* and *The gateway* describe what is **built** and tested. *What an adapter must do* is a **proposal**. What nobody could check is marked **UNKNOWN**.
+> **Three kinds of statements:** *What leaves*, *What stays*, *The gateway* and *The adapters* describe what is **built** and tested, unless they say otherwise. What people are told, and everything about accounts and keys, is a **proposal**. What nobody could check is marked **UNKNOWN**.
 
-[Where we are](#where-we-are) · [How each agent works](#how-each-agent-works) · [What leaves](#what-leaves) · [What stays](#what-stays) · [Three permissions](#three-permissions) · [The providers](#the-providers) · [The gateway](#the-gateway) · [What an adapter must do](#what-an-adapter-must-do) · [Test with invented data](#test-with-invented-data) · [Decisions](#decisions) · [Order of work](#order-of-work) · [Before a release](#before-a-release) · [Known limits](#known-limits)
+[Where we are](#where-we-are) · [How each agent works](#how-each-agent-works) · [What leaves](#what-leaves) · [What stays](#what-stays) · [Three permissions](#three-permissions) · [The providers](#the-providers) · [The gateway](#the-gateway) · [The adapters](#the-adapters) · [Test with invented data](#test-with-invented-data) · [Decisions](#decisions) · [Order of work](#order-of-work) · [Before a release](#before-a-release) · [Known limits](#known-limits)
 
 ## Where we are
 
@@ -14,7 +14,7 @@ A later level always needs a yes of its own. Reaching A or B never allows C or D
 | Level | Means | State |
 |---|---|---|
 | **A** Privacy work done | What leaves is a closed list, checked twice and tested | Built and tested |
-| **B** Ready for an adapter | The contracts below are fixed, so that a class for a provider can be written and tested without calling one | Ready. No adapter is written |
+| **B** Adapters written | The classes for both providers and the routing exist, and were tested without calling one | Built and tested. Nothing is connected |
 | **C** Calls with invented data | A real model may be asked, with invented data only | **Not allowed.** The owner decides, separately for each provider |
 | **D** Real data | A summary of real files, or a real question, may go to a provider | **Not allowed.** More decisions, and everything in [Before a release](#before-a-release) |
 
@@ -112,9 +112,10 @@ Invented examples:
 | Way | What is sent | Test |
 |---|---|---|
 | First request | The fields above | `AuditTests`, `PrivacyTests`, `AskBoundaryTests` |
+| Second model, once | Exactly the first request again | `ProviderTests` |
 | Correction, one at most | The same, and `problems`. Never the wrong reply | `Uploads_that_differ_in_a_few_rows_ask_the_same_thing_twice` |
 | Asked again by a person | Made anew. Four times for one preparation, 50 for a person and day | `SuggestionTests`, `AiGatewayTests` |
-| After a failure, a timeout, or when the person leaves | Nothing | `AiGatewayTests` |
+| When the person leaves, after a rejected key or a refusal | Nothing | `AiGatewayTests` |
 | Saved suggestions, earlier questions, a conversation | Nothing. They are never read for a request | `AskBoundaryTests` |
 | The website, the workers, a background job | Nothing. None of them has a way to a model | `AiGatewayTests`, `test_prepare_engine.py` |
 
@@ -130,8 +131,8 @@ No filter can remove these. A provider sees them with every call, and always kee
 | **Time** | When somebody works. Cleaning comes soon after an upload, an explanation soon after a result | Nothing. A person starts every call |
 | **Correction** | Two calls that begin alike, seconds apart, belong together. The first reply was wrong | One at most |
 | **Repeats** | The same file or question gives the same text, so a provider can see that it came again. A changed file can switch a sentence on or off | 4 tries for one preparation, 50 calls for a person and day |
-| **Who** | One account and Verity's server, for everybody. No person, batch or address of a visitor. With very few users that hides little | An adapter must add no id |
-| **Second provider** | A second company gets the same text | One change at most. Each provider needs its own yes |
+| **Who** | One account and Verity's server, for everybody. No person, batch or address of a visitor. With very few users that hides little | The adapters add no id, and a test looks for one |
+| **Second provider** | A second company gets the same text | One change at most. Each provider needs its own yes. The code can't leave out one of the two yet |
 
 ## What stays
 
@@ -169,7 +170,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 
 **What the product can't do yet:**
 
-- **One switch turns on all three.** `AI_ENABLED` is the only one. Three permissions need a switch for each purpose, off by default.
+- **Each use has [a switch of its own](#switches),** off by default. That is for the owner of the site. It asks no person.
 - **The button for explanations doesn't say that anything is sent,** and not that it asks an AI. It says "Say it in plainer words" ([`explanations.ts`](../../frontend/src/app/ingest/explanations.ts)). Cleaning and Ask do say what leaves, but no company, because there is none.
 - **No yes is saved,** neither who gave it, nor for what.
 
@@ -242,7 +243,7 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 **These hold today and must still hold with a provider:**
 
 1. **One door.** Only [`AiGateway`](../../backend/Verity.Api/Application/AiGateway.cs) may use an `IAiProvider`.
-2. **Off by default.** Anything but `AI_ENABLED=true` means off. If it is on without a provider, the page says that AI isn't available.
+2. **Off by default,** each use by itself. Anything but `true` in its [switch](#switches) means off. If it is on without a model, the page says that AI isn't available.
 3. **Only checked input.** It can't be made from a text. The exact finished text is checked again, and for Ask also whose question it is.
 4. **No record, no call.** Person, purpose, provider, model, prompt version, times and outcome. Never contents.
 5. **Limits:** 20,000 characters, 20 seconds, one correction, 50 calls for each person and day. The database counts, one at a time.
@@ -250,13 +251,20 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 7. **Errors** are logged as a kind and a place in the code, never with their text. This holds for the whole API.
 8. **No model decides.** It can't approve, reject, load, send or change anything. The workers check a suggestion again and run only their 14 operations.
 
-## What an adapter must do
+## The adapters
 
-**Not built.** Everything in this section is a proposal.
+**Built on 29 December 2026 and tested only against a stand-in on the same computer. Not connected.** The running API makes no adapter and has no route to a model. No key and no provider's address is in the code, and an adapter refuses every address that isn't on this computer.
+
+| | State |
+|---|---|
+| Adapters, routing, one switch for each use, shared count | **Built** |
+| How a provider behaves | **Simulated.** The stand-in answers what a test wrote down, from the providers' pages. A real one may differ |
+| Connection to a provider | **None, and not allowed.** It needs a change of the code, an account, a key and the owner's yes |
+| Quality of a model | **Not measured.** M2, M5 and M6 stay open |
 
 ### The two providers
 
-The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#candidates) has the reasons.
+The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#candidates) has the reasons. The list stands in [`AiRoutes.cs`](../../backend/Verity.Api/Application/AiRoutes.cs), so no setting can bring in another model, least of all a paid one.
 
 | Task | First | If it fails | Always there |
 |---|---|---|---|
@@ -264,79 +272,101 @@ The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#c
 | Ask | GLM-4.7-Flash, Cloudflare Workers AI | GPT-OSS 120B, Groq | V2's Ask |
 | Explanations | None | None | Verity's own sentences |
 
-Qwen 3.8 27B on Groq is only for experiments, and takes no part in this.
+**Explanations stay without a model.** The code from M4 that could ask one is still there and tested with a fake. It has no entry in the list, so its switch changes nothing. Qwen 3.8 27B on Groq is only for experiments, and takes no part in this.
 
 ### The class
 
-- Implements `IAiProvider`: a name, the provider's exact model name, and one call.
-- Sends the three parts as they are. It adds no user id, batch id, file name, tracking field or note.
-- Uses one fixed address, over HTTPS, and follows no redirect. No streaming, no tools, no search, no stored conversation.
-- Asks for JSON in the given form, but doesn't rely on it. Verity's own check decides.
-- **Repeats nothing by itself.** The library's retries are switched off.
-- Doesn't log a body, a header or an address. `HttpClient` logs addresses unless that is switched off, and an account number can be part of one.
-- Turns every failure into a kind: refused key, busy, used up, timeout, not reachable, refused for safety, cut off.
+[`ChatProvider.cs`](../../backend/Verity.Api/Infrastructure/ChatProvider.cs) has one class for what both share, and a small one for each provider.
 
-### Settings for each model
+- **It sends** the instructions, the input and the form of the reply as they are, and fixed settings: model, longest reply (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), temperature 0, no streaming, and at Groq low reasoning. A changed setting is a changed model.
+- **It adds nothing.** The only headers are `Host`, `Content-Type` and `Content-Length`. .NET would have added `traceparent`, an id of the person's own request. That is switched off, and a test looks at the real bytes.
+- **It asks for JSON in the given form, but doesn't rely on it.** At Groq the strict mode is on. At Cloudflare the form is only a wish. The form is rewritten without references, because the strict mode doesn't describe them.
+- **It takes exactly one finished reply.** Cut off, empty, two at once, a tool call, a stream, a web page or more than 256 KB: thrown away, never repaired.
+- **It repeats nothing,** follows no redirect, uses no proxy, keeps no cookie and logs nothing.
+- **Every failure becomes a kind.** The provider's words are dropped, because they could repeat the input.
 
-Temperature, output limit (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), level of reasoning and time limit. They stand in one place in the code, and each is part of what gets tested. A changed setting is a changed model.
+**What only a real call can settle:** if both Cloudflare models take the form in this shape (its page about JSON Mode shows another one), if the error numbers 3036 and 3040 look like this at this address, and how much of a reply their reasoning uses up.
 
-### Choosing the model
+### Switches
 
-- **`IAiProvider` stays as it is.** One object stands for one model at one provider. It knows its address, its settings and how that provider writes requests and replies. Nothing else in Verity does.
-- **The gateway gets a fixed list:** purpose, first model, second model. It stands in the code, so a setting can't bring in another model, least of all a paid one. Explanations have no entry, so they stay off.
-- **A switch for each purpose** and `AI_ENABLED` above them. All are off by default, and one that is missing means off.
-- The second model gets **the same checked input** and passes the same checks. One change, never back, and only if this purpose has a yes for that provider.
-- **No second model** after a refusal for privacy, permission, a limit, the size, a refused key or safety. The full list is in [failure tests F1 to F24](benchmark-plan.md#failure-tests).
-- A page never hides which model answered, and a switch is visible in the record.
+| Setting | Turns on |
+|---|---|
+| `AI_CLEANING_ENABLED` | Cleaning suggestions |
+| `AI_ASK_ENABLED` | Ask |
+| `AI_EXPLANATIONS_ENABLED` | Nothing, as long as explanations have no model |
+
+Only `true` counts. The old `AI_ENABLED` for all three is gone and does nothing. **A switch isn't a person's consent.** That, and telling people what is sent, is [still missing](#three-permissions).
+
+### Who is asked
+
+One request of a person, in [`AiTalk.cs`](../../backend/Verity.Api/Application/AiTalk.cs):
+
+1. The first model is asked. If its reply breaks a rule, it gets **one** correction.
+2. If that fails too, or the first can't answer, the second model is asked **once**, without a correction. Nobody goes back.
+3. If that fails, the person gets V2's way, and the page says that AI wasn't available.
+
+So there are **3 calls at most.** Each is recorded and counts towards the person's 50.
+
+- The second model gets **exactly the first request again.** It hears nothing about the first reply. So Ask tells it that two replies are left, although it has one.
+- **No second model** after a rejected key, a refusal for safety, a request the provider doesn't accept, a failed privacy check, the person's own limit, or when the person leaves.
+- A call takes 20 seconds at most, a question 30, cleaning 48. **With less than 8 seconds left, no further call begins.**
+- After three failures in 5 minutes a provider rests for 10. Then one call tries it again.
 - **A model still gets no SQL, no way to write, start a worker, approve or change a privacy setting.** An adapter returns a text, and Verity's checks decide what it is worth.
-
-### Time, repeats and pauses
-
-- At most 3 calls for a cleaning request and 3 for a question.
-- 20 seconds for a call today, and 30 for a whole question. So **after a slow first model there is no room for a second.** Proposal: one deadline for the whole request, and the second model is only asked if at least 8 seconds are left. The simulation uses 50 seconds for cleaning, which is what its page waits today.
-- After three failures in 5 minutes a provider is skipped for 10 minutes. Then one call tries it again. Memory is enough for this, because one copy of the API runs. It has to move into the database once there are two.
 
 ### One allowance for everybody
 
-**Cloudflare and Groq each count a whole account,** not a person. On Groq, cleaning and Ask take from the same one. So it is counted once, in the database, for both:
+**Cloudflare and Groq each count a whole account,** not a person. [`AiQuota.cs`](../../backend/Verity.Api/Application/AiQuota.cs) has one count for each. On Groq, cleaning and Ask take from the same one.
 
-1. **Reserve before the call.** One locked row for each provider and day holds requests and tokens, or neurons. A call takes its longest possible size first. If that doesn't fit, it isn't made.
-2. **Correct it after the reply** with the number the provider reports. If there is none, as after a timeout, the whole reservation stays used. Nobody knows if failed calls count, so Verity assumes that they do.
-3. **Groq's minute** is counted the same way, from the reservations of the last 60 seconds. If it is full, the second model is skipped. Nobody waits in a line.
-4. **Stops lie below the limits:** 8,000 neurons, 80 requests or 160,000 tokens a day, 7,000 tokens a minute.
-5. **The provider has the last word.** If it says "used up", it is closed until its reset, whatever the count says.
+> [!WARNING]
+> **The count lives in memory.** A restart forgets it, and a second copy of the API would count for itself. It has to move into the database before real calls, which needs a guarded database change. Until then only the provider's own "used up" is certain.
 
-This needs a database change, with the same guard as the other V3 ones. The limit of 50 calls for each person and day stays.
+- **Reserved before a call** for its longest reply, and corrected with the size the provider reports. If there is none, as after a timeout, all of it stays counted.
+- **A day is any 24 hours,** because nobody knows when Groq's day begins. That is never more than the provider allows.
+- **The provider has the last word.** After "used up" at Cloudflare it is closed until 00:00 UTC. After Groq's 429 it is closed for as long as `retry-after` says.
+- **No room means no call,** and nobody waits in a line.
 
-### When something is missing, nothing is sent
+The numbers are settings, because a free plan can change. **If one is missing or unreadable, that provider isn't asked.** They have no built-in value. Read the provider's page again before setting them:
 
-| What happens | What Verity does |
-|---|---|
-| Allowance used up | Skips this provider. If both are used up, V2's way |
-| Not clear if the provider may be used, or if it costs money | It gets no key, so it is never asked |
-| Provider can't be reached | Second model once, then V2's way |
-| Reply isn't valid | One correction, second model once, then V2's way |
-| Time or tries used up | V2's way |
-| The count or the record can't be written | No call |
+| Setting | The page said on 29 December 2026 | Proposed stop |
+|---|---|---|
+| `AI_CLOUDFLARE_NEURONS_PER_DAY` | 10,000 | 8000 |
+| `AI_CLOUDFLARE_REQUESTS_PER_MINUTE` | 300 | 200 |
+| `AI_GROQ_TOKENS_PER_DAY` | 200,000 | 160000 |
+| `AI_GROQ_REQUESTS_PER_DAY` | 100 | 80 |
+| `AI_GROQ_REQUESTS_PER_MINUTE` | 10 | 8 |
+| `AI_GROQ_TOKENS_PER_MINUTE` | 8,000 | 7000 |
 
-In every case the page says that AI wasn't available, and the work goes on without it. **No plan with costs, no payment method and no other model ever starts by itself.**
+What a token costs in neurons stands beside the models in the code, with the same date. **No plan with costs, no payment method and no other model ever starts by itself.**
 
 ### Keys
+
+Not built: no adapter takes a key.
 
 - Only in the host's settings, read by the API at its start. Never in the website, the workers, `.env` of the repository, a log, a chat or Git.
 - One key for each provider and place, with as few rights as possible, and a way to replace it.
 - The [secret scan](../../scripts/secret_scan.sh) has to learn the new names.
 
-### It is done when
+### What was tested
 
-1. All present tests pass unchanged, with the adapter registered and AI off.
-2. A stand-in server on the same computer shows that the request has exactly the three parts, and nothing else in body, headers or address.
-3. No log has the input, the reply, the key or the address, also after an error and with detailed logging.
-4. A timeout, a cut-off reply, 401, 403, 429, 500, a redirect and wrong JSON each end as planned, without a hidden repeat.
-5. Every failure test F1 to F24 passes against the real gateway, not only in the simulation.
-6. Many people at once can't pass the shared allowance.
-7. Without a key, or with AI off, no connection is opened.
-8. It can be removed again without a change to V2's way.
+[`ProviderTests.cs`](../../backend/Verity.Api.Tests/ProviderTests.cs), over a real connection to the stand-in, through the real gateway and a temporary database:
+
+| | State |
+|---|---|
+| The request has exactly the expected bytes, also inside a person's request | Tested |
+| The question, its limits, ids and the file are in no request and no log | Tested |
+| Timeout, cut-off reply, 401, 403, 429, 500, a redirect and wrong JSON end as planned, without a repeat | Tested |
+| The [failure tests](benchmark-plan.md#failure-tests), now against the real routing | Tested, except F18. F13, F14, F17 and F22 are tests of the gateway. F25 and F26 are about queries and stay simulated |
+| Many people at once can't pass the shared count | Tested for one copy of the API |
+| Switched off, or without numbers, no connection is opened | Tested |
+| V2 answers when both fail | Tested |
+| The same request pressed twice at once | **Not for Ask.** For cleaning the database allows one at a time |
+
+### What is still missing before a real call
+
+1. The owner's [decisions](#decisions) 2, 3, 5 and 6.
+2. The shared count in the database.
+3. A place for the key, and the change that allows a provider's address.
+4. The adversarial cases: show for each that it ends inside Verity, because Cloudflare [forbids them](#the-providers).
 
 ## Test with invented data
 
@@ -359,11 +389,11 @@ Each can be answered alone. "Suggested" is advice, not a choice made for the own
 
 | | Decision | Suggested | Until then |
 |---|---|---|---|
-| 1 | May the adapters be written and tested against a stand-in on the same computer? No account, no key, nothing leaves | Yes | No adapter |
+| 1 | May the adapters be written and tested against a stand-in on the same computer? No account, no key, nothing leaves | | **Yes, on 29 December 2026.** Done |
 | 2 | May **cleaning sentences** from invented files go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
 | 3 | May **Ask terms** from invented questions go to Cloudflare? To Groq? | Yes to both, for the benchmark only | Nothing leaves |
 | 4 | May **explanation sentences** leave? | No. No model, no test, little use | Nothing leaves |
-| 5 | Will the owner open the free accounts, without a card, and check there: Nepal, the limits, zero retention at Groq? | After 1 is done | No account |
+| 5 | Will the owner open the free accounts, without a card, and check there: Nepal, the limits, zero retention at Groq? | Yes, as the next step | No account |
 | 6 | Is it acceptable that a free account can't choose the country? | For invented data yes | No |
 | 7 | How are people told, and is a yes needed once, for each file or each time? | Before real data | They aren't asked, so AI stays off |
 | 8 | How long are records and saved replies kept? | Before real data | No rule |
@@ -374,9 +404,9 @@ Each can be answered alone. "Suggested" is advice, not a choice made for the own
 
 Each step ends with a stop. None starts by itself.
 
-1. **The owner answers decision 1.**
-2. **Write it, with nothing leaving:** a switch for each purpose, the fixed list of models, the shared count, both adapters, the pauses. Test all of it against a stand-in on the same computer, up to [It is done when](#it-is-done-when).
-3. **Repair the texts:** the explanation button says what it does, and all three name the company.
+1. **Done:** the owner answered decision 1.
+2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count in memory. [What was tested](#what-was-tested).
+3. **Move the shared count into the database,** and repair the texts: the explanation button says what it does, and all three name the company.
 4. **The owner answers 2, 3, 5 and 6,** opens the accounts, switches on zero retention at Groq, and stores the keys.
 5. **Up to 10 trial calls** for each model with an invented case. They settle most of the UNKNOWNs: form of the reply, true limits, if failed calls count, speed.
 6. **The benchmark,** within the daily stops.

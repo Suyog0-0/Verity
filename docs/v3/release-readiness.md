@@ -65,7 +65,7 @@ Each needs a yes of its own. None of them has been done.
 1. Take a backup, and rehearse on a copy.
 2. Merge `v3-dev` into `main`, without rewriting history.
 3. Remove the guard from the five database changes, and apply them.
-4. Set `VERITY_ALLOW_HOSTED=yes` in Render. Leave `AI_ENABLED` off.
+4. Set `VERITY_ALLOW_HOSTED=yes` in Render. Leave the [switches for AI](ai-provider-integration-readiness.md#switches) off.
 5. Release the API, then the website. To go back, take the website first, then the API.
 6. Check that everything works as in V2. Only then switch AI on.
 7. Tag `v3.0.0`.

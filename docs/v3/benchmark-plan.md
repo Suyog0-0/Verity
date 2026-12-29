@@ -279,7 +279,7 @@ Follow-up questions aren't tested, because the [roadmap](roadmap.md) leaves conv
 
 ## Failure tests
 
-**Simulated only:** a fake provider and a fake clock, no network. They test Verity, not a model. The routing with two providers **doesn't exist in Verity.** Stage 1 plays it in the [test code](../../backend/Verity.Api.Tests/Benchmark/Session.cs), so the table shows how a routing should behave. The real one needs its own approval, and the same tests again.
+**Simulated only:** a fake provider and a fake clock, no network. They test Verity, not a model. Stage 1 plays the routing with two providers in the [test code](../../backend/Verity.Api.Tests/Benchmark/Session.cs), so the table shows how a routing should behave. The real routing was built on 29 December 2026 and [takes most of the same tests](ai-provider-integration-readiness.md#what-was-tested).
 
 The [harness page](benchmark-simulation.md#simulated-failures) lists each case with what happened. It splits some of them and adds four: a query asked for twice, a query that ends too late, a model that never answers, and no way back to the primary.
 
@@ -490,7 +490,7 @@ All of them are reported apart. In the simulation, checks and queries take no ti
 
 **Stop at once** if a provider asks for a card, a bill appears, something other than the invented cases was sent, or a daily stop is reached.
 
-The runner is part of the test project, so it is never deployed. It accepts only the fake provider, and stage 4 will need a change that the owner sees. It doesn't touch `AI_ENABLED` or a database outside the computer.
+The runner is part of the test project, so it is never deployed. It accepts only the fake provider, and stage 4 will need a change that the owner sees. It doesn't touch the switches for AI or a database outside the computer.
 
 ```bash
 ./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter "FullyQualifiedName~Benchmark"'
@@ -510,7 +510,7 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 8. ~~**The pass marks.**~~ Approved on 27 December 2026.
 9. ~~**A larger invented dataset for Ask.**~~ [Not needed any more](#data-1).
 10. **The repairs** under [Known problems](#known-problems), each on its own.
-11. **Routing with two providers,** needed for the failure tests.
+11. **Routing with two providers.** Built on 29 December 2026, and [tested against a stand-in](ai-provider-integration-readiness.md#what-was-tested).
 12. **Anything afterwards:** M3, choosing a provider, real files, V3 on the live database, or a release.
 
 ## Known problems

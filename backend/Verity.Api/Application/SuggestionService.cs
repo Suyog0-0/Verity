@@ -24,7 +24,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
     public async Task<SuggestionsView> GetAsync(Guid user, Guid batchId, CancellationToken ct)
     {
         var open = await OpenAsync(user, batchId, ct); // first, so that someone else's batch is refused also while AI is off
-        if (!ai.IsAvailable || open?.Summary is not { } summary) return new(false, "none");
+        if (!ai.IsAvailable(AiPurpose.CleaningPlan) || open?.Summary is not { } summary) return new(false, "none");
         var fingerprint = summary.Fingerprint;
         var (made, last) = await db.RunAsync(user, async c => (
             (await c.QueryAsync("select count(*)::int from app.suggestions where run_id = $1", r => r.GetInt32(0), ct, open.RunId))[0],
@@ -46,7 +46,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
     public async Task<SuggestionsView> AskAsync(Guid user, Guid batchId, Guid runId, CancellationToken ct)
     {
         var open = await OpenAsync(user, batchId, ct);
-        if (!ai.IsAvailable) throw ApiException.Conflict("ai_unavailable", "Suggestions from AI aren’t available. You can answer the questions yourself.");
+        if (!ai.IsAvailable(AiPurpose.CleaningPlan)) throw ApiException.Conflict("ai_unavailable", "Suggestions from AI aren’t available. You can answer the questions yourself.");
         if (open is null || open.RunId != runId) throw ApiException.Conflict("stale", "The batch has changed since you opened it. Reload the page to see the latest version.");
         if (open.Summary is not { } summary) throw ApiException.Conflict("nothing_to_suggest", "There is nothing here that AI could help with.");
 
@@ -78,19 +78,12 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         return await GetAsync(user, batchId, ct);
     }
 
-    /// <summary>One call, and one more only if the reply broke the rules. The gateway counts both, and both carry the same id.</summary>
+    /// <summary>The gateway counts every call, and all of them carry the same id.</summary>
     private async Task<(SuggestionReply? Reply, string Failure)> CallAsync(Guid user, Guid batchId, Guid id, DataSummary summary, CancellationToken ct)
     {
-        IReadOnlyList<string>? problems = null;
-        for (var attempt = 1; ; attempt++)
-        {
-            var result = await ai.AskAsync<SuggestionReply>(user, new(AiPurpose.CleaningPlan, batchId, id, AiInput.Of(summary, problems)), ct);
-            if (result.Failure is { } f and not AiFailure.InvalidResponse) return (null, DataSummary.Named(f));
-            problems = result.Value is { } value ? SuggestionCheck.Problems(value, summary) : [SuggestionCheck.NoStructure];
-            if (problems.Count == 0) return (result.Value, "");
-            log.LogWarning("Suggestion {Id}, attempt {Attempt}, was refused: {Problems}", id, attempt, string.Join("; ", problems)); // Verity's own words
-            if (attempt == 2) return (null, "invalid_response");
-        }
+        var talked = await ai.TalkAsync<SuggestionReply>(user, problems => new(AiPurpose.CleaningPlan, batchId, id, AiInput.Of(summary, problems)), AiTalk.Batch, SuggestionCheck.NoStructure,
+            reply => SuggestionCheck.Problems(reply, summary), log, ct);
+        return (talked.Value, talked.Failure is { } f ? DataSummary.Named(f) : "");
     }
 
     /// <summary>The questions this batch waits with right now. Null: it doesn't wait for answers.</summary>

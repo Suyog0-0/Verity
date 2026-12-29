@@ -25,7 +25,7 @@ public sealed record AgentEvidence(string Id, AskAnswer Result);
 /// </summary>
 public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, TenantDb db, TimeProvider clock, ILogger<AskAgent> log)
 {
-    public static readonly TimeSpan Longest = TimeSpan.FromSeconds(30); // for the whole question
+    public static readonly TimeSpan Longest = AskPlanner.Longest;
 
     private const string NoForecast = "Verity makes no forecasts. The data holds what was recorded until now.";
     private const string NoCause = "Your data doesn’t say why something happened. It only holds what was recorded. Ask for the numbers instead, such as claims by year.";

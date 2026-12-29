@@ -16,34 +16,25 @@ public sealed class ExplanationService(TenantDb db, IAiGateway ai, ILogger<Expla
     public async Task<ExplanationsView> GetAsync(Guid user, Guid batchId, CancellationToken ct)
     {
         var (run, about) = await ReadAsync(user, batchId, ct);
-        return new(run, ai.IsAvailable, Shown(about));
+        return new(run, ai.IsAvailable(AiPurpose.Explanation), Shown(about));
     }
 
-    /// <summary>One call, and one more only if the reply broke a rule. Whatever goes wrong, Verity's own explanations are in the answer.</summary>
+    /// <summary>Whatever goes wrong, Verity's own explanations are in the answer.</summary>
     public async Task<ExplanationsView> AskAsync(Guid user, Guid batchId, Guid runId, CancellationToken ct)
     {
         var (run, about) = await ReadAsync(user, batchId, ct);
-        if (!ai.IsAvailable) throw ApiException.Conflict("ai_unavailable", "Explanations by AI aren’t available. Verity’s own are complete.");
+        if (!ai.IsAvailable(AiPurpose.Explanation)) throw ApiException.Conflict("ai_unavailable", "Explanations by AI aren’t available. Verity’s own are complete.");
         if (run != runId) throw ApiException.Conflict("stale", "The batch has changed since you opened it. Reload the page to see the latest version.");
         if (about.Facts.Count == 0) throw ApiException.Conflict("nothing_to_explain", "There is no result to explain yet.");
         if (about.Sent.Count == 0) throw ApiException.Conflict("nothing_to_explain", "Everything here is about a few rows only, so it isn’t sent to an AI model. Verity’s own explanations are complete.");
 
         var id = Guid.NewGuid();
-        IReadOnlyList<string>? problems = null;
-        ExplanationsView view = new(run, true, Shown(about), Failure: "invalid_response");
-        for (var attempt = 1; attempt <= 2; attempt++)
-        {
-            var result = await ai.AskAsync<ExplanationReply>(user, new(AiPurpose.Explanation, batchId, id, AiInput.Of(about, problems)), ct);
-            if (result.Failure is { } f and not AiFailure.InvalidResponse) return view with { Failure = DataSummary.Named(f) };
-            problems = result.Value is { } value ? ExplanationCheck.Problems(value, about) : [ExplanationCheck.NoStructure];
-            if (problems.Count == 0)
-            {
-                var (provider, model) = await db.RunAsync(user, async c => (await c.QueryAsync("select provider, model from app.ai_calls where id = $1", r => (r.GetString(0), r.GetString(1)), ct, result.CallId!.Value))[0], ct);
-                return view with { Failure = null, Words = [.. result.Value!.Parts.Select(p => new ExplainedWords(p.Text, p.Facts))], Provider = provider, Model = model };
-            }
-            log.LogWarning("Explanation {Id}, attempt {Attempt}, was refused: {Problems}", id, attempt, string.Join(" ", problems)); // Verity's own words
-        }
-        return view;
+        var talked = await ai.TalkAsync<ExplanationReply>(user, problems => new(AiPurpose.Explanation, batchId, id, AiInput.Of(about, problems)), AiTalk.Batch, ExplanationCheck.NoStructure,
+            reply => ExplanationCheck.Problems(reply, about), log, ct);
+        ExplanationsView view = new(run, true, Shown(about));
+        if (talked.Value is not { } words) return view with { Failure = DataSummary.Named(talked.Failure!.Value) };
+        var (provider, model) = await db.RunAsync(user, async c => (await c.QueryAsync("select provider, model from app.ai_calls where id = $1", r => (r.GetString(0), r.GetString(1)), ct, talked.Call!.Value))[0], ct);
+        return view with { Words = [.. words.Parts.Select(p => new ExplainedWords(p.Text, p.Facts))], Provider = provider, Model = model };
     }
 
     private static ExplainedView[] Shown(Explanations about) => [.. about.Facts.Select(f => new ExplainedView(f.Id, DataSummary.Named(f.Kind), f.Says, f.Help, DataSummary.Named(f.Need), f.Source))];
