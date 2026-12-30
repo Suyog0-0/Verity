@@ -192,6 +192,16 @@ These need no credentials and never touch your Supabase project. The worker test
 
 GitHub runs all of them by itself after every push, with real Spark in the sandbox and a production build of the website. The [results](https://github.com/Suyog0-0/Verity/actions) are public. The [workflow](../.github/workflows/tests.yml) has no password or key, can only read the code, and deploys nothing. It costs nothing while the repository is public. GitHub shows a failed run beside the commit, but it doesn't block the push.
 
+The worker tests start real Spark about 35 times, which takes one machine half an hour. So GitHub shares them between five machines, each with its own database. `VERITY_PART=0/5` runs the first of the five parts. Every test is in exactly one part, and without the setting they all run.
+
+To wait for a result, run this in the background and go on working:
+
+```bash
+scripts/ci_wait.sh "$(git rev-parse HEAD)" "$(git branch --show-current)"
+```
+
+It checks this commit only, stops at the first failure and shows its reason. A second wait for the same run ends at once.
+
 ## Current limits
 
 - **No workers for the live data.** The workers run on your computer with test data. A finished or approved batch on the live site waits until its owner runs the matching worker for it. Hosting them is [on hold](deployment.md#workers).

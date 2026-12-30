@@ -20,7 +20,9 @@ jobs:
       - run: ./scripts/test_db.sh bash -c 'cd backend && dotnet test'
 
   worker:
-    name: Workers, sandbox and invented data
+    # Real Spark takes about half an hour, so five machines share it. Each has its own database.
+    name: Workers, sandbox and invented data (part ${{ strategy.job-index }})
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -33,8 +35,9 @@ jobs:
           sudo pipx install --global uv==0.14.0
           sudo useradd --create-home --uid 10001 --groups docker sandbox
           sudo chown -R sandbox . && chmod a+x "$HOME"
-      - run: sudo -u sandbox -H JAVA_HOME="$JAVA_HOME_21_X64" ./scripts/test_db.sh bash -c 'cd worker && uv run --locked pytest -q -rs'
-      - run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
+      - run: sudo -u sandbox -H JAVA_HOME="$JAVA_HOME_21_X64" VERITY_PART="${{ strategy.job-index }}/${{ strategy.job-total }}" ./scripts/test_db.sh bash -c 'cd worker && uv run --locked pytest -q -rs'
+      - if: strategy.job-index == 0
+        run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
 
   website:
     name: Website and secret scan
