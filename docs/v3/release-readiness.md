@@ -9,20 +9,27 @@
 
 ## Against the goal
 
-V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev` at `5db9f1f` and the change that brought revision 2 of the benchmark:
+V3 can be released when nothing here fails or is blocked. Checked on 30 December 2026. **Fail:** tried, and not good enough. **Blocked:** it can't go on without the owner, or without a step above it.
 
-| Needed | State |
-|---|---|
-| Data Preparation AI passes its real evaluation | **No.** Gemma: six replies. The last one followed every rule and answered nothing |
-| Ask AI passes its real evaluation | **No.** GLM was never asked |
-| The second model is evaluated | **No.** There is no Groq account |
-| M3 and M4 | Done. Explanations need no model |
-| M2 and M5 | Built, open until a model passes. The [benchmark's revision 2](benchmark-plan.md#questions-without-an-answer) is approved, so K6 can be asked again after a new yes |
-| M6 | Begun: security audit, and a rehearsal with invented data |
-| The website | The parts for AI are built and tested with stand-ins. Nobody has used them with a real model |
-| No critical or high security finding | **Yes,** by [our own audit](security-audit.md) |
-| All checks on GitHub pass | **Yes** |
-| It costs nothing | **Yes** |
+| Needed | State | Why |
+|---|---|---|
+| Data Preparation AI passes its real evaluation | **Fail** | Gemma: six replies. The last one followed every rule and answered nothing. The [benchmark's revision 2](benchmark-plan.md#questions-without-an-answer) is approved, so K6 can be asked again after a new yes |
+| Ask AI passes its real evaluation | **Blocked** | GLM was never asked. Its first request needs a yes |
+| The second model is evaluated | **Blocked** | There is no Groq account |
+| M3 and M4 | Pass | Explanations need no model |
+| M2 and M5 | **Blocked** | Built, and open until a model passes |
+| M6 | **Blocked** | Begun: security audit, and a rehearsal with invented data. The rest needs the rows above and below |
+| The owner decided what may leave Verity, and to whom | **Blocked** | [Ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide) |
+| The texts that ask for a person's yes are approved | **Blocked** | [Drafts](ai-provider-integration-readiness.md#three-permissions) wait for the owner. Until then nobody can allow anything |
+| A person's yes is asked for, checked before every call, and can be taken back | Pass | [Built and tested](architecture.md#a-persons-yes) with stand-ins |
+| With AI off, everything works as in V2 | Pass | V2's tests for Ask, and V2's worker tests on the new database |
+| The database changes work on a copy of the live database | **Blocked** | Only [invented data](#rehearsal-with-invented-data) until now. A copy needs a yes |
+| No critical or high security finding | Pass | By [our own audit](security-audit.md), not by somebody else's |
+| `main` and `v3-dev` are protected, and alerts for packages are on | **Fail** | [The owner's settings](security-audit.md#findings) |
+| Supabase's rules for passwords and a second factor are known | **Blocked** | Only the owner can see them |
+| The website's parts for AI were used with a real model | **Blocked** | Only stand-ins until now |
+| All checks on GitHub pass | Pass | For every commit in `v3-dev` |
+| It costs nothing | Pass | Free plans only, without a payment card |
 
 **The next step is a real reply with right answers.** Without one, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 

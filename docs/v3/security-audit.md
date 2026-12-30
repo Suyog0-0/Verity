@@ -8,7 +8,7 @@ It was done by the same author as the code, with reading, tests and a few harmle
 
 | # | Finding | Severity | What could happen | What to do | State |
 |---|---|---|---|---|---|
-| 1 | **`main` and `v3-dev` have no protection on GitHub** | Medium | A wrong or stolen push replaces the code without any check | Protect both: no force push, and all three checks must pass | Owner's setting |
+| 1 | **`main` and `v3-dev` have no protection on GitHub** | Medium | A wrong or stolen push replaces the code without any check | Protect both: no force push, and every check must pass | Owner's setting |
 | 2 | **Nobody is told about new holes in packages.** GitHub's alerts are off | Medium | A hole that becomes known tomorrow stays unnoticed. Today there is none | Turn on Dependabot alerts, which are free | Owner's setting |
 | 3 | **A personal column with a harmless name can reach an AI** as a reading of its values ([privacy](privacy.md)) | Medium, once a provider is connected | A detail about a person leaves Verity | Invented data only, until the owner has decided about real data | **Smaller since 30 December 2026:** initials that stand beside other initials stay here. The rest can't be seen in a file, so it is the owner's decision |
 | 4 | **The preparation worker controls Docker** ([`compose.yaml`](../../worker/compose.yaml)) | Medium, only if it is hosted | Whoever takes over this worker controls its server | It runs only on the owner's computer. Before hosting, give it a server of its own | Known and accepted |
@@ -17,6 +17,7 @@ It was done by the same author as the code, with reading, tests and a few harmle
 | 7 | A copied sign-in token works until it runs out, also after signing out | Low | Somebody with the token has access for that time | Usual for this kind of sign-in | Accepted |
 | 8 | No test proved that every endpoint needs a sign-in | Low | A new endpoint could be left open by mistake | A test now lists all endpoints. It failed when one was opened on purpose | **Fixed** |
 | 9 | Container images are named by version, not by fingerprint | Low | A changed image of the same version would be used | Name the fingerprint when the workers are hosted | Open |
+| 10 | On the hosted website a person could not have taken back a yes to AI. The API didn't let a website at another address use `DELETE` | Medium, once a provider is connected | Verity would go on sending what somebody no longer allows | The rule now names every method the API has, and a test compares the two | **Fixed** on 30 December 2026, before anybody could allow anything. V2 isn't affected |
 
 ## What was checked
 
@@ -37,4 +38,4 @@ It was done by the same author as the code, with reading, tests and a few harmle
 
 - Supabase's rules for passwords, and whether a second factor is required. Only the owner can see them.
 - Real attacks, heavy load, and the workers on a server.
-- Anything about a real provider except the three pilot requests.
+- Anything about a real provider except the six pilot requests.
