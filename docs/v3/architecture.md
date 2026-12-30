@@ -201,7 +201,7 @@ Later, the agent may ask for extra measurements from a fixed list, for two round
 
 Each fact names the place its number was saved, such as `manifest.totals.customers.reasons.missing`. Verity never says why a value is missing. It can't know.
 
-**AI may only say the same facts in plainer words,** and only after a person asks. The facts always stay above it.
+**The website shows only Verity's own words.** The API can still ask an AI to say the same facts in plainer words, but no model is chosen for it and nothing on the website asks for it. These are its rules:
 
 - **It gets** the facts without any value or number: "Some rows in customers (age) were set aside". It isn't told about fewer than 5 rows. A second check knows only the words Verity itself can write.
 - **It returns** up to 6 short texts, each with the ids of its facts and their kind.

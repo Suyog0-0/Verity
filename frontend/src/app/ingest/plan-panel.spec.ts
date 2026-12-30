@@ -123,12 +123,14 @@ describe('PlanPanel', () => {
     suggestions = { ...NONE, available: true, status: 'none', provider: null, withheld: ['“Full name” in customers'] };
     await show(state({}));
     expect(text()).toContain('though no filter finds everything');
+    button('Suggest answers')!.focus();
     await click(button('Suggest answers'));
     const sent = post('suggestions');
     expect(sent.request.body).toEqual({ runId: 'r1' });
     sent.flush({ ...NONE, available: true, status: 'ready', items: [meaning, { ...meaning, kind: 'unclear', uses: [], unused: [], values: [], evidence: [], confidence: null, ask: 'What is zone 7?', reason: 'Two readings fit.' }] });
     await settle();
     expect(text()).toContain('No AI was asked');
+    expect(document.activeElement!.id).toBe('suggestions'); // the pressed button is gone
     expect(text()).toContain('80% sure by its own estimate. Nobody measured this.');
     expect(text()).toContain('“Mid” is in 40 of 100 rows');
     expect(text()).toContain('Verity has no question about S');

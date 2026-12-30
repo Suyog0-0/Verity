@@ -212,7 +212,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 **What the product can't do yet:**
 
 - **Each use has [a switch of its own](#switches),** off by default. That is for the owner of the site. It asks no person.
-- **The button for explanations doesn't say that anything is sent,** and not that it asks an AI. It says "Say it in plainer words" ([`explanations.ts`](../../frontend/src/app/ingest/explanations.ts)). Cleaning and Ask do say what leaves, but no company, because there is none.
+- **Cleaning and Ask say what leaves, but name no company,** because there is none. Explanations have no button for an AI any more, because they stay without a model.
 - **No yes is saved,** neither who gave it, nor for what.
 
 ## The providers

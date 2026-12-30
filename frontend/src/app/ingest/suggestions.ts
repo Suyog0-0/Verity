@@ -1,10 +1,10 @@
-import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { listOf, messageFrom } from './batch-api';
 import { PlanApi, Question, Suggestion, SuggestionUse, Suggestions } from './plan-api';
 
-export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', limit_reached: 'Your requests for today are used up.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
+export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', limit_reached: 'Your requests for today are used up.', no_room: 'The AI is busy, or its free allowance is used up. Try again later.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
 export const WARNING: Record<string, string> = { looks_inconsistent: 'Looks inconsistent', looks_wrong: 'Looks wrong', looks_personal: 'Looks like personal details', other_dataset: 'Looks like another kind of file', not_supported: 'Verity can’t do this' };
 /** A provider for tests. Its words are never shown as the work of an AI. */
 export const isTest = (provider: string | null | undefined) => !!provider?.startsWith('fake');
@@ -30,7 +30,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
         @if (v.status === 'none' || v.status === 'failed') {
           @if (v.left) {
             <p class="mt-2 max-w-[70ch] text-muted">AI can suggest answers. It gets sentences that Verity writes about your files, such as “the name of c3 is about region”. It never gets a row, a count, or a name or value as your file has it. Verity leaves out what looks personal, though no filter finds everything.</p>
-            <button class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [disabled]="asking() || busy()" (click)="ask()"><app-doing [busy]="asking()" now="Asking…">{{ v.status === 'failed' ? 'Try again' : 'Suggest answers' }}</app-doing></button>
+            <button class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="asking() || busy() || null" (click)="ask()"><app-doing [busy]="asking()" now="Asking…">{{ v.status === 'failed' ? 'Try again' : 'Suggest answers' }}</app-doing></button>
           } @else { <p class="mt-2 text-muted">Suggestions can’t be made again for this preparation.</p> }
         }
         <ul class="mt-2 divide-y divide-line">@for (i of v.items; track $index) {
@@ -63,6 +63,8 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
 export class SuggestionsPanel {
   private readonly api = inject(PlanApi);
   private readonly gone = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly batch = input.required<string>();
   readonly run = input.required<string>();
   readonly questions = input.required<Question[]>();
@@ -93,11 +95,13 @@ export class SuggestionsPanel {
   }
 
   protected async ask() {
-    if (this.asking()) return;
+    if (this.asking() || this.busy()) return;
     this.asking.set(true);
     this.error.set('');
     try {
       this.view.set(await this.api.suggest(this.batch(), this.run()));
+      // The button that was pressed vanishes. Somebody who went on elsewhere meanwhile stays there.
+      if (this.host.nativeElement.contains(document.activeElement)) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#suggestions')?.focus(), { injector: this.injector });
     } catch (e) {
       this.error.set(messageFrom(e));
     }

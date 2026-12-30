@@ -256,8 +256,10 @@ describe('AskPage', () => {
     const { askAi, page, press, text } = await agent(() => of(given()));
     expect(askAi).not.toHaveBeenCalled();
     expect(text()).toContain('never your own words, your limits (a region, an age or a date) or any number from your data');
+    page.querySelector<HTMLElement>('app-ask-agent button')!.focus();
     await press('Ask AI');
     expect(askAi.mock.calls).toEqual([['Did claims go up?']]);
+    expect(document.activeElement!.id).toBe('agent'); // the pressed button is gone
     for (const part of ['rose by 10.9%', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'Two groups share the first place.', 'What the AI was given', 'compare: rise']) expect(text()).toContain(part);
     expect(page.querySelectorAll('app-ask-agent td').length).toBeGreaterThan(0);
     expect(text()).not.toContain('Simulated');
@@ -267,6 +269,7 @@ describe('AskPage', () => {
   it('never shows the words of a test program as those of an AI', async () => {
     const { press, text } = await agent(() => of(given({ provider: 'fake' })));
     await press('Ask AI');
+    expect(document.activeElement!.id).toBe('question'); // somebody who went on writing stays there
     expect(text()).toContain('Simulated answer');
     expect(text()).toContain('No AI was asked.');
     expect(text()).not.toContain('An AI chose');

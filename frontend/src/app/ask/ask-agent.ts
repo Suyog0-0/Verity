@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { messageFrom } from '../ingest/batch-api';
@@ -16,7 +16,7 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
   imports: [AnswerTable, Doing, Icon],
   template: `
     <section aria-labelledby="agent">
-      <h2 id="agent" class="text-base">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
+      <h2 id="agent" tabindex="-1" class="text-base outline-none">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
       @if (!answer()) {
         <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. It gets a list of fixed terms, such as “record: claims”, and never your own words, your limits (a region, an age or a date) or any number from your data. Verity adds your limits, runs the queries and writes the answer.</p>
         <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button>
@@ -66,6 +66,8 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
 export class AskAgent {
   private readonly api = inject(AskApi);
   private readonly gone = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private asking?: Subscription;
   readonly question = input.required<string>();
   /** One of the meanings it offers. Verity's own rules can answer it. */
@@ -87,7 +89,12 @@ export class AskAgent {
     this.busy.set(true);
     this.error.set('');
     this.asking = this.api.askAi(this.question()).pipe(takeUntilDestroyed(this.gone)).subscribe({
-      next: (a) => { this.answer.set(a); this.busy.set(false); },
+      next: (a) => {
+        this.answer.set(a);
+        this.busy.set(false);
+        // The button that was pressed vanishes. Somebody who writes the next question meanwhile stays there.
+        if (this.host.nativeElement.contains(document.activeElement)) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#agent')?.focus(), { injector: this.injector });
+      },
       error: (e) => { this.error.set(messageFrom(e)); this.busy.set(false); },
     });
   }
