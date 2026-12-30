@@ -132,10 +132,12 @@ def test_an_approved_plan_that_is_not_allowed_never_runs(go):
 
 # ---------- With the database ----------
 def suggest(admin, owner, run, *answers, notes=(), of=None, provider="fake"):
-    """What the API does: begin, ask, and end with a checked reply. The questions are all that are open now."""
+    """What a person and the API do: allow it, begin, ask, and end with a checked reply. The questions are all that are open now."""
     ids = dict(admin.execute("select key, id::text from app.questions where run_id = %s and retired_at is null", (run["run_id"],)).fetchall())
     mine, batch = admin.execute("select gen_random_uuid()").fetchone()[0], row(admin, run, "batch_id")[0]
     assert person(owner, "start_suggestion", mine, run["run_id"], "cleaning-suggestions-2", 2, hashlib.sha256(str(mine).encode()).hexdigest()) == "ok"
+    admin.execute("insert into app.ai_notices (id, purpose, provider, model, body) values (%s, 'cleaning_plan', %s, %s, 'A text for tests.') on conflict do nothing", (f"worker-{provider}", provider, f"{provider}-1"))
+    assert person(owner, "give_ai_permission", f"worker-{provider}") is True
     call = admin.execute("select gen_random_uuid()").fetchone()[0]
     assert person(owner, "start_ai_call", call, "cleaning_plan", batch, mine, provider, f"{provider}-1", "cleaning-suggestions-2") == "ok"
     proposal = {"questions": [ids[k] for k in of or ids], "notes": [*notes], "answers": [{"question": ids[a["key"]], **{k: v for k, v in a.items() if k not in ("key", "answer")}} for a in answers]}
