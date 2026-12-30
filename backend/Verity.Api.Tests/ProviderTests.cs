@@ -131,9 +131,9 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     /// <summary>Groq's strict mode wants every field required and nothing else allowed. References and types that are left out aren't described there, so they aren't used.</summary>
     [Theory]
-    [InlineData(typeof(SuggestionReply))]
-    [InlineData(typeof(Step))]
-    public void The_form_of_a_reply_fits_a_strict_mode(Type reply)
+    [InlineData(typeof(SuggestionReply), 6)]
+    [InlineData(typeof(Step), 0)] // Ask's form has no free text
+    public void The_form_of_a_reply_fits_a_strict_mode(Type reply, int texts)
     {
         var form = ChatProvider.Plain(AiGateway.Json.GetJsonSchemaAsNode(reply));
         Assert.Equal("object", form["type"]!.GetValue<string>());
@@ -155,6 +155,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
         Look(form);
         Assert.True(objects >= 6);
+        Assert.Equal(texts, form.ToJsonString().Split("{\"type\":\"string\",\"maxLength\":240}").Length - 1);
     }
 
     /// <summary>Until the owner allows a provider. An address that only looks local isn't.</summary>

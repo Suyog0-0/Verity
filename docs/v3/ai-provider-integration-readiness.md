@@ -641,7 +641,14 @@ With the endless sentence shortened by hand, Verity's rules find nothing wrong w
 | **Correction** | Too vague here. It said only that the structure was wrong, not that the reply was too long |
 | **Verity's rules** | They worked, but they can't see a guess like `customer_id`: its evidence is about the right column. Only a person can refuse it |
 
-**Nothing was changed after it, and no other case was asked.** Every further request needs a new yes.
+**What was changed after it:** the form now carries the limit of 240 characters for `reason` and `ask` (`maxLength`). It is the same limit as before, so no rule got easier, and nothing more about a file leaves. Ask's requests are the same as before, because its form has no free text.
+
+**Not known:**
+
+- **Whether Cloudflare keeps the model to it.** Its [page about JSON Mode](https://developers.cloudflare.com/workers-ai/json-mode/) doesn't name the parts of a form it enforces, and Gemma isn't on its list. Only a new request can show it.
+- **Whether Groq's strict mode accepts it.** Its [page](https://console.groq.com/docs/structured-outputs) doesn't seem to say. This has to be the first thing checked if Groq is ever allowed.
+
+The limit does nothing about the wrong guess. No other case was asked, and every further request needs a new yes.
 
 ### What each request holds
 
@@ -649,10 +656,10 @@ A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these req
 
 | Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
 |---|---|---|---|---|---|
-| K6 | 2,602 | 8,470 | 2,196 | 157 | `8d4c3d565691e141` |
-| K2 | 2,186 | 8,012 | 2,078 | 153 | `b66463a8942f1684` |
-| K5 | 2,472 | 8,316 | 2,159 | 156 | `756b481aa181e2f9` |
-| K1 | 7,110 | 13,728 | 3,484 | 198 | `435e976aebba7d82` |
+| K6 | 2,602 | 8,566 | 2,224 | 158 | `daecf12bb1a58f0b` |
+| K2 | 2,186 | 8,108 | 2,105 | 154 | `a768a458fab2f2af` |
+| K5 | 2,472 | 8,412 | 2,187 | 156 | `8e02a143ed309406` |
+| K1 | 7,110 | 13,824 | 3,512 | 199 | `ce37640fd4a0a522` |
 | E5 | 132 | 10,420 | 2,861 | 113 | `67437fba8d652b2e` |
 | E9 | 180 | 10,484 | 2,874 | 113 | `4387786ca36114f0` |
 | M5 | 188 | 10,492 | 2,877 | 113 | `806d4cf5742c345f` |

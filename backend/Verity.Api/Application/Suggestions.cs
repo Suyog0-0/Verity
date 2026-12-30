@@ -25,6 +25,7 @@ public static partial class SuggestionCheck
     public const int Version = 2;
     public const string NoStructure = "the reply didn't have the required structure";
     private const int MostProblems = 10;
+    internal const int MostText = 240;
 
     private const string WrongVersion = "version must be 2", TooMany = "there are more entries than questions", TooManyWarnings = "there are more than 20 warnings", Belongs = "a question about values belongs in meanings",
         NoChoice = "no choice is named. Name one, or put the question only in unclear", Repeated = "the same choice is named twice", OneChoice = "this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear", NotOffered = "a choice isn't one of those offered", WrongOperation = "the operation doesn't belong to the choice", UsedTwice = "the same column is already used for another field",
@@ -111,7 +112,7 @@ public static partial class SuggestionCheck
 
         void Words(string text, string at)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length > 240 || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: {WrongText}");
+            if (string.IsNullOrWhiteSpace(text) || text.Length > MostText || !Plain.IsMatch(text) || Command.IsMatch(text)) problems.Add($"{at}: {WrongText}");
         }
     }
 

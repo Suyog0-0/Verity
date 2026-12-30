@@ -415,8 +415,8 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 150 at each | 8,665 neurons, **2 days** | 599,132 tokens, **4 days** |
-| **And every correction, the highest number** | 300 at each | 17,330 neurons, **3 days** | 1,198,264 tokens, **8 days** |
+| **Planned** | 150 at each | 8,680 neurons, **2 days** | 600,792 tokens, **4 days** |
+| **And every correction, the highest number** | 300 at each | 17,360 neurons, **3 days** | 1,201,584 tokens, **8 days** |
 
 Both providers can work at the same time, so Groq decides: **4 days as planned, 8 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 

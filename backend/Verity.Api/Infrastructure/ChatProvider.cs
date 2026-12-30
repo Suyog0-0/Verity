@@ -116,7 +116,7 @@ public abstract class ChatProvider : IAiProvider
     private protected virtual void AddSettings(JsonObject body) { }
     private protected virtual AiFault Limited(string? code) => AiFault.RateLimited;
 
-    /// <summary>The same form in the plainest words, because a strict mode knows only some of JSON Schema: no references, a type for every list of names, and no null where Verity's checks refuse it.</summary>
+    /// <summary>The same form in the plainest words, because a strict mode knows only some of JSON Schema: no references, a type for every list of names, and no null where Verity's checks refuse it. Free text gets its longest length, which a provider may ignore.</summary>
     internal static JsonNode Plain(JsonNode schema)
     {
         var plain = Copy(schema);
@@ -131,6 +131,7 @@ public abstract class ChatProvider : IAiProvider
                 var copy = new JsonObject(o.Select(p => KeyValuePair.Create(p.Key, p.Value is null ? null : Copy(p.Value))));
                 if (copy["enum"] is JsonArray names && copy["type"] is null) copy["type"] = names.Contains(null) ? new JsonArray("string", "null") : "string";
                 if (copy["items"] is JsonObject item && item["type"] is JsonArray types) item["type"] = types.First(t => t!.GetValue<string>() != "null")!.DeepClone();
+                foreach (var text in (string[])["reason", "ask"]) if (copy[text] is JsonObject words) words["maxLength"] = SuggestionCheck.MostText; // free text, where a model can repeat itself without end
                 return copy;
             }
             return node is JsonArray a ? new JsonArray([.. a.Select(n => n is null ? null : Copy(n))]) : node.DeepClone();
