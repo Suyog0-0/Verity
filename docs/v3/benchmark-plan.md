@@ -483,7 +483,7 @@ All of them are reported apart. In the simulation, checks and queries take no ti
 | 0 | The owner approves this page | None |
 | 1 | Write the runner, the Ask step and the scoring. Prove them with fake replies, without a provider. Freeze the hashes. **Built, and the pass marks are approved** | None |
 | 2 | The owner opens free accounts and stores the keys. Check limits, data settings and country in the accounts. **Done for Cloudflare, not for Groq** | None |
-| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? **Begun:** Gemma was asked twice and [stopped at K6](ai-provider-integration-readiness.md#result-of-the-first-run). GLM and GPT-OSS weren't asked | 10 at most for each model |
+| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? **Begun:** Gemma was asked twice and [stopped at K6](ai-provider-integration-readiness.md#result-of-the-first-run). GLM and GPT-OSS weren't asked. A further try can [keep its replies](ai-provider-integration-readiness.md#keeping-the-replies) | 10 at most for each model |
 | 4 | The scored tests, within the daily stops | 320 planned, 640 with every correction, which is the most |
 | 5 | The failure tests again, with the real routing, after that is approved | None |
 | 6 | Report: measured, simulated and estimated apart, with every miss | None |

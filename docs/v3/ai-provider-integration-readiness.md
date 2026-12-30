@@ -500,8 +500,7 @@ security add-generic-password -U -s Verity-Cloudflare-Pilot -a verity -w
 
 ### What is still missing before the next real call
 
-1. A way to [read the replies](#result-of-the-first-run) to invented cases.
-2. A new yes from the owner.
+Only a new yes from the owner. The replies to invented cases can now be [kept and read](#keeping-the-replies).
 
 ## The first pilot
 
@@ -568,7 +567,7 @@ security add-generic-password -U -s Verity-Cloudflare-Pilot -a verity -w
 **What it means**
 
 - **It isn't the benchmark.** One case that isn't scored says little about Gemma. Gemma has passed nothing, and [M2, M5 and M6](roadmap.md#milestones) stay open.
-- **Before another try, somebody has to be able to read the replies.** For invented cases the program would have to keep them. That is a change to the code, and it needs a yes of its own, as does every further request.
+- **Before another try, somebody has to be able to read the replies.** The program can [keep them](#keeping-the-replies) since then. Every further request still needs a yes of its own.
 
 ### What each request holds
 
@@ -622,7 +621,7 @@ The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in th
 VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
 ```
 
-`VERITY_PILOT` is `cleaning` or `ask`. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then.
+`VERITY_PILOT` is `cleaning` or `ask`. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. With `VERITY_PILOT_KEEP=yes` it also [keeps the replies](#keeping-the-replies).
 
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
@@ -646,7 +645,7 @@ The database exists only as long as the program runs, so a second start would co
 - the model reasoned although it was switched off
 - a reply that still isn't valid after its one correction
 
-**What is written down,** for each request: case, first try or correction, hash, time, HTTP status or kind of failure, tokens in and out, neurons calculated and reserved, if the structure was valid, which of Verity's rules it broke, and right, wrong or open for each question. **Not the reply,** as in the [benchmark](benchmark-plan.md#rules).
+**What is written down,** for each request: case, first try or correction, hash, time, HTTP status or kind of failure, tokens in and out, neurons calculated and reserved, if the structure was valid, which of Verity's rules it broke, and right, wrong or open for each question. **Not the reply,** as in the [benchmark](benchmark-plan.md#rules). Only if the owner asks for it, the replies are [kept apart](#keeping-the-replies).
 
 | What comes back | Counted as |
 |---|---|
@@ -657,6 +656,42 @@ The database exists only as long as the program runs, so a second start would co
 | Too slow | No result, and stop |
 
 **Comparing the count:** tokens in the reply × the [published price](#the-providers) gives Verity's neurons. The account's page shows Cloudflare's. In the first run that page was several minutes late, so wait before comparing, after the first request and at the end.
+
+### Keeping the replies
+
+**Built on 30 December 2026, after the first run, and tested with invented replies only.** It can't bring back [the two real replies](#result-of-the-first-run). No model was asked for it, and it says nothing yet about why Gemma failed.
+
+With `VERITY_PILOT_KEEP=yes` the pilot program keeps every complete reply on the owner's computer. Without it, nothing is kept. The class is [`PilotReplies.cs`](../../backend/Verity.Api.Tests/PilotReplies.cs) in the test project, so the product can't use it.
+
+| File, for each request | Holds |
+|---|---|
+| `01-K6-first.body` | Exactly the bytes that came back, saved before anything reads them. Also errors and broken replies |
+| `01-K6-first.txt` | The model's text by itself |
+| `01-K6-first.json` | Case, use, model, number, time, duration, tokens, neurons, the rules it broke, and if it was usable |
+| `report.md`, one for the run | Each question with what was expected, what came back and the difference: missing, entered twice, not offered, too many choices. Then the broken rules, if the correction helped, and why the result was refused |
+
+**Where a fault points to.** The report checks some rules a second time, in its own way. If it finds the same fault, that points to the model. If it doesn't, that points to Verity's rule. It also shows faults in the form and in reading the reply. It is a hint, and a person decides. Verity's rules aren't changed or loosened by it.
+
+**Already known about corrections, from the code:** a correction names places such as `answers[1]`, but doesn't show the model its earlier reply. So the model can't look up what is meant. This may be a reason why the correction for K6 failed, but nobody can check that any more. Changing it needs its own yes.
+
+| | |
+|---|---|
+| **Place** | `~/verity-pilot-replies/`, a folder for each run. Not in Documents, which macOS can copy to iCloud |
+| **Who can read it** | Only the owner's account: `0700` for folders, `0600` for files |
+| **Git** | Refused inside a repository, and ignored by name as well |
+| **Backups** | Left out of Time Machine. Other backup programs may not respect that |
+| **Never in it** | Headers, the address, the account and the key. A reply that holds the account or the key isn't kept, and the pilot stops |
+| **Only invented data** | A reply is kept only after its request was compared with the [table](#what-each-request-holds) |
+| **Sent anywhere** | No. The record and the log don't hold replies either |
+| **How long** | Until the fault is understood, and 30 days at most. After that, no new run starts before the old replies are deleted |
+
+To delete all of them:
+
+```bash
+cd backend && dotnet test -- --explicit only --filter-method "*.Delete_kept_replies"
+```
+
+The files are then gone, but an SSD can still hold traces. FileVault protects those. **Not kept:** a reply over 256 KB, and the part that came before a lost connection or a timeout. Then the report says only that nothing came back.
 
 ### What the pilot can decide
 
@@ -726,7 +761,7 @@ Each step ends with a stop. None starts by itself.
 2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count with its limits and pauses in the database. [What was tested](#what-was-tested).
 3. **Repair the texts** on the website after the owner approved the [drafts](#three-permissions), and let the explanation button say what it does. The pilot doesn't need it.
 4. **Done:** the owner answered [P1 to P6](#what-the-owner-decided-for-the-pilot), the code was changed, and the account at Cloudflare was opened.
-5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). Next, if the owner agrees: keep the replies to invented cases, find the fault, and try again. Then the same for GPT-OSS at Groq, with zero retention on.
+5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). The replies can now be [kept](#keeping-the-replies). Next, if the owner agrees: try again, read them, and find the fault. Then the same for GPT-OSS at Groq, with zero retention on.
 6. **The benchmark,** within the daily stops.
 7. **The owner reads the report** and chooses models, or none.
 8. **Real data and a release** are separate decisions, with everything in the next section.

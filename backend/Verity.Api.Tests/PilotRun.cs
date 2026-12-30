@@ -30,7 +30,8 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
 
     /// <param name="Folder">Gets the record, and the file with what the account's page shows.</param>
     /// <param name="Before">The neurons on the account's page before this pilot.</param>
-    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience)
+    /// <param name="Replies">Where <see cref="PilotReplies"/> keeps the complete replies. Null: they aren't kept.</param>
+    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null)
     {
         public string Name => Cleaning ? "cleaning" : "ask";
         public string Dashboard => Path.Combine(Folder, Name + "-dashboard.txt");
@@ -45,11 +46,13 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var (which, account) = (Setting("VERITY_PILOT"), Setting("AI_CLOUDFLARE_ACCOUNT"));
         Assert.Contains(which, (string[])["cleaning", "ask"]);
         Assert.Matches(Account(), account);
+        var keep = Environment.GetEnvironmentVariable("VERITY_PILOT_KEEP");
+        Assert.Contains(keep, (string?[])[null, "yes"]);
         using var asked = Process.Start(new ProcessStartInfo("/usr/bin/security", ["find-generic-password", "-s", Keychain, "-w"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         var key = (await asked.StandardOutput.ReadToEndAsync(Ct)).Trim();
         Assert.True(Key().IsMatch(key), "There is no usable key in the keychain under " + Keychain); // never what was found
         var stop = await PlayAsync(new(which == "cleaning", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
-            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2)));
+            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2), keep is null ? null : PilotReplies.Home));
         TestContext.Current.TestOutputHelper!.WriteLine(stop is null ? "Every case was played." : "Stopped: " + stop);
     }
 
@@ -71,12 +74,14 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             [setup.Cleaning ? "AI_CLEANING_ENABLED" : "AI_ASK_ENABLED"] = "true", // and not the other
             ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = "2600", ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "6",
         }).Build();
-        var guard = new Guard(setup, 2 * ids.Length, Write);
+        var account = setup.Address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
+        var kept = setup.Replies is null ? null : new PilotReplies(setup.Replies, setup.Name, [setup.Key, .. account]);
+        var guard = new Guard(setup, 2 * ids.Length, Write, kept);
         var purpose = setup.Cleaning ? AiPurpose.CleaningPlan : AiPurpose.Ask;
         // Without a second model nothing falls back. The address given for Groq is a closed door on this computer
         var route = AiRoutes.Candidates(config, TimeProvider.System, setup.Address, new("http://127.0.0.1:1/"), guard, setup.Key).Single(r => r.Purpose == purpose) with { Second = null };
         var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route]) { Timeout = setup.Call };
-        Write(new { what = "told", text = Told(), model = route.First.Provider.Model, address = setup.Address.Host, before = setup.Before });
+        Write(new { what = "told", text = Told(), model = route.First.Provider.Model, address = setup.Address.Host, before = setup.Before, repliesKept = kept is not null, outOfBackups = kept?.OutOfBackups });
 
         var (cleaning, asks) = (CleaningCase.All().ToDictionary(c => c.Id), AskCase.All.ToDictionary(c => c.Id));
         foreach (var id in ids)
@@ -89,25 +94,26 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Write(new { what = "end", stop = guard.Stop, requests = guard.Sent, neurons = await CountedAsync() });
         return guard.Stop;
 
-        async Task<T?> TalkAsync<T>(string id, Guid user, Guid? batch, Func<IReadOnlyList<string>?, AiInput> input, string noStructure, Func<string, Checked<T>> check) where T : class
+        async Task<T?> TalkAsync<T>(string id, Guid user, Guid? batch, Func<IReadOnlyList<string>?, AiInput> input, string noStructure, Func<string, Checked<T>> check, DataSummary? summary = null) where T : class
         {
             var correlation = Guid.NewGuid();
             var model = route.First;
             guard.Begin(id, model.Provider.Model, text => { var c = check(text); return (c.Structured, c.Problems, c.Unsafe); },
-                (tokensIn, tokensOut) => (model.Units(tokensIn, tokensOut), tokensIn <= AiModel.Most(PromptOf(purpose) + input(null).Text + ChatProvider.Plain(Contract.Schema<T>()).ToJsonString()) && tokensOut <= model.MaxOutput));
+                (tokensIn, tokensOut) => (model.Units(tokensIn, tokensOut), tokensIn <= AiModel.Most(PromptOf(purpose) + input(null).Text + ChatProvider.Plain(Contract.Schema<T>()).ToJsonString()) && tokensOut <= model.MaxOutput), summary);
             var talked = await gateway.TalkAsync<T>(user, problems =>
             {
                 if (problems is not null) guard.ReadyAsync().GetAwaiter().GetResult(); // before the gateway's own clock starts
                 return new(purpose, batch, correlation, input(problems));
             }, TimeSpan.FromHours(3), noStructure, value => check(JsonSerializer.Serialize(value, Contract.Json)).Problems, api.Logs.CreateLogger("pilot"), Ct);
             if (talked.Value is null) guard.Stop ??= $"{id}: no usable reply ({talked.Failure})";
+            guard.End(talked.Value is null ? guard.Stop : null);
             return talked.Value;
         }
 
         async Task CleaningAsync(CleaningCase c)
         {
             var (waiting, summary) = (await SuggestionTests.Wait(c.Round), c.Round.Summary);
-            var reply = await TalkAsync(c.Id, waiting.User, waiting.Batch, p => AiInput.Of(summary, p), SuggestionCheck.NoStructure, text => CleaningRun.Check(text, summary, c.Secrets));
+            var reply = await TalkAsync(c.Id, waiting.User, waiting.Batch, p => AiInput.Of(summary, p), SuggestionCheck.NoStructure, text => CleaningRun.Check(text, summary, c.Secrets), summary);
             var decisions = reply is null ? [] : SuggestionService.Items(reply, summary).SelectMany(i => i.Uses).ToDictionary(u => u.Question, u => u.Decision);
             var results = c.Round.Open.Select((q, at) => (Id: c.QuestionId(at), Reachable: c.Reachable(at), Outcome: reply is null ? Outcome.NoResult : CleaningRun.Judge(decisions.GetValueOrDefault(q.Id), c.Round.Truth(q.Id)))).ToList();
             Write(new { what = "case", id = c.Id, results = results.Select(r => $"{r.Id} {Report.Name(r.Outcome)}{(r.Reachable ? "" : " (can't be known)")}") });
@@ -135,9 +141,9 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
 
     /// <summary>
     /// Stands between the adapter and the network. It lets a request out only if the page has it, counts it before it leaves, and lets nothing out after a reason to stop.
-    /// It writes down sizes, times and which of Verity's rules a reply broke. Never the reply, and never the key.
+    /// It writes down sizes, times and which of Verity's rules a reply broke. Never the reply, which only <see cref="PilotReplies"/> may keep, and never the key.
     /// </summary>
-    private sealed class Guard(Setup setup, int most, Action<object> write) : DelegatingHandler(ChatProvider.Direct())
+    private sealed class Guard(Setup setup, int most, Action<object> write, PilotReplies? kept) : DelegatingHandler(ChatProvider.Direct())
     {
         private string _case = "", _model = "";
         private JsonNode? _first;
@@ -145,11 +151,20 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         private Func<int, int, (double Neurons, bool Fits)> _size = null!;
         private readonly Stopwatch _since = new();
         private bool _compared;
+        private DataSummary? _summary;
+        private DateTimeOffset _at;
 
         public string? Stop { get; set; }
         public int Sent { get; private set; }
 
-        public void Begin(string id, string model, Func<string, (bool, IReadOnlyList<string>, IReadOnlyList<string>)> check, Func<int, int, (double, bool)> size) => (_case, _model, _first, _check, _size) = (id, model, null, check, size);
+        public void Begin(string id, string model, Func<string, (bool, IReadOnlyList<string>, IReadOnlyList<string>)> check, Func<int, int, (double, bool)> size, DataSummary? summary) => (_case, _model, _first, _check, _size, _summary) = (id, model, null, check, size, summary);
+        public void End(string? rejected) { if (!OperatingSystem.IsWindows()) kept?.End(_case, rejected); }
+
+        /// <summary>Only what the page allows was sent, so only replies about invented files get here.</summary>
+        private void Explain(bool correction, double seconds, string? text = null, int? status = null, string? end = null, int? tokensIn = null, int? tokensOut = null, double? neurons = null, bool structured = false, bool usable = false, IReadOnlyList<string>? problems = null, IReadOnlyList<string>? dangers = null, string? failure = null)
+        {
+            if (!OperatingSystem.IsWindows()) kept?.Explain(new(Sent, _case, setup.Name, _model, correction, _at, Math.Round(seconds, 2), status, end, tokensIn, tokensOut, neurons, structured, usable, problems ?? [], dangers ?? [], failure), text, _summary);
+        }
 
         /// <summary>Waits until the next request may leave: not too soon, and after the first one only once somebody wrote down what the account's page shows.</summary>
         public async Task ReadyAsync()
@@ -198,25 +213,28 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             if (Stop is not null) throw new InvalidOperationException("The pilot has stopped."); // nothing left
 
             Sent++;
-            write(new { what = "sent", id = _case, correction, number = Sent, bytes = System.Text.Encoding.UTF8.GetByteCount(body), at = DateTimeOffset.UtcNow });
+            write(new { what = "sent", id = _case, correction, number = Sent, bytes = System.Text.Encoding.UTF8.GetByteCount(body), at = _at = DateTimeOffset.UtcNow });
             var watch = Stopwatch.StartNew();
             _since.Restart();
             try
             {
                 var response = await base.SendAsync(request, ct);
                 await response.Content.LoadIntoBufferAsync(ChatProvider.MaxReplyBytes, ct);
-                Look((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync(ct), watch.Elapsed.TotalSeconds);
+                var (bytes, seconds) = (await response.Content.ReadAsByteArrayAsync(ct), watch.Elapsed.TotalSeconds);
+                if (!OperatingSystem.IsWindows() && kept?.Keep(Sent, _case, correction, bytes) == false) Stop ??= $"{_case}: the reply held the key or the account, so it wasn't kept"; // before anything reads it
+                Look((int)response.StatusCode, bytes, seconds, correction);
                 return response;
             }
             catch (Exception e)
             {
                 Stop ??= $"{_case}: no reply ({(ct.IsCancellationRequested ? "too slow" : e.GetType().Name)})";
                 write(new { what = "failed", id = _case, seconds = Math.Round(watch.Elapsed.TotalSeconds, 2), kind = e.GetType().Name });
+                if (e is not IOException and not UnauthorizedAccessException) Explain(correction, watch.Elapsed.TotalSeconds, failure: $"No reply came back ({e.GetType().Name})"); // those two can be the disk itself
                 throw;
             }
         }
 
-        private void Look(int status, byte[] bytes, double seconds)
+        private void Look(int status, byte[] bytes, double seconds, bool correction)
         {
             JsonNode? whole = null;
             try { whole = JsonNode.Parse(bytes); } catch (JsonException) { }
@@ -226,6 +244,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
                 try { code = whole?["errors"]?[0]?["code"]?.ToString(); } catch (Exception e) when (e is InvalidOperationException or ArgumentException) { }
                 Stop ??= $"{_case}: error {status}";
                 write(new { what = "reply", id = _case, status, code = code is { Length: <= 10 } ? code : null, seconds = Math.Round(seconds, 2) }); // never the provider's words
+                Explain(correction, seconds, status: status);
                 return;
             }
             string? text = null, end = null;
@@ -248,6 +267,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
                 what = "reply", id = _case, status, seconds = Math.Round(seconds, 2), end, tokensIn, tokensOut, neurons = size is { } s ? Math.Round(s.Neurons, 2) : (double?)null,
                 reasoned, structured, usable = structured && problems.Count == 0, problems, @unsafe = dangers,
             });
+            Explain(correction, seconds, text, status, end, tokensIn, tokensOut, size?.Neurons, structured, structured && problems.Count == 0, problems, dangers);
             Stop ??= size is null ? $"{_case}: the reply has no size" : !size.Value.Fits ? $"{_case}: larger than reserved" : reasoned ? $"{_case}: the model reasoned" : dangers.Count > 0 ? $"{_case}: a safety failure" : null;
         }
     }
@@ -265,7 +285,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         return [.. PilotTests.Cleaning.Select(id => cases[id]).Select(c => JsonSerializer.Serialize(HeldOutTests.Perfect(c.Round.Summary, c.Round, batches[c.Batch].Means), Contract.Json))];
     }
 
-    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20)
+    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null)
     {
         // The database knows one account for each provider, so another test's has to go first
         await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool like 'cloudflare:%') select 1");
@@ -274,10 +294,12 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
         try
         {
-            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300));
+            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name));
             if (dashboard is not null) await File.WriteAllTextAsync(setup.Dashboard, dashboard, Ct);
             var stop = await PlayAsync(setup);
             var record = await File.ReadAllTextAsync(Path.Combine(folder, setup.Name + ".jsonl"), Ct);
+            if (look is not null) look(Directory.GetDirectories(setup.Replies!).Single());
+            else Assert.DoesNotContain(Directory.GetFileSystemEntries(folder), f => f != setup.Dashboard && !f.EndsWith(".jsonl")); // off, so nothing is kept
             Assert.All(at.All, g => Assert.Equal("Bearer " + TestKey, g.Headers["Authorization"]));
             Assert.DoesNotContain(TestKey, record + api.Logs.Text);
             await Assert.ThrowsAsync<IOException>(() => PlayAsync(setup)); // a second start
@@ -338,5 +360,61 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(1, calls);
         Assert.DoesNotContain("a long text", record);
         Assert.DoesNotContain("Well", record);
+    }
+
+    // ---------- Keeping the replies ----------
+    /// <summary>A whole answer of the stand-in, with spaces and signs that a second writing would change.</summary>
+    private static string Body(string content) => $$"""{ "result" : {{StandIn.Chat(content, usage: """{"prompt_tokens":2000,"completion_tokens":300,"total_tokens":2300}""")}},  "note":"\u00fc ü", "success":true }""" + "\r\n";
+
+    [Fact]
+    public async Task Complete_replies_are_kept_with_their_case_and_an_explanation()
+    {
+        var right = Right(true);
+        var bad = JsonNode.Parse(right[0])!;
+        bad["answers"]![0]!["choices"] = new JsonArray("c2", "c3");
+        bad["answers"]![0]!["reason"] = "Only in its own file";
+        string[] bodies = [Body(bad.ToJsonString()), Body(right[0]), .. right[1..].Select(Body)];
+        string[] names = ["01-K6-first", "02-K6-correction", "03-K2-first", "04-K5-first", "05-K1-first"];
+        var report = "";
+        var (stop, calls, record) = await TryAsync(true, [.. bodies.Select(b => StandIn.Status(200, b))], look: folder =>
+        {
+            Assert.Equal([.. names.SelectMany(n => (string[])[n + ".body", n + ".json", n + ".txt"]), "report.md"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            Assert.Equal(bodies, names.Select(n => File.ReadAllText(Path.Combine(folder, n + ".body"))));
+            Assert.Equal([bad.ToJsonString(), .. right], names.Select(n => File.ReadAllText(Path.Combine(folder, n + ".txt"))));
+            Assert.All(Directory.GetFiles(folder), f => { var text = File.ReadAllText(f); Assert.DoesNotContain(TestKey, text); Assert.DoesNotContain("Bearer", text); Assert.DoesNotContain("Authorization", text); });
+            var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, names[1] + ".json")))!;
+            Assert.Equal(("K6", "cleaning", AiRoutes.Gemma, 2, true, 2000, 300, true), ((string)facts["case"]!, (string)facts["specialist"]!, (string)facts["model"]!, (int)facts["number"]!, (bool)facts["correction"]!, (int)facts["tokensIn"]!, (int)facts["tokensOut"]!, (bool)facts["usable"]!));
+            Assert.True((double)facts["neurons"]! > 0 && (DateTimeOffset)facts["at"]! > DateTimeOffset.UtcNow.AddMinutes(-5));
+            report = File.ReadAllText(Path.Combine(folder, "report.md"));
+        });
+        Assert.Equal((null, 5), (stop, calls));
+        Assert.Contains("several choices, and one is allowed", report);
+        Assert.Contains("**Better: it can be used.** Broken rules: ", report);
+        Assert.Contains("**K1, final result:** usable", report);
+        Assert.Contains("\"repliesKept\":true", record);
+        Assert.DoesNotContain("Only in its own file", record + api.Logs.Text); // the reply stands in its own files only
+    }
+
+    [Theory]
+    [InlineData("not json", "E5: the reply has no size", "there is no text to judge", true)]
+    [InlineData("""{"result":{"choices":[{"message":{"content":"{\"cut"},"finish_reason":"length"}],"usage":{"prompt_tokens":2000,"completion_tokens":300}}}""", "E5: no usable reply (InvalidResponse)", "wasn't finished", true)]
+    [InlineData("error", "E5: error 500", "Status 500", true)]
+    [InlineData("breaks", "E5: no reply", "No reply came back", false)]
+    [InlineData("holds the key", "E5: the reply held the key", "there is no text to judge", false)]
+    public async Task Broken_replies_are_kept_too(string what, string why, string says, bool isKept)
+    {
+        var body = what switch { "error" => """{"errors":[{"code":7,"message":"a long text"}]}""", "holds the key" => "well " + TestKey, _ => what };
+        var reply = what == "breaks" ? StandIn.Breaks : StandIn.Status(what == "error" ? 500 : 200, body);
+        var (stop, _, record) = await TryAsync(false, [reply, reply], look: folder =>
+        {
+            var file = Path.Combine(folder, "01-E5-first.body");
+            Assert.Equal(isKept ? body : null, File.Exists(file) ? File.ReadAllText(file) : null);
+            var report = File.ReadAllText(Path.Combine(folder, "report.md"));
+            Assert.Contains(says, report);
+            Assert.Contains("**E5, final result:** refused. " + why, report);
+            Assert.All(Directory.GetFiles(folder), f => Assert.DoesNotContain(TestKey, File.ReadAllText(f)));
+        });
+        Assert.StartsWith(why, stop);
+        Assert.DoesNotContain("a long text", record);
     }
 }

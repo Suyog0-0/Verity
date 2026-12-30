@@ -52,6 +52,7 @@ data/
 tmp/
 .cache/
 sandbox-io/
+verity-pilot-replies/
 
 # --- Code map: rebuilt by scripts/graph.py ---
 graphify-out/

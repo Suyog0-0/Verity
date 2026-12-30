@@ -40,7 +40,7 @@ Three kinds of results must never be mixed up:
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
 5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for two requests. That is too few to rely on.
-6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none and didn't keep the text. Its replies have to be readable before another try.
+6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none and didn't keep the text. The next one [can keep it](ai-provider-integration-readiness.md#keeping-the-replies).
 
 **[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these six. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
