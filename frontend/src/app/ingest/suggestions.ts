@@ -25,6 +25,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
         <div role="status">
           @if (v.status === 'working') { <p class="mt-2 text-muted">Suggestions are being made. <button class="link cursor-pointer" (click)="load()">Look again</button></p> }
           @if (v.status === 'failed') { <p class="mt-2">No suggestions this time. {{ failed(v.failure) }} You can answer the questions yourself.</p> }
+          @if (v.status === 'kept_back') { <p class="mt-2 max-w-[70ch] text-muted">AI can’t be asked about these questions, because Verity keeps back everything it would need. Nothing was sent. You can answer them yourself.</p> }
           @if (v.status === 'ready') { <p class="mt-2 max-w-[70ch] text-muted">Nothing is answered until you use a suggestion. If one is wrong, answer that question below instead.</p> }
         </div>
         <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
@@ -57,7 +58,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
             }
           </li>
         }</ul>
-        @if (v.withheld?.length) { <details class="mt-2"><summary>What wasn’t sent</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (w of v.withheld; track $index) { <li class="wrap-anywhere">{{ w }}</li> }</ul></details> }
+        @if (v.withheld?.length) { <details class="mt-2"><summary>{{ v.status === 'none' || v.status === 'kept_back' ? 'What stays in Verity' : 'What wasn’t sent' }}</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (w of v.withheld; track $index) { <li class="wrap-anywhere">{{ w }}</li> }</ul></details> }
         @if (v.status === 'ready') { <app-ai-permission purpose="cleaning_plan" /> }
       </section>
     } }

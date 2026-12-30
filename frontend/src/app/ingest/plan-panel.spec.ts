@@ -39,7 +39,7 @@ describe('PlanPanel', () => {
     asked.forEach((r) => r.flush(suggestions));
     await new Promise((r) => setTimeout(r));
     fixture.detectChanges();
-    http.match('/api/ai/permissions').forEach((r) => r.flush([{ notice: 'n1', purpose: 'cleaning_plan', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z', first: true }]));
+    http.match('/api/ai/permissions').forEach((r) => r.flush([{ notice: 'n1', purpose: 'cleaning_plan', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z', first: true, takenBackAt: null, open: true }]));
     await new Promise((r) => setTimeout(r));
     fixture.detectChanges();
   };
@@ -139,6 +139,14 @@ describe('PlanPanel', () => {
     expect(text()).toContain('Verity has no question about S');
     expect(text()).toContain('Not clear: What is zone 7?');
     expect(root.querySelectorAll('input:checked').length).toBe(0);
+  });
+
+  it('says so if everything stays in Verity, and offers no request', async () => {
+    suggestions = { ...NONE, available: true, status: 'kept_back', provider: null, left: 0, withheld: ['2 other values of region in customers'] };
+    await show(state({}));
+    expect(text()).toContain('Nothing was sent. You can answer them yourself.');
+    expect(text()).toContain('2 other values of region in customers');
+    expect(button('Suggest answers')).toBeUndefined();
   });
 
   it('uses one suggestion for a whole group through the ordinary answers, and never replaces one the person gave', async () => {

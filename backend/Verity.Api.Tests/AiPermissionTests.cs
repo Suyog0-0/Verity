@@ -46,7 +46,7 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
 
         Assert.Equal(new AiResult<Said>(null, AiFailure.NoPermission, null), await CallAsync(app, user));
         Assert.Equal((0, 0L), (fake.Calls, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls where owner_id = $1", user)));
-        Assert.Equal([new(notice, "ask", _name, "one", "What is sent, and to whom.", null, true)], await ListAsync(client));
+        Assert.Equal([new(notice, "ask", _name, "one", "What is sent, and to whom.", null, true, null, true)], await ListAsync(client));
 
         for (var press = 0; press < 2; press++) (await client.PutAsync($"/api/ai/permissions/{notice}", null, Ct)).EnsureSuccessStatusCode();
         Assert.NotNull(Assert.Single(await ListAsync(client)).AllowedAt);
@@ -57,11 +57,15 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
         Assert.False(await app.Services.GetRequiredService<IAiGateway>().IsAllowedAsync(user, AiPurpose.CleaningPlan, Ct));
 
         (await client.DeleteAsync("/api/ai/permissions/ask", Ct)).EnsureSuccessStatusCode();
-        Assert.Null(Assert.Single(await ListAsync(client)).AllowedAt);
+        var back = Assert.Single(await ListAsync(client));
+        Assert.Equal((true, true), (back.AllowedAt is null, back.TakenBackAt is not null));
         Assert.Equal(AiFailure.NoPermission, (await CallAsync(app, user)).Failure);
         Assert.Equal(1, fake.Calls);
         // What was allowed, and until when, can still be shown
         Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_permissions where owner_id = $1 and withdrawn_at is not null", user));
+        Assert.Null(Assert.Single(await ListAsync(Client(app, Guid.NewGuid()))).TakenBackAt); // only to this person
+        (await client.PutAsync($"/api/ai/permissions/{notice}", null, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal((true, true), Assert.Single(await ListAsync(client)) is var again ? (again.AllowedAt is not null, again.TakenBackAt is null) : default);
     }
 
     [Fact]
@@ -116,7 +120,8 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
         (await Client(on, user).PutAsync($"/api/ai/permissions/{notice}", null, Ct)).EnsureSuccessStatusCode();
         Assert.Single(await ListAsync(Client(off, user)));
         (await Client(off, user).DeleteAsync("/api/ai/permissions/ask", Ct)).EnsureSuccessStatusCode();
-        Assert.Empty(await ListAsync(Client(off, user)));
+        Assert.Equal((true, false), Assert.Single(await ListAsync(Client(off, user))) is var gone ? (gone.TakenBackAt is not null, gone.Open) : default);
+        Assert.Equal(HttpStatusCode.Conflict, (await Client(off, user).PutAsync($"/api/ai/permissions/{notice}", null, Ct)).StatusCode); // it stays off
         Assert.Equal(HttpStatusCode.BadRequest, (await Client(off, user).DeleteAsync("/api/ai/permissions/everything", Ct)).StatusCode);
     }
 

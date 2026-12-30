@@ -48,9 +48,12 @@ public sealed partial class DataSummary
 
     /// <summary>Null: nothing here that a model could help with. How a file is laid out is never one of them.</summary>
     /// <param name="profile">What the worker measured, once every column is known.</param>
-    public static DataSummary? Of(IReadOnlyList<OpenQuestion> open, JsonElement? profile)
+    public static DataSummary? Of(IReadOnlyList<OpenQuestion> open, JsonElement? profile) => Of(open, profile, out _);
+    /// <param name="withheld">What was kept back, also if nothing is left to ask about.</param>
+    public static DataSummary? Of(IReadOnlyList<OpenQuestion> open, JsonElement? profile, out List<string> withheld)
     {
         var summary = new DataSummary();
+        withheld = summary.Withheld;
         // The latest round only: what was settled before it isn't open any more.
         var values = open.Where(q => Text(q, "subject") is "spelling" or "date" or "number" or "id").ToList();
         if (values.Count > 0 && profile is { } p) summary.AddValues(values, p);

@@ -128,7 +128,7 @@ public static partial class SuggestionCheck
 
 // ---------- What the website receives ----------
 /// <param name="Available">False: AI is off or has no provider. Then nothing about suggestions is shown, and V2's questions work as always.</param>
-/// <param name="Status">none, working, ready or failed, for exactly the questions that are open now.</param>
+/// <param name="Status">none, working, ready or failed, for exactly the questions that are open now. Or kept_back: the privacy filter left nothing to ask about.</param>
 /// <param name="Provider">Who made it. A test's provider calls itself fake, and the website then says that no AI was involved.</param>
 /// <param name="Left">How many more times suggestions can be made for this preparation.</param>
 public sealed record SuggestionsView(bool Available, string Status, string? Failure = null, string? Provider = null, string? Model = null, DateTimeOffset? CreatedAt = null, int Left = 0, string[]? Withheld = null, SuggestionView[]? Items = null);

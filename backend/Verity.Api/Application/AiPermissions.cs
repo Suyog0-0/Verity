@@ -6,7 +6,9 @@ namespace Verity.Api.Application;
 
 /// <param name="AllowedAt">When this person said yes to exactly this text. Null: they didn't, or took it back.</param>
 /// <param name="First">It is for the model that is asked first. Without a yes to that one, no request begins.</param>
-public sealed record AiPermission(string Notice, string Purpose, string Provider, string Model, string Text, DateTimeOffset? AllowedAt, bool First);
+/// <param name="TakenBackAt">When they last took it back. Null: never, or they allowed it again.</param>
+/// <param name="Open">It can be allowed now: the switch is on and a model is connected.</param>
+public sealed record AiPermission(string Notice, string Purpose, string Provider, string Model, string Text, DateTimeOffset? AllowedAt, bool First, DateTimeOffset? TakenBackAt, bool Open);
 
 /// <summary>
 /// A person's own yes, for each use and each provider. A switch says that a use exists, and this says that this person wants it.
@@ -17,19 +19,21 @@ public sealed class AiPermissions(TenantDb db, IAiGateway ai, IEnumerable<AiRout
     private readonly HashSet<(string, string, string)> _asked = [.. routes.SelectMany(r => new[] { r.First, r.Second }.OfType<AiModel>().Select(m => (DataSummary.Named(r.Purpose), m.Provider.Name, m.Provider.Model)))];
     private readonly HashSet<(string, string, string)> _first = [.. routes.Select(r => (DataSummary.Named(r.Purpose), r.First.Provider.Name, r.First.Provider.Model))];
 
-    /// <summary>What can be allowed now, and what this person allowed before, also if AI has been switched off since.</summary>
+    /// <summary>What can be allowed now, and what this person allowed or took back before, also if AI has been switched off since.</summary>
     public async Task<IReadOnlyList<AiPermission>> ListAsync(Guid user, CancellationToken ct) =>
         [.. (await db.RunAsync(user, c => c.QueryAsync(
             """
-            select n.id, n.purpose, n.provider, n.model, n.body, p.given_at
+            select n.id, n.purpose, n.provider, n.model, n.body, p.given_at,
+                   case when p.id is null then (select max(o.withdrawn_at) from app.ai_permissions o where o.notice_id = n.id and o.owner_id = app.current_user_id()) end
               from app.ai_notices n left join app.ai_permissions p on p.notice_id = n.id and p.owner_id = app.current_user_id() and p.withdrawn_at is null
              where n.ended_at is null order by n.purpose, n.created_at, n.id
-            """, r => new AiPermission(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5), _first.Contains((r.GetString(1), r.GetString(2), r.GetString(3)))), ct), ct))
-            .Where(n => n.AllowedAt is not null || _asked.Contains((n.Purpose, n.Provider, n.Model)) && Purpose(n.Purpose) is { } p && ai.IsAvailable(p))];
+            """, r => new AiPermission(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5), _first.Contains((r.GetString(1), r.GetString(2), r.GetString(3))),
+                r.IsDBNull(6) ? null : r.GetFieldValue<DateTimeOffset>(6), _asked.Contains((r.GetString(1), r.GetString(2), r.GetString(3))) && Purpose(r.GetString(1)) is { } p && ai.IsAvailable(p)), ct), ct))
+            .Where(n => n.Open || n.AllowedAt is not null || n.TakenBackAt is not null)];
 
     public async Task<IReadOnlyList<AiPermission>> GiveAsync(Guid user, string notice, CancellationToken ct)
     {
-        if ((await ListAsync(user, ct)).All(n => n.Notice != notice) || !(await db.RunAsync(user, c => c.QueryAsync("select app.give_ai_permission($1)", r => r.GetBoolean(0), ct, notice), ct))[0])
+        if ((await ListAsync(user, ct)).All(n => n.Notice != notice || !n.Open) || !(await db.RunAsync(user, c => c.QueryAsync("select app.give_ai_permission($1)", r => r.GetBoolean(0), ct, notice), ct))[0])
             throw ApiException.Conflict("notice_ended", "This text has changed since you opened it. Reload the page and read it again. Nothing was allowed.");
         return await ListAsync(user, ct);
     }

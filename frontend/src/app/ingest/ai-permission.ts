@@ -7,7 +7,7 @@ import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { messageFrom } from './batch-api';
 
-export interface AiPermission { notice: string; purpose: 'cleaning_plan' | 'ask' | 'explanation'; provider: string; model: string; text: string; allowedAt: string | null; /** For the model that is asked first. */ first: boolean }
+export interface AiPermission { notice: string; purpose: 'cleaning_plan' | 'ask' | 'explanation'; provider: string; model: string; text: string; allowedAt: string | null; /** For the model that is asked first. */ first: boolean; takenBackAt: string | null; /** It can be allowed now. */ open: boolean }
 
 /** What one use of AI sends and to whom, in the words the API has for it, and this person's own yes. Without a text there is nothing to allow, and the use stays closed. */
 @Component({
@@ -17,11 +17,13 @@ export interface AiPermission { notice: string; purpose: 'cleaning_plan' | 'ask'
     @if (all()) {
       @for (n of mine(); track n.notice) {
         <div class="mt-4 max-w-[70ch]">
+          <p class="text-sm text-muted wrap-anywhere">Model: {{ n.model }}, at {{ n.provider }}</p>
           @if (n.allowedAt) {
             <details><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9"><span>You allowed this on <app-when [at]="n.allowedAt" /></span></summary><p class="whitespace-pre-line text-muted">{{ n.text }}</p></details>
           } @else {
+            @if (n.takenBackAt) { <p tabindex="-1" class="font-semibold outline-none">You took this back on <app-when [at]="n.takenBackAt" /></p> }
             <p class="whitespace-pre-line text-muted">{{ n.text }}</p>
-            <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="allow(n)"><app-doing [busy]="busy()" now="Saving…">Allow this</app-doing></button>
+            @if (n.open) { <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="allow(n)"><app-doing [busy]="busy()" now="Saving…">Allow this</app-doing></button> }
           }
         </div>
       } @empty { <p class="mt-2 text-muted">This can’t be used yet, because there is no text that says what would be sent.</p> }
@@ -63,7 +65,7 @@ export class AiPermissionPanel {
       this.allowed.set(this.mine().some((n) => n.first && n.allowedAt));
       this.said.set(done);
       // The button that was pressed vanishes
-      if (done && this.host.nativeElement.contains(document.activeElement)) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('summary, button')?.focus(), { injector: this.injector });
+      if (done && this.host.nativeElement.contains(document.activeElement)) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('summary, p[tabindex], button')?.focus(), { injector: this.injector });
     } catch (e) {
       this.error.set(messageFrom(e));
     }
@@ -73,7 +75,7 @@ export class AiPermissionPanel {
 
 const USES: Record<AiPermission['purpose'], string> = { cleaning_plan: 'Suggestions for cleaning', ask: 'Ask', explanation: 'Explanations' };
 
-/** Every use this person allowed, in one place that is always there: a batch asks for its own only while it has open questions. Without a yes nothing is shown. */
+/** Every use this person allowed or took back, in one place that is always there: a batch asks for its own only while it has open questions. Without either nothing is shown. */
 @Component({
   selector: 'app-ai-allowed',
   imports: [AiPermissionPanel],
@@ -93,7 +95,7 @@ export class AiAllowed {
 
   constructor() {
     inject(HttpClient).get<AiPermission[]>('/api/ai/permissions').pipe(takeUntilDestroyed()).subscribe({
-      next: (all) => this.uses.set([...new Set(all.filter((n) => n.allowedAt).map((n) => n.purpose))]),
+      next: (all) => this.uses.set([...new Set(all.filter((n) => n.allowedAt || n.takenBackAt).map((n) => n.purpose))]),
       error: (e) => this.error.set(messageFrom(e)),
     });
   }

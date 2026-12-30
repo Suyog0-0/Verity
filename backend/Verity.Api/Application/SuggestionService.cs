@@ -19,12 +19,13 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
     private sealed record Saved(string? Status, string? Failure, string? Provider, string? Model, DateTimeOffset? CreatedAt, SuggestionReply? Body);
-    private sealed record Open(Guid RunId, DataSummary? Summary);
+    private sealed record Open(Guid RunId, DataSummary? Summary, List<string> Withheld);
 
     public async Task<SuggestionsView> GetAsync(Guid user, Guid batchId, CancellationToken ct)
     {
         var open = await OpenAsync(user, batchId, ct); // first, so that someone else's batch is refused also while AI is off
-        if (!ai.IsAvailable(AiPurpose.CleaningPlan) || open?.Summary is not { } summary) return new(false, "none");
+        if (!ai.IsAvailable(AiPurpose.CleaningPlan) || open is null) return new(false, "none");
+        if (open.Summary is not { } summary) return open.Withheld.Count > 0 ? new(true, "kept_back", Withheld: [.. open.Withheld]) : new(false, "none");
         var fingerprint = summary.Fingerprint;
         var (made, last) = await db.RunAsync(user, async c => (
             (await c.QueryAsync("select count(*)::int from app.suggestions where run_id = $1", r => r.GetInt32(0), ct, open.RunId))[0],
@@ -99,7 +100,8 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             """, r => r.GetString(0), ct, batchId)).FirstOrDefault() ?? throw ApiException.NotFound());
         if (json.GetProperty("run").ValueKind == JsonValueKind.Null) return null;
         var questions = json.GetProperty("questions").EnumerateArray().Select(q => new OpenQuestion(q.GetProperty("id").GetGuid(), q.GetProperty("body"))).ToList();
-        return new Open(json.GetProperty("run").GetGuid(), DataSummary.Of(questions, json.GetProperty("profile") is { ValueKind: JsonValueKind.Object } p ? p : null));
+        var summary = DataSummary.Of(questions, json.GetProperty("profile") is { ValueKind: JsonValueKind.Object } p ? p : null, out var withheld);
+        return new Open(json.GetProperty("run").GetGuid(), summary, withheld);
     }, ct);
 
     // ---------- For the person ----------

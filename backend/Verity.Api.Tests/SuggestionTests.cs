@@ -383,9 +383,30 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.DoesNotContain(fake.Last.Input, stored + api.Logs.Text); // nor of what was sent
     }
 
+    /// <summary>If the filter leaves nothing to ask about, the person hears that and why. No request begins.</summary>
+    [Fact]
+    public async Task If_everything_stays_here_the_person_is_told_and_nobody_is_asked()
+    {
+        var profile = JsonNode.Parse(Values.Profile!.Value.GetRawText())!;
+        profile["datasets"]!["customers"]!["columns"]!["region"]!["values"] = JsonNode.Parse("""[{"value": "NW", "count": 20}, {"value": "JS", "count": 20}]""");
+        var (w, fake) = (await Wait(Values with { Questions = [.. Values.Questions.Where(q => q.GetProperty("key").GetString()!.StartsWith("customers.region"))], Profile = JsonSerializer.SerializeToElement(profile) }), new FakeProvider("{}"));
+        // Only the region is still open, so only its values could be asked about
+        foreach (var (dataset, field) in new[] { ("customers", "gender"), ("policies", "type"), ("claims", "status") }) profile["datasets"]![dataset]!["columns"]![field]!["values"] = new JsonArray();
+        await ApiFixture.ScalarAsync<long>("with u as (update app.run_steps set detail = $2::jsonb where run_id = $1 returning 1) select count(*) from u", w.Run, profile.ToJsonString());
+        await using var app = Api(fake);
+        var http = Client(app, w.User);
+        var view = await w.Get(http);
+        Assert.Equal((true, "kept_back", 0, null), (view.Available, view.Status, view.Left, view.Items));
+        Assert.Contains("may be initials", Assert.Single(view.Withheld!));
+        await Refused(HttpStatusCode.Conflict, "nothing_to_suggest", await w.Ask(http));
+        Assert.Equal((0, 0L), (fake.Calls, await Calls(w)));
+        await using var off = Api(fake, "false");
+        Assert.False((await w.Get(Client(off, w.User))).Available);
+    }
+
     /// <summary>From the button to the provider: a personal column that a person picked as region isn't sent, kept or logged. The person's own questions stay.</summary>
     [Theory]
-    [InlineData("Handler")] [InlineData("Agent name")]
+    [InlineData("Handler")] [InlineData("Agent name")] [InlineData("region")] // the last one has a harmless name, and ZQ shows that NW is somebody's initials
     public async Task Values_of_a_personal_column_never_get_to_the_provider(string header)
     {
         var profile = JsonNode.Parse(Values.Profile!.Value.GetRawText())!;

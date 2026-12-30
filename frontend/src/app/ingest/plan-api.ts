@@ -87,7 +87,8 @@ export interface Suggestion {
 export interface Suggestions {
   /** False while AI is off or has no provider. */
   available: boolean;
-  status: 'none' | 'working' | 'ready' | 'failed';
+  /** kept_back: the privacy filter left nothing that AI could be asked about. */
+  status: 'none' | 'working' | 'ready' | 'failed' | 'kept_back';
   failure: string | null;
   provider: string | null;
   left: number;

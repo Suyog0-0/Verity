@@ -77,7 +77,7 @@ Three things must be true before a call starts, and none of them stands for anot
 - **`app.start_ai_call` checks it for every call,** also for a correction and for the second model. A new text, provider or model needs a new yes. Taking it back stops the next call.
 - **Without a yes,** the API answers `ai_not_allowed` or `no_permission`, and nothing is sent, counted or recorded. Everything that needs no AI works as before.
 
-A person sees the text and allows it where the AI would be used, on the plan page and in Ask, and can take it back there. A batch asks only while it has open questions, so the Activity page also lists everything a person allowed, and it can be taken back there at any time. AI can be asked only after a yes to the model that is asked first. A yes to the second one alone opens nothing.
+A person sees the text and allows it where the AI would be used, on the plan page and in Ask, and can take it back there. A batch asks only while it has open questions, so the Activity page also lists everything a person allowed or took back, with the time, and it can be taken back there at any time. The model and its provider stand above each text. If the [filter](privacy.md) leaves nothing to ask about, the plan page says so and lists what was kept back. AI can be asked only after a yes to the model that is asked first. A yes to the second one alone opens nothing.
 
 ## Development database
 

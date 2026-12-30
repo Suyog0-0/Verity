@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AiAllowed, AiPermission, AiPermissionPanel } from './ai-permission';
 
-const ask: AiPermission = { notice: 'ask-1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'A list of terms is sent.\nYour words stay here.', allowedAt: null, first: true };
+const ask: AiPermission = { notice: 'ask-1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'A list of terms is sent.\nYour words stay here.', allowedAt: null, first: true, takenBackAt: null, open: true };
 const cleaning: AiPermission = { ...ask, notice: 'cleaning-1', purpose: 'cleaning_plan', text: 'Sentences about your files are sent.', allowedAt: '2026-12-30T10:00:00Z' };
 
 describe('AiPermissionPanel', () => {
@@ -30,6 +30,7 @@ describe('AiPermissionPanel', () => {
     expect(text()).not.toContain('Sentences about your files');
     expect(fixture.componentInstance.allowed()).toBe(false);
     expect(button('Take this back')).toBeUndefined();
+    expect(text()).toContain('Model: m, at cloudflare');
   });
 
   it('allows it and takes it back, says so, and keeps the keyboard in place', async () => {
@@ -41,7 +42,9 @@ describe('AiPermissionPanel', () => {
     expect(text()).toContain('Nothing has been sent yet.');
     expect(document.activeElement!.tagName).toBe('SUMMARY');
     button('Take this back')!.click();
-    await answer('DELETE', '/api/ai/permissions/ask', [ask]);
+    await answer('DELETE', '/api/ai/permissions/ask', [{ ...ask, takenBackAt: '2026-12-30T11:00:00Z' }]);
+    expect(document.activeElement!.textContent).toContain('You took this back on');
+    expect(button('Allow this')).toBeDefined();
     expect(fixture.componentInstance.allowed()).toBe(false);
     expect(text()).toContain('Nothing more is sent.');
   });
@@ -89,6 +92,15 @@ describe('AiAllowed', () => {
     http.expectOne({ method: 'DELETE', url: '/api/ai/permissions/cleaning_plan' }).flush([ask]);
     await settle();
     expect(root.textContent).toContain('Nothing more is sent.');
+  });
+
+  it('still says what was taken back, and offers no yes while AI is off', async () => {
+    const back = { ...cleaning, allowedAt: null, takenBackAt: '2026-12-30T11:00:00Z', open: false };
+    const { root, http, settle } = await show([ask, back]);
+    http.expectOne('/api/ai/permissions').flush([ask, back]);
+    await settle();
+    expect(root.textContent).toContain('You took this back on');
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it('shows nothing without a yes, and says when it couldn’t look', async () => {
