@@ -552,6 +552,12 @@ public class AskPrivacyTests(ApiFixture api, ITestOutputHelper output) : IClassF
     public async Task The_filter_takes_little_time()
     {
         var world = await LoadAsync(6_000);
+        // As Postgres does by itself about a minute after a load. The other tests' many users share the same few ids, and with those old statistics AskDb takes a normal question for a huge one.
+        await using (var admin = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin")))
+        {
+            await admin.OpenAsync(Ct);
+            await new NpgsqlCommand("analyze analytics.customers, analytics.policies, analytics.claims", admin).ExecuteNonQueryAsync(Ct);
+        }
         var db = api.Services.GetRequiredService<AskDb>();
         List<double> alone = [], filtered = [], rules = [];
         for (var round = 0; round < 6; round++)

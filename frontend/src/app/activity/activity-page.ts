@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import { HttpParams } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AiAllowed } from '../ingest/ai-permission';
 import { messageFrom } from '../ingest/batch-api';
 import { StatusChip } from '../ingest/status-chip';
 import { Icon } from '../ui/icon';
@@ -22,7 +23,7 @@ const FILTERS = ['batch', 'worker', 'type', 'status', 'from', 'to'] as const;
 type Filters = Record<(typeof FILTERS)[number], string>;
 
 @Component({
-  imports: [ActivityTabs, Icon, RouterLink, StatusChip, Timeline, When],
+  imports: [ActivityTabs, AiAllowed, Icon, RouterLink, StatusChip, Timeline, When],
   templateUrl: './activity-page.html',
 })
 export class ActivityPage implements OnInit {

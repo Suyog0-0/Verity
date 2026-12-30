@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AiPermission, AiPermissionPanel } from './ai-permission';
+import { AiAllowed, AiPermission, AiPermissionPanel } from './ai-permission';
 
-const ask: AiPermission = { notice: 'ask-1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'A list of terms is sent.\nYour words stay here.', allowedAt: null };
+const ask: AiPermission = { notice: 'ask-1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'A list of terms is sent.\nYour words stay here.', allowedAt: null, first: true };
 const cleaning: AiPermission = { ...ask, notice: 'cleaning-1', purpose: 'cleaning_plan', text: 'Sentences about your files are sent.', allowedAt: '2026-12-30T10:00:00Z' };
 
 describe('AiPermissionPanel', () => {
@@ -46,6 +46,13 @@ describe('AiPermissionPanel', () => {
     expect(text()).toContain('Nothing more is sent.');
   });
 
+  it('isn’t open with a yes to the second model only, which can still be taken back', async () => {
+    await answer('GET', '/api/ai/permissions', [ask, { ...ask, notice: 'ask-2', model: 'm2', allowedAt: '2026-12-30T10:00:00Z', first: false }]);
+    expect(fixture.componentInstance.allowed()).toBe(false);
+    expect(button('Allow this')).toBeDefined();
+    expect(button('Take this back')).toBeDefined();
+  });
+
   it('stays closed without a text', async () => {
     await answer('GET', '/api/ai/permissions', []);
     expect(text()).toContain('This can’t be used yet');
@@ -59,5 +66,34 @@ describe('AiPermissionPanel', () => {
     await settle();
     expect(text()).toContain('This text has changed.');
     expect(fixture.componentInstance.allowed()).toBe(false);
+  });
+});
+
+describe('AiAllowed', () => {
+  const show = async (list: AiPermission[] | null) => {
+    TestBed.configureTestingModule({ imports: [AiAllowed], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(AiAllowed), http = TestBed.inject(HttpTestingController);
+    const settle = async () => { await new Promise((r) => setTimeout(r)); fixture.detectChanges(); };
+    fixture.detectChanges();
+    http.expectOne('/api/ai/permissions').flush(list, list ? {} : { status: 500, statusText: 'No' });
+    await settle();
+    return { root: fixture.nativeElement as HTMLElement, http, settle };
+  };
+
+  it('lists only what was allowed, so it can be taken back at any time', async () => {
+    const { root, http, settle } = await show([ask, cleaning]);
+    http.expectOne('/api/ai/permissions').flush([ask, cleaning]);
+    await settle();
+    expect([...root.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Suggestions for cleaning']);
+    [...root.querySelectorAll('button')].find((b) => b.textContent!.includes('Take this back'))!.click();
+    http.expectOne({ method: 'DELETE', url: '/api/ai/permissions/cleaning_plan' }).flush([ask]);
+    await settle();
+    expect(root.textContent).toContain('Nothing more is sent.');
+  });
+
+  it('shows nothing without a yes, and says when it couldn’t look', async () => {
+    expect((await show([ask])).root.textContent!.trim()).toBe('');
+    TestBed.resetTestingModule();
+    expect((await show(null)).root.textContent).toContain('couldn’t be read');
   });
 });

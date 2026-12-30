@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, model, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { When } from '../activity/when';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { messageFrom } from './batch-api';
 
-export interface AiPermission { notice: string; purpose: 'cleaning_plan' | 'ask' | 'explanation'; provider: string; model: string; text: string; allowedAt: string | null }
+export interface AiPermission { notice: string; purpose: 'cleaning_plan' | 'ask' | 'explanation'; provider: string; model: string; text: string; allowedAt: string | null; /** For the model that is asked first. */ first: boolean }
 
 /** What one use of AI sends and to whom, in the words the API has for it, and this person's own yes. Without a text there is nothing to allow, and the use stays closed. */
 @Component({
@@ -59,7 +60,7 @@ export class AiPermissionPanel {
     this.said.set('');
     try {
       this.all.set(await firstValueFrom(call()));
-      this.allowed.set(this.given());
+      this.allowed.set(this.mine().some((n) => n.first && n.allowedAt));
       this.said.set(done);
       // The button that was pressed vanishes
       if (done && this.host.nativeElement.contains(document.activeElement)) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('summary, button')?.focus(), { injector: this.injector });
@@ -67,5 +68,33 @@ export class AiPermissionPanel {
       this.error.set(messageFrom(e));
     }
     this.busy.set(false);
+  }
+}
+
+const USES: Record<AiPermission['purpose'], string> = { cleaning_plan: 'Suggestions for cleaning', ask: 'Ask', explanation: 'Explanations' };
+
+/** Every use this person allowed, in one place that is always there: a batch asks for its own only while it has open questions. Without a yes nothing is shown. */
+@Component({
+  selector: 'app-ai-allowed',
+  imports: [AiPermissionPanel],
+  template: `
+    @if (uses().length) {
+      <section class="mt-10" aria-labelledby="ai"><h2 id="ai" class="display text-4xl leading-none!">What you allowed AI</h2>
+        @for (u of uses(); track u) { <h3 class="mt-6 text-xl font-bold">{{ names[u] }}</h3><app-ai-permission [purpose]="u" /> }
+      </section>
+    }
+    @if (error()) { <p role="alert" class="mt-10 text-muted">What you allowed AI couldn’t be read. {{ error() }}</p> }
+  `,
+})
+export class AiAllowed {
+  protected readonly names = USES;
+  protected readonly uses = signal<AiPermission['purpose'][]>([]);
+  protected readonly error = signal('');
+
+  constructor() {
+    inject(HttpClient).get<AiPermission[]>('/api/ai/permissions').pipe(takeUntilDestroyed()).subscribe({
+      next: (all) => this.uses.set([...new Set(all.filter((n) => n.allowedAt).map((n) => n.purpose))]),
+      error: (e) => this.error.set(messageFrom(e)),
+    });
   }
 }

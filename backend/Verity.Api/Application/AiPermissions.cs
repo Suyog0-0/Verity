@@ -5,7 +5,8 @@ using Verity.Api.Infrastructure;
 namespace Verity.Api.Application;
 
 /// <param name="AllowedAt">When this person said yes to exactly this text. Null: they didn't, or took it back.</param>
-public sealed record AiPermission(string Notice, string Purpose, string Provider, string Model, string Text, DateTimeOffset? AllowedAt);
+/// <param name="First">It is for the model that is asked first. Without a yes to that one, no request begins.</param>
+public sealed record AiPermission(string Notice, string Purpose, string Provider, string Model, string Text, DateTimeOffset? AllowedAt, bool First);
 
 /// <summary>
 /// A person's own yes, for each use and each provider. A switch says that a use exists, and this says that this person wants it.
@@ -14,6 +15,7 @@ public sealed record AiPermission(string Notice, string Purpose, string Provider
 public sealed class AiPermissions(TenantDb db, IAiGateway ai, IEnumerable<AiRoute> routes)
 {
     private readonly HashSet<(string, string, string)> _asked = [.. routes.SelectMany(r => new[] { r.First, r.Second }.OfType<AiModel>().Select(m => (DataSummary.Named(r.Purpose), m.Provider.Name, m.Provider.Model)))];
+    private readonly HashSet<(string, string, string)> _first = [.. routes.Select(r => (DataSummary.Named(r.Purpose), r.First.Provider.Name, r.First.Provider.Model))];
 
     /// <summary>What can be allowed now, and what this person allowed before, also if AI has been switched off since.</summary>
     public async Task<IReadOnlyList<AiPermission>> ListAsync(Guid user, CancellationToken ct) =>
@@ -22,7 +24,7 @@ public sealed class AiPermissions(TenantDb db, IAiGateway ai, IEnumerable<AiRout
             select n.id, n.purpose, n.provider, n.model, n.body, p.given_at
               from app.ai_notices n left join app.ai_permissions p on p.notice_id = n.id and p.owner_id = app.current_user_id() and p.withdrawn_at is null
              where n.ended_at is null order by n.purpose, n.created_at, n.id
-            """, r => new AiPermission(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5)), ct), ct))
+            """, r => new AiPermission(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5), _first.Contains((r.GetString(1), r.GetString(2), r.GetString(3)))), ct), ct))
             .Where(n => n.AllowedAt is not null || _asked.Contains((n.Purpose, n.Provider, n.Model)) && Purpose(n.Purpose) is { } p && ai.IsAvailable(p))];
 
     public async Task<IReadOnlyList<AiPermission>> GiveAsync(Guid user, string notice, CancellationToken ct)

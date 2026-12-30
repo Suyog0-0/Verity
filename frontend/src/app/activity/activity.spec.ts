@@ -145,7 +145,7 @@ describe('ActivityPage', () => {
     try {
       const p = open(ActivityPage);
       const answer = (url: string, body: object) => p.http.expectOne(url).flush(body);
-      answer('/api/activity/overview', overview({ tasks: [task()] })); answer('/api/activity', { entries: [], next: null });
+      answer('/api/activity/overview', overview({ tasks: [task()] })); answer('/api/activity', { entries: [], next: null }); answer('/api/ai/permissions', []);
       await vi.advanceTimersByTimeAsync(5_100);
       answer('/api/activity/overview', overview({ tasks: [task()] })); answer('/api/activity', { entries: [], next: null }); // once more, and only once
       await vi.advanceTimersByTimeAsync(10);

@@ -239,7 +239,7 @@ describe('AskPage', () => {
     evidence: [{ id: 'r1', result: answer({ question: 'Number of claims with claim date in 2024' }) }], calculations: [{ id: 'r3', says: 'Change from r1 to r2', value: '10.9%' }],
     choices: [], notes: ['Two groups share the first place.'], sent: ['record: claims', 'compare: rise'], provider: 'cloudflare', ...change,
   });
-  const ALLOWED: AiPermission = { notice: 'n1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z' };
+  const ALLOWED: AiPermission = { notice: 'n1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z', first: true };
   async function agent(reply: () => Observable<AgentAnswer>, mayAskAi = true) {
     const ask = vi.fn(() => of({ answer: answer({ question: 'Did claims go up?', answered: false, headline: 'Verity can’t place a word.', columns: [], rows: [], sql: null, followUps: [], mayAskAi }) }));
     const askAi = vi.fn(reply);

@@ -5,7 +5,7 @@ import { AiPermissionPanel } from './ai-permission';
 import { listOf, messageFrom } from './batch-api';
 import { PlanApi, Question, Suggestion, SuggestionUse, Suggestions } from './plan-api';
 
-export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', no_permission: 'You haven’t allowed this use of AI, or took it back.', limit_reached: 'Your requests for today are used up.', no_room: 'The AI is busy, or its free allowance is used up. Try again later.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
+export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', no_permission: 'You haven’t allowed this use of AI, or took it back.', limit_reached: 'Your requests for today are used up.', no_room: 'The AI is busy, or its free allowance is used up. Try again later.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.', internal: 'Something went wrong in Verity.' };
 export const WARNING: Record<string, string> = { looks_inconsistent: 'Looks inconsistent', looks_wrong: 'Looks wrong', looks_personal: 'Looks like personal details', other_dataset: 'Looks like another kind of file', not_supported: 'Verity can’t do this' };
 /** A provider for tests. Its words are never shown as the work of an AI. */
 export const isTest = (provider: string | null | undefined) => !!provider?.startsWith('fake');

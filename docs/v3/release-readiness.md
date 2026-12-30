@@ -80,7 +80,10 @@ On 30 December 2026, in one throwaway database of the same Postgres version:
 1. V2's database changes and all API tests of `d31f9a1`: 902 passed. They left 9,422 rows in 19 of 22 tables.
 2. V3's eight changes on top. **Every old table had the same rows afterwards,** compared by a checksum.
 3. V2's API tests again: 900 of 902 passed. One of the others expects exactly 22 tables, and there are 28 now, all with forced row-level security. The other can't run twice in one database, with or without V3.
-4. V2's worker tests for preparing, loading and emails, on V2's database with V3's first seven changes: 243 passed. They weren't repeated with the eighth, which touches no table that a worker uses.
+4. All of V2's worker tests, on V2's database with V3's eight changes: 466 passed.
+5. Each of the eight changes alone: undone inside its transaction, it left nothing behind. A second try changed nothing. On a database without the mark for throwaway ones, all eight refused and changed nothing.
+
+There is no script that removes V3's changes once they are saved. The way back is the old API and the old workers on the new database, which steps 3 and 4 tried, or a backup. The old website was not tried.
 
 It says nothing about the live data, its size or how long the changes take there.
 

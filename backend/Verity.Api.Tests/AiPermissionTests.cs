@@ -46,7 +46,7 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
 
         Assert.Equal(new AiResult<Said>(null, AiFailure.NoPermission, null), await CallAsync(app, user));
         Assert.Equal((0, 0L), (fake.Calls, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_calls where owner_id = $1", user)));
-        Assert.Equal([new(notice, "ask", _name, "one", "What is sent, and to whom.", null)], await ListAsync(client));
+        Assert.Equal([new(notice, "ask", _name, "one", "What is sent, and to whom.", null, true)], await ListAsync(client));
 
         for (var press = 0; press < 2; press++) (await client.PutAsync($"/api/ai/permissions/{notice}", null, Ct)).EnsureSuccessStatusCode();
         Assert.NotNull(Assert.Single(await ListAsync(client)).AllowedAt);
@@ -69,8 +69,14 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
     {
         var (first, second, user) = (Fake(), Fake("two"), Guid.NewGuid());
         var notice = await NoticeAsync(AiPurpose.Ask, first);
-        await NoticeAsync(AiPurpose.Ask, second);
+        var other = await NoticeAsync(AiPurpose.Ask, second);
         await using var app = With(first, second);
+        // The other way round it isn't enough to begin, and the list says which one is needed
+        var turned = Guid.NewGuid();
+        (await Client(app, turned).PutAsync($"/api/ai/permissions/{other}", null, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal([(notice, true, false), (other, false, true)], (await ListAsync(Client(app, turned))).Select(n => (n.Notice, n.First, n.AllowedAt is not null)));
+        Assert.False(await app.Services.GetRequiredService<IAiGateway>().IsAllowedAsync(turned, AiPurpose.Ask, Ct));
+
         (await Client(app, user).PutAsync($"/api/ai/permissions/{notice}", null, Ct)).EnsureSuccessStatusCode();
         Assert.Equal((null, AiFailure.NoPermission), ((await CallAsync(app, user)).Failure, (await CallAsync(app, user, second: true)).Failure));
         Assert.Equal((1, 0), (first.Calls, second.Calls));
