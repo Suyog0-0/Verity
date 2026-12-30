@@ -1,11 +1,30 @@
 # Is V3 ready to be released?
 
-**No.** Everything that needs no AI provider is built and tested. One real model was asked three times, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#k6-once-more). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody's permission is asked or saved yet. One real model was asked three times, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#k6-once-more). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
 
-[What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
+[Against the goal](#against-the-goal) · [What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
+
+## Against the goal
+
+V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev` at `a334bc3`:
+
+| Needed | State |
+|---|---|
+| Data Preparation AI passes its real evaluation | **No.** Gemma: three replies, none usable. Its instructions are clearer now, and no model has tried them |
+| Ask AI passes its real evaluation | **No.** GLM was never asked |
+| The second model is evaluated | **No.** There is no Groq account |
+| M3 and M4 | Done. Explanations need no model |
+| M2 and M5 | Built, open until a model passes |
+| M6 | Begun: security audit, and a rehearsal with invented data |
+| The website | The parts for AI are built and tested with stand-ins. Nobody has used them with a real model |
+| No critical or high security finding | **Yes,** by [our own audit](security-audit.md) |
+| All checks on GitHub pass | **Yes** |
+| It costs nothing | **Yes** |
+
+**The next step is a real reply that can be used.** Without one, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -50,6 +69,8 @@ Three kinds of results must never be mixed up:
 8. A rehearsal on a copy of the live database. [With invented data it worked](#rehearsal-with-invented-data), so the old API could come back. A copy of the live one is still missing.
 9. ~~A page or query for the owner that shows calls, failures and limits.~~ [`scripts/ai_report.py`](../../scripts/ai_report.py) shows them. It only reads, and names no person, batch or text.
 10. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
+11. The connection itself. The running API has no model for any use, and a test makes sure of that. Connecting one is a small change, after a model has passed.
+12. What people are told before anything leaves, and their saved yes. The [texts are drafted](ai-provider-integration-readiness.md#three-permissions) and wait for the owner.
 
 ### Rehearsal with invented data
 
