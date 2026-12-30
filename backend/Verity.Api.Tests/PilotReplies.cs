@@ -111,7 +111,7 @@ internal sealed partial class PilotReplies
     }
 
     [UnsupportedOSPlatform("windows")]
-    public void End(string id, string? rejected) => Write("report.md", Encoding.UTF8.GetBytes($"\n**{id}, final result:** {(rejected is null ? "usable" : "refused. " + rejected)}\n"), FileMode.Append);
+    public void End(string id, string? rejected) => Write("report.md", Encoding.UTF8.GetBytes($"\n**{id}, final result:** {(rejected is null ? "follows every rule. How many answers are right is in the pilot's record" : "refused. " + rejected)}\n"), FileMode.Append);
 
     // ---------- The report ----------
     [GeneratedRegex(@"\A(?:q[0-9]+ in )?[a-z]+\[[0-9]+\](?:\.[a-z]+)?: ")] private static partial Regex Place { get; }

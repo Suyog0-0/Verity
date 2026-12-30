@@ -14,7 +14,7 @@ namespace Verity.Api.Application;
 /// </summary>
 public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
 {
-    public const string PromptVersion = "cleaning-suggestions-3"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
+    public const string PromptVersion = "cleaning-suggestions-4"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
     public static readonly string Prompt = ReadPrompt(PromptVersion);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };

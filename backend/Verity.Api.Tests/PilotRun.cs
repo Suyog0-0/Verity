@@ -405,7 +405,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal((null, 5), (stop, calls));
         Assert.Contains("several choices, and one is allowed", report);
         Assert.Contains("**Better: it can be used.** Broken rules: ", report);
-        Assert.Contains("**K1, final result:** usable", report);
+        Assert.Contains("**K1, final result:** follows every rule", report);
         Assert.Contains("\"repliesKept\":true", record);
         Assert.DoesNotContain("Only in its own file", record + api.Logs.Text); // the reply stands in its own files only
     }

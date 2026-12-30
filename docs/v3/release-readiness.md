@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody's permission is asked or saved yet. One real model was sent five requests, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody's permission is asked or saved yet. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -13,7 +13,7 @@ V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev
 
 | Needed | State |
 |---|---|
-| Data Preparation AI passes its real evaluation | **No.** Gemma: five replies, none usable, the last two with clearer instructions |
+| Data Preparation AI passes its real evaluation | **No.** Gemma: six replies. The last one followed every rule and answered nothing |
 | Ask AI passes its real evaluation | **No.** GLM was never asked |
 | The second model is evaluated | **No.** There is no Groq account |
 | M3 and M4 | Done. Explanations need no model |
@@ -24,7 +24,7 @@ V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev
 | All checks on GitHub pass | **Yes** |
 | It costs nothing | **Yes** |
 
-**The next step is a real reply that can be used.** Without one, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is a real reply with right answers.** Without one, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -47,19 +47,19 @@ Three kinds of results must never be mixed up:
 |---|---|
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
-| Measured, but not scored: five replies from Gemma to one invented case, none usable | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions) |
+| Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
 | **Not tested: any model in the benchmark,** and GLM and GPT-OSS at all | Nowhere yet |
 
 ## What is missing
 
 **Before a real model can be tested in the benchmark**
 
-1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with five real requests to Gemma. The running API is connected to nothing.
+1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with six real requests to Gemma. The running API is connected to nothing.
 2. A second model when the first fails. [Built](ai-provider-integration-readiness.md#who-is-asked), with the same limit.
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
-5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for five requests. That is too few to rely on.
-6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none. A kept reply then [showed why](ai-provider-integration-readiness.md#k6-once-more), and the instructions were made clearer. With them, the same model [repeated itself until it was cut off](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions).
+5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for six requests. That is too few to rely on.
+6. A reply with right answers. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none. A kept reply then [showed why](ai-provider-integration-readiness.md#k6-once-more), and the instructions were made clearer. With them, the same model [repeated itself until it was cut off](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions). A length limit in the form stopped that, and it then [left every question open](ai-provider-integration-readiness.md#k6-with-the-length-limit). The instructions now say when to answer. No model has seen them yet.
 
 **[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these six. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 

@@ -1,7 +1,7 @@
 # V3 roadmap
 
 > [!IMPORTANT]
-> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. M2 to M5 are built. A [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) asked one real model about one invented case for M2, and got no usable reply. No AI provider is chosen or connected to the running API, and V2 stays live without AI.
+> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. M2 to M5 are built. A [first pilot](ai-provider-integration-readiness.md#k6-with-the-length-limit) asked one real model about one invented case for M2, and got no right answer yet. No AI provider is chosen or connected to the running API, and V2 stays live without AI.
 
 [Milestones](#milestones) · [Branches and merging](#branches-and-merging) · [Decisions](#decisions) · [Rules for every milestone](#rules-for-every-milestone)
 

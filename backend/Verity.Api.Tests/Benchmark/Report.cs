@@ -51,7 +51,7 @@ internal static class Report
         Line($"Written by the tests in `backend/Verity.Api.Tests/Benchmark/`. Don't edit it: a test compares it with a new run. The plan is in [benchmark-plan.md](benchmark-plan.md).");
         Line();
         Line($"## Frozen files");
-        Table("| File | SHA-256 |", new[] { "../../../worker/tests/held_out.json", "../../Verity.Api/Prompts/cleaning-suggestions-3.md", "ask-questions.json", "../../Verity.Api/Prompts/ask-agent-3.md", "ask-replies.json", "cleaning-replies.json" }
+        Table("| File | SHA-256 |", new[] { "../../../worker/tests/held_out.json", "../../Verity.Api/Prompts/cleaning-suggestions-4.md", "ask-questions.json", "../../Verity.Api/Prompts/ask-agent-3.md", "ask-replies.json", "cleaning-replies.json" }
             .Select(f => (FormattableString)$"| `{Path.GetFileName(f)}` | `{Files.Sha256(Path.Combine(Files.Folder(), f))}` |"));
 
         Line($"## Cleaning: 7 cases, 70 questions, {CleaningRun.Runs} runs");

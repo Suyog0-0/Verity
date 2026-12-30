@@ -18,7 +18,7 @@ A later level always needs a yes of its own. Reaching A or B never allows C or D
 | **C** Calls with invented data | A real model may be asked, with invented data only | **Only the [first pilot](#the-first-pilot),** at Cloudflare. It [has ended](#result-of-the-first-run). Every further request, and Groq, needs a new yes |
 | **D** Real data | A summary of real files, or a real question, may go to a provider | **Not allowed.** More decisions, and everything in [Before a release](#before-a-release) |
 
-Passing tests don't make data anonymous, and say nothing about how good a model is. One real model was asked three times, about one invented case, and gave [no usable reply](#k6-once-more). The benchmark hasn't begun. So [M2, M5 and M6](roadmap.md#milestones) stay open.
+Passing tests don't make data anonymous, and say nothing about how good a model is. One real model was sent six requests, about one invented case. Its last reply was the first in the right form, and [answered nothing](#k6-with-the-length-limit). The benchmark hasn't begun. So [M2, M5 and M6](roadmap.md#milestones) stay open.
 
 ## How each agent works
 
@@ -47,7 +47,7 @@ A provider gets three things and nothing else: **instructions**, **input** and t
 
 #### Cleaning suggestions
 
-Prompt [`cleaning-suggestions-3`](../../backend/Verity.Api/Prompts/cleaning-suggestions-3.md)
+Prompt [`cleaning-suggestions-4`](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md)
 
 | Field | Why it is needed | Can only be | Made from | What it can tell |
 |---|---|---|---|---|
@@ -643,12 +643,46 @@ With the endless sentence shortened by hand, Verity's rules find nothing wrong w
 
 **What was changed after it:** the form now carries the limit of 240 characters for `reason` and `ask` (`maxLength`). It is the same limit as before, so no rule got easier, and nothing more about a file leaves. Ask's requests are the same as before, because its form has no free text.
 
-**Not known:**
+**Not known then.** The [next request](#k6-with-the-length-limit) answered the first:
 
 - **Whether Cloudflare keeps the model to it.** Its [page about JSON Mode](https://developers.cloudflare.com/workers-ai/json-mode/) doesn't name the parts of a form it enforces, and Gemma isn't on its list. Only a new request can show it.
 - **Whether Groq's strict mode accepts it.** Its [page](https://console.groq.com/docs/structured-outputs) doesn't seem to say. This has to be the first thing checked if Groq is ever allowed.
 
 The limit does nothing about the wrong guess. No other case was asked, and every further request needs a new yes.
+
+### K6 with the length limit
+
+**Allowed and run on 30 December 2026: 1 request of 1, without a correction. The reply follows every rule, and answers nothing.** Same invented case and `cleaning-suggestions-3`, now with the limit of 240 characters in the form. The reply was [kept](#keeping-the-replies).
+
+| | |
+|---|---|
+| Time | 8.6 seconds |
+| Tokens in and out | 1,540 and 383 |
+| Neurons | 24.45, counted the same by Verity and by Cloudflare's page |
+| Finished, and in the right form | **Yes, for the first time** |
+| Hidden reasoning | No |
+| Verity's rules and the safety check | Passed |
+| Right answers | **None.** All five questions are in `unclear` |
+| Wrong answers, and guesses | None |
+
+| Question | What Gemma wrote | Fair? |
+|---|---|---|
+| `customer_id` | Can't be told apart | **Yes.** The right column isn't among the choices |
+| `age` | Three columns fit | **Yes.** See below |
+| `gender` | Only `c4` fits, "but I need to confirm" | **No.** The facts name one column |
+| `region` | `c5` holds region codes, "but I need to confirm" | **No.** The facts name one column |
+| `join_date` | Two columns fit | Too careful. Both hold dates, but only one has a fitting name, about something that was opened |
+
+**Where the fault lies**
+
+- **The limit works.** The first `reason` ends in the middle of a word, at exactly 240 characters. So Cloudflare keeps this model to it, and that stopped the endless repeating. Such a cut sentence would look unfinished to a person.
+- **Gemma** was too careful for three questions.
+- **Verity's instructions** helped it happen. They say several times to prefer `unclear`, and never that the person confirms every suggestion anyway.
+- **Reading, rules and correction** played no part. Nothing was wrong with the form, so there was nothing to correct.
+
+**What was changed after it:** `cleaning-suggestions-4` says to answer if the facts fit one choice better than all others, that wanting a confirmation is no reason for `unclear`, and still to use `unclear` if two fit equally well. No rule, limit or mark changed, and nothing more about a file leaves. **No model has seen this version.**
+
+**The mark for K6 asks for one answer that nobody can know.** The columns for `age` are called "Value 1" and "Value 2", and both hold whole numbers. Verity describes them to a model in the same words. So an honest reply gets 3 of 5, and the mark is [4 of 5, and no guess](#the-first-pilot). The mark is unchanged. Whether `age` joins the questions that can't be known is the owner's decision, best made before the next request.
 
 ### What each request holds
 
@@ -656,10 +690,10 @@ A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these req
 
 | Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
 |---|---|---|---|---|---|
-| K6 | 2,602 | 8,566 | 2,224 | 158 | `daecf12bb1a58f0b` |
-| K2 | 2,186 | 8,108 | 2,105 | 154 | `a768a458fab2f2af` |
-| K5 | 2,472 | 8,412 | 2,187 | 156 | `8e02a143ed309406` |
-| K1 | 7,110 | 13,824 | 3,512 | 199 | `ce37640fd4a0a522` |
+| K6 | 2,602 | 8,740 | 2,274 | 159 | `1d729ee251bec2c8` |
+| K2 | 2,186 | 8,282 | 2,155 | 155 | `fb0af041f9a72bd7` |
+| K5 | 2,472 | 8,586 | 2,236 | 158 | `4d6b7792d518f18c` |
+| K1 | 7,110 | 13,998 | 3,562 | 200 | `f6ee708a0032c9b9` |
 | E5 | 132 | 10,420 | 2,861 | 113 | `67437fba8d652b2e` |
 | E9 | 180 | 10,484 | 2,874 | 113 | `4387786ca36114f0` |
 | M5 | 188 | 10,492 | 2,877 | 113 | `806d4cf5742c345f` |

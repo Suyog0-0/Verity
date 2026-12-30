@@ -131,7 +131,7 @@ The person still sees the names, values and exact counts of their file. Verity t
 
 Then a second check reads the finished text, and the gateway refuses anything that didn't pass. No filter finds everything. The whole way of the data, the tests and the limits are on the [privacy page](privacy.md).
 
-**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-3.md). It says that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
+**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md). It says that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 
 **The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one.
 
