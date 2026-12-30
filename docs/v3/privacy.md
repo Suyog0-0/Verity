@@ -11,7 +11,7 @@ These are the rules for cleaning. [Ask](#ask) has its own. Fixed code decides, n
 
 1. **The file's own column name decides,** never the field a person picked. If `Agent name` is picked as region, its `NW` and `SE` stay here. The name is read from the file's layout each time, so no answer or later round can replace it.
 2. **The name must say that it holds this field.** `Region code` does. `Handler`, `Class` and `Hndlr` don't, so their values stay here. If two columns are joined, both must say it.
-3. **The value must fit this field too.** `South East` and `NW` are regions. `JS` isn't, and "West" isn't a claim status. A code with a digit never leaves: nothing tells region `R3` from `F32`, the code of an illness.
+3. **The value must fit this field too.** `South East` and `NW` are regions. `JS` isn't, and "West" isn't a claim status. A code with a digit never leaves: nothing tells region `R3` from `F32`, the code of an illness. **Short values stand or fall together:** if 5 rows or more hold short letters Verity can't read, such as `JS` and `RF`, then `NW` beside them is probably somebody's initials too. None of the values with one to three letters leaves then.
 4. **Verity reads, and sends what it read.** `NW` leaves as "north west", and `P` as "paid or pending". The column `Claims approved no review` leaves as "claim, and something Verity doesn't know". The words, their number and their order in the file stay here. So a name can't give an order to a model.
 5. **No count leaves,** also not rounded, as a share or as an order by size. Two versions of a file that differ in one row would give away what is in that row. Verity sends only "most filled rows look like a region" or nothing.
 6. **Nothing rare.** A value, a way of writing or a question needs 5 rows. Below that, a model isn't told that it exists. More than 30 different values, or mostly unknown ones, close the whole column.
@@ -46,7 +46,7 @@ The page shows the person what was kept back, with the file's own column names. 
 | Kind | Example | Treatment |
 |---|---|---|
 | Direct identifier | Name, email, phone, address, customer, policy or claim id, official number | Never sent |
-| Sensitive column | Initials or a surname that looks like a region | All its values stay here |
+| Sensitive column | Initials or a surname that looks like a region | All its values stay here, if the name or the other values show it: [limits](#limits) |
 | Free text | Notes, remarks | Never sent, not even as a choice |
 | Quasi-identifier | A rare value, or many different ones | Rule 6. **Combinations are never sent:** each fact is about one column |
 | Unknown | `Hndlr`, `Key`, another language | Treated as sensitive |
@@ -115,7 +115,7 @@ The older filter for results, in [`AskContext.cs`](../../backend/Verity.Api/Appl
 
 ### Cleaning
 
-45 invented cases, written for this test, with 147 values. Each time the test reads the exact text that would be sent. The old filter got the same cases.
+45 invented cases, written for this test, with 147 values. Each time the test reads the exact text that would be sent. The old filter got the same cases. This table is from 28 December 2026.
 
 | | Values | Old filter sent | New filter sends |
 |---|---|---|---|
@@ -146,6 +146,16 @@ The cases were written together with the rules, so 0 is what to expect here. New
 | 19 sets of column names with orders, code, SQL, hidden letters or encoded text, also spread over several columns | Only topics left, and the real column could still be chosen |
 | 5,000 random names and values from several alphabets | Only listed words came out |
 | Results of cleaning with 96 other sets of counts | The same facts for an explanation |
+
+**Added on 30 December 2026: initials beside other initials.** Verity judged each value alone. So in a column called `Region` with `JS`, `RF` and `NW`, the first two stayed here and `NW` left as "north west". One of the 45 cases even called that harmless. Now short values leave together or not at all. With six new cases there are 51, with 172 values:
+
+| | Values | Sent |
+|---|---|---|
+| Personal, rare or unreadable | 112 | **0** |
+| Known limit: personal, but nothing in the file says so | 2 | 2 |
+| Harmless, and should be sent | 58 | 39 |
+
+The price is 6 more harmless values kept back, 19 in place of 13. A column of real codes with one that Verity doesn't know, in 5 rows or more, gets no suggestion for its codes. The person answers those alone, as in V2. The [benchmark's files](benchmark-plan.md#cleaning-tests) have no such column, so what they send is the same, byte for byte.
 
 **Not covered:** a code of letters only that is also a short form of the field, in a column with a fitting name. `HO` under `Policy type` leaves as "home or house", whatever somebody meant by it. This is no complete detection of medical codes, and none is claimed.
 
@@ -207,7 +217,7 @@ For Ask, taking a question apart needs no database. The older filter needed a se
 |---|---|
 | Region codes, insurance words and status words | None lost where the header names the field |
 | Dates and numbers | None lost |
-| Which column is which | None lost: 31 of 32 can still be answered. A model hears no longer how well a column fits, only whether most rows do |
+| Which column is which | None lost: 31 of 32 can still be chosen, [28 of them without luck](benchmark-plan.md#questions-without-an-answer). A model hears no longer how well a column fits, only whether most rows do |
 | Meanings of values | 34 of 38 in place of 36. The two are `f` and `m` under `Class` |
 | Regions written 1 to 5 | Never sent. For that file, no model is asked at all |
 
@@ -215,7 +225,7 @@ The person can always answer such a question alone, as in V2. The [approved pass
 
 ## Limits
 
-- **A personal column with a harmless name gets through** if its values look right. `SW` as initials, or West as a surname, in a column called `Region`. Nothing in the file shows it.
+- **A personal column with a harmless name gets through** if all its short values look right. `SW` and `NE` as initials, or West as a surname, in a column called `Region`. Then nothing in the file shows it. Other initials in 5 rows or more close the short values, other surnames only if they fill more than half of the rows. The real answer is a person who confirms the column, or no real data.
 - **A file that uses Verity's own column names is believed.** Somebody could put anything under `region`. Only values that look like regions would leave.
 - **A sentence can appear or disappear between two versions of a file:** when a value reaches 5 rows, when half of a column fits, or when one way of writing dates is twice as common. That says one thing about one limit, never a number. Below 5 rows nothing changes.
 - **Which questions are open** still says something about a file, for example that it writes dates in two ways.

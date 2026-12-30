@@ -33,7 +33,7 @@ public sealed record SummaryQuestion(string Id, string Dataset, string Field, st
 /// Some facts are only sent from <see cref="LeastRows"/> rows or from half of the rows on. So a changed file can switch such a sentence on or off, which says no more than that.
 ///
 /// What decides is the name a column has in the file, never the field a person picked it for: a value is read only if both the name and the value fit the field.
-/// It isn't proof that nothing personal is left. In a column called Region, SW can still be somebody's initials, and would be read as south west. Explained in docs/v3/privacy.md.
+/// It isn't proof that nothing personal is left. In a column called Region, SW can still be somebody's initials. If no other value there shows it, it is read as south west. Explained in docs/v3/privacy.md.
 /// </summary>
 public sealed partial class DataSummary
 {
@@ -222,10 +222,12 @@ public sealed partial class DataSummary
         var unknown = p.GetProperty("values").EnumerateArray().Select(v => (Value: v.GetProperty("value").GetString()!, Count: v.GetProperty("count").GetInt32())).Where(v => !means.Contains(v.Value)).ToList();
         if (unknown.Count == 0) return;
         var read = unknown.Where(v => v.Count >= LeastRows && Reading(field, v.Value) is not null).ToList();
+        // JS and RF beside NW: then NW is somebody's initials too, whatever the column is called. So short values leave together or not at all.
+        if (unknown.Where(v => Initials.IsMatch(v.Value) && Reading(field, v.Value) is null).Sum(v => v.Count) >= LeastRows) read.RemoveAll(v => Initials.IsMatch(v.Value));
         // Many different values, or mostly ones nobody knows: this may be another column, such as names. Then even its short codes stay here.
         if (p.GetProperty("distinct").GetInt32() > MostValues || 2 * unknown.Except(read).Sum(v => v.Count) > rows - p.GetProperty("missing").GetInt32()) read = [];
         if (unknown.Count > read.Count)
-            Withheld.Add($"{unknown.Count - read.Count} other {(unknown.Count - read.Count == 1 ? "value" : "values")} of {field} in {dataset}: rare, or not a word or short form Verity knows, so not sent.");
+            Withheld.Add($"{unknown.Count - read.Count} other {(unknown.Count - read.Count == 1 ? "value" : "values")} of {field} in {dataset}: rare, not a word or short form Verity knows, or short like others that may be initials, so not sent.");
         if (read.Count == 0) return;
         var values = new SortedDictionary<string, string[]>(read.GroupBy(v => Reading(field, v.Value)!).ToDictionary(g => g.Key, g => g.Select(v => v.Value).Order(StringComparer.Ordinal).ToArray()), StringComparer.Ordinal);
         foreach (var (reading, _) in values)
@@ -429,6 +431,8 @@ public sealed partial class DataSummary
         """.Replace("\n", ""), RegexOptions.CultureInvariant);
 
     [GeneratedRegex(@"^(?:[A-Z]{1,2}|[a-z])\z")] private static partial Regex LetterCode { get; }
+    /// <summary>One to three letters, also as J.S. or J S. NA is how people write that there is nothing.</summary>
+    [GeneratedRegex(@"^(?![Nn][Aa]\z)\p{L}(?:[. ]?\p{L}){0,2}\.?\z")] private static partial Regex Initials { get; }
     [GeneratedRegex($@"^(?:{Choice}|{OneColumn}\+{OneColumn}\+{OneColumn})\z")] private static partial Regex ColumnChoice { get; }
     [GeneratedRegex($@"^{OneColumn}\z")] private static partial Regex WholeColumn { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }

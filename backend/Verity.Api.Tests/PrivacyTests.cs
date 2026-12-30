@@ -28,7 +28,13 @@ public partial class PrivacyTests
         new("Initials under a neutral header", "region", ["Handler"], 5, (Is.Sensitive, "JS*30|RF*30|NW*40")),
         new("Initials under an unknown header", "region", ["Hndlr"], 5, (Is.Sensitive, "SE*50|NW*30|C*20")),
         new("Initials under a header that says little", "type", ["Key"], 5, (Is.Sensitive, "MO*50|LI*50")),
-        new("Initials that are no region", "region", ["Region code"], 9, (Is.Direct, "JS*10|RF*10|LI*10|J*10"), (Is.Safe, "NW*30|SE*30")),
+        new("Initials that are no region", "region", ["Region code"], 9, (Is.Direct, "JS*10|RF*10|LI*10|J*10"), (Is.Sensitive, "NW*30|SE*30")),
+        new("A few initials among region codes", "region", ["Region"], 9, (Is.Direct, "JS*3|RF*2"), (Is.Sensitive, "SW*5|NE*5"), (Is.Safe, "Northern*85")),
+        new("Initials with a middle name", "region", ["Region"], 9, (Is.Direct, "JAS*5|R.F.*5|t k*5"), (Is.Sensitive, "SW*10|Est*10"), (Is.Safe, "Southern*65")),
+        new("Mostly initials, and a surname", "region", ["Region"], 9, (Is.Direct, "JS*30"), (Is.Sensitive, "NW*40|west*30")),
+        new("Initials under Verity's own name", "status", null, 9, (Is.Direct, "JS*10"), (Is.Sensitive, "PD*10|OP*10"), (Is.Safe, "settled*70")),
+        new("Too few unknown codes to say so", "region", ["Region"], 9, (Is.Quasi, "JS*4"), (Is.Safe, "NW*48|SE*48")),
+        new("No region given", "region", ["Region"], 9, (Is.Quasi, "NA*10|N/A*10"), (Is.Safe, "NW*40|SE*40")),
         new("Surnames like regions", "region", ["Person"], 5, (Is.Sensitive, "west*50|Eastern*20|Center*30")),
         new("Surnames like regions, holder", "region", ["Policyholder"], 5, (Is.Sensitive, "west*60|north*40")),
         new("Email and telephone", "region", null, 9, (Is.Direct, "rosalind@example.com*10|+44 7700 900123*10|07700900123*10|a@b.c*6"), (Is.Safe, "S*64")),
@@ -122,8 +128,8 @@ public partial class PrivacyTests
             }
         }
         Assert.Empty(passed);
-        Assert.Equal("Direct 0 of 43, Sensitive 0 of 41, Quasi 0 of 8, Safe 40 of 53, Limit 2 of 2", string.Join(", ", found.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value.Sent} of {f.Value.Of}")));
-        Assert.Equal(["1", "2", "03", "R3", "Midlands", "Highlands", "Coastal", "N", "S", "NW", "SE", "f", "m"], lost);
+        Assert.Equal("Direct 0 of 50, Sensitive 0 of 51, Quasi 0 of 11, Safe 39 of 58, Limit 2 of 2", string.Join(", ", found.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value.Sent} of {f.Value.Of}")));
+        Assert.Equal(["Northern", "N", "PD", "OP", "Nth", "Nth", "1", "2", "03", "R3", "Midlands", "Highlands", "Coastal", "N", "S", "NW", "SE", "f", "m"], lost);
     }
 
     /// <summary>The first round: the file's own column names, before a person has said which is which.</summary>
