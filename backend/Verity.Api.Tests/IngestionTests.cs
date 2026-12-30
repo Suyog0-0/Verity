@@ -4,7 +4,10 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Verity.Api.Application;
@@ -608,6 +611,15 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
             Assert.Equal(HttpStatusCode.Unauthorized, (await api.ClientWith(token).GetAsync("/api/batches", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync("/api/batches", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await api.ClientWith(ApiFixture.Token(user, role: "anon")).GetAsync("/api/batches", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public void Every_endpoint_needs_a_sign_in_except_the_two_public_ones()
+    {
+        var open = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IAuthorizeData>() is null || e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(e => e.RoutePattern.RawText).Where(path => path?.StartsWith("/openapi/", StringComparison.Ordinal) != true); // only in development
+        Assert.Equal(["/api/config", "/health"], open.Order());
     }
 
     [Fact]

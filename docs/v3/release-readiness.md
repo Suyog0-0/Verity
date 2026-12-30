@@ -85,6 +85,10 @@ Each needs a yes of its own. None of them has been done.
 
 Batches on hold, the waiting emails and the test batch aren't part of a release, and stay as they are.
 
+## Security
+
+The [security audit](security-audit.md) of 30 December 2026 found nothing critical or high. Four medium findings are open, and three of them need the owner.
+
 ## Known limits
 
 - **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through.
