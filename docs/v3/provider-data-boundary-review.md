@@ -1,12 +1,14 @@
 # V3: what could leave Verity, and to whom
 
 > [!IMPORTANT]
-> **Nothing leaves today, and nothing here is approved.** No AI provider is connected, no account or key exists, and AI is off. This page is a review from 28 December 2026 of V3 at commit `6998f46`. It shows what *would* be sent if a provider were connected, what could go wrong, and what the owner has to decide first. **The decision about sharing data with an outside company is still open.**
+> **This is a review from 28 December 2026 of V3 at commit `6998f46`.** On that day nothing left, nothing here was approved, no AI provider was connected, no account or key existed, and AI was off. It shows what *would* be sent if a provider were connected, what could go wrong, and what the owner has to decide first. **The decision about sharing real data with an outside company is still open.**
 
 > [!NOTE]
 > **Ask has changed since.** It now sends a list of fixed terms in place of the question, without its limits, and no result at all: [what a model may see](privacy.md#ask). So section 4 and findings 1 to 3 describe the older design.
 >
 > **Files have changed too, on 28 December 2026.** No count, value, code or column name leaves any more, only [sentences that Verity writes](privacy.md#the-rules). So section 3 and the trials with files in section 6 describe the older version, and finding 7 is fixed. Finding 6 is smaller, but still there. For finding 10, the gateway now takes the instructions itself. Unexpected errors are logged without their text.
+>
+> **A real model has been asked since, on 30 December 2026:** Gemma at Cloudflare, twice, about one invented case. [Neither reply was usable](ai-provider-integration-readiness.md#result-of-the-first-run). Where this page says that no model was asked or no account exists, it means the day of the review. AI is still off, and M2, M5 and M6 are still open.
 
 [1 Summary](#1-summary) · [2 How data would flow](#2-how-data-would-flow) · [3 Data preparation](#3-data-preparation-what-would-be-sent) · [4 Ask](#4-ask-what-would-be-sent) · [5 Gateway and logs](#5-the-gateway-and-the-logs) · [6 Privacy filters](#6-the-privacy-filters) · [7 Providers](#7-the-providers) · [8 Three options](#8-three-options) · [9 What has to be built](#9-what-has-to-be-built) · [10 Findings](#10-findings-most-important-first) · [11 Decisions](#11-what-only-the-owner-can-decide) · [12 Conclusion](#12-conclusion)
 

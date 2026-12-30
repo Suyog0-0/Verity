@@ -1,7 +1,7 @@
 # M2: cleaning suggestions, measured without a model
 
 > [!IMPORTANT]
-> **These numbers say nothing about how good an AI is.** No model was asked. They show what V2 can't settle on new files, and what suggestions could carry at most. Whether a real model gets there is **still open**, and needs a provider that the owner has approved.
+> **These numbers say nothing about how good an AI is.** No model was asked. They show what V2 can't settle on new files, and what suggestions could carry at most. Whether a real model gets there is **still open**. A [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) with one other invented case got no usable reply, and the benchmark hasn't begun.
 
 [The files](#the-files) · [Results](#results) · [What was checked](#what-was-checked) · [Limits](#limits) · [Still open](#still-open) · [Measure it again](#measure-it-again)
 

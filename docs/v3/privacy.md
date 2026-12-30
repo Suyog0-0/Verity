@@ -1,7 +1,7 @@
 # V3: what a model may see
 
 > [!IMPORTANT]
-> **No provider is connected, and nothing is sent anywhere.** This page describes what stands in front of one: Verity's own sentences in place of a file, fixed terms in place of a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
+> **No provider is connected to the running API, and it sends nothing.** One [pilot started by hand](ai-provider-integration-readiness.md#result-of-the-first-run) sent the sentences about one invented case to Cloudflare, in two requests. This page describes what stands in front of one: Verity's own sentences in place of a file, fixed terms in place of a question in Ask, and fixed sentences for [explanations](#the-way-of-the-data). Passing its tests means that nothing leaked **in these invented cases**. It doesn't prove that data is anonymous, and it promises nothing about real files.
 
 [The rules](#the-rules) · [The way of the data](#the-way-of-the-data) · [Kinds of data](#kinds-of-data) · [Ask](#ask) · [Results](#results) · [What it costs](#what-it-costs) · [Limits](#limits) · [Before a real provider](#before-a-real-provider)
 
@@ -241,7 +241,7 @@ So call both **reduced**, never anonymous.
 2. That provider's terms on storage, training and region are checked on that day.
 3. Invented data only, until the owner decides otherwise.
 4. Somebody who didn't write the rules adds cases.
-5. ~~Ask gets its own filter and tests.~~ Done on 28 December 2026, and replaced on the same day by a design in which no result leaves. The owner still has to allow that a list of terms goes to a provider.
+5. ~~Ask gets its own filter and tests.~~ Done on 28 December 2026, and replaced on the same day by a design in which no result leaves. The owner allowed such lists for five invented questions in the pilot, but none was sent. Anything more needs a new yes.
 
 ## Run it again
 

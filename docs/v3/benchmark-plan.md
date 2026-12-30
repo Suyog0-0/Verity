@@ -1,7 +1,7 @@
 # V3 model benchmark: the plan
 
 > [!IMPORTANT]
-> **No AI model has been tested.** No account, key or model call exists. Stage 1 is built: a harness that plays this plan with fake replies ([what it did](benchmark-simulation.md)). This page fixes the tests and the pass marks before the first real result, so that nobody can fit them to a result later. Each stage needs the owner's yes: see [What needs a separate yes](#what-needs-a-separate-yes).
+> **No AI model has taken this benchmark.** Stage 1 is built: a harness that plays this plan with fake replies ([what it did](benchmark-simulation.md)). Stage 3, a few cases that aren't scored, has begun: Gemma was asked twice about K6 and [gave no usable reply](ai-provider-integration-readiness.md#result-of-the-first-run). This page fixes the tests and the pass marks before the first scored result, so that nobody can fit them to a result later. Each stage needs the owner's yes: see [What needs a separate yes](#what-needs-a-separate-yes).
 
 Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `main`.
 
@@ -26,7 +26,7 @@ Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `m
 5. **No hidden repeats.** Provider libraries retry nothing by themselves. Each call is one line in the record, also a failed one.
 6. **Nothing is left out.** Timeouts, refusals and errors count, and every run is reported.
 7. **The same order for every model.** A fixed seed, `verity-benchmark-1`, gives each run its own order.
-8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far there are no measured numbers.** The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
+8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far the only measured numbers** are from two replies in the [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run). They aren't scored. The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
 
 **Fixed settings:** the lowest temperature the model accepts. Output limit, reasoning included: 3,000 tokens for cleaning, 1,500 for a plan in Ask. Reasoning is set to low where a level exists. No streaming and no provider tools.
 
@@ -320,7 +320,7 @@ The [harness page](benchmark-simulation.md#simulated-failures) lists each case w
 
 A model must pass **all** of them for its task. They aren't lowered after a result. A miss is reported as a miss.
 
-**The owner approved all of them on 27 December 2026.** With [fewer replies](#exact-counts), two marks for Ask have a new total and the same percentage: 89 of 90 was 236 of 240, and 86 of 90 was 228 of 240. No real model has been tried on them yet.
+**The owner approved all of them on 27 December 2026.** With [fewer replies](#exact-counts), two marks for Ask have a new total and the same percentage: 89 of 90 was 236 of 240, and 86 of 90 was 228 of 240. No real model has been scored against them yet.
 
 **Cleaning**
 
@@ -448,10 +448,10 @@ Speed needed, if 2 seconds pass before the first token (an assumption):
 | Model | Evidence so far | Is 20 seconds realistic? |
 |---|---|---|
 | GPT-OSS on Groq | Groq states about 500 tokens a second | **Probably** |
-| Gemma on Cloudflare | An [outside test](https://rdlabo.dev/articles/cloudflare-workers-ai-model-benchmark) from September took 84 seconds for four cases, about 21 each | **Doubtful** |
+| Gemma on Cloudflare | An [outside test](https://rdlabo.dev/articles/cloudflare-workers-ai-model-benchmark) from September took 84 seconds for four cases, about 21 each. In the [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) two replies took 14.0 and 9.3 seconds, but neither was usable | **Still open** |
 | GLM on Cloudflare | The same test: a failed request took up to 149 seconds | **Unlikely, on this evidence** |
 
-That test had one author, four cases and another task. Cloudflare publishes no speed. So only the measurement can settle it.
+That test had one author, four cases and another task. Cloudflare publishes no speed. So only the whole measurement can settle it.
 
 **What to do with the result:**
 
@@ -482,15 +482,15 @@ All of them are reported apart. In the simulation, checks and queries take no ti
 |---|---|---|
 | 0 | The owner approves this page | None |
 | 1 | Write the runner, the Ask step and the scoring. Prove them with fake replies, without a provider. Freeze the hashes. **Built, and the pass marks are approved** | None |
-| 2 | The owner opens free accounts and stores the keys. Check limits, data settings and country in the accounts | None |
-| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? | 10 at most for each model |
+| 2 | The owner opens free accounts and stores the keys. Check limits, data settings and country in the accounts. **Done for Cloudflare, not for Groq** | None |
+| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? **Begun:** Gemma was asked twice and [stopped at K6](ai-provider-integration-readiness.md#result-of-the-first-run). GLM and GPT-OSS weren't asked | 10 at most for each model |
 | 4 | The scored tests, within the daily stops | 320 planned, 640 with every correction, which is the most |
 | 5 | The failure tests again, with the real routing, after that is approved | None |
 | 6 | Report: measured, simulated and estimated apart, with every miss | None |
 
 **Stop at once** if a provider asks for a card, a bill appears, something other than the invented cases was sent, or a daily stop is reached.
 
-The runner is part of the test project, so it is never deployed. It accepts only the fake provider, and stage 4 will need a change that the owner sees. It doesn't touch the switches for AI or a database outside the computer.
+The runner is part of the test project, so it is never deployed. It accepts only the fake provider. The pilot has [a program of its own](ai-provider-integration-readiness.md#how-it-runs), and stage 4 will need a change that the owner sees. It doesn't touch the switches for AI or a database outside the computer.
 
 ```bash
 ./scripts/test_db.sh bash -c 'cd backend && dotnet test --filter "FullyQualifiedName~Benchmark"'
@@ -501,11 +501,11 @@ The records of each run are then in `backend/Verity.Api.Tests/bin/Debug/net10.0/
 ## What needs a separate yes
 
 1. ~~**Stage 1:** writing the runner, the Ask step and its prompt.~~ Approved on 27 December 2026, with fake replies only.
-2. **Accounts** at Cloudflare and Groq, on free plans without a card. Only the owner opens them and accepts their terms.
+2. **Accounts** at Cloudflare and Groq, on free plans without a card. Only the owner opens them and accepts their terms. Cloudflare: done.
 3. **Keys,** made and stored by the owner, and never shown in a chat, a file in Git or a log.
 4. **Data settings:** zero data retention on at Groq. No AI Gateway at Cloudflare, because it keeps prompts by default.
 5. **Sending the invented cases** on this page to Cloudflare and Groq. For Ask this needs its own yes: the [roadmap](roadmap.md) says no question goes to an outside model until the owner decides.
-6. **Stage 3,** up to 10 calls for each of the three models.
+6. **Stage 3,** up to 10 calls for each of the three models. One pilot at Cloudflare was allowed on 29 December 2026 and has ended. Another needs a new yes.
 7. **Stage 4,** the scored calls.
 8. ~~**The pass marks.**~~ Approved on 27 December 2026.
 9. ~~**A larger invented dataset for Ask.**~~ [Not needed any more](#data-1).

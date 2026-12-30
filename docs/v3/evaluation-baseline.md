@@ -86,4 +86,4 @@ Both fail if a number on this page, a question or a generated file changes. GitH
 - **The questions were partly used to improve V2.** M5 needs a set that nobody has tuned for. The [benchmark plan](benchmark-plan.md#ask-tests) has 50 other questions for the models.
 - **One wrong answer of V2 was found later:** it answered "What will our claims be in 2027?" with 0. Since 28 December 2026 it refuses, as [X1](benchmark-plan.md#ask-tests) requires. The numbers on this page didn't change.
 - **The time a person needs** to answer wasn't measured.
-- **No model was measured.** There is none yet.
+- **No model was measured here.** What one real model did is in the [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run).

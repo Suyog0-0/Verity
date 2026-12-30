@@ -1,9 +1,9 @@
 # Is V3 ready to be released?
 
-**No.** Everything that needs no AI provider is built and tested. No real model has ever been asked, so nobody knows how good its suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026. It releases nothing.
+**No.** Everything that needs no AI provider is built and tested. One real model was asked twice, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#result-of-the-first-run). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
 
 > [!IMPORTANT]
-> **Whether any data may go to an outside AI company isn't decided.** Until the owner decides, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
+> **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
 
 [What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
 
@@ -28,31 +28,33 @@ Three kinds of results must never be mixed up:
 |---|---|
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
-| **Not tested: any real model** | Nowhere yet |
+| Measured, but not scored: two replies from Gemma to one invented case, neither usable | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run) |
+| **Not tested: any model in the benchmark,** and GLM and GPT-OSS at all | Nowhere yet |
 
 ## What is missing
 
-**Before a real model can be tested**
+**Before a real model can be tested in the benchmark**
 
-1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested only against a stand-in. Nothing is connected.
+1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with two real requests to Gemma. The running API is connected to nothing.
 2. A second model when the first fails. [Built](ai-provider-integration-readiness.md#who-is-asked), with the same limit.
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
-5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), but not yet compared with what a provider really counts.
+5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for two requests. That is too few to rely on.
+6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none and didn't keep the text. Its replies have to be readable before another try.
 
-**[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these five. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
+**[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these six. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
 **Before a release**
 
-6. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
-7. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
-8. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
-9. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
+7. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
+8. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
+9. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
+10. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
 
 ## What only the owner can do
 
-1. Decide whether a filtered file summary, and the list of terms of a question in Ask, may go to an outside model. **Still open:** [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
-2. Open the free accounts without a card, accept their terms, and set them to keep no data.
+1. Decide whether a filtered file summary, and the list of terms of a question in Ask, may go to an outside model. **Still open,** except for the pilot that has ended: [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
+2. Open the free accounts without a card, accept their terms, and set them to keep no data. Done at Cloudflare, not at Groq.
 3. Make the keys and store them. They never belong in a chat or in Git.
 4. Allow the calls of the [benchmark](benchmark-plan.md#what-needs-a-separate-yes), and read the texts that code can't judge.
 5. Choose or refuse the models after that.
