@@ -114,7 +114,8 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             var q = questions[a.Question];
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
-            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, a.Reason, a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], []);
+            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, a.Reason, a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
+                Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])]);
         }
         foreach (var m in reply.Meanings)
         {

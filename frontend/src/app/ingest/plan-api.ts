@@ -83,6 +83,8 @@ export interface Suggestion {
   uses: SuggestionUse[];
   unused: string[];
   warning: string | null;
+  /** Columns the AI was told exactly the same about as the one it chose. */
+  alike: string[] | null;
 }
 export interface Suggestions {
   /** False while AI is off or has no provider. */

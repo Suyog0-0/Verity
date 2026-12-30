@@ -57,9 +57,8 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
             var summary = c.Round.Summary;
             var asked = summary.Questions.Single(q => q.Behind.Any(b => b.Id == question.Id));
             var right = c.Round.Truth(question.Id).GetProperty("choice").GetString()!;
-            string Facts(string column) => string.Join("\n", summary.Facts.Where(f => f.About.Contains($"{asked.Dataset}.{column}")).Select(f => f.Says.Replace($" {column} ", " it ")));
             if (!asked.Choices.ContainsKey(right)) missing.Add(c.QuestionId(at));
-            else if (asked.Choices.Keys.Any(other => other != right && Facts(other) == Facts(right))) same.Add(c.QuestionId(at));
+            else if (summary.Alike(asked, right).Any()) same.Add(c.QuestionId(at));
         }
         Assert.Equal(("K6.1", "K1.10, K1.11, K6.2"), (string.Join(", ", missing), string.Join(", ", same)));
         Assert.Equal(missing.Concat(same).Order(), CleaningCase.All().Where(c => c.Columns).SelectMany(c => c.Round.Questions.Index().Where(q => !c.Reachable(q.Index)).Select(q => c.QuestionId(q.Index))).Order());

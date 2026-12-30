@@ -138,7 +138,7 @@ flowchart LR
 | What a column's name is about, in [29 topics](../../backend/Verity.Api/Application/DataSummary.cs) and always in the same order. The column itself is called `c3` | The name itself, and a whole column if its name points to a person, a contact, an official number, health or free text, also after a person picked it by hand |
 | What Verity reads in a value: `NW` becomes "north west". Only for 5 rows or more, and only if the file's own column name says that it holds this field | The value itself, every code with a digit, and everything Verity can't read |
 
-The person still sees the names, values and exact counts of their file. Verity turns a suggested meaning back into the values of the file after the reply was checked.
+If a model chose between columns it was told exactly the same about, the page says that this is a guess and names the others. The person still sees the names, values and exact counts of their file. Verity turns a suggested meaning back into the values of the file after the reply was checked.
 
 Then a second check reads the finished text, and the gateway refuses anything that didn't pass. No filter finds everything. The whole way of the data, the tests and the limits are on the [privacy page](privacy.md).
 

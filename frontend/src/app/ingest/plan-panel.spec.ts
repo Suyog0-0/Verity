@@ -110,7 +110,7 @@ describe('PlanPanel', () => {
   });
 
   const meaning: Suggestion = { kind: 'meaning', dataset: 'customers', field: 'region', from: [], values: [{ value: 'Mid', means: 'Central' }, { value: 'N.', means: 'North' }, { value: 'S', means: 'South' }], ask: 'Do these stand for regions?', reason: 'They look like short forms.',
-    confidence: 0.8, evidence: ['“Mid” is in 40 of 100 rows'], uses: [{ question: 'q1', decision: { map: { Mid: 'Central' } } }, { question: 'q2', decision: { map: { 'N.': 'North', north: 'North' } } }], unused: ['S'], warning: null };
+    confidence: 0.8, evidence: ['“Mid” is in 40 of 100 rows'], uses: [{ question: 'q1', decision: { map: { Mid: 'Central' } } }, { question: 'q2', decision: { map: { 'N.': 'North', north: 'North' } } }], unused: ['S'], warning: null, alike: null };
   const NONE = { failure: null, provider: 'fake', left: 3, withheld: [], items: [] };
 
   it('shows nothing about AI while there is none, also when the API is older than the website', async () => {
@@ -129,7 +129,8 @@ describe('PlanPanel', () => {
     await click(button('Suggest answers'));
     const sent = post('suggestions');
     expect(sent.request.body).toEqual({ runId: 'r1' });
-    sent.flush({ ...NONE, available: true, status: 'ready', items: [meaning, { ...meaning, kind: 'unclear', uses: [], unused: [], values: [], evidence: [], confidence: null, ask: 'What is zone 7?', reason: 'Two readings fit.' }] });
+    sent.flush({ ...NONE, available: true, status: 'ready', items: [meaning, { ...meaning, kind: 'unclear', uses: [], unused: [], values: [], evidence: [], confidence: null, ask: 'What is zone 7?', reason: 'Two readings fit.' },
+      { ...meaning, kind: 'answer', field: 'age', from: ['Value 1'], values: [], uses: [], unused: [], alike: ['Value 2'] }] });
     await settle();
     expect(text()).toContain('Take this back'); // also once there are suggestions
     expect(text()).toContain('No AI was asked');
@@ -138,6 +139,8 @@ describe('PlanPanel', () => {
     expect(text()).toContain('“Mid” is in 40 of 100 rows');
     expect(text()).toContain('Verity has no question about S');
     expect(text()).toContain('Not clear: What is zone 7?');
+    expect(text().match(/This is a guess/g)!.length).toBe(1);
+    expect(text()).toContain('exactly the same about Value 2');
     expect(root.querySelectorAll('input:checked').length).toBe(0);
   });
 

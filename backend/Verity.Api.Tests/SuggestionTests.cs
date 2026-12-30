@@ -209,6 +209,17 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Contains(With(Columns, r => r["unclear"] = new JsonArray(new JsonObject { ["question"] = "q1", ["ask"] = "Which?", ["reason"] = "Both fit." })), p => p.Contains("already has an entry")); // answered and unclear
     }
 
+    [Fact]
+    public void A_choice_between_columns_with_the_same_facts_is_shown_as_a_guess()
+    {
+        var round = HeldOutTests.All()["unclear"].Rounds[0]; // "Value 1" and "Value 2" both hold whole numbers that fit an age
+        var items = SuggestionService.Items(HeldOutTests.Perfect(round.Summary, round, []), round.Summary).ToDictionary(i => i.Field);
+        Assert.Equal(["Value 1", "Value 2"], [.. items["age"].From, .. items["age"].Alike!]);
+        Assert.Single(items["age"].Uses); // the person can still take it
+        Assert.Empty(items["gender"].Alike!);
+        Assert.Empty(items["join_date"].Alike!); // two columns fit, but one has a name that says more
+    }
+
     [Theory]
     [InlineData("""[{"value": "north", "means": "Atlantis"}]""", "a meaning isn't one of those allowed")]
     [InlineData("""[{"value": "Rosalind", "means": "North"}]""", "a value isn't one of those listed")]

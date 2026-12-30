@@ -134,6 +134,13 @@ public sealed partial class DataSummary
         }
     }
 
+    /// <summary>The other columns a model was told exactly the same about as this one. Between them it can only guess, also when it is right.</summary>
+    public IEnumerable<string> Alike(SummaryQuestion q, string choice)
+    {
+        string Told(string column) => string.Join('\n', Facts.Where(f => f.About.Contains($"{q.Dataset}.{column}")).Select(f => f.Says.Replace($" {column} ", " it ")));
+        return q.Kind == "column" && WholeColumn.IsMatch(choice) ? q.Choices.Keys.Where(other => other != choice && WholeColumn.IsMatch(other) && Told(other) == Told(choice)) : [];
+    }
+
     /// <summary>The operation behind an answer about a column. Null: none that a model may choose. Two half-filled columns are one of those, because a single row decides whether that is offered.</summary>
     private static AiOperation? OperationOf(string choice) => !ColumnChoice.IsMatch(choice) ? null
         : choice.Contains('*') ? AiOperation.ConvertUnit : choice.Contains('[') ? AiOperation.SplitColumn : choice.Contains('+') ? AiOperation.JoinColumns : AiOperation.TakeColumn;

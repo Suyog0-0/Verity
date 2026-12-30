@@ -49,6 +49,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
               @default { <p class="font-semibold">{{ warning(i.warning) }}</p> }
             }
             <p class="mt-1 max-w-[70ch] wrap-anywhere">{{ i.reason }}</p>
+            @if (i.alike?.length) { <p class="mt-1 max-w-[70ch] font-semibold wrap-anywhere">This is a guess: the AI was told exactly the same about {{ list(i.alike!) }}. Look at your file before you use it.</p> }
             @if (i.confidence !== null) { <p class="mt-1 text-sm text-muted">{{ percent(i.confidence) }}% sure by its own estimate. Nobody measured this.</p> }
             @if (i.evidence.length) { <details class="mt-1"><summary>What Verity measured</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (e of i.evidence; track $index) { <li class="wrap-anywhere">{{ e }}</li> }</ul></details> }
             @if (i.unused.length) { <p class="mt-1 text-sm text-muted">Verity has no question about {{ list(i.unused) }}, so that meaning can’t be used yet.</p> }
