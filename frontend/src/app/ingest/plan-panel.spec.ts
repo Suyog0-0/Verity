@@ -36,7 +36,6 @@ describe('PlanPanel', () => {
     await new Promise((r) => setTimeout(r));
     fixture.detectChanges();
     const asked = http.match((r) => r.method === 'GET' && r.url === '/api/batches/b1/suggestions');
-    if (!asked.length) return;
     asked.forEach((r) => r.flush(suggestions));
     await new Promise((r) => setTimeout(r));
     fixture.detectChanges();
@@ -132,6 +131,7 @@ describe('PlanPanel', () => {
     expect(sent.request.body).toEqual({ runId: 'r1' });
     sent.flush({ ...NONE, available: true, status: 'ready', items: [meaning, { ...meaning, kind: 'unclear', uses: [], unused: [], values: [], evidence: [], confidence: null, ask: 'What is zone 7?', reason: 'Two readings fit.' }] });
     await settle();
+    expect(text()).toContain('Take this back'); // also once there are suggestions
     expect(text()).toContain('No AI was asked');
     expect(document.activeElement!.id).toBe('suggestions'); // the pressed button is gone
     expect(text()).toContain('80% sure by its own estimate. Nobody measured this.');

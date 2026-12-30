@@ -60,6 +60,7 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
           <details class="mt-4"><summary class="min-h-11 cursor-pointer content-center font-semibold sm:pointer-fine:min-h-9">What the AI was given</summary>
             <p class="max-w-[65ch] text-muted">Only this list, without your limits. A name such as “a1” stands for a limit that only Verity knows. No result was sent.</p>
             <ul class="max-w-[65ch] text-muted">@for (part of a.sent; track $index) { <li class="py-1">{{ part }}</li> }</ul></details>
+          <app-ai-permission purpose="ask" />
         }
       }
     </section>

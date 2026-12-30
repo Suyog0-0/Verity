@@ -265,6 +265,7 @@ describe('AskPage', () => {
     expect(document.activeElement!.id).toBe('agent'); // the pressed button is gone
     for (const part of ['rose by 10.9%', '[r1]Number of claims with claim date in 2024', 'Change from r1 to r2', 'Two groups share the first place.', 'What the AI was given', 'compare: rise']) expect(text()).toContain(part);
     expect(page.querySelectorAll('app-ask-agent td').length).toBeGreaterThan(0);
+    expect(text()).toContain('Take this back'); // also after the answer
     expect(text()).not.toContain('Simulated');
     expect(text()).not.toContain('No AI was asked');
   });

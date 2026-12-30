@@ -58,6 +58,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
           </li>
         }</ul>
         @if (v.withheld?.length) { <details class="mt-2"><summary>What wasn’t sent</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (w of v.withheld; track $index) { <li class="wrap-anywhere">{{ w }}</li> }</ul></details> }
+        @if (v.status === 'ready') { <app-ai-permission purpose="cleaning_plan" /> }
       </section>
     } }
   `,
