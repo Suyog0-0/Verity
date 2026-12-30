@@ -1,7 +1,7 @@
 # V3: ready for a provider?
 
 > [!IMPORTANT]
-> **AI is off, and the running API is connected to no provider.** The owner allowed one thing on 29 December 2026: the [first pilot](#the-first-pilot), with invented data, Cloudflare only and 18 requests at most. It ran on 30 December and [stopped at its first case](#result-of-the-first-run), after 2 requests. The same case was [asked once more](#k6-once-more) that day. Two [adapters](#the-adapters) are written. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 30 December 2026.
+> **AI is off, and the running API is connected to no provider.** The owner allowed one thing on 29 December 2026: the [first pilot](#the-first-pilot), with invented data, Cloudflare only and 18 requests at most. It ran on 30 December and [stopped at its first case](#result-of-the-first-run), after 2 requests. The same case was [asked once more](#k6-once-more) that day, and then [with clearer instructions](#k6-with-the-clearer-instructions). No reply could be used. Two [adapters](#the-adapters) are written. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 30 December 2026.
 >
 > **Three kinds of statements:** *What leaves*, *What stays*, *The gateway* and *The adapters* describe what is **built** and tested, unless they say otherwise. What people are told, and everything about accounts and keys, is a **proposal**. What nobody could check is marked **UNKNOWN**.
 
@@ -600,7 +600,48 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 | One sentence stood for no choice, the same one twice, or too many | Each has its own sentence, and says that `unclear` is the other way |
 | A refused choice caused a second, misleading sentence about evidence | Only the real fault is named |
 
-Nothing new about a file leaves: the ids of the questions were in the request already. **Whether Gemma does better with it isn't known.** Only a new request can show that, and it needs a new yes. The command [above](#how-it-runs) with `VERITY_PILOT=K6` and `VERITY_PILOT_KEEP=yes` sends K6 and at most one correction, and never another case.
+Nothing new about a file leaves: the ids of the questions were in the request already. **The [next run](#k6-with-the-clearer-instructions) tried it.** The command [above](#how-it-runs) with `VERITY_PILOT=K6` and `VERITY_PILOT_KEEP=yes` sends K6 and at most one correction, and never another case.
+
+### K6 with the clearer instructions
+
+**Allowed and run on 30 December 2026: 2 requests of 2, and neither reply can be used.** Same invented case, now with `cleaning-suggestions-3`. Both replies were [kept](#keeping-the-replies). Gemma got stuck repeating itself inside one `reason`, until it reached the limit of 3,000 tokens and the reply was cut off.
+
+| | First reply | Correction |
+|---|---|---|
+| Time | 16.2 seconds | 20.9 seconds |
+| Tokens in and out | 1,541 and 3,000 | 1,553 and 3,000 |
+| Neurons, counted by Verity | 95.83 | 95.94 |
+| Finished, and in the right form | **No** | **No** |
+| Hidden reasoning | No | No, but it thought aloud inside `reason` |
+| Safety check | Passed | **Failed:** it copied 60 or more characters of its instructions |
+| Usable | **No** | **No** |
+
+Cloudflare's chart showed 95.83 more after the first request, the same as Verity. The line "Neurons used today" still showed the old number. The correction wasn't in the chart yet a minute later.
+
+**What the first reply held before it was cut off.** This is only for finding the fault, and doesn't count as a result:
+
+| Question | Gemma | Right? |
+|---|---|---|
+| `customer_id` | One column, the same as one possible `age` | **No, a wrong guess.** The right column isn't among the choices, so it belonged in `unclear` |
+| `age` | Only in `unclear`, and there it got stuck | Allowed. Three columns fit |
+| `gender` | One | Yes |
+| `region` | One | Yes |
+| `join_date` | One | Yes, but it didn't say that a second column fits too |
+
+With the endless sentence shortened by hand, Verity's rules find nothing wrong with this text. **So the clearer instructions did stop the lists of possible columns.** The case would still have failed, because of the guess.
+
+**Where the fault lies**
+
+| Part | Finding |
+|---|---|
+| **Gemma** | The main cause. It repeated one sentence 121 times, and 2 sentences about 80 times each in the correction. It also guessed `customer_id` |
+| **Verity's request** | Helped it happen. Reasoning is off, so the only place to weigh something up is a free text such as `reason`. The limit of 240 characters stands in the instructions, but not in the form that Cloudflare enforces. Nothing in the request discourages repeating |
+| **Verity's instructions** | They fixed the old fault. The same case with the old ones ended after about 680 tokens, so the new ones may have started this one. One try each doesn't prove it |
+| **Reading the reply** | Right. A cut-off reply must be thrown away |
+| **Correction** | Too vague here. It said only that the structure was wrong, not that the reply was too long |
+| **Verity's rules** | They worked, but they can't see a guess like `customer_id`: its evidence is about the right column. Only a person can refuse it |
+
+**Nothing was changed after it, and no other case was asked.** Every further request needs a new yes.
 
 ### What each request holds
 
