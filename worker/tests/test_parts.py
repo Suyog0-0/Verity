@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 from conftest import pytest_collection_modifyitems
@@ -18,3 +22,12 @@ def test_every_test_is_in_exactly_one_part_and_shared_ones_stay_together(monkeyp
     for one, other in (("db.py::a", "db.py::b"), ("spark.py::x", "spark.py::y")):
         assert all((one in p) == (other in p) for p in parts)
     assert min(map(len, parts)) >= 3
+
+
+def test_a_part_with_a_skipped_test_fails():
+    def run(**part):
+        env = {k: v for k, v in os.environ.items() if k not in ("VERITY_TEST_DB", "VERITY_PART")} | part
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_hold.py"], cwd=Path(__file__).parents[1], env=env, capture_output=True, text=True)
+    alone, on_github = run(), run(VERITY_PART="0/1")  # both without a database, so everything in this file is skipped
+    assert "skipped" in alone.stdout and "skipped" in on_github.stdout
+    assert (alone.returncode, on_github.returncode) == (0, 1)

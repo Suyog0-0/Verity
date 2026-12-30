@@ -26,6 +26,12 @@ def pytest_collection_modifyitems(config, items):
     config.hook.pytest_deselected(items=others)
 
 
+def pytest_sessionfinish(session):
+    """GitHub has everything a test needs. If one is skipped there, something is missing, and the part must not look fine."""
+    if os.environ.get("VERITY_PART") and session.exitstatus == 0 and session.config.pluginmanager.get_plugin("terminalreporter").stats.get("skipped"):
+        session.exitstatus = 1
+
+
 def _ensure_java21() -> None:
     # Spark 4.1 needs Java 17/21; on this Mac the default `java` is 23, so point at 21.
     if os.environ.get("JAVA_HOME") or sys.platform != "darwin":
