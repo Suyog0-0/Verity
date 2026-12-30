@@ -616,7 +616,7 @@ Nothing new about a file leaves: the ids of the questions were in the request al
 | Safety check | Passed | **Failed:** it copied 60 or more characters of its instructions |
 | Usable | **No** | **No** |
 
-Cloudflare's chart showed 95.83 more after the first request, the same as Verity. The line "Neurons used today" still showed the old number. The correction wasn't in the chart yet a minute later.
+Cloudflare's chart showed 95.83 more after the first request and 191.76 more after both. Verity counted 95.83 and 191.77. The line "Neurons used today" still showed the old number.
 
 **What the first reply held before it was cut off.** This is only for finding the fault, and doesn't count as a result:
 
