@@ -17,7 +17,7 @@
 | [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
 | [Privacy](privacy.md) | For cleaning, Verity's own sentences: no value, count or column name from a file. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
-| Database | Five changes, tested only in throwaway databases. Each refuses any other |
+| Database | Seven changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
 | With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
 | Tests on every push | API and database, workers and sandbox, website, and the secret scan |
@@ -47,9 +47,20 @@ Three kinds of results must never be mixed up:
 **Before a release**
 
 7. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
-8. A rehearsal on a copy of the live database: apply the five changes, and check that the old API still works afterwards, in case it has to come back. This hasn't been done.
-9. A page or query for the owner that shows calls, failures and limits. The record exists, but nothing shows it.
+8. A rehearsal on a copy of the live database. [With invented data it worked](#rehearsal-with-invented-data), so the old API could come back. A copy of the live one is still missing.
+9. ~~A page or query for the owner that shows calls, failures and limits.~~ [`scripts/ai_report.py`](../../scripts/ai_report.py) shows them. It only reads, and names no person, batch or text.
 10. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
+
+### Rehearsal with invented data
+
+On 30 December 2026, in one throwaway database of the same Postgres version:
+
+1. V2's database changes and all API tests of `d31f9a1`: 902 passed. They left 9,422 rows in 19 of 22 tables.
+2. V3's seven changes on top. **Every old table had the same rows afterwards,** compared by a checksum.
+3. V2's API tests again: 900 of 902 passed. One of the others expects exactly 22 tables, and there are 26 now, all with forced row-level security. The other can't run twice in one database, with or without V3.
+4. V2's worker tests for preparing, loading and emails, on V2's database with V3's changes: 243 passed.
+
+It says nothing about the live data, its size or how long the changes take there.
 
 ## What only the owner can do
 

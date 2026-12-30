@@ -805,7 +805,7 @@ Each step ends with a stop. None starts by itself.
 - The seven database changes of V3 were rehearsed on a copy, and a backup exists. They refuse every database without the mark for throwaway ones. `supabase db push` is never run from `v3-dev`.
 - `VERITY_ALLOW_HOSTED=yes` is set only in the host, only at the release. Never on a developer's computer.
 - The API goes first, then the website. AI stays off until V2's features were checked.
-- The owner can see calls, failures and what is left of each allowance.
+- The owner can see calls, failures and what is left of each allowance: [`scripts/ai_report.py`](../../scripts/ai_report.py).
 - The batches on hold, the test batch and the waiting emails stay as they are.
 
 The whole list: [Is V3 ready?](release-readiness.md)
