@@ -20,13 +20,14 @@ public sealed class QuotaTests(ApiFixture api) : IClassFixture<ApiFixture>
     private sealed class Copy : IAsyncDisposable
     {
         private readonly NpgsqlDataSource _source;
-        public AiGateway Gateway { get; }
+        public IAiGateway Gateway { get; }
         public Copy(ApiFixture api, IAiProvider provider, AiLimits limits, int maxOutput = 1_000, string? database = null)
         {
             _source = NpgsqlDataSource.Create((database ?? ApiFixture.ConnectionString("verity_api")) + ";Maximum Pool Size=3"); // the login allows 15
             var config = new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("AI_ASK_ENABLED", (string?)"true")]).Build();
             var model = new AiModel(provider, new(limits.Pool[..20], limits, TimeProvider.System), maxOutput);
-            Gateway = new(config, new(_source), new LoggerFactory([api.Logs]).CreateLogger<AiGateway>(), [new(AiPurpose.Ask, model)]) { Timeout = TimeSpan.FromSeconds(1) };
+            AiRoute[] routes = [new(AiPurpose.Ask, model)];
+            Gateway = new AiGateway(config, new(_source), new LoggerFactory([api.Logs]).CreateLogger<AiGateway>(), routes) { Timeout = TimeSpan.FromSeconds(1) }.SayingYes(routes);
         }
         public Task<AiResult<Suggestion>> AskAsync(Guid? user = null, CancellationToken? ct = null)
         {
@@ -229,6 +230,7 @@ public sealed class QuotaTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static async Task<Guid> StartAsync(Guid user)
     {
         var id = Guid.NewGuid();
+        await Yes.SayAsync(user, (AiPurpose.Ask, "fake", "fake-1"));
         Assert.Equal("ok", await AsAsync($"select app.start_ai_call('{id}', 'ask', null, gen_random_uuid(), 'fake', 'fake-1', 'test-1')", user));
         return id;
     }

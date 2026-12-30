@@ -25,11 +25,38 @@ internal static class TestAi
     public static void AddAi(this IServiceCollection services, IAiProvider first, IAiProvider? second = null)
     {
         foreach (var route in Routes(first, second)) services.AddSingleton(route);
+        services.AddSingleton<IAiGateway>(p => ActivatorUtilities.CreateInstance<AiGateway>(p).SayingYes(p.GetServices<AiRoute>()));
     }
 
     public static AiRoute[] Routes(IAiProvider first, IAiProvider? second = null) =>
         [.. Enum.GetValues<AiPurpose>().Select(p => new AiRoute(p, Model(first), second is null ? null : Model(second)))];
     private static AiModel Model(IAiProvider provider) => new(provider, new($"t{Guid.NewGuid():N}"[..20], new("tests", 1e9, 1_000_000), TimeProvider.System), 3_000); // an account of its own, so no test pauses another one
+}
+
+/// <summary>For all tests about something else: the person said yes to every model, just before they ask. AiPermissionTests uses the gateway without this.</summary>
+internal static class Yes
+{
+    public static IAiGateway SayingYes(this AiGateway gateway, IEnumerable<AiRoute> routes) => new Permitting(gateway, [.. routes]);
+
+    public static async Task SayAsync(Guid user, params IEnumerable<(AiPurpose Purpose, string Provider, string Model)> models)
+    {
+        if (user == Guid.Empty) return;
+        foreach (var (purpose, provider, model) in models)
+            try { await ApiFixture.ScalarAsync<int>(
+                """
+                with n as (insert into app.ai_notices (id, purpose, provider, model, body) values (md5($1 || $2 || $3), $1, $2, $3, 'A text for tests.') on conflict do nothing),
+                     p as (insert into app.ai_permissions (owner_id, notice_id) values ($4, md5($1 || $2 || $3)) on conflict do nothing) select 1
+                """, DataSummary.Named(purpose), provider, model, user); }
+            catch (Npgsql.PostgresException e) when (e.SqlState is "23514" or "22021") { } // a malformed name, which nobody can allow
+    }
+
+    private sealed class Permitting(AiGateway gateway, AiRoute[] routes) : IAiGateway
+    {
+        private Task SayAsync(Guid user, AiPurpose purpose) => Yes.SayAsync(user, routes.Where(r => r.Purpose == purpose).SelectMany(r => new[] { r.First, r.Second }.OfType<AiModel>()).Select(m => (purpose, m.Provider.Name, m.Provider.Model)));
+        public bool IsAvailable(AiPurpose purpose) => gateway.IsAvailable(purpose);
+        public async Task<bool> IsAllowedAsync(Guid user, AiPurpose purpose, CancellationToken ct) { await SayAsync(user, purpose); return await gateway.IsAllowedAsync(user, purpose, ct); }
+        public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class { await SayAsync(user, request.Purpose); return await gateway.AskAsync<T>(user, request, ct); }
+    }
 }
 
 /// <summary>Answers what it is told to, always the same.</summary>

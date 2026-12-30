@@ -82,7 +82,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var purpose = setup.Cleaning ? AiPurpose.CleaningPlan : AiPurpose.Ask;
         // Without a second model nothing falls back. The address given for Groq is a closed door on this computer
         var route = AiRoutes.Candidates(config, TimeProvider.System, setup.Address, new("http://127.0.0.1:1/"), guard, setup.Key).Single(r => r.Purpose == purpose) with { Second = null };
-        var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route]) { Timeout = setup.Call };
+        var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route]) { Timeout = setup.Call }.SayingYes([route]); // in a throwaway database. The owner's yes is for this start
         Write(new { what = "told", text = Told(), model = route.First.Provider.Model, address = setup.Address.Host, before = setup.Before, repliesKept = kept is not null, outOfBackups = kept?.OutOfBackups });
 
         var (cleaning, asks) = (CleaningCase.All().ToDictionary(c => c.Id), AskCase.All.ToDictionary(c => c.Id));

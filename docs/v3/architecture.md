@@ -68,9 +68,20 @@ If the record or the reservation can't be written, the model isn't asked. Every 
 
 Refused calls aren't in the record, because no model was asked. The model is recorded under the provider's exact name, such as `@cf/zai-org/glm-4.7-flash`. The table refuses a malformed name, and then nobody is asked. The table is protected like the others: people can read only their own rows, only two database functions can write, and the workers have no access.
 
+## A person's yes
+
+Three things must be true before a call starts, and none of them stands for another: the owner switched the use on, a provider is connected, and **this person allowed exactly this use, provider and model.**
+
+- **The texts** are in `app.ai_notices`. Only a database change can write there, and it is **empty until the owner approves the words**. Without a text there is nothing to allow, so nothing can be sent.
+- **The yes** is in `app.ai_permissions`: who, which text, since when, and when it was taken back.
+- **`app.start_ai_call` checks it for every call,** also for a correction and for the second model. A new text, provider or model needs a new yes. Taking it back stops the next call.
+- **Without a yes,** the API answers `ai_not_allowed` or `no_permission`, and nothing is sent, counted or recorded. Everything that needs no AI works as before.
+
+A person sees the text and allows it where the AI would be used, on the plan page and in Ask, and can take it back there.
+
 ## Development database
 
-V3 has seven database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql), [`20270103090000_ai_quota.sql`](../../supabase/migrations/20270103090000_ai_quota.sql) and [`20270104090000_ai_quota_limits.sql`](../../supabase/migrations/20270104090000_ai_quota_limits.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
+V3 has eight database changes, [`20261229090000_ai_calls.sql`](../../supabase/migrations/20261229090000_ai_calls.sql), [`20261230090000_suggestions.sql`](../../supabase/migrations/20261230090000_suggestions.sql), [`20261231090000_ai_model_names.sql`](../../supabase/migrations/20261231090000_ai_model_names.sql), [`20270101090000_planned_suggestions.sql`](../../supabase/migrations/20270101090000_planned_suggestions.sql), [`20270102090000_explanations.sql`](../../supabase/migrations/20270102090000_explanations.sql), [`20270103090000_ai_quota.sql`](../../supabase/migrations/20270103090000_ai_quota.sql), [`20270104090000_ai_quota_limits.sql`](../../supabase/migrations/20270104090000_ai_quota_limits.sql) and [`20270105090000_ai_permissions.sql`](../../supabase/migrations/20270105090000_ai_permissions.sql), and **none is on the live database**. V3 is built and tested against a temporary database in Docker:
 
 ```bash
 ./scripts/test_db.sh

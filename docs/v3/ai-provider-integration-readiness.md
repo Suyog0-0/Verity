@@ -196,7 +196,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 
 - **If Groq may be asked as well,** both need one more line: "If Cloudflare doesn't answer, the same text goes to **Groq**. It doesn't normally keep it, but may do so for up to 30 days to solve errors or look into abuse." The last part goes away once [zero retention](#the-providers) is on, and not before.
 - **Explanations** need no text, because they have no model.
-- **Asking for a yes, suggested:** pressing the button is the yes, for this one request. Nothing is ticked in advance or remembered, and nothing new has to be saved: the [record of a call](#the-gateway) already has the person, the time and the provider. Real data may need more. That is [decision 7](#decisions).
+- **Asking for a yes, built on 30 December 2026:** a person reads the text and presses "Allow this", once for each use, provider and model. Verity [saves it and checks it before every call](architecture.md#a-persons-yes). It can be taken back at any time. Nothing is ticked in advance. **The texts above aren't in the database,** because they are drafts. Until the owner approves them, nobody can allow anything, and nothing can be sent. If one yes is enough for real data is [decision 7](#decisions).
 - **The pilot has its own text,** because only the owner starts it and no page is involved:
 
 **What the pilot says before it starts**
@@ -213,7 +213,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 
 - **Each use has [a switch of its own](#switches),** off by default. That is for the owner of the site. It asks no person.
 - **Cleaning and Ask say what leaves, but name no company,** because there is none. Explanations have no button for an AI any more, because they stay without a model.
-- **No yes is saved,** neither who gave it, nor for what.
+- **Nobody can say yes yet,** because no approved text exists. [Asking and saving](architecture.md#a-persons-yes) are built.
 
 ## The providers
 
@@ -350,7 +350,7 @@ The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#c
 | `AI_ASK_ENABLED` | Ask |
 | `AI_EXPLANATIONS_ENABLED` | Nothing, as long as explanations have no model |
 
-Only `true` counts. The old `AI_ENABLED` for all three is gone and does nothing. **A switch isn't a person's consent.** That, and telling people what is sent, is [still missing](#three-permissions).
+Only `true` counts. The old `AI_ENABLED` for all three is gone and does nothing. **A switch isn't a person's consent.** That is [asked and saved separately](architecture.md#a-persons-yes), once the [texts](#three-permissions) are approved.
 
 ### Who is asked
 
@@ -884,7 +884,7 @@ Each step ends with a stop. None starts by itself.
 ## Before a release
 
 - Levels C and D were each allowed, and the models passed.
-- The seven database changes of V3 were rehearsed on a copy, and a backup exists. They refuse every database without the mark for throwaway ones. `supabase db push` is never run from `v3-dev`.
+- The eight database changes of V3 were rehearsed on a copy, and a backup exists. They refuse every database without the mark for throwaway ones. `supabase db push` is never run from `v3-dev`.
 - `VERITY_ALLOW_HOSTED=yes` is set only in the host, only at the release. Never on a developer's computer.
 - The API goes first, then the website. AI stays off until V2's features were checked.
 - The owner can see calls, failures and what is left of each allowance: [`scripts/ai_report.py`](../../scripts/ai_report.py).

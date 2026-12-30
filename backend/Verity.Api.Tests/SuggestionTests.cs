@@ -583,7 +583,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create("VERITY_API_DB", (string?)"Host=127.0.0.1;Port=5"), KeyValuePair.Create("SUPABASE_S3_ENDPOINT", (string?)"http://localhost:9000")]).Build().RefuseHosted(false);
         var folder = Path.Combine(Path.GetDirectoryName(Here())!, "../../supabase/migrations");
         var files = Directory.GetFiles(folder).Where(f => string.CompareOrdinal(Path.GetFileName(f), "20261229") > 0).ToList();
-        Assert.Equal(7, files.Count);
+        Assert.Equal(8, files.Count);
         foreach (var file in files)
         {
             await using var connection = new NpgsqlConnection(ApiFixture.ConnectionString("supabase_admin"));

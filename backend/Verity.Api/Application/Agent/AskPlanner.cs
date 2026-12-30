@@ -20,6 +20,7 @@ public sealed class AskPlanner(IAiGateway ai, TimeProvider clock, ILogger<AskPla
     public static readonly string Prompt = SuggestionService.ReadPrompt(PromptVersion);
 
     public bool IsAvailable => ai.IsAvailable(AiPurpose.Ask);
+    public Task<bool> IsAllowedAsync(AskOutline outline, CancellationToken ct) => ai.IsAllowedAsync(outline.User, AiPurpose.Ask, ct);
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
     internal async Task<Planned> PlanAsync(AskOutline outline, CancellationToken ct)

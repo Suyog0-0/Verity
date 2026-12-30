@@ -54,6 +54,7 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
         if (Never(question, today) is { } never) return Only("refused", never);
         var read = AskOutline.Of(user, question, today);
         if (read.Outline is not { } outline) return Only(read.Choices.Count > 0 ? "unclear" : "refused", read.Message) with { Choices = [.. read.Choices.Select(Schema.Write).Distinct()] };
+        if (!await planner.IsAllowedAsync(outline, ct)) return Only("unavailable", "You haven’t allowed Ask to use AI. Nothing was sent.", "no_permission");
 
         IReadOnlyList<string> sent = [.. outline.Parts.Select(p => $"{p.Kind}: {p.Is}")];
         using var late = new CancellationTokenSource(Longest, clock);

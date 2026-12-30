@@ -1,10 +1,11 @@
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
+import { AiPermissionPanel } from './ai-permission';
 import { listOf, messageFrom } from './batch-api';
 import { PlanApi, Question, Suggestion, SuggestionUse, Suggestions } from './plan-api';
 
-export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', limit_reached: 'Your requests for today are used up.', no_room: 'The AI is busy, or its free allowance is used up. Try again later.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
+export const FAILED: Record<string, string> = { invalid_response: 'Its answer didn’t pass Verity’s checks, so nothing of it is shown.', timed_out: 'It took too long.', no_permission: 'You haven’t allowed this use of AI, or took it back.', limit_reached: 'Your requests for today are used up.', no_room: 'The AI is busy, or its free allowance is used up. Try again later.', not_cleared: 'Verity sent nothing, because its own privacy check stopped the request.', too_large: 'There is too much to describe in one request.' };
 export const WARNING: Record<string, string> = { looks_inconsistent: 'Looks inconsistent', looks_wrong: 'Looks wrong', looks_personal: 'Looks like personal details', other_dataset: 'Looks like another kind of file', not_supported: 'Verity can’t do this' };
 /** A provider for tests. Its words are never shown as the work of an AI. */
 export const isTest = (provider: string | null | undefined) => !!provider?.startsWith('fake');
@@ -15,7 +16,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
  */
 @Component({
   selector: 'app-suggestions',
-  imports: [Doing, Icon],
+  imports: [AiPermissionPanel, Doing, Icon],
   template: `
     @if (view(); as v) { @if (v.available) {
       <section class="mt-6 border-y border-line py-5" aria-labelledby="suggestions">
@@ -30,7 +31,8 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
         @if (v.status === 'none' || v.status === 'failed') {
           @if (v.left) {
             <p class="mt-2 max-w-[70ch] text-muted">AI can suggest answers. It gets sentences that Verity writes about your files, such as “the name of c3 is about region”. It never gets a row, a count, or a name or value as your file has it. Verity leaves out what looks personal, though no filter finds everything.</p>
-            <button class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="asking() || busy() || null" (click)="ask()"><app-doing [busy]="asking()" now="Asking…">{{ v.status === 'failed' ? 'Try again' : 'Suggest answers' }}</app-doing></button>
+            <app-ai-permission purpose="cleaning_plan" [(allowed)]="allowed" />
+            @if (allowed()) { <button class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="asking() || busy() || null" (click)="ask()"><app-doing [busy]="asking()" now="Asking…">{{ v.status === 'failed' ? 'Try again' : 'Suggest answers' }}</app-doing></button> }
           } @else { <p class="mt-2 text-muted">Suggestions can’t be made again for this preparation.</p> }
         }
         <ul class="mt-2 divide-y divide-line">@for (i of v.items; track $index) {
@@ -73,6 +75,7 @@ export class SuggestionsPanel {
   readonly use = output<SuggestionUse[]>();
 
   protected readonly view = signal<Suggestions | null>(null);
+  protected readonly allowed = signal(false);
   protected readonly asking = signal(false);
   protected readonly error = signal('');
   protected readonly simulated = computed(() => isTest(this.view()?.provider));

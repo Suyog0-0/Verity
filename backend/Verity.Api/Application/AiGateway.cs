@@ -11,8 +11,8 @@ namespace Verity.Api.Application;
 public enum AiPurpose { CleaningPlan, Ask, Explanation }
 
 /// <summary>Why there is no value. The caller then goes on as V2 does, without AI.</summary>
-/// <remarks>LimitReached: the person's own calls of the day. NoRoom: this model can't be asked now, because its provider is used up, busy with others or paused.</remarks>
-public enum AiFailure { Disabled, NotConfigured, NotAllowed, NotCleared, TooLarge, LimitReached, NoRoom, TimedOut, ProviderFailed, InvalidResponse, Internal }
+/// <remarks>NoPermission: this person didn't say yes to this use of this model. LimitReached: the person's own calls of the day. NoRoom: this model can't be asked now, because its provider is used up, busy with others or paused.</remarks>
+public enum AiFailure { Disabled, NotConfigured, NotAllowed, NoPermission, NotCleared, TooLarge, LimitReached, NoRoom, TimedOut, ProviderFailed, InvalidResponse, Internal }
 
 /// <summary>
 /// One call to a model. Cleaning and explanations belong to a batch, Ask doesn't. The correlation id is the same for every call that serves one request of a person.
@@ -31,14 +31,16 @@ public interface IAiGateway
     /// <summary>This use is switched on and has a model. If not, the feature hides itself instead of failing.</summary>
     bool IsAvailable(AiPurpose purpose);
 
+    /// <summary>This person said yes to the first model of this use. To look before something else begins: every call is checked again by itself.</summary>
+    Task<bool> IsAllowedAsync(Guid user, AiPurpose purpose, CancellationToken ct);
+
     /// <summary>One call to one model, for data shaped like T. Refusals and failures are results. Only the caller's own cancellation throws.</summary>
     Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class;
 }
 
 /// <summary>
 /// The only place that may call a model. Each use has a switch of its own, and is off unless that says "true" and a route is registered, which only the tests do.
-/// A switch is not a person's consent: that, and telling them what is sent, is still missing.
-/// The database checks whose batch it is, counts the day's calls and keeps the record. Nothing here logs or stores the input, the reply or a provider's words.
+/// A switch is not a person's consent. The database checks that, for exactly this use, provider and model (AiPermissions). It also checks whose batch it is, counts the day's calls and keeps the record. Nothing here logs or stores the input, the reply or a provider's words.
 /// </summary>
 public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGateway> log, IEnumerable<AiRoute> routes) : IAiGateway
 {
@@ -60,6 +62,9 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
     };
     private bool IsOn(AiPurpose purpose) => string.Equals(config[Switch(purpose)], "true", StringComparison.OrdinalIgnoreCase);
     public bool IsAvailable(AiPurpose purpose) => IsOn(purpose) && _routes.ContainsKey(purpose);
+
+    public async Task<bool> IsAllowedAsync(Guid user, AiPurpose purpose, CancellationToken ct) => _routes.TryGetValue(purpose, out var route)
+        && (await db.RunAsync(user, c => c.QueryAsync("select app.has_ai_permission($1, $2, $3)", r => r.GetBoolean(0), ct, DataSummary.Named(purpose), route.First.Provider.Name, route.First.Provider.Model), ct))[0];
 
     public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class
     {
@@ -100,6 +105,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             }, ct);
         }
         catch (NotStarted e) when (e.Why is "limit_reached") { return new(null, AiFailure.LimitReached, null); }
+        catch (NotStarted e) when (e.Why is "no_permission") { return new(null, AiFailure.NoPermission, null); }
         catch (NotStarted e) when (e.Why is "not_allowed") { return new(null, AiFailure.NotAllowed, null); }
         catch (NotStarted e) when (e.Why is "used_up" or "rate_limited" or "paused") { return new(null, AiFailure.NoRoom, null, e.Why switch { "used_up" => AiFault.UsedUp, "paused" => AiFault.Paused, _ => AiFault.RateLimited }); }
         catch (NotStarted e) when (e.Why is "key_rejected" or "overrun" or "other_account")

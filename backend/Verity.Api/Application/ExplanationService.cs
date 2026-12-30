@@ -26,6 +26,7 @@ public sealed class ExplanationService(TenantDb db, IAiGateway ai, ILogger<Expla
         if (!ai.IsAvailable(AiPurpose.Explanation)) throw ApiException.Conflict("ai_unavailable", "Explanations by AI aren’t available. Verity’s own are complete.");
         if (run != runId) throw ApiException.Conflict("stale", "The batch has changed since you opened it. Reload the page to see the latest version.");
         if (about.Facts.Count == 0) throw ApiException.Conflict("nothing_to_explain", "There is no result to explain yet.");
+        if (!await ai.IsAllowedAsync(user, AiPurpose.Explanation, ct)) throw AiPermissions.Missing();
         if (about.Sent.Count == 0) throw ApiException.Conflict("nothing_to_explain", "Everything here is about a few rows only, so it isn’t sent to an AI model. Verity’s own explanations are complete.");
 
         var id = Guid.NewGuid();

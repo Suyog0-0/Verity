@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Threading.Channels;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Verity.Api.Application;
 using Verity.Api.Application.Agent;
 using Verity.Api.Domain;
@@ -12,14 +13,22 @@ namespace Verity.Api.Endpoints;
 public static class AskEndpoints
 {
     public sealed record AskQuestion(string? Question);
+    internal const int MostRequests = 300;
 
     public static IServiceCollection AddAskLimit(this IServiceCollection services) => services.AddRateLimiter(options =>
     {
-        // shortcut: counted in this process, which is right for one API instance. Move it to the database if there are more.
+        // shortcut: both are counted in this process, which is right for one API instance. Move them to the database if there are more.
+        // Far more than the website needs, for everything a signed-in person does. A stranger gets a 401, which costs nothing.
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => context.User.FindFirstValue("sub") is { } user
+            ? RateLimitPartition.GetFixedWindowLimiter(user, _ => new() { PermitLimit = MostRequests, Window = TimeSpan.FromMinutes(1) }) : RateLimitPartition.GetNoLimiter(""));
         options.AddPolicy("ask", context => RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue("sub") ?? "",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
-        options.OnRejected = async (context, _) => await Results.Problem("You can ask 20 questions a minute. Wait a moment and try again.", statusCode: 429,
-            extensions: new Dictionary<string, object?> { ["code"] = "too_many_questions" }).ExecuteAsync(context.HttpContext);
+        options.OnRejected = async (context, _) =>
+        {
+            var asks = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>() is not null;
+            await Results.Problem(asks ? "You can ask 20 questions a minute. Wait a moment and try again." : "That was too many requests in one minute. Wait a moment and try again.", statusCode: 429,
+                extensions: new Dictionary<string, object?> { ["code"] = asks ? "too_many_questions" : "too_many_requests" }).ExecuteAsync(context.HttpContext);
+        };
     });
 
     public static IEndpointRouteBuilder MapAskEndpoints(this IEndpointRouteBuilder app)

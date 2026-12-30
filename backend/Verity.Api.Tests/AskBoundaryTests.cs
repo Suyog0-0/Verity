@@ -99,9 +99,10 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         foreach (var side in new[] { typeof(AskRunner), typeof(AskResults) }) Assert.Empty(Touches(side).Intersect(model));
         Assert.Contains(typeof(AskRows), Touches(typeof(AskRunner))); // so the search finds things
         Assert.Contains(typeof(AiRequest), Touches(typeof(AskPlanner)));
-        // Only three classes hold the gateway, and only the planner is about Ask. What holds the planner can hand it an outline and nothing else.
-        Assert.Equal([nameof(AskPlanner), nameof(ExplanationService), nameof(SuggestionService)], typeof(AiGateway).Assembly.GetTypes().Where(t => t.GetFields(Every).Any(f => f.FieldType == typeof(IAiGateway)) && !t.IsNested).Select(t => t.Name).Order());
-        Assert.Equal([typeof(AskOutline), typeof(CancellationToken)], typeof(AskPlanner).GetMethods(Every).Where(m => !m.IsPrivate && !m.IsSpecialName).SelectMany(m => m.GetParameters()).Select(p => p.ParameterType));
+        // Four classes hold the gateway. AiPermissions only looks if a use is on, and only the planner is about Ask. What holds the planner can hand it an outline and nothing else.
+        Assert.DoesNotContain(typeof(AiRequest), Touches(typeof(AiPermissions)));
+        Assert.Equal([nameof(AiPermissions), nameof(AskPlanner), nameof(ExplanationService), nameof(SuggestionService)], typeof(AiGateway).Assembly.GetTypes().Where(t => t.GetFields(Every).Any(f => f.FieldType == typeof(IAiGateway)) && !t.IsNested).Select(t => t.Name).Order());
+        Assert.Equal([typeof(AskOutline), typeof(CancellationToken)], typeof(AskPlanner).GetMethods(Every).Where(m => !m.IsPrivate && !m.IsSpecialName).SelectMany(m => m.GetParameters()).Select(p => p.ParameterType).Distinct());
         // An outline is made from a question and the date
         Assert.Equal([typeof(Guid), typeof(string), typeof(DateOnly)], typeof(AskOutline).GetMethods(Every).Single(m => m.Name == nameof(AskOutline.Of)).GetParameters().Select(p => p.ParameterType));
     }

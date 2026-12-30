@@ -49,6 +49,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         if (!ai.IsAvailable(AiPurpose.CleaningPlan)) throw ApiException.Conflict("ai_unavailable", "Suggestions from AI aren’t available. You can answer the questions yourself.");
         if (open is null || open.RunId != runId) throw ApiException.Conflict("stale", "The batch has changed since you opened it. Reload the page to see the latest version.");
         if (open.Summary is not { } summary) throw ApiException.Conflict("nothing_to_suggest", "There is nothing here that AI could help with.");
+        if (!await ai.IsAllowedAsync(user, AiPurpose.CleaningPlan, ct)) throw AiPermissions.Missing(); // before app.start_suggestion, which counts the tries
 
         var id = Guid.NewGuid();
         var started = await db.RunAsync(user, async c => (await c.QueryAsync("select app.start_suggestion($1, $2, $3, $4, $5)", r => r.GetString(0), ct,

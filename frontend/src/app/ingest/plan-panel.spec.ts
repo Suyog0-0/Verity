@@ -40,6 +40,9 @@ describe('PlanPanel', () => {
     asked.forEach((r) => r.flush(suggestions));
     await new Promise((r) => setTimeout(r));
     fixture.detectChanges();
+    http.match('/api/ai/permissions').forEach((r) => r.flush([{ notice: 'n1', purpose: 'cleaning_plan', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z' }]));
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
   };
   const click = async (el: HTMLElement) => { el.click(); await settle(); };
   const post = (path: string): TestRequest => http.expectOne((r) => r.method === 'POST' && r.url === `/api/batches/b1/${path}`);

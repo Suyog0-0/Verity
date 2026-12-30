@@ -96,7 +96,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var client = app.CreateClient();
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
         Assert.NotEmpty(routes);
-        Assert.DoesNotContain(routes, r => r.RoutePattern.RawText!.Split('/').Contains("ai"));
+        Assert.Equal(["/api/ai/permissions/", "/api/ai/permissions/{notice}", "/api/ai/permissions/{purpose}"], routes.Select(r => r.RoutePattern.RawText!).Where(r => r.Split('/').Contains("ai")).Order()); // a person's yes, and no way to a model
         var seen = await client.GetFromJsonAsync<Dictionary<string, string>>("/api/config", Ct);
         Assert.Equal(["supabasePublishableKey", "supabaseUrl"], seen!.Keys.Order());
     }
@@ -186,7 +186,8 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private sealed class Impatient(Microsoft.Extensions.Configuration.IConfiguration config, TenantDb db, Microsoft.Extensions.Logging.ILogger<AiGateway> log, IAiProvider provider)
     {
-        public AiGateway Gateway { get; } = new(config, db, log, TestAi.Routes(provider)) { Timeout = TimeSpan.FromMilliseconds(100) };
+        private readonly AiRoute[] _routes = TestAi.Routes(provider);
+        public IAiGateway Gateway => new AiGateway(config, db, log, _routes) { Timeout = TimeSpan.FromMilliseconds(100) }.SayingYes(_routes);
     }
 
     [Fact]
@@ -202,8 +203,8 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Without_a_record_there_is_no_call()
     {
-        var fake = new FakeProvider(Good) { Name = "a name that is a sentence" }; // the table refuses it
-        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.Internal, null), await CallAsync(fake, Guid.NewGuid()));
+        var fake = new FakeProvider(Good) { Name = "a name that is a sentence" }; // the tables refuse it, so nobody can have allowed it. QuotaTests has the case of a database that fails
+        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.NoPermission, null), await CallAsync(fake, Guid.NewGuid()));
         Assert.Equal(0, fake.Calls);
     }
 
@@ -249,7 +250,9 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task A_model_with_a_malformed_name_is_never_asked(string model)
     {
         var (user, fake) = (Guid.NewGuid(), new FakeProvider(Good) { Model = model });
-        Assert.Equal(new AiResult<Suggestion>(null, AiFailure.Internal, null), await CallAsync(fake, user));
+        var result = await CallAsync(fake, user);
+        Assert.Equal((null, null), (result.Value, result.CallId));
+        Assert.Contains(result.Failure, (AiFailure?[])[AiFailure.NoPermission, AiFailure.Internal]); // nobody can allow such a name, and the database can't even read one with a zero in it
         Assert.Equal((0, 0L), (fake.Calls, await CountAsync(user)));
         Assert.DoesNotContain("Rose Miller", api.Logs.Text); // a name that isn't one may be something else
     }
@@ -259,7 +262,7 @@ public sealed class AiGatewayTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task A_provider_is_not_named_like_a_model(string provider)
     {
         var fake = new FakeProvider(Good) { Name = provider };
-        Assert.Equal(AiFailure.Internal, (await CallAsync(fake, Guid.NewGuid())).Failure);
+        Assert.Equal(AiFailure.NoPermission, (await CallAsync(fake, Guid.NewGuid())).Failure);
         Assert.Equal(0, fake.Calls);
     }
 

@@ -32,6 +32,7 @@ builder.Services.AddSingleton<AskDb>();
 builder.Services.AddTransient<AskService>();
 builder.Services.AddAskLimit();
 builder.Services.AddSingleton<IAiGateway, AiGateway>(); // V3: off, and without a route to any model
+builder.Services.AddSingleton<AiPermissions>();
 builder.Services.AddSingleton<SuggestionService>();
 builder.Services.AddSingleton<ExplanationService>();
 builder.Services.AddSingleton<AskPlanner>();
@@ -92,6 +93,7 @@ app.MapHealthEndpoints();
 app.MapBatchEndpoints();
 app.MapActivityEndpoints();
 app.MapAskEndpoints();
+app.MapAiEndpoints();
 // What the browser needs to sign in. Both values are public by design.
 app.MapGet("/api/config", (IConfiguration config, HttpResponse response) =>
     {

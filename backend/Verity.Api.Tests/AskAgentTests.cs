@@ -245,12 +245,14 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     private sealed class Silent : IAiGateway
     {
         public bool IsAvailable(AiPurpose purpose) => true;
+        public Task<bool> IsAllowedAsync(Guid user, AiPurpose purpose, CancellationToken ct) => Task.FromResult(true);
         public async Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class { await Task.Delay(-1, ct); throw new InvalidOperationException(); }
     }
 
     private sealed class Broken : IAiGateway
     {
         public bool IsAvailable(AiPurpose purpose) => true;
+        public Task<bool> IsAllowedAsync(Guid user, AiPurpose purpose, CancellationToken ct) => Task.FromResult(true);
         public Task<AiResult<T>> AskAsync<T>(Guid user, AiRequest request, CancellationToken ct) where T : class => throw new InvalidOperationException("Rosalind Fairweather, 733.21", new FormatException("Rosalind's cause"));
     }
 

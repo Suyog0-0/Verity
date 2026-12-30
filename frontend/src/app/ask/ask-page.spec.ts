@@ -1,3 +1,5 @@
+import { HttpClient } from '@angular/common/http';
+import { AiPermission } from '../ingest/ai-permission';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { concat, from, map, NEVER, Observable, of, Subject, throwError } from 'rxjs';
@@ -237,10 +239,11 @@ describe('AskPage', () => {
     evidence: [{ id: 'r1', result: answer({ question: 'Number of claims with claim date in 2024' }) }], calculations: [{ id: 'r3', says: 'Change from r1 to r2', value: '10.9%' }],
     choices: [], notes: ['Two groups share the first place.'], sent: ['record: claims', 'compare: rise'], provider: 'cloudflare', ...change,
   });
+  const ALLOWED: AiPermission = { notice: 'n1', purpose: 'ask', provider: 'cloudflare', model: 'm', text: 'What is sent.', allowedAt: '2026-12-30T10:00:00Z' };
   async function agent(reply: () => Observable<AgentAnswer>, mayAskAi = true) {
     const ask = vi.fn(() => of({ answer: answer({ question: 'Did claims go up?', answered: false, headline: 'Verity can’t place a word.', columns: [], rows: [], sql: null, followUps: [], mayAskAi }) }));
     const askAi = vi.fn(reply);
-    TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask, askAi } }], deferBlockBehavior: DeferBlockBehavior.Manual });
+    TestBed.configureTestingModule({ imports: [AskPage], providers: [{ provide: AskApi, useValue: { ask, askAi } }, { provide: HttpClient, useValue: { get: () => of([ALLOWED]) } }], deferBlockBehavior: DeferBlockBehavior.Manual });
     const fixture = TestBed.createComponent(AskPage);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
@@ -256,7 +259,7 @@ describe('AskPage', () => {
     const { askAi, page, press, text } = await agent(() => of(given()));
     expect(askAi).not.toHaveBeenCalled();
     expect(text()).toContain('never your own words, your limits (a region, an age or a date) or any number from your data');
-    page.querySelector<HTMLElement>('app-ask-agent button')!.focus();
+    [...page.querySelectorAll<HTMLElement>('app-ask-agent button')].find((b) => b.textContent!.includes('Ask AI'))!.focus();
     await press('Ask AI');
     expect(askAi.mock.calls).toEqual([['Did claims go up?']]);
     expect(document.activeElement!.id).toBe('agent'); // the pressed button is gone
@@ -294,7 +297,7 @@ describe('AskPage', () => {
     const replies = [throwError(() => new HttpErrorResponse({ status: 429, error: { detail: 'Too many questions.' } })), of(given({ outcome: 'unclear', headline: 'Choose one.', evidence: [], calculations: [], choices: ['Number of claims by region'] }))];
     const { ask, page, press } = await agent(() => replies.shift()!);
     await press('Ask AI');
-    expect(page.querySelector('app-ask-agent [role=alert]')!.textContent).toContain('Too many questions.');
+    expect(page.querySelector('app-ask-agent > section > [role=alert]')!.textContent).toContain('Too many questions.');
     await press('Ask AI');
     expect(page.querySelector('app-ask-agent')!.textContent).not.toContain('What the numbers are');
     await press('Number of claims by region');

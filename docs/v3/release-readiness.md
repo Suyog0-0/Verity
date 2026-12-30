@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody's permission is asked or saved yet. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -36,7 +36,8 @@ V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev
 | [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
 | [Privacy](privacy.md) | For cleaning, Verity's own sentences: no value, count or column name from a file. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
-| Database | Seven changes, tested only in throwaway databases. Each refuses any other |
+| [A person's yes](architecture.md#a-persons-yes) | Built: asked for each use, provider and model, saved, checked before every call, and can be taken back. No text is approved, so nobody can allow anything yet |
+| Database | Eight changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
 | With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
 | Tests on every push | API and database, workers and sandbox, website, and the secret scan |
@@ -70,16 +71,16 @@ Three kinds of results must never be mixed up:
 9. ~~A page or query for the owner that shows calls, failures and limits.~~ [`scripts/ai_report.py`](../../scripts/ai_report.py) shows them. It only reads, and names no person, batch or text.
 10. Timing with a real model and with several people at once. Only the time of the filter for files is [measured](privacy.md#what-it-costs).
 11. The connection itself. The running API has no model for any use, and a test makes sure of that. Connecting one is a small change, after a model has passed.
-12. What people are told before anything leaves, and their saved yes. The [texts are drafted](ai-provider-integration-readiness.md#three-permissions) and wait for the owner.
+12. What people are told before anything leaves. The [texts are drafted](ai-provider-integration-readiness.md#three-permissions) and wait for the owner. Asking for a yes, saving it and taking it back are built.
 
 ### Rehearsal with invented data
 
 On 30 December 2026, in one throwaway database of the same Postgres version:
 
 1. V2's database changes and all API tests of `d31f9a1`: 902 passed. They left 9,422 rows in 19 of 22 tables.
-2. V3's seven changes on top. **Every old table had the same rows afterwards,** compared by a checksum.
-3. V2's API tests again: 900 of 902 passed. One of the others expects exactly 22 tables, and there are 26 now, all with forced row-level security. The other can't run twice in one database, with or without V3.
-4. V2's worker tests for preparing, loading and emails, on V2's database with V3's changes: 243 passed.
+2. V3's eight changes on top. **Every old table had the same rows afterwards,** compared by a checksum.
+3. V2's API tests again: 900 of 902 passed. One of the others expects exactly 22 tables, and there are 28 now, all with forced row-level security. The other can't run twice in one database, with or without V3.
+4. V2's worker tests for preparing, loading and emails, on V2's database with V3's first seven changes: 243 passed. They weren't repeated with the eighth, which touches no table that a worker uses.
 
 It says nothing about the live data, its size or how long the changes take there.
 
@@ -98,7 +99,7 @@ Each needs a yes of its own. None of them has been done.
 
 1. Take a backup, and rehearse on a copy.
 2. Merge `v3-dev` into `main`, without rewriting history.
-3. Remove the guard from the seven database changes, and apply them.
+3. Remove the guard from the eight database changes, and apply them.
 4. Set `VERITY_ALLOW_HOSTED=yes` in Render. Leave the [switches for AI](ai-provider-integration-readiness.md#switches) off.
 5. Release the API, then the website. To go back, take the website first, then the API.
 6. Check that everything works as in V2. Only then switch AI on.

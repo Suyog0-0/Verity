@@ -1,6 +1,7 @@
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
+import { AiPermissionPanel } from '../ingest/ai-permission';
 import { messageFrom } from '../ingest/batch-api';
 import { isTest } from '../ingest/suggestions';
 import { Doing } from '../ui/doing';
@@ -13,13 +14,14 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
 /** For a question that Verity's own rules can't read. Nothing is sent until a person presses the button. */
 @Component({
   selector: 'app-ask-agent',
-  imports: [AnswerTable, Doing, Icon],
+  imports: [AiPermissionPanel, AnswerTable, Doing, Icon],
   template: `
     <section aria-labelledby="agent">
       <h2 id="agent" tabindex="-1" class="text-base outline-none">{{ !answer() ? 'Or ask AI' : test() ? 'Simulated answer' : title() }}</h2>
       @if (!answer()) {
         <p class="mt-2 max-w-[65ch] text-muted">An AI can choose queries for this question. It gets a list of fixed terms, such as “record: claims”, and never your own words, your limits (a region, an age or a date) or any number from your data. Verity adds your limits, runs the queries and writes the answer.</p>
-        <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button>
+        <app-ai-permission purpose="ask" [(allowed)]="allowed" />
+        @if (allowed()) { <button type="button" class="btn btn-secondary mt-4 min-h-12 max-sm:w-full" [attr.aria-disabled]="busy() || null" (click)="ask()"><app-doing [busy]="busy()" now="Asking AI…">Ask AI</app-doing></button> }
       }
       <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
       <div role="status">
@@ -74,6 +76,7 @@ export class AskAgent {
   readonly choose = output<string>();
 
   protected readonly answer = signal<AgentAnswer | null>(null);
+  protected readonly allowed = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly test = computed(() => isTest(this.answer()?.provider));
