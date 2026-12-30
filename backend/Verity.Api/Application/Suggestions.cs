@@ -27,11 +27,11 @@ public static partial class SuggestionCheck
     private const int MostProblems = 10;
 
     private const string WrongVersion = "version must be 2", TooMany = "there are more entries than questions", TooManyWarnings = "there are more than 20 warnings", Belongs = "a question about values belongs in meanings",
-        ChooseOne = "choose one, or several different ones if the question allows it", NotOffered = "a choice isn't one of those offered", WrongOperation = "the operation doesn't belong to the choice", UsedTwice = "the same column is already used for another field",
+        NoChoice = "no choice is named. Name one, or put the question only in unclear", Repeated = "the same choice is named twice", OneChoice = "this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear", NotOffered = "a choice isn't one of those offered", WrongOperation = "the operation doesn't belong to the choice", UsedTwice = "the same column is already used for another field",
         NotValues = "this question isn't about values", MustMap = "the operation must be map_values", NotListed = "a value isn't one of those listed", TwoMeanings = "a value has two meanings", WrongMeaning = "a meaning isn't one of those allowed",
-        NoQuestion = "there is no such question", Settled = "this question already has an entry", NoEvidence = "evidence must name between 1 and 12 facts from the input", OtherEvidence = "no evidence is about the column or field itself",
+        NoQuestion = "there is no such question", Settled = "this question already has an entry. Keep one: answered, or unclear if several choices could be right", NoEvidence = "evidence must name between 1 and 12 facts from the input", OtherEvidence = "no evidence is about the column or field itself",
         WrongConfidence = "confidence must be between 0 and 1", WrongText = "write 1 to 240 characters of plain text, without line breaks, links, code or SQL";
-    private static readonly FrozenSet<string> Known = [NoStructure, WrongVersion, TooMany, TooManyWarnings, Belongs, ChooseOne, NotOffered, WrongOperation, UsedTwice, NotValues, MustMap, NotListed, TwoMeanings, WrongMeaning, NoQuestion, Settled, NoEvidence, OtherEvidence, WrongConfidence, WrongText];
+    private static readonly FrozenSet<string> Known = [NoStructure, WrongVersion, TooMany, TooManyWarnings, Belongs, NoChoice, Repeated, OneChoice, NotOffered, WrongOperation, UsedTwice, NotValues, MustMap, NotListed, TwoMeanings, WrongMeaning, NoQuestion, Settled, NoEvidence, OtherEvidence, WrongConfidence, WrongText];
 
     /// <summary>Whether a text is one that <see cref="Problems"/> can write. Only such a text goes back to a model.</summary>
     public static bool IsOwn(string problem) => Known.Contains(Place.Replace(problem, "", 1));
@@ -51,12 +51,14 @@ public static partial class SuggestionCheck
         if (reply.Answers.Length + reply.Meanings.Length + reply.Unclear.Length > questions.Count) problems.Add(TooMany);
         if (reply.Warnings.Length > 20) problems.Add(TooManyWarnings);
 
-        foreach (var (a, at) in reply.Answers.Select((a, i) => (a, $"answers[{i}]")))
+        foreach (var (a, at) in reply.Answers.Select((a, i) => (a, At("answers", i, a.Question))))
         {
             if (Question(a.Question, at) is not { } q) continue;
-            string[] about = [$"{q.Dataset}.{q.Field}"];
+            string[]? about = null; // after a refused choice nobody can say which column the evidence should be about
             if (q.Kind == "values") problems.Add($"{at}: {Belongs}");
-            else if (a.Choices.Length == 0 || a.Choices.Distinct().Count() != a.Choices.Length || a.Choices.Length > 1 && !q.Several) problems.Add($"{at}: {ChooseOne}");
+            else if (a.Choices.Length == 0) problems.Add($"{at}: {NoChoice}");
+            else if (a.Choices.Distinct().Count() != a.Choices.Length) problems.Add($"{at}: {Repeated}");
+            else if (a.Choices.Length > 1 && !q.Several) problems.Add($"{at}: {OneChoice}");
             else if (a.Choices.Any(c => !q.Choices.ContainsKey(c))) problems.Add($"{at}: {NotOffered}");
             else if (a.Choices.Any(c => q.Choices[c] != a.Operation)) problems.Add($"{at}: {WrongOperation}");
             else if (q.Kind == "column")
@@ -64,9 +66,10 @@ public static partial class SuggestionCheck
                 about = [.. Column.Matches(a.Choices[0]).Select(c => $"{q.Dataset}.{c.Value}")];
                 if (a.Operation is AiOperation.TakeColumn or AiOperation.ConvertUnit && !sources.Add(about[0])) problems.Add($"{at}: {UsedTwice}");
             }
+            else about = [$"{q.Dataset}.{q.Field}"];
             Grounds(a.Evidence, about, a.Reason, a.Confidence, at);
         }
-        foreach (var (m, at) in reply.Meanings.Select((m, i) => (m, $"meanings[{i}]")))
+        foreach (var (m, at) in reply.Meanings.Select((m, i) => (m, At("meanings", i, m.Question))))
         {
             if (Question(m.Question, at) is not { } q) continue;
             if (q.Kind != "values") problems.Add($"{at}: {NotValues}");
@@ -77,7 +80,7 @@ public static partial class SuggestionCheck
             Words(m.Ask, $"{at}.ask");
             Grounds(m.Evidence, [$"{q.Dataset}.{q.Field}"], m.Reason, m.Confidence, at);
         }
-        foreach (var (u, at) in reply.Unclear.Select((u, i) => (u, $"unclear[{i}]")))
+        foreach (var (u, at) in reply.Unclear.Select((u, i) => (u, At("unclear", i, u.Question))))
         {
             if (Question(u.Question, at) is null) continue;
             Words(u.Ask, $"{at}.ask");
@@ -86,6 +89,9 @@ public static partial class SuggestionCheck
         foreach (var (w, at) in reply.Warnings.Select((w, i) => (w, $"warnings[{i}]")))
             Grounds(w.Evidence, null, w.Reason, 1, at);
         return problems.Count > MostProblems ? problems[..MostProblems] : problems;
+
+        // The model doesn't see its reply again, so a place alone would say little. An id that Verity didn't give out is never repeated.
+        string At(string list, int i, string question) => (questions.ContainsKey(question) ? $"{question} in " : "") + $"{list}[{i}]";
 
         SummaryQuestion? Question(string id, string at)
         {
@@ -111,7 +117,7 @@ public static partial class SuggestionCheck
 
     private static bool NullIn(params object?[][] lists) => lists.Any(l => l.Contains(null));
 
-    [GeneratedRegex(@"\A(?:answers|meanings|unclear|warnings)\[[0-9]{1,4}\](?:\.(?:ask|reason))?: ")] private static partial Regex Place { get; }
+    [GeneratedRegex(@"\A(?:q[0-9]{1,4} in )?(?:answers|meanings|unclear|warnings)\[[0-9]{1,4}\](?:\.(?:ask|reason))?: ")] private static partial Regex Place { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     // Letters, digits, spaces and the marks of ordinary sentences. No brackets, slashes in pairs, equals signs, semicolons or line breaks, so no link, markup or code.
     [GeneratedRegex(@"^(?!.*//)[\p{L}\p{N} .,:?!'""“”‘’()/%&+_–-]+\z")] private static partial Regex Plain { get; }

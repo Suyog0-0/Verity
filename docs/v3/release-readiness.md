@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** Everything that needs no AI provider is built and tested. One real model was asked twice, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#result-of-the-first-run). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
+**No.** Everything that needs no AI provider is built and tested. One real model was asked three times, about one invented case, and gave [no usable reply](ai-provider-integration-readiness.md#k6-once-more). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -28,19 +28,19 @@ Three kinds of results must never be mixed up:
 |---|---|
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
-| Measured, but not scored: two replies from Gemma to one invented case, neither usable | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run) |
+| Measured, but not scored: three replies from Gemma to one invented case, none usable | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more) |
 | **Not tested: any model in the benchmark,** and GLM and GPT-OSS at all | Nowhere yet |
 
 ## What is missing
 
 **Before a real model can be tested in the benchmark**
 
-1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with two real requests to Gemma. The running API is connected to nothing.
+1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with three real requests to Gemma. The running API is connected to nothing.
 2. A second model when the first fails. [Built](ai-provider-integration-readiness.md#who-is-asked), with the same limit.
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
 4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
-5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for two requests. That is too few to rely on.
-6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none and didn't keep the text. The next one [can keep it](ai-provider-integration-readiness.md#keeping-the-replies).
+5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for three requests. That is too few to rely on.
+6. A usable reply. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none. A kept reply then [showed why](ai-provider-integration-readiness.md#k6-once-more), and the instructions are clearer. No model has been asked with them yet.
 
 **[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these six. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 

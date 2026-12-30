@@ -31,7 +31,8 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     /// <param name="Folder">Gets the record, and the file with what the account's page shows.</param>
     /// <param name="Before">The neurons on the account's page before this pilot.</param>
     /// <param name="Replies">Where <see cref="PilotReplies"/> keeps the complete replies. Null: they aren't kept.</param>
-    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null)
+    /// <param name="OnlyK6">Cleaning's first case and nothing after it, so 2 requests at most.</param>
+    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, bool OnlyK6 = false)
     {
         public string Name => Cleaning ? "cleaning" : "ask";
         public string Dashboard => Path.Combine(Folder, Name + "-dashboard.txt");
@@ -44,15 +45,16 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         static string Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException(name + " is missing.");
         Assert.Null(Environment.GetEnvironmentVariable("CI"));
         var (which, account) = (Setting("VERITY_PILOT"), Setting("AI_CLOUDFLARE_ACCOUNT"));
-        Assert.Contains(which, (string[])["cleaning", "ask"]);
+        Assert.Contains(which, (string[])["cleaning", "ask", "K6"]);
         Assert.Matches(Account(), account);
         var keep = Environment.GetEnvironmentVariable("VERITY_PILOT_KEEP");
         Assert.Contains(keep, (string?[])[null, "yes"]);
+        Assert.True(which != "K6" || keep is not null, "K6 alone is only for reading its replies, so it needs VERITY_PILOT_KEEP=yes.");
         using var asked = Process.Start(new ProcessStartInfo("/usr/bin/security", ["find-generic-password", "-s", Keychain, "-w"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         var key = (await asked.StandardOutput.ReadToEndAsync(Ct)).Trim();
         Assert.True(Key().IsMatch(key), "There is no usable key in the keychain under " + Keychain); // never what was found
-        var stop = await PlayAsync(new(which == "cleaning", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
-            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2), keep is null ? null : PilotReplies.Home));
+        var stop = await PlayAsync(new(which != "ask", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
+            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2), keep is null ? null : PilotReplies.Home, which == "K6"));
         TestContext.Current.TestOutputHelper!.WriteLine(stop is null ? "Every case was played." : "Stopped: " + stop);
     }
 
@@ -68,7 +70,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         await using var record = new StreamWriter(new FileStream(Path.Combine(setup.Folder, setup.Name + ".jsonl"), FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         void Write(object line) => record.WriteLine(JsonSerializer.Serialize(line, JsonSerializerOptions.Web));
 
-        var ids = setup.Cleaning ? PilotTests.Cleaning : PilotTests.Ask;
+        var ids = setup.OnlyK6 ? ["K6"] : setup.Cleaning ? PilotTests.Cleaning : PilotTests.Ask;
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [setup.Cleaning ? "AI_CLEANING_ENABLED" : "AI_ASK_ENABLED"] = "true", // and not the other
@@ -285,7 +287,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         return [.. PilotTests.Cleaning.Select(id => cases[id]).Select(c => JsonSerializer.Serialize(HeldOutTests.Perfect(c.Round.Summary, c.Round, batches[c.Batch].Means), Contract.Json))];
     }
 
-    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null)
+    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, bool onlyK6 = false)
     {
         // The database knows one account for each provider, so another test's has to go first
         await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool like 'cloudflare:%') select 1");
@@ -294,7 +296,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
         try
         {
-            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name));
+            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name), onlyK6);
             if (dashboard is not null) await File.WriteAllTextAsync(setup.Dashboard, dashboard, Ct);
             var stop = await PlayAsync(setup);
             var record = await File.ReadAllTextAsync(Path.Combine(folder, setup.Name + ".jsonl"), Ct);
@@ -334,6 +336,19 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal((null, 6), await Of([Wrapped("{}"), .. right.Select(r => Wrapped(r))]));
         Assert.Equal(("E5: no usable reply (InvalidResponse)", 2), await Of([Wrapped("{}"), Wrapped("not json"), .. right.Select(r => Wrapped(r))]));
         async Task<(string?, int)> Of(Func<HttpContext, Task>[] replies) => await TryAsync(false, replies) is var (stop, calls, _) ? (stop, calls) : default;
+    }
+
+    [Theory]
+    [InlineData(true, false, null, 1)]
+    [InlineData(false, true, null, 2)]
+    [InlineData(false, false, "K6: no usable reply (InvalidResponse)", 2)]
+    public async Task K6_alone_never_goes_on_to_another_case(bool first, bool second, string? why, int most)
+    {
+        var right = Right(true);
+        var (stop, calls, record) = await TryAsync(true, [Wrapped(first ? right[0] : "{}"), Wrapped(second ? right[0] : "{}"), .. right[1..].Select(r => Wrapped(r))], onlyK6: true,
+            look: folder => Assert.Equal(most, Directory.GetFiles(folder, "*-K6-*.body").Length));
+        Assert.Equal((why, most), (stop, calls));
+        Assert.DoesNotContain("K2", record);
     }
 
     public static TheoryData<string, string> Reasons => new()

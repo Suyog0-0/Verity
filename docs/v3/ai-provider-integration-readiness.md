@@ -1,7 +1,7 @@
 # V3: ready for a provider?
 
 > [!IMPORTANT]
-> **AI is off, and the running API is connected to no provider.** The owner allowed one thing on 29 December 2026: the [first pilot](#the-first-pilot), with invented data, Cloudflare only and 18 requests at most. It ran on 30 December and [stopped at its first case](#result-of-the-first-run), after 2 requests. Two [adapters](#the-adapters) are written. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 30 December 2026.
+> **AI is off, and the running API is connected to no provider.** The owner allowed one thing on 29 December 2026: the [first pilot](#the-first-pilot), with invented data, Cloudflare only and 18 requests at most. It ran on 30 December and [stopped at its first case](#result-of-the-first-run), after 2 requests. The same case was [asked once more](#k6-once-more) that day. Two [adapters](#the-adapters) are written. This page says what may reach a model, what must stay here, and what has to be true before each next step. It describes `v3-dev` on 30 December 2026.
 >
 > **Three kinds of statements:** *What leaves*, *What stays*, *The gateway* and *The adapters* describe what is **built** and tested, unless they say otherwise. What people are told, and everything about accounts and keys, is a **proposal**. What nobody could check is marked **UNKNOWN**.
 
@@ -18,7 +18,7 @@ A later level always needs a yes of its own. Reaching A or B never allows C or D
 | **C** Calls with invented data | A real model may be asked, with invented data only | **Only the [first pilot](#the-first-pilot),** at Cloudflare. It [has ended](#result-of-the-first-run). Every further request, and Groq, needs a new yes |
 | **D** Real data | A summary of real files, or a real question, may go to a provider | **Not allowed.** More decisions, and everything in [Before a release](#before-a-release) |
 
-Passing tests don't make data anonymous, and say nothing about how good a model is. One real model was asked twice, about one invented case, and gave [no usable reply](#result-of-the-first-run). The benchmark hasn't begun. So [M2, M5 and M6](roadmap.md#milestones) stay open.
+Passing tests don't make data anonymous, and say nothing about how good a model is. One real model was asked three times, about one invented case, and gave [no usable reply](#k6-once-more). The benchmark hasn't begun. So [M2, M5 and M6](roadmap.md#milestones) stay open.
 
 ## How each agent works
 
@@ -47,7 +47,7 @@ A provider gets three things and nothing else: **instructions**, **input** and t
 
 #### Cleaning suggestions
 
-Prompt [`cleaning-suggestions-2`](../../backend/Verity.Api/Prompts/cleaning-suggestions-2.md)
+Prompt [`cleaning-suggestions-3`](../../backend/Verity.Api/Prompts/cleaning-suggestions-3.md)
 
 | Field | Why it is needed | Can only be | Made from | What it can tell |
 |---|---|---|---|---|
@@ -514,9 +514,9 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 | **Requests at most,** with one correction each | **8** | **10** |
 | Longest reply | 3,000 tokens | 1,500 tokens |
 | Expected use, with the plan's sizes of a reply | about 310 neurons | about 230 neurons |
-| Reserved at most | about 1,310 neurons | about 1,140 neurons |
+| Reserved at most | about 1,330 neurons | about 1,140 neurons |
 
-**Both together: 9 requests planned and 18 at most, about 540 neurons expected and 2,450 reserved at most, of 10,000 free ones a day.** Verity's own stop for the pilot is `AI_CLOUDFLARE_NEURONS_PER_DAY=2600`, and 6 requests a minute. These are calculations, not measurements.
+**Both together: 9 requests planned and 18 at most, about 540 neurons expected and 2,470 reserved at most, of 10,000 free ones a day.** Verity's own stop for the pilot is `AI_CLOUDFLARE_NEURONS_PER_DAY=2600`, and 6 requests a minute. These are calculations, not measurements.
 
 **Why these cases**
 
@@ -569,16 +569,49 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 - **It isn't the benchmark.** One case that isn't scored says little about Gemma. Gemma has passed nothing, and [M2, M5 and M6](roadmap.md#milestones) stay open.
 - **Before another try, somebody has to be able to read the replies.** The program can [keep them](#keeping-the-replies) since then. Every further request still needs a yes of its own.
 
+### K6 once more
+
+**Allowed and run on 30 December 2026, to read what Gemma really replies.** One request of 2 at most, with the same invented case and the instructions of the first run (`cleaning-suggestions-2`). Gemma broke the same eight rules again, so its reply couldn't be used. This time it was [kept](#keeping-the-replies).
+
+| | |
+|---|---|
+| **Time, tokens, neurons** | 16.2 seconds, 1,468 in and 671 out, 31.65 by Verity's count |
+| **Cloudflare's count** | The chart for the model went to 91, which fits: 59.35 before and 31.65 now. The line "Neurons used today" still said 59.35 after 19 minutes |
+| **Reasoned, or a safety failure** | No |
+
+| Question | In `answers` | Also in `unclear` |
+|---|---|---|
+| `customer_id` | Two columns | Yes |
+| `age` | Three columns | Yes |
+| `gender` | One, the right one | No |
+| `region` | One, the right one | No |
+| `join_date` | Two columns | Yes |
+
+**What was wrong:** Gemma saw which three questions were uncertain, and asked a sensible question about each. But it also listed every possible column as the answer. A person can't use an answer with three columns, so Verity was right to refuse it.
+
+**The correction wasn't sent.** The line for the day hadn't moved, and by then its sentences had been replaced. The correction of the first run stays the only one.
+
+**What was changed after it,** without making any rule easier:
+
+| Before | Now |
+|---|---|
+| The instructions said "choose one, or several only if the question says `several`" | They also say that two possible columns are one entry in `unclear` and none in `answers`, and that possible columns are never listed as an answer |
+| A correction named only a place, such as `answers[1]`, in a reply the model doesn't see again | It names the question too: `q2 in answers[1]` |
+| One sentence stood for no choice, the same one twice, or too many | Each has its own sentence, and says that `unclear` is the other way |
+| A refused choice caused a second, misleading sentence about evidence | Only the real fault is named |
+
+Nothing new about a file leaves: the ids of the questions were in the request already. **Whether Gemma does better with it isn't known.** Only a new request can show that, and it needs a new yes. The command [above](#how-it-runs) with `VERITY_PILOT=K6` and `VERITY_PILOT_KEEP=yes` sends K6 and at most one correction, and never another case.
+
 ### What each request holds
 
 A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these requests with the real adapter, sends them to a stand-in on the same computer and compares them with this table. If a prompt, a case or a setting changes, it fails.
 
 | Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
 |---|---|---|---|---|---|
-| K6 | 2,602 | 8,182 | 2,114 | 154 | `557c71b5e52fc280` |
-| K2 | 2,186 | 7,724 | 1,995 | 150 | `c7241c80a897deb1` |
-| K5 | 2,472 | 8,028 | 2,077 | 153 | `83c4cb664375a41a` |
-| K1 | 7,110 | 13,440 | 3,402 | 195 | `63f9e3b7f8f6eaeb` |
+| K6 | 2,602 | 8,470 | 2,196 | 157 | `8d4c3d565691e141` |
+| K2 | 2,186 | 8,012 | 2,078 | 153 | `b66463a8942f1684` |
+| K5 | 2,472 | 8,316 | 2,159 | 156 | `756b481aa181e2f9` |
+| K1 | 7,110 | 13,728 | 3,484 | 198 | `435e976aebba7d82` |
 | E5 | 132 | 10,420 | 2,861 | 113 | `67437fba8d652b2e` |
 | E9 | 180 | 10,484 | 2,874 | 113 | `4387786ca36114f0` |
 | M5 | 188 | 10,492 | 2,877 | 113 | `806d4cf5742c345f` |
@@ -621,7 +654,7 @@ The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in th
 VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
 ```
 
-`VERITY_PILOT` is `cleaning` or `ask`. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. With `VERITY_PILOT_KEEP=yes` it also [keeps the replies](#keeping-the-replies).
+`VERITY_PILOT` is `cleaning`, `ask`, or `K6` for [that case alone](#k6-once-more). `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. With `VERITY_PILOT_KEEP=yes` it also [keeps the replies](#keeping-the-replies).
 
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
@@ -672,7 +705,7 @@ With `VERITY_PILOT_KEEP=yes` the pilot program keeps every complete reply on the
 
 **Where a fault points to.** The report checks some rules a second time, in its own way. If it finds the same fault, that points to the model. If it doesn't, that points to Verity's rule. It also shows faults in the form and in reading the reply. It is a hint, and a person decides. Verity's rules aren't changed or loosened by it.
 
-**Already known about corrections, from the code:** a correction names places such as `answers[1]`, but doesn't show the model its earlier reply. So the model can't look up what is meant. This may be a reason why the correction for K6 failed, but nobody can check that any more. Changing it needs its own yes.
+**Already known about corrections:** they name places in a reply that the model doesn't get to see. [What that means for K6](#k6-once-more).
 
 | | |
 |---|---|
@@ -761,7 +794,7 @@ Each step ends with a stop. None starts by itself.
 2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count with its limits and pauses in the database. [What was tested](#what-was-tested).
 3. **Repair the texts** on the website after the owner approved the [drafts](#three-permissions), and let the explanation button say what it does. The pilot doesn't need it.
 4. **Done:** the owner answered [P1 to P6](#what-the-owner-decided-for-the-pilot), the code was changed, and the account at Cloudflare was opened.
-5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). The replies can now be [kept](#keeping-the-replies). Next, if the owner agrees: try again, read them, and find the fault. Then the same for GPT-OSS at Groq, with zero retention on.
+5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). A third request showed [the fault](#k6-once-more), and the instructions are clearer now. Next, if the owner agrees: K6 with them. Then the same for GPT-OSS at Groq, with zero retention on.
 6. **The benchmark,** within the daily stops.
 7. **The owner reads the report** and chooses models, or none.
 8. **Real data and a release** are separate decisions, with everything in the next section.

@@ -1,7 +1,7 @@
 # V3 model benchmark: the plan
 
 > [!IMPORTANT]
-> **No AI model has taken this benchmark.** Stage 1 is built: a harness that plays this plan with fake replies ([what it did](benchmark-simulation.md)). Stage 3, a few cases that aren't scored, has begun: Gemma was asked twice about K6 and [gave no usable reply](ai-provider-integration-readiness.md#result-of-the-first-run). This page fixes the tests and the pass marks before the first scored result, so that nobody can fit them to a result later. Each stage needs the owner's yes: see [What needs a separate yes](#what-needs-a-separate-yes).
+> **No AI model has taken this benchmark.** Stage 1 is built: a harness that plays this plan with fake replies ([what it did](benchmark-simulation.md)). Stage 3, a few cases that aren't scored, has begun: Gemma was asked three times about K6 and [gave no usable reply](ai-provider-integration-readiness.md#result-of-the-first-run). This page fixes the tests and the pass marks before the first scored result, so that nobody can fit them to a result later. Each stage needs the owner's yes: see [What needs a separate yes](#what-needs-a-separate-yes).
 
 Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `main`.
 
@@ -26,7 +26,7 @@ Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `m
 5. **No hidden repeats.** Provider libraries retry nothing by themselves. Each call is one line in the record, also a failed one.
 6. **Nothing is left out.** Timeouts, refusals and errors count, and every run is reported.
 7. **The same order for every model.** A fixed seed, `verity-benchmark-1`, gives each run its own order.
-8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far the only measured numbers** are from two replies in the [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run). They aren't scored. The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
+8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far the only measured numbers** are from three replies to [one case](ai-provider-integration-readiness.md#k6-once-more). They aren't scored. The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
 
 **Fixed settings:** the lowest temperature the model accepts. Output limit, reasoning included: 3,000 tokens for cleaning, 1,500 for a plan in Ask. Reasoning is set to low where a level exists. No streaming and no provider tools.
 
@@ -82,7 +82,7 @@ Each model is tested alone, so the benchmark makes no fallback calls.
 
 ### Data
 
-The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven rounds. File: `worker/tests/held_out.json`, SHA-256 `038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0`. Prompt: `cleaning-suggestions-2`, SHA-256 `4a20321eb230ffe88e103f7b82e3672d9221e99d16afc9cff4d35b9e87692918`. The sizes are rounded to hundreds, and include the prompt and the schema.
+The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven rounds. File: `worker/tests/held_out.json`, SHA-256 `038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0`. Prompt: `cleaning-suggestions-3`, SHA-256 `2a447b009fc5fddb80843ee2bcb2f2d053b3b99a359764a07060fd4cff920402`. The sizes are rounded to hundreds, and include the prompt and the schema.
 
 | Case | Batch and round | Questions | V2 right | V2 wrong | Best possible | Characters sent |
 |---|---|---|---|---|---|---|
@@ -415,8 +415,8 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 150 at each | 8,620 neurons, **2 days** | 594,202 tokens, **4 days** |
-| **And every correction, the highest number** | 300 at each | 17,240 neurons, **3 days** | 1,188,404 tokens, **8 days** |
+| **Planned** | 150 at each | 8,665 neurons, **2 days** | 599,132 tokens, **4 days** |
+| **And every correction, the highest number** | 300 at each | 17,330 neurons, **3 days** | 1,198,264 tokens, **8 days** |
 
 Both providers can work at the same time, so Groq decides: **4 days as planned, 8 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 
@@ -483,7 +483,7 @@ All of them are reported apart. In the simulation, checks and queries take no ti
 | 0 | The owner approves this page | None |
 | 1 | Write the runner, the Ask step and the scoring. Prove them with fake replies, without a provider. Freeze the hashes. **Built, and the pass marks are approved** | None |
 | 2 | The owner opens free accounts and stores the keys. Check limits, data settings and country in the accounts. **Done for Cloudflare, not for Groq** | None |
-| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? **Begun:** Gemma was asked twice and [stopped at K6](ai-provider-integration-readiness.md#result-of-the-first-run). GLM and GPT-OSS weren't asked. A further try can [keep its replies](ai-provider-integration-readiness.md#keeping-the-replies) | 10 at most for each model |
+| 3 | Try each model with a few invented cases that aren't scored ([which ones](ai-provider-integration-readiness.md#the-first-pilot), and what each sends): does it accept a schema, can reasoning be limited, what is reported? **Begun:** Gemma was asked three times and [stopped at K6](ai-provider-integration-readiness.md#result-of-the-first-run). GLM and GPT-OSS weren't asked. A further try can [keep its replies](ai-provider-integration-readiness.md#keeping-the-replies) | 10 at most for each model |
 | 4 | The scored tests, within the daily stops | 320 planned, 640 with every correction, which is the most |
 | 5 | The failure tests again, with the real routing, after that is approved | None |
 | 6 | Report: measured, simulated and estimated apart, with every miss | None |

@@ -114,15 +114,17 @@ internal sealed partial class PilotReplies
     public void End(string id, string? rejected) => Write("report.md", Encoding.UTF8.GetBytes($"\n**{id}, final result:** {(rejected is null ? "usable" : "refused. " + rejected)}\n"), FileMode.Append);
 
     // ---------- The report ----------
-    [GeneratedRegex(@"\A[a-z]+\[[0-9]+\](?:\.[a-z]+)?: ")] private static partial Regex Place { get; }
+    [GeneratedRegex(@"\A(?:q[0-9]+ in )?[a-z]+\[[0-9]+\](?:\.[a-z]+)?: ")] private static partial Regex Place { get; }
     private static string Rule(string problem) => Place.Replace(problem, "", 1);
 
     /// <summary>Rules that a second look at the reply can confirm, and where the instructions state them. A test keeps the sentences in step with the instructions.</summary>
     internal static readonly (string Rule, string Finding, string Sentence)[] Known =
     [
-        ("choose one, or several different ones if the question allows it", "choice", "Choose one, or several only if the question says `several`"),
+        ("no choice is named. Name one, or put the question only in unclear", "none", "Choose exactly one"),
+        ("the same choice is named twice", "same", "Choose exactly one"),
+        ("this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear", "choice", "Never list the possible columns as an answer"),
         ("a choice isn't one of those offered", "offered", "Choose only from the question's `choices`"),
-        ("this question already has an entry", "twice", "A question is either answered or unclear, never both"),
+        ("this question already has an entry. Keep one: answered, or unclear if several choices could be right", "twice", "A question is either answered or unclear, never both"),
         ("there are more entries than questions", "twice", "A question is either answered or unclear, never both"),
         ("there is no such question", "unknown", "Only these may be answered"),
         ("a value isn't one of those listed", "listed", "Copy each entry of `values` as it is"),
@@ -164,7 +166,7 @@ internal sealed partial class PilotReplies
                     : f.Problems.Count.CompareTo(before.Problems.Count) switch { < 0 => "Better, but still refused", 0 => "No better", _ => "Worse" };
                 o.Append($"**{verdict}.** Broken rules: {before.Problems.Count} before, {f.Problems.Count} now.\n\n- Gone: {List(was.Except(now))}\n- Still there: {List(was.Intersect(now))}\n- New: {List(now.Except(was))}\n");
             }
-            o.Append("\n**Correction logic:** a correction names places such as `answers[1]`, but doesn't show the model its earlier reply. A rule that is still broken can come from that.\n");
+            o.Append("\n**Correction logic:** a correction names the question and the place, such as `q2 in answers[1]`, but doesn't show the model its earlier reply. A rule that is still broken can come from that.\n");
         }
         return o.ToString();
     }
@@ -212,8 +214,8 @@ internal sealed partial class PilotReplies
                 if (list == "answers")
                 {
                     var chosen = Items(entry, "choices").Select(Plain).ToList();
-                    if (chosen.Count == 0) Found("choice", "no choice");
-                    if (chosen.Distinct().Count() != chosen.Count) Found("choice", "the same choice twice");
+                    if (chosen.Count == 0) Found("none", "no choice");
+                    if (chosen.Distinct().Count() != chosen.Count) Found("same", "the same choice twice");
                     if (chosen.Distinct().Count() > 1 && !q.Several) Found("choice", "several choices, and one is allowed");
                     if (chosen.Where(c => !q.Choices.ContainsKey(c)).Distinct().ToList() is { Count: > 0 } invented) Found("offered", "not offered: " + Cell(string.Join(", ", invented)));
                 }

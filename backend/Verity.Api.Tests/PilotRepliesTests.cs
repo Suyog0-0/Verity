@@ -42,7 +42,8 @@ public sealed class PilotRepliesTests
         reply["unclear"]!.AsArray().Add(new JsonObject { ["question"] = "q1", ["ask"] = "Which one is it?", ["reason"] = "Two fit." });
         var report = Report(reply.ToJsonString());
         Assert.All((string[])["no choice", "the same choice twice", "several choices, and one is allowed", "not offered: `c99\\|'x'`", "2 entries, and one is allowed", "| q5, customers.join_date | one of", "| nothing | missing, so it stays open |",
-            "| choose one, or several different ones if the question allows it | answers[0], answers[1], answers[2] | Model output: a second look finds it too", "| this question already has an entry | unclear[0] | Model output"], s => Assert.Contains(s, report));
+            "| no choice is named. Name one, or put the question only in unclear | q1 in answers[0] | Model output: a second look finds it too", "| the same choice is named twice | q2 in answers[1] | Model output",
+            "| this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear | q3 in answers[2] | Model output", "| this question already has an entry. Keep one: answered, or unclear if several choices could be right | q1 in unclear[0] | Model output"], s => Assert.Contains(s, report));
         Assert.DoesNotContain("**Verity's rule:**", report);
     }
 
@@ -50,7 +51,7 @@ public sealed class PilotRepliesTests
     public void A_rule_that_a_second_look_doesnt_confirm_points_to_Verity()
     {
         var text = Reply(["c2"]).ToJsonString();
-        var facts = Facts(text) with { Problems = ["answers[0]: choose one, or several different ones if the question allows it"] };
+        var facts = Facts(text) with { Problems = ["q1 in answers[0]: this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear"] };
         Assert.Contains("**Verity's rule:** a second look doesn't find it", PilotReplies.Report(facts, null, text, K6.Round.Summary, "file"));
     }
 
@@ -68,11 +69,26 @@ public sealed class PilotRepliesTests
         Assert.Contains("doesn't show the model its earlier reply", Report(bad.ToJsonString(), before));
     }
 
+    /// <summary>What Gemma did on 30 December 2026, in its shape and not in its words: possible columns listed as answers, and the same questions in unclear too. Each sentence of the correction names its question.</summary>
+    [Fact]
+    public void The_correction_of_Gemmas_reply_says_which_question_and_which_fault()
+    {
+        var reply = Reply(["c2", "c3"], ["c2", "c3", "c5"], ["c4"], ["c5"], ["c6", "c7"]);
+        foreach (var a in reply["answers"]!.AsArray()) a!["evidence"] = new JsonArray(K6.Round.Summary.Facts.First(f => f.About.Contains("customers." + a["choices"]![0])).Id);
+        foreach (var q in (string[])["q1", "q2", "q5"]) reply["unclear"]!.AsArray().Add(new JsonObject { ["question"] = q, ["ask"] = "Which column is it?", ["reason"] = "Several fit." });
+        var problems = Facts(reply.ToJsonString()).Problems;
+        Assert.Equal(["there are more entries than questions", "q1 in answers[0]: this question takes one choice", "q2 in answers[1]: this question takes one choice", "q5 in answers[4]: this question takes one choice",
+            "q1 in unclear[0]: this question already has an entry", "q2 in unclear[1]: this question already has an entry", "q5 in unclear[2]: this question already has an entry"], problems.Select(p => p.Split([',', '.'])[0]));
+        Assert.True(AiInput.Of(K6.Round.Summary, problems).Cleared);
+        reply["answers"] = new JsonArray([.. reply["answers"]!.AsArray().Where(a => a!["choices"]!.AsArray().Count == 1).Select(a => a!.DeepClone())]);
+        Assert.Empty(Facts(reply.ToJsonString()).Problems); // what the correction asks for can be used
+    }
+
     /// <summary>The report claims this about every correction, so it has to be true.</summary>
     [Fact]
     public void A_correction_really_doesnt_hold_the_earlier_reply()
     {
-        var input = JsonNode.Parse(AiInput.Of(K6.Round.Summary, ["answers[1]: choose one, or several different ones if the question allows it"]).Text)!.AsObject();
+        var input = JsonNode.Parse(AiInput.Of(K6.Round.Summary, ["q2 in answers[1]: this question takes one choice, and several are named. Name the one that the facts support, or put the question only in unclear"]).Text)!.AsObject();
         Assert.Equal(["facts", "problems", "questions"], input.Select(p => p.Key).Order());
     }
 
