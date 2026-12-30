@@ -98,6 +98,8 @@ The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven 
 
 **The [stricter privacy filter](privacy.md) took 2 values out of reach:** both questions of K7. Its columns are called `Class` and `Zone code`, and `Class` doesn't say that it holds a gender. The model is no longer asked about it, so it can't guess there either.
 
+"Characters sent" is from before the last changes of the instructions, which added about 550. The exact sizes of K1, K2, K5 and K6 are on the [readiness page](ai-provider-integration-readiness.md#what-each-request-holds).
+
 Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong structure or a broken rule gets one correction, as in the code today.
 
 ### What is scored

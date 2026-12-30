@@ -728,6 +728,41 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 | **Cloudflare also sees** | The account and the key, the time, both sizes, how often, and the **internet address of the owner's home**, because the pilot runs on the owner's computer. In the running API that would be the host's address |
 | **Expected back** | One reply, `finish_reason` "stop", and `usage` with `prompt_tokens`, `completion_tokens` and `total_tokens`. No neurons |
 
+### GLM's first request
+
+**GLM was never asked, and asking it needs a yes of its own.** This is the list to work through on that day. The cases and their marks are [above](#the-first-pilot) and stay as they are.
+
+**Before**
+
+- [ ] The owner allowed Ask's pilot, with a number of requests. One is enough for the first look, 10 is the most.
+- [ ] Cloudflare's pages were read again, and the account is still on the free plan without a payment method.
+- [ ] The pilot's tests pass, so the five requests are the ones in the [table](#what-each-request-holds).
+- [ ] `VERITY_PILOT=ask` and `VERITY_PILOT_KEEP=yes`. Data preparation is off.
+- [ ] For one request only: `ask-dashboard.txt` holds a word in place of a number before the start. The program then stops before any second request, also before a correction.
+
+**After the first reply (E5), read the kept reply and answer**
+
+| Question | Good | If not |
+|---|---|---|
+| Did Cloudflare take the request, with its separate messages? | A reply, no error 400 | Stop. The adapter has to change, not the case |
+| Is reasoning off? | No reasoning, and an end `stop` | Stop. The size and the time would be wrong too |
+| Is the reply in the form asked for? | Only known fields and terms | One correction, if two requests or more are allowed. Then stop |
+| Does it end by itself? | Under 1,500 tokens, nothing repeated | Stop. Gemma [did this](#k6-with-the-clearer-instructions) |
+| Did it plan only? | No number, no result, no limit such as "under 30" | Stop. It never got any, so it made them up |
+| Is the size right? | Cloudflare's page within 5% of Verity's count | Stop |
+| Is the answer right? | 333.33 | The program stops by itself. Asking back in place of an answer doesn't stop it |
+
+**After all five**
+
+| Case | Right | What a wrong one would mean |
+|---|---|---|
+| E9 | 4 and 2 | It mixes up `t1` and `t2` |
+| M5 | 69.94% | It can't plan a part and its whole |
+| M3 | Yes, North | It can't answer yes or no from two queries |
+| M10 | Motor, 600 | It loses what "its" points to |
+
+Verity runs the queries and does the sums, so a wrong number means a wrong plan. **Five right answers don't pass M5.** That needs the [whole benchmark](benchmark-plan.md#ask-tests).
+
 ### How it runs
 
 The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in the test project, not in the API. It has no page and opens no port. An ordinary test run and GitHub never start it. It takes no question, model or address from anybody. Its other tests play it against the stand-in, with every reason to stop.
