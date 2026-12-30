@@ -596,6 +596,20 @@ public class IngestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
     }
 
+    /// <summary>The hosted website has another address than the API, so its browser asks first. What isn't on the list never arrives, and no test on one address sees that.</summary>
+    [Fact]
+    public async Task The_hosted_site_may_use_every_method_the_API_has()
+    {
+        var client = api.CreateClient();
+        foreach (var method in api.Services.GetRequiredService<EndpointDataSource>().Endpoints.SelectMany(e => e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? []).Distinct())
+        {
+            using var ask = new HttpRequestMessage(HttpMethod.Options, "/api/batches");
+            ask.Headers.Add("Origin", "https://site.test");
+            ask.Headers.Add("Access-Control-Request-Method", method);
+            Assert.Contains(method, string.Join(",", (await client.SendAsync(ask, Ct)).Headers.GetValues("Access-Control-Allow-Methods")).Split(','));
+        }
+    }
+
     [Fact]
     public async Task Requests_without_a_valid_token_are_refused()
     {
