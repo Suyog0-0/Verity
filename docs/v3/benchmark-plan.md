@@ -120,6 +120,31 @@ Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong
 
 **What V2 gets wrong,** counted in the cases themselves: nothing in the 32 columns, and **one** of the 38 values. It takes `South East` for `South` (K5.13), which nobody can know. That is all of it, and a test checks it. V2 marks nothing in 45 questions, and those aren't mistakes.
 
+### Questions without an answer
+
+Found on 30 December 2026, after [Gemma's reply to K6](ai-provider-integration-readiness.md#k6-with-the-length-limit). A model knows a column only by the facts Verity sends. In three questions the right column and a wrong one have **the same facts, word for word**. So nobody can tell them apart, and the honest reply is to leave them open. This plan counts them as questions with an answer.
+
+| Question | Right | Same facts | Why |
+|---|---|---|---|
+| K6.2, `age` | `Value 1` | `Value 2` | Both names are "about value", and both columns hold whole numbers that fit an age |
+| K1.10, `start_date` | `Incep` | `Exp` | Verity doesn't know these short names, so it says nothing about them. Both columns hold dates |
+| K1.11, `end_date` | `Exp` | `Incep` | The same |
+
+A [test](../../backend/Verity.Api.Tests/Benchmark/BenchmarkTests.cs) compares the facts in every question about columns, and fails if another such question appears. It says nothing about the questions about values.
+
+**What it means**
+
+| | Written in this plan | An honest reply reaches |
+|---|---|---|
+| K6 in the pilot | 4 of 5 | **3 of 5** |
+| K1 in the pilot | 16 of 16 | **14 of 16** |
+| Columns, best possible | 31 of 32 | **28 of 32** |
+| Mark for columns, 17 of 32 | | Can still be reached |
+
+**Nothing is changed.** The questions, answers, marks and totals above are the approved ones. A lucky guess at one of the three still counts as right, and that is the real fault: it rewards guessing.
+
+**Proposed as revision 2, for the owner to decide:** the three questions join the ones nobody can know, so any answer to them is a guess. Then 0 guesses at 6 questions are allowed, instead of 3, and the pilot expects 3 of 5 for K6 and 14 of 16 for K1. The marks of 17 columns and 29 values stay, although the formula behind them would now give 15 columns. So no mark gets easier, and one gets stricter.
+
 ## Ask tests
 
 ### Data

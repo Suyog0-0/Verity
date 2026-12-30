@@ -682,7 +682,7 @@ The limit does nothing about the wrong guess. No other case was asked, and every
 
 **What was changed after it:** `cleaning-suggestions-4` says to answer if the facts fit one choice better than all others, that wanting a confirmation is no reason for `unclear`, and still to use `unclear` if two fit equally well. No rule, limit or mark changed, and nothing more about a file leaves. **No model has seen this version.**
 
-**The mark for K6 asks for one answer that nobody can know.** The columns for `age` are called "Value 1" and "Value 2", and both hold whole numbers. Verity describes them to a model in the same words. So an honest reply gets 3 of 5, and the mark is [4 of 5, and no guess](#the-first-pilot). The mark is unchanged. Whether `age` joins the questions that can't be known is the owner's decision, best made before the next request.
+**The mark for K6 asks for one answer that nobody can know.** The columns for `age` are called "Value 1" and "Value 2", and both hold whole numbers. Verity describes them to a model in the same words. So an honest reply gets 3 of 5, and the mark is [4 of 5, and no guess](#the-first-pilot). K1 has the same fault in two questions, so 14 of 16 is the most there. The marks are unchanged. [What is proposed](benchmark-plan.md#questions-without-an-answer) is the owner's decision, best made before the next request.
 
 ### What each request holds
 

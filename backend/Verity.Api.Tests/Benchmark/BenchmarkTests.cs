@@ -43,6 +43,27 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal((17, 29), (Marks.HalfTheGap(Marks.V2Columns, Marks.BestColumns), Marks.HalfTheGap(Marks.V2Values, Marks.BestValues)));
     }
 
+    /// <summary>
+    /// Verity describes a column to a model only by its facts. If the right column and another one it offers have the same facts, no reply can know the answer, and an honest one leaves it open.
+    /// The plan still counts these three as questions with an answer. Whether that changes is the owner's decision: see "Questions without an answer" in docs/v3/benchmark-plan.md.
+    /// </summary>
+    [Fact]
+    public void A_right_column_can_be_told_apart_except_where_the_plan_says_so()
+    {
+        List<string> same = [], missing = [];
+        foreach (var c in CleaningCase.All().Where(c => c.Columns && c.Round.Asked is not null))
+        foreach (var (question, at) in c.Round.Open.Select((q, i) => (q, i)))
+        {
+            var summary = c.Round.Summary;
+            var asked = summary.Questions.Single(q => q.Behind.Any(b => b.Id == question.Id));
+            var right = c.Round.Truth(question.Id).GetProperty("choice").GetString()!;
+            string Facts(string column) => string.Join("\n", summary.Facts.Where(f => f.About.Contains($"{asked.Dataset}.{column}")).Select(f => f.Says.Replace($" {column} ", " it ")));
+            if (!asked.Choices.ContainsKey(right)) missing.Add(c.QuestionId(at));
+            else if (asked.Choices.Keys.Any(other => other != right && Facts(other) == Facts(right))) same.Add(c.QuestionId(at));
+        }
+        Assert.Equal(("K6.1", "K1.10, K1.11, K6.2"), (string.Join(", ", missing), string.Join(", ", same)));
+    }
+
     // ---------- The whole run ----------
     /// <summary>Each number for the fake models was worked out from what is wrong in their replies. The page then has to be the one in docs/v3.</summary>
     [Fact]
