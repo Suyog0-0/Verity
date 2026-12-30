@@ -72,6 +72,8 @@ public sealed class PilotTests
         }
         var page = await File.ReadAllTextAsync(Path.Combine(Files.Folder(), "../../../docs/v3/ai-provider-integration-readiness.md"), Ct);
         Assert.True(rows.All(page.Contains), "The page should have:\n" + string.Join("\n", rows));
+        // What the page expects of each case is what can be known in it
+        Assert.All(CleaningCase.All().Where(c => Cleaning.Contains(c.Id)), c => Assert.Matches($@"(?m)^\| {c.Id} \|.*\| {c.Round.Questions.Index().Count(q => c.Reachable(q.Index))} of {c.Round.Questions.Length}(?:, and no guess)? \|$", page));
         Assert.Equal($"{says.Length}+0", at.Calls);
     }
 

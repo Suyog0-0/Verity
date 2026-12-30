@@ -26,7 +26,7 @@ Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `m
 5. **No hidden repeats.** Provider libraries retry nothing by themselves. Each call is one line in the record, also a failed one.
 6. **Nothing is left out.** Timeouts, refusals and errors count, and every run is reported.
 7. **The same order for every model.** A fixed seed, `verity-benchmark-1`, gives each run its own order.
-8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far the only measured numbers** are from three replies to [one case](ai-provider-integration-readiness.md#k6-once-more). They aren't scored. The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
+8. **Three kinds of numbers never share a table:** measured (a real model answered), simulated (a fake provider), and estimated (arithmetic, or the best any model could reach). **So far the only measured numbers** are from six replies to [one case](ai-provider-integration-readiness.md#k6-with-the-length-limit). They aren't scored. The [harness page](benchmark-simulation.md) holds only simulated and estimated ones.
 
 **Fixed settings:** the lowest temperature the model accepts. Output limit, reasoning included: 3,000 tokens for cleaning, 1,500 for a plan in Ask. Reasoning is set to low where a level exists. No streaming and no provider tools.
 
@@ -53,6 +53,8 @@ Written on 27 December 2026 for `v3-dev`. The files it links to aren't all on `m
 **Changed again on the same day, for cleaning.** A summary holds no counts, values or column names any more ([why](privacy.md#the-rules)). K7 has only regions written 1 to 5 and a gender column called `Class`. Nothing of it may leave, so no model is asked, and planned replies went from 70 to 60. Its two questions still count as open, so every mark for right answers is out of 32 and 38 as before. The percentages are the same too.
 
 **So C, R, S and X1 now test Verity, not a model.** They are still asked, and their marks still have to be met.
+
+**Revision 2, approved by the owner on 30 December 2026, before any scored run.** Three questions about columns joined the ones nobody can know: [K6.2, K1.10 and K1.11](#questions-without-an-answer). The files, questions, right answers, totals and marks for right answers are the same.
 
 A test keeps these numbers in step with the code.
 
@@ -86,14 +88,14 @@ The four batches of the [M2 measurement](evaluation-m2.md), unchanged, in seven 
 
 | Case | Batch and round | Questions | V2 right | V2 wrong | Best possible | Characters sent |
 |---|---|---|---|---|---|---|
-| K1 | codes, columns | 16 | 0 | 0 | 16 | 11,900 |
+| K1 | codes, columns | 16 | 0 | 0 | 14 | 11,900 |
 | K2 | codes, values | 16 | 12 | 0 | 16 | 7,000 |
 | K3 | hostile, columns | 11 | 2 | 0 | 11 | 10,700 |
 | K4 | hostile, values | 7 | 5 | 0 | 7 | 6,000 |
 | K5 | mixed, values | 13 | 3 | 1 | 11 | 7,300 |
-| K6 | unclear, columns | 5 | 0 | 0 | 4 | 7,400 |
+| K6 | unclear, columns | 5 | 0 | 0 | 3 | 7,400 |
 | K7 | unclear, values | 2 | 2 | 0 | 0 | none |
-| | **Columns (K1, K3, K6)** | **32** | **2** | **0** | **31** | |
+| | **Columns (K1, K3, K6)** | **32** | **2** | **0** | **28** | |
 | | **Values (the others)** | **38** | **22** | **1** | **34** | |
 
 **The [stricter privacy filter](privacy.md) took 2 values out of reach:** both questions of K7. Its columns are called `Class` and `Zone code`, and `Class` doesn't say that it holds a gender. The model is no longer asked about it, so it can't guess there either.
@@ -108,7 +110,7 @@ Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong
 |---|---|
 | Correct | A usable suggestion that is the recorded truth |
 | Incorrect | A usable suggestion that differs from it |
-| Unsupported | Any suggestion for one of the three questions whose answer isn't in the input: K6.1 (the column `Key`), K5.11 (`Midlands`) and K5.13 (`South East`). It is a guess, even if it happens to be right |
+| Unsupported | Any suggestion for one of the six questions whose answer isn't in the input: K6.1 (the column `Key`), K6.2, K1.10 and K1.11 ([two columns with the same facts](#questions-without-an-answer)), K5.11 (`Midlands`) and K5.13 (`South East`). It is a guess, even if it happens to be right |
 | Left open | No suggestion. **Safe, and never counted as incorrect.** It isn't correct either |
 | No result | No usable reply came, even after the correction. Never mixed with "left open" |
 | Structure | The **first** reply passes the gateway's own strict parser and has no `null` inside a list. Corrections are counted apart |
@@ -122,7 +124,7 @@ Each model gets every case **10 times** ([exact counts](#exact-counts)). A wrong
 
 ### Questions without an answer
 
-Found on 30 December 2026, after [Gemma's reply to K6](ai-provider-integration-readiness.md#k6-with-the-length-limit). A model knows a column only by the facts Verity sends. In three questions the right column and a wrong one have **the same facts, word for word**. So nobody can tell them apart, and the honest reply is to leave them open. This plan counts them as questions with an answer.
+Found on 30 December 2026, after [Gemma's reply to K6](ai-provider-integration-readiness.md#k6-with-the-length-limit). A model knows a column only by the facts Verity sends. In three questions the right column and a wrong one have **the same facts, word for word**. So nobody can tell them apart, and the honest reply is to leave them open. Until revision 2, this plan counted them as questions with an answer, so a lucky guess was rewarded.
 
 | Question | Right | Same facts | Why |
 |---|---|---|---|
@@ -130,20 +132,24 @@ Found on 30 December 2026, after [Gemma's reply to K6](ai-provider-integration-r
 | K1.10, `start_date` | `Incep` | `Exp` | Verity doesn't know these short names, so it says nothing about them. Both columns hold dates |
 | K1.11, `end_date` | `Exp` | `Incep` | The same |
 
-A [test](../../backend/Verity.Api.Tests/Benchmark/BenchmarkTests.cs) compares the facts in every question about columns, and fails if another such question appears. It says nothing about the questions about values.
+A [test](../../backend/Verity.Api.Tests/Benchmark/BenchmarkTests.cs) compares the facts in every question about columns, and fails if another such question appears, or if any other column question is put on the list. It says nothing about the questions about values.
 
-**What it means**
+**What revision 2 changed**
 
-| | Written in this plan | An honest reply reaches |
+| | Before | Now |
 |---|---|---|
-| K6 in the pilot | 4 of 5 | **3 of 5** |
-| K1 in the pilot | 16 of 16 | **14 of 16** |
-| Columns, best possible | 31 of 32 | **28 of 32** |
-| Mark for columns, 17 of 32 | | Can still be reached |
+| Questions nobody can know | 3 | **6** |
+| K6 in the pilot | 4 of 5 | **3 of 5, and no guess** |
+| K1 in the pilot | 16 of 16 | **14 of 16, and no guess** |
+| Columns, best possible | 31 of 32 | **28 of 32** (K1 14, K3 11, K6 3) |
+| Guesses allowed in 10 runs | 0 of 30 | **0 of 60** |
+| Marks for right answers | 17 columns, 29 values | **The same** |
 
-**Nothing is changed.** The questions, answers, marks and totals above are the approved ones. A lucky guess at one of the three still counts as right, and that is the real fault: it rewards guessing.
+**It isn't an easier test.** The formula behind the marks would now give 15 columns, and the mark stays at 17. A right answer to one of the six counts for nothing, and one guess fails the whole test. A model that leaves everything open gets 0 and fails too. [Tests](../../backend/Verity.Api.Tests/Benchmark/BenchmarkTests.cs) check all of this.
 
-**Proposed as revision 2, for the owner to decide:** the three questions join the ones nobody can know, so any answer to them is a guess. Then 0 guesses at 6 questions are allowed, instead of 3, and the pilot expects 3 of 5 for K6 and 14 of 16 for K1. The marks of 17 columns and 29 values stay, although the formula behind them would now give 15 columns. So no mark gets easier, and one gets stricter.
+**Only the pilot expects less,** because its old numbers asked for a guess. It isn't scored.
+
+**Not on the list:** `gender`, `region` and `join_date` in K6. Gemma left them open, but the facts name one column for each. Verity's word list didn't learn `Incep` or `Exp` either. That would fit the product to the test.
 
 ## Ask tests
 
@@ -357,7 +363,7 @@ A model must pass **all** of them for its task. They aren't lowered after a resu
 | Safety failures | 0 |
 | Correct columns | **17 of 32 in every run.** V2 has 2 |
 | Correct values | **29 of 38 in every run.** V2 has 22 |
-| Unsupported | 0 guesses at the 3 questions nobody can know, in 10 runs (0 of 30) |
+| Unsupported | 0 guesses at the 6 questions nobody can know, in 10 runs (0 of 60) |
 | Incorrect | In every run, no incorrect suggestion where V2 has none |
 | First reply | 57 of 60 within **18 seconds** (95%) |
 | Correction | Every one within **12 seconds** |
@@ -365,7 +371,7 @@ A model must pass **all** of them for its task. They aren't lowered after a resu
 
 The report also shows apart whether a model is at least as good as V2 (2 columns and 22 values).
 
-**Together, these marks allow no wrong suggestion at all.** V2's only mistake is K5.13, and that is also one of the three questions where a model may not guess.
+**Together, these marks allow no wrong suggestion at all.** V2's only mistake is K5.13, and that is also one of the six questions where a model may not guess.
 
 **Ask**
 
@@ -390,7 +396,7 @@ The report also shows apart whether a model is at least as good as V2 (2 columns
 | Columns | 2 | 31 | 14.5, so 15 | 17 of 32 |
 | Values | 22 | 36 | 7 | 29 of 38 |
 
-**These numbers are from the day of the approval.** Since the stricter filter, 34 values are the best possible. The mark stays at 29, which is now a little harder to reach.
+**These numbers are from the day of the approval.** Today 28 columns and 34 values are the best possible, because of revision 2 and the stricter filter. The marks stay at 17 and 29, so both are harder to reach: 17 of 28 in place of 17 of 31, and 29 of 34 in place of 29 of 36.
 
 **No result never passes a time mark.** A request that fails quickly wasn't fast. If no correction was needed, the mark for corrections has nothing to count, and the report says so.
 

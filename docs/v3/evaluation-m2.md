@@ -31,6 +31,7 @@ V2 asks a person about everything it can't settle, and marks an answer when it h
 - **The gap is in the columns.** V2 marks 2 of 32. For 30 of the 32, Verity can tell a model what the right column's name is about. For the others, only the look of the values is left to go by.
 - **Grouping saves clicks.** One confirmation covers all codes of a field: 13 in place of 34.
 - **Five answers can't be reached.** Four times the filter keeps something back: a column called `Key`, the value `Midlands`, and `f` and `m` in a column called `Class`, whose name doesn't say that it holds a gender. V2 marks those two right by itself. `South East` has no single right answer.
+- **Three of the 31 columns take luck.** The right column and a wrong one have the same facts there, so an honest suggestion reaches 28. The benchmark [counts them as unknowable](benchmark-plan.md#questions-without-an-answer).
 
 "Perfect" means that the test wrote the reply from the known truth. A real model will do worse.
 
@@ -50,7 +51,7 @@ A fake model with fixed replies stands in, and exists only in the test project.
 
 ## Limits
 
-- **The filter isn't proof.** It was made stricter twice after this measurement, and [has its own tests](privacy.md). The numbers above are from today's filter. In a column called `Region`, `SW` can still be somebody's initials and "West" a surname. So don't call the summary anonymous.
+- **The filter isn't proof.** It was made stricter twice after this measurement, and [has its own tests](privacy.md). The numbers above are from today's filter. In a column called `Region`, `SW` can still be somebody's initials and "West" a surname, if nothing else in the column shows it. So don't call the summary anonymous.
 - It knows English words only. Columns with other names lose their name, and their values stay here.
 - Codes with a digit never go to a model, so there are no suggestions for regions written as 1 to 5.
 - How a file is laid out isn't part of the suggestions.

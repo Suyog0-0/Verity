@@ -56,7 +56,8 @@ internal sealed record CleaningCase(string Id, string Batch, HeldOutTests.Round 
 {
     private static readonly (string Id, string Batch, int Round)[] Order = [("K1", "codes", 0), ("K2", "codes", 1), ("K3", "hostile", 0), ("K4", "hostile", 1), ("K5", "mixed", 0), ("K6", "unclear", 0), ("K7", "unclear", 1)];
     // Not in the input: K5 has the values Midlands and South East, and K6 has a column called Key. The number is the question's place in its round.
-    private static readonly HashSet<string> OutOfReach = ["K5.11", "K5.13", "K6.1"];
+    // Since revision 2 also K1.10, K1.11 and K6.2: the right column and a wrong one have the same facts, word for word.
+    private static readonly HashSet<string> OutOfReach = ["K1.10", "K1.11", "K5.11", "K5.13", "K6.1", "K6.2"];
 
     /// <summary>Its own path: the helper looks beside the file that calls it.</summary>
     public static Dictionary<string, HeldOutTests.Batch> Batches() => HeldOutTests.All(Path.Combine(Files.Folder(), "../HeldOutTests.cs"));

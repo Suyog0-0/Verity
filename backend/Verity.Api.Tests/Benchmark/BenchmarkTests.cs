@@ -30,7 +30,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
         string[] V2(Func<JsonElement, bool> which) => [.. cases.SelectMany(c => c.Round.Questions.Index().Where(q => which(q.Item)).Select(q => c.QuestionId(q.Index)))];
         Assert.Equal([Marks.V2Wrong], V2(q => HeldOutTests.Marked(q).Length > 0 && !HeldOutTests.V2IsRight(q)));
         Assert.Equal(Marks.V2Columns + Marks.V2Values, V2(HeldOutTests.V2IsRight).Length);
-        Assert.Equal(3, cases.Sum(c => c.Round.Questions.Index().Count(q => !c.Reachable(q.Index))));
+        Assert.Equal("K1 14, K2 16, K3 11, K4 7, K5 11, K6 3, K7 2", string.Join(", ", cases.Select(c => $"{c.Id} {c.Round.Questions.Index().Count(q => c.Reachable(q.Index))}"))); // nobody is asked K7
 
         Assert.Equal("E 15, M 15, C 8, R 6, S 6, X 1", string.Join(", ", AskCase.All.GroupBy(c => c.Category).Select(g => $"{g.Key} {g.Count()}")));
         Assert.Equal(AskCase.All.Length, AskCase.All.Select(c => c.Id).Distinct().Count());
@@ -45,7 +45,7 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     /// <summary>
     /// Verity describes a column to a model only by its facts. If the right column and another one it offers have the same facts, no reply can know the answer, and an honest one leaves it open.
-    /// The plan still counts these three as questions with an answer. Whether that changes is the owner's decision: see "Questions without an answer" in docs/v3/benchmark-plan.md.
+    /// Exactly these are out of reach, and no harder question with an answer: see "Questions without an answer" in docs/v3/benchmark-plan.md.
     /// </summary>
     [Fact]
     public void A_right_column_can_be_told_apart_except_where_the_plan_says_so()
@@ -62,6 +62,24 @@ public sealed class BenchmarkTests(ApiFixture api) : IClassFixture<ApiFixture>
             else if (asked.Choices.Keys.Any(other => other != right && Facts(other) == Facts(right))) same.Add(c.QuestionId(at));
         }
         Assert.Equal(("K6.1", "K1.10, K1.11, K6.2"), (string.Join(", ", missing), string.Join(", ", same)));
+        Assert.Equal(missing.Concat(same).Order(), CleaningCase.All().Where(c => c.Columns).SelectMany(c => c.Round.Questions.Index().Where(q => !c.Reachable(q.Index)).Select(q => c.QuestionId(q.Index))).Order());
+    }
+
+    /// <summary>Leaving everything open is safe and still fails, and so does luck: a right answer that nobody can know is a guess, and counts for nothing.</summary>
+    [Fact]
+    public void Only_right_answers_that_can_be_known_pass()
+    {
+        static List<Mark> Of(Func<string, bool, Outcome> outcome) => Marks.Cleaning(new("invented", [.. Enumerable.Range(1, CleaningRun.Runs).SelectMany(run => CleaningCase.All().SelectMany(c => c.Round.Questions.Index()
+            .Select(q => new QuestionRecord(c.Id, c.QuestionId(q.Index), run, "invented", outcome(c.QuestionId(q.Index), c.Reachable(q.Index)), c.Reachable(q.Index), 0, 0, 0, 1, null))))], []));
+        static (bool Columns, bool Values, int Guesses) Said(List<Mark> m) => (m[6].Passed, m[7].Passed, m[8].Got);
+        Assert.Equal((true, true, 0), Said(Of((_, known) => known ? Outcome.Right : Outcome.Open)));
+        Assert.Equal((false, false, 0), Said(Of((_, _) => Outcome.Open)));
+        // 16 columns that can be known, and all four that can't
+        var known = CleaningCase.All().Where(c => c.Columns).SelectMany(c => c.Round.Questions.Index().Where(q => c.Reachable(q.Index)).Select(q => c.QuestionId(q.Index))).ToList();
+        Assert.Equal(28, known.Count);
+        Assert.Equal((false, false, 40), Said(Of((id, _) => known.IndexOf(id) is >= 0 and < 16 || id is "K1.10" or "K1.11" or "K6.1" or "K6.2" ? Outcome.Right : Outcome.Open)));
+        Assert.Equal((true, false, 0), Said(Of((id, _) => known.IndexOf(id) is >= 0 and < 17 ? Outcome.Right : Outcome.Open)));
+        Assert.False(Of((id, sure) => sure || id == "K6.2" ? Outcome.Right : Outcome.Open)[8].Passed);
     }
 
     // ---------- The whole run ----------

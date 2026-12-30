@@ -279,12 +279,18 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     private static Func<HttpContext, Task> Wrapped(string content, string usage = """{"prompt_tokens":2000,"completion_tokens":300,"total_tokens":2300}""", string more = "") =>
         StandIn.Status(200, $$"""{"result":{{StandIn.Chat(content, usage: usage).Replace("\"role\":\"assistant\"", "\"role\":\"assistant\"" + more)}},"success":true,"errors":[],"messages":[]}""");
 
-    /// <summary>What somebody who knows the answers would reply.</summary>
-    private static string[] Right(bool cleaning)
+    /// <summary>What somebody who knows the answers would reply, and leave open if nobody can know it from the input.</summary>
+    private static string[] Right(bool cleaning, bool lucky = false)
     {
         if (!cleaning) return [.. PilotTests.Ask.Select(id => new Script("ask-replies.json").For(Script.Basis, id, 1).Single().Text!)];
         var (cases, batches) = (CleaningCase.All().ToDictionary(c => c.Id), CleaningCase.Batches());
-        return [.. PilotTests.Cleaning.Select(id => cases[id]).Select(c => JsonSerializer.Serialize(HeldOutTests.Perfect(c.Round.Summary, c.Round, batches[c.Batch].Means), Contract.Json))];
+        return [.. PilotTests.Cleaning.Select(id => cases[id]).Select(c =>
+        {
+            var reply = HeldOutTests.Perfect(c.Round.Summary, c.Round, batches[c.Batch].Means);
+            var unknown = c.Round.Open.Where((_, at) => !c.Reachable(at)).Select(q => q.Id).ToHashSet();
+            var guesses = lucky ? [] : reply.Answers.Where(a => c.Round.Summary.Questions.Single(q => q.Id == a.Question).Behind.Any(b => unknown.Contains(b.Id))).ToArray();
+            return JsonSerializer.Serialize(reply with { Answers = [.. reply.Answers.Except(guesses)], Unclear = [.. reply.Unclear, .. guesses.Select(g => new UnclearQuestion(g.Question, "Which one is it?", "Two choices have the same facts."))] }, Contract.Json);
+        })];
     }
 
     private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, bool onlyK6 = false)
@@ -326,7 +332,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(cleaning ? PilotTests.Cleaning : PilotTests.Ask, lines.Where(l => (string?)l["what"] == "case").Select(l => (string)l["id"]!));
         Assert.Contains("Cloudflare Workers AI", (string)lines[0]["text"]!);
         var results = lines.Where(l => (string?)l["what"] == "case").SelectMany(l => l["results"]!.AsArray()).Select(r => (string)r!).ToList();
-        Assert.Equal(cleaning ? (47, 3) : (5, 0), (results.Count(r => r.Contains("right")), results.Count(r => r.EndsWith("open (can't be known)"))));
+        Assert.Equal(cleaning ? (44, 6) : (5, 0), (results.Count(r => r.Contains("right")), results.Count(r => r.EndsWith("open (can't be known)"))));
     }
 
     [Fact]
@@ -380,6 +386,14 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     // ---------- Keeping the replies ----------
     /// <summary>A whole answer of the stand-in, with spaces and signs that a second writing would change.</summary>
     private static string Body(string content) => $$"""{ "result" : {{StandIn.Chat(content, usage: """{"prompt_tokens":2000,"completion_tokens":300,"total_tokens":2300}""")}},  "note":"\u00fc ü", "success":true }""" + "\r\n";
+
+    /// <summary>A right answer to a question that nobody can know is luck, so it stops the pilot like a wrong one.</summary>
+    [Fact]
+    public async Task A_lucky_guess_stops_the_pilot()
+    {
+        var (stop, calls, _) = await TryAsync(true, [.. Right(true, lucky: true).Select(r => Wrapped(r))]);
+        Assert.Equal(("K6.2: a guess", 1), (stop, calls));
+    }
 
     [Fact]
     public async Task Complete_replies_are_kept_with_their_case_and_an_explanation()

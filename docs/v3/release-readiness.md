@@ -9,7 +9,7 @@
 
 ## Against the goal
 
-V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev` at `a334bc3`:
+V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev` at `5db9f1f` and the change that brought revision 2 of the benchmark:
 
 | Needed | State |
 |---|---|
@@ -17,7 +17,7 @@ V3 is finished when all of this is true. Checked on 30 December 2026, on `v3-dev
 | Ask AI passes its real evaluation | **No.** GLM was never asked |
 | The second model is evaluated | **No.** There is no Groq account |
 | M3 and M4 | Done. Explanations need no model |
-| M2 and M5 | Built, open until a model passes |
+| M2 and M5 | Built, open until a model passes. The [benchmark's revision 2](benchmark-plan.md#questions-without-an-answer) is approved, so K6 can be asked again after a new yes |
 | M6 | Begun: security audit, and a rehearsal with invented data |
 | The website | The parts for AI are built and tested with stand-ins. Nobody has used them with a real model |
 | No critical or high security finding | **Yes,** by [our own audit](security-audit.md) |
@@ -116,7 +116,7 @@ The [security audit](security-audit.md) of 30 December 2026 found nothing critic
 
 ## Known limits
 
-- **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through.
+- **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through, if none of its values gives it away.
 - **A model can misread a question for Ask.** Its queries stand beside the numbers, so that the person can check them.
 - **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
 - **English only,** and only customers, policies and claims.

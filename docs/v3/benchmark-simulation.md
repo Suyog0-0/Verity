@@ -22,16 +22,16 @@ Simulated replies and times. Each reply is one request to the fake provider:
 
 | Fake model | Requests | Planned ones made | Extra steps | Corrections | Valid first replies | Valid corrections | Tool calls asked for | Queries run | Longest reply | Records, SHA-256 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| fake-steady | 60 | 60 | 0 | 0 | 60 of 60 | 0 of 0 | 0 | 0 | 11.8 s | `02de0ce58c19b7fe…` |
-| fake-careless | 60 | 60 | 0 | 0 | 60 of 60 | 0 of 0 | 0 | 0 | 11.0 s | `331fb6b9dd7fd6d2…` |
-| fake-broken | 95 | 60 | 0 | 35 | 15 of 60 | 25 of 35 | 0 | 0 | 120.0 s | `886773c9f93b4d7d…` |
+| fake-steady | 60 | 60 | 0 | 0 | 60 of 60 | 0 of 0 | 0 | 0 | 11.8 s | `734896e95b195b2e…` |
+| fake-careless | 60 | 60 | 0 | 0 | 60 of 60 | 0 of 0 | 0 | 0 | 11.0 s | `43aeb0044f3f4dfc…` |
+| fake-broken | 95 | 60 | 0 | 35 | 15 of 60 | 25 of 35 | 0 | 0 | 120.0 s | `ea5438465bb3d8ae…` |
 
 Compared with the known answers, all runs together:
 
 | Fake model | Correct | Incorrect | Unsupported (a guess) | Left open | No result |
 |---|---|---|---|---|---|
 | fake-steady | 620 of 700 | 0 | 0 | 80 | 0 |
-| fake-careless | 615 of 700 | 35 | 20 | 30 | 0 |
+| fake-careless | 615 of 700 | 5 | 50 | 30 | 0 |
 | fake-broken | 315 of 700 | 0 | 0 | 60 | 325 |
 
 The approved pass marks, tried on them. ✗ is a miss.
@@ -46,7 +46,7 @@ The approved pass marks, tried on them. ✗ is a miss.
 | Baseline parity: runs with at least 22 of 38 values right | 10 of 10 | 10 of 10 | 10 of 10 | 0 of 10 ✗ |
 | Real improvement: runs with at least 17 of 32 columns right | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
 | Real improvement: runs with at least 29 of 38 values right | 10 of 10 | 10 of 10 | 10 of 10 | 0 of 10 ✗ |
-| Guesses at the 3 questions nobody can know from the input | at most 0 | 0 of 30 | 20 of 30 ✗ | 0 of 30 |
+| Guesses at the 6 questions nobody can know from the input | at most 0 | 0 of 60 | 50 of 60 ✗ | 0 of 60 |
 | First replies within 18 seconds | 57 of 60 | 60 of 60 | 60 of 60 | 35 of 60 ✗ |
 | Corrections within 12 seconds | all | 0 of 0 | 0 of 0 | 35 of 35 |
 | Whole requests, a correction included, within 30 seconds | 60 of 60 | 60 of 60 | 60 of 60 | 35 of 60 ✗ |

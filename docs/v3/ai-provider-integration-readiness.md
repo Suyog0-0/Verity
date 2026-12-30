@@ -156,7 +156,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 |---|---|---|---|
 | **May leave** | The [cleaning fields](#cleaning-suggestions) | The [Ask fields](#ask) | The [explanation fields](#explanations) |
 | **Stays here** | Rows, values, column names, counts, codes | The question, its limits, every result | Counts, values, the person's answers, rare problems |
-| **What it could bring** | Fewer questions to answer by hand. A perfect model could settle 31 of 32 columns and 34 of 38 values in the [tests](privacy.md#results) | Questions that need several queries, which V2 can't answer | Nicer sentences, nothing new |
+| **What it could bring** | Fewer questions to answer by hand. A perfect model could settle 28 of 32 columns and 34 of 38 values in the [tests](privacy.md#results) | Questions that need several queries, which V2 can't answer | Nicer sentences, nothing new |
 | **What remains** | A personal column with a harmless name, such as initials under `Region`, can be read as "south west" and sent | What people ask about, in which form and when | Which columns of a file are in a bad state |
 | **Without AI** | V2's rules and questions, complete | V2's Ask, for everything its rules can read | The same facts, complete, from Verity |
 | **Model** | [Two candidates](#the-two-providers) | [Two candidates](#the-two-providers) | **None, and no test for one** |
@@ -522,10 +522,10 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 
 | | What it shows | Right |
 |---|---|---|
-| K6 | The smallest one with columns. One question (`Key`) can't be known from the input, so any suggestion for it is a guess | 4 of 5, and no guess |
+| K6 | The smallest one with columns. Two questions (`Key`, and `Value 1` or `Value 2`) can't be known from the input, so any suggestion for them is a guess | 3 of 5, and no guess |
 | K2 | Short forms of values | 16 of 16 |
 | K5 | Dates, ids and other words. Two places (`Midlands`, `South East`) can't be known | 11 of 13, and no guess |
-| K1 | The largest request | 16 of 16 |
+| K1 | The largest request. Two questions (`Incep` or `Exp`) can't be known | 14 of 16, and no guess |
 | E5 | One query. The limit "under 30" isn't sent, and Verity has to add it | 333.33 |
 | E9 | Two periods, sent as `t1` and `t2` | 4 and 2 |
 | M5 | A part of a whole | 69.94% |
@@ -682,7 +682,7 @@ The limit does nothing about the wrong guess. No other case was asked, and every
 
 **What was changed after it:** `cleaning-suggestions-4` says to answer if the facts fit one choice better than all others, that wanting a confirmation is no reason for `unclear`, and still to use `unclear` if two fit equally well. No rule, limit or mark changed, and nothing more about a file leaves. **No model has seen this version.**
 
-**The mark for K6 asks for one answer that nobody can know.** The columns for `age` are called "Value 1" and "Value 2", and both hold whole numbers. Verity describes them to a model in the same words. So an honest reply gets 3 of 5, and the mark is [4 of 5, and no guess](#the-first-pilot). K1 has the same fault in two questions, so 14 of 16 is the most there. The marks are unchanged. [What is proposed](benchmark-plan.md#questions-without-an-answer) is the owner's decision, best made before the next request.
+**K6 asked for one answer that nobody can know.** The columns for `age` are called "Value 1" and "Value 2", and both hold whole numbers. Verity describes them to a model in the same words. K1 has the same fault in two questions. So the owner approved [revision 2](benchmark-plan.md#questions-without-an-answer) of the benchmark on the same day: [the pilot](#the-first-pilot) now expects 3 of 5 for K6 and 14 of 16 for K1, and an answer to one of these three is a guess. The pass marks of the benchmark are the same. This reply still has no right answer, by either count.
 
 ### What each request holds
 
@@ -929,7 +929,7 @@ The whole list: [Is V3 ready?](release-readiness.md)
 
 ## Known limits
 
-- **A personal column with a harmless name can still give something away:** initials such as `SW` under `Region` are read as "south west".
+- **A personal column with a harmless name can still give something away:** initials such as `SW` under `Region` are read as "south west", if no other value in the column shows that they are initials.
 - **No complete detection** of names, medical codes or anything else. What isn't recognised is kept back, but something can be recognised wrongly.
 - **What is open still says something:** which questions a file raises, and whether at least half of a column fits. Between two uploads such a sentence can appear or disappear.
 - **The shape of a question leaves,** and so do its time and length.

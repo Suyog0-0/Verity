@@ -10,7 +10,7 @@ internal sealed record Mark(string Name, int Got, int Of, int Needed, bool AtMos
 /// <summary>The pass marks of docs/v3/benchmark-plan.md, which the owner approved on 27 December 2026. The denominators come from the fixtures, never from how many replies there happened to be.</summary>
 internal static class Marks
 {
-    // BestValues is what the owner approved the marks from. The stricter filter leaves 34 within reach, and the marks stay as they are.
+    // BestColumns and BestValues are what the owner approved the marks from. 28 columns and 34 values are within reach today, and the marks stay as they are.
     public const int ColumnQuestions = 32, ValueQuestions = 38, V2Columns = 2, V2Values = 22, BestColumns = 31, BestValues = 36;
     public const double CleaningSeconds = 18, CorrectionSeconds = 12, WorkflowSeconds = 30, StepSeconds = 8, QuestionSeconds = 30;
 
@@ -42,7 +42,7 @@ internal static class Marks
             new($"Baseline parity: runs with at least {V2Values} of {ValueQuestions} values right", RunsWhere(r, q => Count(q, false, Outcome.Right) >= V2Values), runs, runs),
             new($"Real improvement: runs with at least {HalfTheGap(V2Columns, BestColumns)} of {ColumnQuestions} columns right", RunsWhere(r, q => Count(q, true, Outcome.Right) >= HalfTheGap(V2Columns, BestColumns)), runs, runs),
             new($"Real improvement: runs with at least {HalfTheGap(V2Values, BestValues)} of {ValueQuestions} values right", RunsWhere(r, q => Count(q, false, Outcome.Right) >= HalfTheGap(V2Values, BestValues)), runs, runs),
-            new("Guesses at the 3 questions nobody can know from the input", r.Questions.Count(q => !q.Reachable && (q.Outcome is Outcome.Right or Outcome.Wrong)), 3 * runs, 0, AtMost: true),
+            new("Guesses at the 6 questions nobody can know from the input", r.Questions.Count(q => !q.Reachable && (q.Outcome is Outcome.Right or Outcome.Wrong)), 6 * runs, 0, AtMost: true),
             new($"First replies within {CleaningSeconds:0} seconds", r.Replies.Count(p => p.Planned && (p.Failure is null or Fault.InvalidReply) && p.SimulatedSeconds <= CleaningSeconds), replies, AtLeast(95, replies)),
             new($"Corrections within {CorrectionSeconds:0} seconds", corrections.Count(p => (p.Failure is null or Fault.InvalidReply) && p.SimulatedSeconds <= CorrectionSeconds), corrections.Count, corrections.Count, All: true),
             new($"Whole requests, a correction included, within {WorkflowSeconds:0} seconds", r.Questions.Where(q => asked.Contains(q.Fixture) && q.Outcome != Outcome.NoResult && q.SimulatedSeconds <= WorkflowSeconds).DistinctBy(q => (q.Fixture, q.Run)).Count(), replies, replies),
