@@ -183,8 +183,29 @@ To make invented files to upload, follow the [data guide](learn/phase-1.md).
 
 These need no credentials and never touch your Supabase project. The worker tests also need Java 21.
 
+### Python
+
+Verity's workers run on **Python 3.12**, and on nothing else: `worker/.python-version`, `worker/pyproject.toml`, both Docker images and GitHub all say so. `worker/uv.lock` fixes the exact version of every package.
+
+[uv](https://docs.astral.sh/uv/) 0.14 gets its own Python 3.12 (also for Apple Silicon) and puts the packages into `worker/.venv`. Your computer's own Python isn't used or changed.
+
+```bash
+uv sync --locked --project worker
+```
+
+`uv run` then needs no activation. If you'd rather activate it:
+
+```bash
+source worker/.venv/bin/activate
+```
+
+The tests stop at once under another Python version, and Spark always starts its helpers with the Python that runs the tests. Spark 4.1 needs Java 17 or 21. On a Mac the tests look for Java 21 by themselves.
+
+### Commands
+
 | Command | Checks |
 |---|---|
+| `uv run --project worker pytest worker/tests` | Workers. What needs a database or Docker is skipped if it isn't there |
 | `scripts/test_db.sh` | API and workers, against a temporary database in Docker |
 | `cd frontend && npx ng test --watch=false` | Web app |
 | `uv run --project worker pytest data_gen` | Invented data |

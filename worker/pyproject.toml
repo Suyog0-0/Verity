@@ -24,4 +24,4 @@ python-preference = "only-managed"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "../scripts"]
+pythonpath = [".", "../scripts", "verity_worker/prepare/jobs"]

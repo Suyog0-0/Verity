@@ -1,8 +1,14 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+
+WANTED = (Path(__file__).parents[1] / ".python-version").read_text().strip()
+if "{}.{}".format(*sys.version_info) != WANTED:
+    pytest.exit(f"these tests need Python {WANTED}, as the workers' images have, and this is {sys.version.split()[0]}. Run: uv run --project worker pytest", returncode=2)
+os.environ["PYSPARK_PYTHON"] = sys.executable  # or Spark starts its helpers with the first python3 it finds, which can be another version
 
 if not os.environ.get("VERITY_TEST_DB", "127.0.0.1:").startswith("127.0.0.1:"):
     pytest.exit("VERITY_TEST_DB must be on this computer: these tests write as the superuser", returncode=2)
