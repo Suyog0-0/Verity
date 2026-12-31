@@ -107,6 +107,15 @@ def test_what_a_person_sees_of_a_reading():
                            {"line": 13, "note": "missing", "raw": "C00021;61", "values": ["C00021", "", "61"]}, {"line": 15, "note": "unclear", "raw": "nothing here", "values": ["", "", ""]}]
 
 
+def test_two_torn_records_never_become_one():
+    """Found in a file of 200,000 rows: a row that was cut off, before a row that had lost its first values. Together they looked like one record."""
+    rows = [f"C{i:05d};{20 + i};{('male', 'female')[i % 2]};{('Butwal', 'Pokhara')[i % 2]}" for i in range(40)]
+    how = {"kind": "delimited", "separator": ";", "width": 4, "line": 1, "names": True, "uneven": 2}
+    notes = lambda *two: [r[2] for r in read_job.reading("\n".join(["Client;Age;Sex;Town", *rows, *two, "C00099;50;male;Butwal"]), how)[1][40:]]
+    assert notes("C00050;44", "male;Butwal") == ["unclear", "unclear", None]
+    assert notes("C00050;44;", "male;Butwal") == ["wrapped", None]  # the separator shows that the row goes on
+
+
 def test_a_value_that_could_be_two_is_never_chosen():
     text = "customer_id;age;city\n" + "".join(f"C{i:05d};{20 + i};Butwal\n" for i in range(9)) + "C00010;44;Butwal;moved\n"
     _, rows, _, _ = read_job.reading(text, {"kind": "delimited", "separator": ";", "width": 3, "line": 1, "names": True, "uneven": 1})

@@ -50,6 +50,7 @@ def file(r: random.Random, number: int, tables: list, tops: list, ends: list) ->
     how, n = r.choice(list(SEPARATORS)), r.choice([12, 30, 45, 60])
     sep, named = SEPARATORS[how], r.random() > 0.25
     rows = [[make(r, i) for _, make in columns.values()] for i in range(1, n + 1)]
+    seen = list(zip(kinds, map(set, zip(*rows))))
     widths = [max(len(v) for v in [name, *col]) + r.randint(2, 5) for name, *col in zip(names, *rows)]
 
     def write(cells: list[str]) -> str:
@@ -79,7 +80,7 @@ def file(r: random.Random, number: int, tables: list, tops: list, ends: list) ->
                 gone = sorted(r.sample(range(len(row)), r.choice([1, 1, 2])))
                 left = [j for j in range(len(row)) if j not in gone]
                 line = write([row[j] for j in left])
-                answer = ["" if j in gone else v for j, v in enumerate(row)] if places(list(zip(kinds, map(set, zip(*rows)))), [(kinds[j], row[j]) for j in left]) == 1 else None
+                answer = ["" if j in gone else v for j, v in enumerate(row)] if places(seen, [(kinds[j], row[j]) for j in left]) == 1 else None
             elif what == "extra":
                 more = r.choice(["checked", "see letter", "x"])
                 line, answer = write([*row, more]), {"values": row, "extra": [more]}

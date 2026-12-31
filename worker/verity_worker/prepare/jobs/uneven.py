@@ -276,17 +276,15 @@ class Mender:
         return self.columns is not None and self.how["kind"] != "aligned" and (lone(after) and self.columns[-1].holds_words() or lone(before) and self.columns[0].holds_words())
 
     def wrapped(self, a: Record, b: Record) -> dict[tuple, tuple]:
-        """Two halves that are one record: a value, or the row between two values, went on in the next line."""
+        """Two halves that are one record: a value, or the row between two values, went on in the next line. A separator at the break or a value in two pieces has to show it: two torn records can fit together as well."""
         if not self.columns[0].strict or not b.cells[0].value[:1].isalnum() or a.cells[-1].value.count('"') % 2:
             return {}
         out, i = [], len(a.cells) - 1
         if i + len(b.cells) == self.width:
             cut, others = a.cells[-1].value, [*a.cells[:-1], NOTHING, *b.cells[1:]]  # after "a;b;" the next line holds the whole value
             whole = self.one(a.cells[-1], b.cells[0]) if cut else b.cells[0]
-            if (self.columns[i].takes_together(whole.value) if cut else self.columns[i].takes(whole.value)) and all(self.columns[j].takes(c.value) for j, c in enumerate(others) if j != i):
+            if (self.columns[i].takes_together(whole.value) and not {cut, b.cells[0].value} <= set(self.columns[i].seen) if cut else self.columns[i].takes(whole.value)) and all(self.columns[j].takes(c.value) for j, c in enumerate(others) if j != i):
                 out.append(((*a.cells[:-1], whole, *b.cells[1:]), "wrapped"))
-        if self.fit([*a.cells, *b.cells]):
-            out.append(((*a.cells, *b.cells), "wrapped"))
         return self.by_values(out)
 
 
