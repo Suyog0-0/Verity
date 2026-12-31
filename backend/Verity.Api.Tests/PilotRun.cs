@@ -32,7 +32,9 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     /// <param name="Before">The neurons on the account's page before this pilot.</param>
     /// <param name="Replies">Where <see cref="PilotReplies"/> keeps the complete replies. Null: they aren't kept.</param>
     /// <param name="OnlyK6">Cleaning's first case and nothing after it: one request, without a correction.</param>
-    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, bool OnlyK6 = false)
+    /// <param name="Neurons">The most of a day. Only a test gives another number.</param>
+    /// <param name="Swap">Only for a test: other input for K6. The gateway and the guard still check it.</param>
+    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, bool OnlyK6 = false, int Neurons = 2600, Func<AiInput, AiInput>? Swap = null)
     {
         public string Name => Cleaning ? "cleaning" : "ask";
         public string Dashboard => Path.Combine(Folder, Name + "-dashboard.txt");
@@ -74,7 +76,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [setup.Cleaning ? "AI_CLEANING_ENABLED" : "AI_ASK_ENABLED"] = "true", // and not the other
-            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = "2600", ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "6",
+            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = setup.Neurons.ToString(CultureInfo.InvariantCulture), ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "6",
         }).Build();
         var account = setup.Address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
         var kept = setup.Replies is null ? null : new PilotReplies(setup.Replies, setup.Name, [setup.Key, .. account]);
@@ -114,7 +116,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             // The gateway asks a provider once for each call. Only TalkAsync asks again, so here nothing can
             async Task<Talked<T>> OnceAsync()
             {
-                var result = await gateway.AskAsync<T>(user, new(purpose, batch, correlation, input(null)), Ct);
+                var result = await gateway.AskAsync<T>(user, new(purpose, batch, correlation, setup.Swap is null ? input(null) : setup.Swap(input(null))), Ct);
                 var usable = result.Value is { } value && check(JsonSerializer.Serialize(value, Contract.Json)).Problems.Count == 0;
                 return new(usable ? result.Value : null, result.CallId, result.CallId is not null, usable ? null : result.Failure ?? AiFailure.InvalidResponse);
             }
@@ -304,7 +306,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         })];
     }
 
-    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, bool onlyK6 = false)
+    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, bool onlyK6 = false, int neurons = 2600, Func<AiInput, AiInput>? swap = null)
     {
         // The database knows one account for each provider, so another test's has to go first
         await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool like 'cloudflare:%') select 1");
@@ -313,7 +315,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
         try
         {
-            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name), onlyK6);
+            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name), onlyK6, neurons, swap);
             if (dashboard is not null) await File.WriteAllTextAsync(setup.Dashboard, dashboard, Ct);
             var stop = await PlayAsync(setup);
             var record = await File.ReadAllTextAsync(Path.Combine(folder, setup.Name + ".jsonl"), Ct);
@@ -393,6 +395,20 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.DoesNotContain("\"what\":\"waiting\"", record);
         Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_quota_uses where pool = $1", Pool));
         Assert.Equal(neurons ?? 158.5, await CountedAsync(), neurons is null ? 0.5 : 0.01); // without a size all that was reserved stays counted: 159, rounded up
+    }
+
+    /// <summary>What is refused before it leaves is no request at all: the filter said no, the day has no room for it, or it isn't the text of the page.</summary>
+    [Theory]
+    [InlineData("privacy", "K6: no usable reply (NotCleared)", 0)]
+    [InlineData("quota", "K6: no usable reply (NoRoom)", 0)]
+    [InlineData("other text", "K6: this request isn't the one on the page", 1)]
+    public async Task K6_alone_sends_nothing_when_it_is_refused(string what, string why, long reserved)
+    {
+        var (stop, calls, record) = await TryAsync(true, [.. Right(true).Select(r => Wrapped(r))], dashboard: null, onlyK6: true, neurons: what == "quota" ? 100 : 2600,
+            swap: what == "quota" ? null : input => Inputs.Raw(input.Text + " ", input.Purpose, cleared: what != "privacy"));
+        Assert.Equal((why, 0), (stop, calls));
+        Assert.DoesNotContain("\"what\":\"sent\"", record);
+        Assert.Equal(reserved, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_quota_uses where pool = $1", Pool));
     }
 
     public static TheoryData<string, string> Reasons => new()
