@@ -4,7 +4,7 @@ Verity cleans files with a fixed list of steps. A plan can only hold steps from 
 
 **In short:**
 
-1. The list is one file: [`operations.json`](../../worker/rules/operations.json), with 18 steps.
+1. The list is one file: [`operations.json`](../../worker/rules/operations.json), with 19 steps.
 2. On 71 messy values that the new steps had never seen, the old engine got 35 right and 1 wrong. The new one gets **70 right and 0 wrong**, and sets 1 aside.
 3. No model had a part in this. It says nothing about AI.
 
@@ -39,6 +39,7 @@ flowchart LR
 | `tidy_text` | Removes characters nobody can see, and turns unusual spaces into ordinary ones | Nothing you can see |
 | `read_whole` | Reads `45.0` or `45 years` as 45 | The word beside the number |
 | `tidy_id` | Writes `c-00123` as `C00123` | Nothing |
+| `set_aside_unread` | Sets aside the rows of a text file that nobody could split into columns for sure: [messy text files](text-files.md) | Nothing. The whole original row is kept |
 | `drop_same_after_cleaning` | Keeps one of several rows that are the same once they are cleaned | Nothing. The row it equals is named |
 
 `parse_dates` knows 13 more forms, such as `3/4/2020`, `3 April 2020` and `2020-04-03 14:30`. If a form can be read in two ways, a person decides. `read_numbers` knows more ways to write a currency, and never puts two currencies in one column.
@@ -66,10 +67,9 @@ If no step can read a value, its row is set aside. The plan then names the colum
 
 | Not read | What happens |
 |---|---|
-| Excel, ZIP and UTF-16 files | Refused at upload, with what to do instead |
+| Excel and ZIP files, and UTF-16 without its mark | Refused at upload, with what to do instead |
 | Text in Windows-1252 | Refused at upload |
-| Rows with too few or too many values | The file is refused, and all these rows are named at once. Empty separators at the end of a row are fine |
-| Title lines above the column names | Not recognised |
+| Rows with too few or too many values | Put right if only one way makes sense, and otherwise set aside: [messy text files](text-files.md) |
 | `1st May 2018`, years with two digits, ids without their letters | Set aside |
 | Two currencies in one column | Set aside. Verity has no exchange rates |
 

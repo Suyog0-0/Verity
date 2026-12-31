@@ -22,3 +22,5 @@ uv venv --python 3.12 /tmp/fw-langchain && uv pip install --python /tmp/fw-langc
 | `agent-framework` | `agent-framework-core==1.29.0` |
 
 Nothing needs a key or an account.
+
+`candidate.py` makes `candidate.json`: the one framework candidate that could become a third arm of the [comparison of the prompts](../../docs/v3/prompt-comparison.md). It was frozen before any reply. It needs nothing but the worker's own Python.

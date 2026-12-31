@@ -40,7 +40,7 @@ public sealed class AskFilterTests(ApiFixture api) : IClassFixture<ApiFixture>
         (One(People), ["How many customers have more than 1 policy?", "How many customers have no policy?", "How many customers have a rejected claim?", "How many customers have a life policy?"]),
         (Two(Claims, "a1", "a2"), ["Compare claims in Central and the East", "Compare claims in the West and the North", "Compare claims in the West and Central in 2024"]),
         (Two(Claims, "a1", "a2"), ["Compare claims of women and men", "Compare claims of men and women in Central"]),
-        (Two(Claims, "t1", "t2"), ["Did claims rise from 2022 to 2024?", "Did claims rise from 2024 to 2025?", "Did claims rise from Q1 2024 to Q2 2024?"]),
+        (Two(Claims, "t1", "t2") with { Conclusion = new(ConclusionKind.Change, ["r1", "r2"]) }, ["Did claims rise from 2022 to 2024?", "Did claims rise from 2024 to 2025?", "Did claims rise from Q1 2024 to Q2 2024?"]),
         (Share(Claims), ["What share of claims was rejected?", "What share of claims was paid?", "What share of claims was paid in 2024?"]),
         (One(Premiums, [new(Field.Region, null)]), ["top 3 regions by total premium", "top 1 regions by total premium"]),
     ];

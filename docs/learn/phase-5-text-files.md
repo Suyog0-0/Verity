@@ -5,6 +5,8 @@ Phase 5 of [V2](../development.md#the-phases-of-v2). It isn't the [Phase 5](phas
 > [!IMPORTANT]
 > Live since 25 December 2026, in the database, the API and the website. One invented `Label: value` file was read on the live site. The other formats were tested only on a computer: [what was checked where](../release-phases-3-5.md#what-is-live).
 
+V3 can also read uneven, lined-up and damaged text files. That isn't live: [messy text files](../v3/text-files.md).
+
 A file no longer has to be a CSV. It still has to hold customers, policies or claims. **Reading a file gives a plain table, and from there everything goes the way a CSV goes, with the same questions and the same two approvals.** No AI is involved.
 
 | Format | Example |
