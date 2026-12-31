@@ -14,7 +14,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Needed | State | Why |
 |---|---|---|
 | Data Preparation AI passes its real evaluation | **Fail** | Gemma, 31 December 2026: K6 with 2 right answers, 3 were needed, and [one guess](ai-provider-integration-readiness.md#both-models-on-31-december-2026), none was allowed. K1 wasn't sent |
-| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions and the form had a gap, which is closed. No model has seen either, and [new cases](ai-provider-integration-readiness.md#new-cases-for-ask) are ready |
+| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions and the form had a gap, which is closed. No model has seen either, and [new cases](ai-provider-integration-readiness.md#new-cases-for-ask) are ready. [Why both failed](architecture-reassessment.md), with smaller contracts that are tested without a model |
 | The second model is evaluated | **Blocked** | GPT-OSS 120B had [one K6](ai-provider-integration-readiness.md#one-k6-at-groq) on 31 December 2026 and failed. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |

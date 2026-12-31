@@ -9,6 +9,8 @@
 
 **The model returns data that Verity checks. It never returns something Verity runs.**
 
+**Why both models failed, and which smaller contracts could replace today's,** is in the [reassessment](architecture-reassessment.md). It also says why no AI framework is used.
+
 V2 already has the structures this needs: a fixed set of 14 cleaning operations, plans with a fingerprint, and a typed query for Ask. A model fills them in. The checks behind them stay.
 
 ## The parts
@@ -284,6 +286,8 @@ This was "Which regions have claims above the average?" If the question has a li
 | The table was cut off | No highest or lowest group |
 | A plan names a limit that isn't there, or leaves one out | Nothing runs |
 | An earlier step has no single result | Stops, and says so |
+
+**The plan must be about the question.** Verity compares what the plan measures, counts and groups by with the parts of the question. If something was added or left out, the plan is refused and may be corrected once. It can't see every mix-up, for example lowest for highest.
 
 **Limits:** one plan and one correction, 5 calls, 30 seconds. A correction gets only Verity's fixed sentences about what was wrong with the plan. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
 
