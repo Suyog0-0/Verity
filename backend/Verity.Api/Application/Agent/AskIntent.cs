@@ -33,6 +33,11 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
     {
         List<Part> plain = [.. parts.Select((p, i) => p is { Kind: "field", Is: "value" } && i + 1 < parts.Count
             ? parts[i + 1] switch { { Kind: "record", Is: "policies" } => new("field", "premium"), { Kind: "record", Is: "claims" } => new Part("field", "amount"), _ => p } : p)];
+        static bool Value(Part? p) => p is { Kind: "field", Is: "premium" or "amount" or "age" };
+        if (plain.Any(p => p is { Kind: "measure", Is: "count" }) && !plain.Any(Value)) // "how many claims in total", "how many policies per customer on average"
+            plain.RemoveAll(p => p is { Kind: "measure", Is: "total" } || p is { Kind: "measure", Is: "average" } && plain.Any(q => q is { Kind: "link", Is: "per" }));
+        for (var i = 0; i + 2 < plain.Count; i++) // "more expensive than"
+            if (plain[i] is { Kind: "compare", Is: "highest" or "lowest" } end && Value(plain[i + 1]) && plain[i + 2] is { Kind: "link", Is: "than" }) (plain[i], plain[i + 1]) = (plain[i + 1], new("compare", end.Is == "highest" ? "more" : "less"));
         var (more, than) = (plain.FindIndex(p => p is { Kind: "compare", Is: "more" or "less" }), plain.FindIndex(p => p is { Kind: "link", Is: "than" }));
         if (more >= 0 && than > more && plain.ElementAtOrDefault(than + 1) is { Kind: "measure", Is: "average" } && plain.ElementAtOrDefault(than + 2) is not { Kind: "field" or "record" or "measure" or "filter" })
         {
@@ -49,9 +54,10 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
             if (!said.Contains(of)) plain.Insert(more, of);
         }
         var grouped = plain.FindIndex(p => p.Kind == "group");
-        if (!plain.Any(p => p is { Kind: "rank" } or { Kind: "link", Is: "which" or "whether" }) && (grouped < 0 || plain.ElementAtOrDefault(grouped - 1) is { Kind: "link", Is: "by" or "per" }))
-            for (var i = 0; i + 1 < plain.Count; i++)
-                if (plain[i] is { Kind: "compare", Is: "highest" or "lowest" } && plain[i + 1] is { Kind: "field", Is: "premium" or "amount" or "age" }) plain[i] = new("measure", plain[i].Is == "highest" ? "largest" : "smallest");
+        var two = plain.Any(p => p is { Kind: "compare", Is: "more" or "less" }); // "is the largest claim higher than the largest premium"
+        if (!plain.Any(p => p is { Kind: "rank" } or { Kind: "link", Is: "which" } || p is { Kind: "link", Is: "whether" } && !two) && (grouped < 0 || plain.ElementAtOrDefault(grouped - 1) is { Kind: "link", Is: "by" or "per" }))
+            for (var i = plain.Count - 2; i >= 0; i--)
+                if (plain[i] is { Kind: "compare", Is: "highest" or "lowest" } && (Value(plain[i + 1]) || plain[i + 1] is { Kind: "link", Is: "and" } && plain.ElementAtOrDefault(i + 2) is { Kind: "measure" })) plain[i] = new("measure", plain[i].Is == "highest" ? "largest" : "smallest");
         return plain;
     }
 

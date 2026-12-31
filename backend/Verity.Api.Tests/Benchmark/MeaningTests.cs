@@ -41,7 +41,8 @@ public sealed class MeaningTests
     /// <summary>What is wrong is written beside the tests, in a text file with the name of the set.</summary>
     [Theory]
     [InlineData("ask-meaning.json", "979527 plans, 45 right, 0 of them refused, 0 wrong ones accepted, 0 questions without an outline")]
-    [InlineData("ask-meaning-unseen.json", "")]
+    [InlineData("ask-meaning-first.json", "")]
+    [InlineData("ask-meaning-second.json", "")]
     public void A_plan_passes_only_if_it_means_what_was_asked(string file, string expected)
     {
         var log = new List<string>();
