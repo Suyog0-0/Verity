@@ -8,7 +8,7 @@ using Verity.Api.Application;
 namespace Verity.Api.Infrastructure;
 
 /// <summary>
-/// Translates between Verity and a provider that speaks the "chat completions" format. NOT CONNECTED: the running API makes none of these. It refuses every address that isn't on this computer, except the one of Cloudflare for the pilot. No key is in the code.
+/// Translates between Verity and a provider that speaks the "chat completions" format. NOT CONNECTED: the running API makes none of these. It refuses every address that isn't on this computer, except the one of Cloudflare and the one of Groq for a pilot. No key is in the code.
 /// It sends the three parts of the prompt and fixed settings, nothing about a person or a batch. It logs nothing, repeats nothing and trusts nothing: the gateway judges the reply. docs/v3/ai-provider-integration-readiness.md.
 /// </summary>
 public abstract class ChatProvider : IAiProvider
@@ -153,9 +153,15 @@ public sealed partial class CloudflareProvider(string model, Uri address, HttpMe
     private protected override AiFault Limited(string? code) => code switch { "3036" => AiFault.UsedUp, "3040" => AiFault.Busy, _ => AiFault.RateLimited };
 }
 
-/// <summary>Groq. Its strict mode holds the model to the form. Verity checks the reply all the same. It may not be connected.</summary>
-public sealed partial class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, "chat/completions", false, transport, null)
+/// <summary>
+/// Groq. Its strict mode holds the model to the form. Verity checks the reply all the same.
+/// Outside this computer it takes only Groq's own address, only GPT-OSS 120B, and only with a key.
+/// </summary>
+public sealed partial class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null, string? key = null)
+    : ChatProvider("groq", model, address, "chat/completions", Real().IsMatch(address.OriginalString) && model is AiRoutes.GptOss && key is { Length: > 0 }, transport, key)
 {
+    [GeneratedRegex(@"\Ahttps://api\.groq\.com/openai/v1/\z")] private static partial Regex Real();
+
     /// <summary>Its page doesn't name this word among those that strict mode knows, and an unknown one may cost the whole request. SuggestionCheck refuses a text that is too long all the same.</summary>
     [GeneratedRegex(@",""maxLength"":\d+")] private static partial Regex Longest();
 

@@ -21,18 +21,19 @@ public sealed record AiRoute(AiPurpose Purpose, AiModel First, AiModel? Second =
 
 /// <summary>
 /// The only models Verity can use. They stand here and not in a setting, so no setting brings in another one, least of all a paid one. They are candidates for a test and not approved: docs/v3/benchmark-plan.md.
-/// NOBODY CALLS THIS in the running API, so it has no route and every AI feature stays off. The tests call it with a stand-in on this computer, and the pilot (PilotRun.cs) without the second models.
+/// NOBODY CALLS THIS in the running API, so it has no route and every AI feature stays off. The tests call it with a stand-in on this computer, and the pilot (PilotRun.cs) with one model alone.
 /// Explanations have no entry on purpose: Verity writes them itself.
 /// </summary>
 public static class AiRoutes
 {
     public const string Gemma = "@cf/google/gemma-4-26b-a4b-it", Glm = "@cf/zai-org/glm-4.7-flash", GptOss = "openai/gpt-oss-120b";
 
-    /// <param name="key">For Cloudflare. Groq gets none.</param>
-    public static AiRoute[] Candidates(IConfiguration config, TimeProvider clock, Uri cloudflare, Uri groq, HttpMessageHandler? transport = null, string? key = null)
+    /// <param name="key">For Cloudflare only.</param>
+    /// <param name="groqKey">For Groq only.</param>
+    public static AiRoute[] Candidates(IConfiguration config, TimeProvider clock, Uri cloudflare, Uri groq, HttpMessageHandler? transport = null, string? key = null, string? groqKey = null)
     {
         AiQuota first = new("cloudflare", AiLimits.Cloudflare(config), clock), second = new("groq", AiLimits.Groq(config), clock);
-        var gptOss = new GroqProvider(GptOss, groq, transport);
+        var gptOss = new GroqProvider(GptOss, groq, transport, groqKey);
         // Neurons for a token: Cloudflare's prices, read on 29 December 2026
         return
         [

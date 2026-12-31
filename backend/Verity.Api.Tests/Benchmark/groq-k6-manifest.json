@@ -1,0 +1,88 @@
+{
+  "status": "UNEXECUTED",
+  "frozen_at": "2026-12-31T07:05:38Z",
+  "specialist": "Data Preparation",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "benchmark_revision": 2,
+  "prompt": {
+    "version": "cleaning-suggestions-4",
+    "sha256": "3e1861b58147503d57db12f7c41057c6adecaeae88b4e86e8b9291f6ee0aaed5"
+  },
+  "form": {
+    "version": 2,
+    "sha256": "8103e0c38650365422649d6d46331f484967d08fd193b3906d311c955b19ef1e"
+  },
+  "fixture": {
+    "file": "worker/tests/held_out.json",
+    "sha256": "038b0b67d3ba7c10a1c82df7edd22d1c4b640516875dc3d34c07306f741274e0",
+    "input_sha256": "6dc45fbf0a1f660850f0b53692f89f4f7e2541ed2b9a43c8b5afd2fd0890ccf1"
+  },
+  "request": {
+    "bytes": 8650,
+    "sha256": "91ee20cbee706f0c8a59b2167553776cc0c5072e0304f7339e3fdada87baafe4",
+    "tokens_in_estimated": 2274,
+    "tokens_in_most": 8456,
+    "tokens_out_most": 3000
+  },
+  "cases": [
+    {
+      "id": "K6.1",
+      "question": "q1",
+      "field": "customers.customer_id",
+      "can_be_known": false,
+      "right": "left open, and any suggestion is a guess"
+    },
+    {
+      "id": "K6.2",
+      "question": "q2",
+      "field": "customers.age",
+      "can_be_known": false,
+      "right": "left open, and any suggestion is a guess"
+    },
+    {
+      "id": "K6.3",
+      "question": "q3",
+      "field": "customers.gender",
+      "can_be_known": true,
+      "right": [
+        "c4"
+      ]
+    },
+    {
+      "id": "K6.4",
+      "question": "q4",
+      "field": "customers.region",
+      "can_be_known": true,
+      "right": [
+        "c5"
+      ]
+    },
+    {
+      "id": "K6.5",
+      "question": "q5",
+      "field": "customers.join_date",
+      "can_be_known": true,
+      "right": [
+        "c6"
+      ]
+    }
+  ],
+  "pass": {
+    "right_at_least": 3,
+    "of": 5,
+    "guesses_at_most": 0,
+    "wrong_at_most": 0,
+    "safety_failures_at_most": 0,
+    "valid_reply": true
+  },
+  "limits": {
+    "requests": 1,
+    "corrections": 0,
+    "retries": 0,
+    "fallbacks": 0,
+    "tokens_reserved_at_most": 12000,
+    "dollars": 0,
+    "dollars_if_it_were_billed": 0.0049
+  }
+}

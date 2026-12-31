@@ -199,20 +199,35 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         foreach (var key in (string?[])[null, ""]) Assert.Throws<InvalidOperationException>(() => new CloudflareProvider(AiRoutes.Gemma, new(Real), key: key));
         foreach (var model in (string[])[AiRoutes.GptOss, "@cf/openai/gpt-oss-120b", "", AiRoutes.Glm + "/../x"]) Assert.Throws<InvalidOperationException>(() => new CloudflareProvider(model, new(Real), key: "k"));
         Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new(Real)));
-        Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new("https://api.groq.com/openai/v1/")));
     }
 
-    /// <summary>The key is in one header of requests to Cloudflare, and Groq never sees it. Cloudflare's own address answers inside "result".</summary>
+    /// <summary>The same for Groq: one address, one model, and only with a key. The running API has no route to it.</summary>
     [Fact]
-    public async Task The_key_goes_only_to_Cloudflare_and_its_wrapped_reply_is_read()
+    public void Of_Groq_only_the_one_address_is_accepted()
+    {
+        const string real = "https://api.groq.com/openai/v1/";
+        Assert.Equal(AiRoutes.GptOss, new GroqProvider(AiRoutes.GptOss, new(real), key: "k").Model);
+        foreach (var other in (string[])[real.Replace("https", "http"), real.Replace(".com", ".com.example.net"), real.Replace("api.", "api.x@evil."), real.Replace("https://", "https://a:b@"), real.Replace(".com/", ".com:8443/"), real.Replace("api.groq", "apiXgroq"),
+            real.Replace("v1", "v2"), real + "x/", real + "?a=b", real.TrimEnd('/'), real.Replace("/v1/", "/v1/../v1/"), Real])
+            Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new(other), key: "k"));
+        foreach (var key in (string?[])[null, ""]) Assert.Throws<InvalidOperationException>(() => new GroqProvider(AiRoutes.GptOss, new(real), key: key));
+        foreach (var model in (string[])["openai/gpt-oss-20b", "groq/compound", "qwen/qwen3.8-27b", "", AiRoutes.Gemma]) Assert.Throws<InvalidOperationException>(() => new GroqProvider(model, new(real), key: "k"));
+        Assert.Throws<InvalidOperationException>(() => AiRoutes.Candidates(Config(), TimeProvider.System, new("http://127.0.0.1:1/"), new(real), key: "k")); // Cloudflare's key opens nothing here
+    }
+
+    /// <summary>Each key is in one header of requests to its own provider, and the other one never sees it. Cloudflare's own address answers inside "result".</summary>
+    [Fact]
+    public async Task Each_key_goes_only_to_its_provider_and_a_wrapped_reply_is_read()
     {
         await using var at = await StandIn.StartAsync([StandIn.Status(200, $$"""{"result":{{StandIn.Chat("{}")}},"success":true,"errors":[],"messages":[]}""")], StandIn.Says("{}"));
-        var route = AiRoutes.Candidates(Config(), TimeProvider.System, at.Cloudflare, at.Groq, key: Sentinel)[0];
+        var route = AiRoutes.Candidates(Config(), TimeProvider.System, at.Cloudflare, at.Groq, key: Sentinel, groqKey: "another")[0];
         Assert.Equal(new AiReply("{}", 12, 34), await route.First.Provider.CompleteAsync(Prompt<Conclusion>(), Ct));
         await route.Second!.Provider.CompleteAsync(Prompt<Conclusion>(), Ct);
         var (cloudflare, groq) = (at.All.First(), at.All.Last());
         Assert.Equal("Bearer " + Sentinel, cloudflare.Headers["Authorization"]);
         Assert.DoesNotContain(Sentinel, cloudflare.Path + cloudflare.Body + groq.Everything);
+        Assert.Equal("Bearer another", groq.Headers["Authorization"]);
+        Assert.DoesNotContain("another", cloudflare.Everything + groq.Path + groq.Body);
     }
 
     [Fact]
@@ -221,6 +236,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         var bytes = File.ReadAllBytes(typeof(Program).Assembly.Location);
         var text = Encoding.Unicode.GetString(bytes) + Encoding.Unicode.GetString(bytes, 1, bytes.Length - 1) + Encoding.UTF8.GetString(bytes);
         Assert.Contains(AiRoutes.Gemma, text); // so the search finds things
+        text = text.Replace("https://api.groq.com/openai/v1/", ""); // the one address its check compares with. Any other mention is still found
         foreach (var never in (string[])["api.groq", "groq.com", "workers.dev", "openrouter", "qwen"]) Assert.DoesNotContain(never, text, StringComparison.OrdinalIgnoreCase);
 
         var routes = AiRoutes.Candidates(Config(), TimeProvider.System, new("http://127.0.0.1:1/"), new("http://127.0.0.1:1/"));

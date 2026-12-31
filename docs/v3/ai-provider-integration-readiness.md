@@ -205,6 +205,16 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 - **Asking for a yes, built on 30 December 2026:** a person reads the text and presses "Allow this", once for each use, provider and model. Verity [saves it and checks it before every call](architecture.md#a-persons-yes). It can be taken back at any time. Nothing is ticked in advance. **The texts above aren't in the database,** because they are drafts. Until the owner approves them, nobody can allow anything, and nothing can be sent. If one yes is enough for real data is [decision 7](#decisions).
 - **The pilot has its own text,** because only the owner starts it and no page is involved:
 
+**What the request to Groq says before it starts**
+
+> This sends invented data to **Groq**, to one model: GPT-OSS 120B, for data preparation. It is one request, and no second one follows.
+> Sent: sentences that Verity writes about an invented file, and the answers to choose from. Also Verity's instructions, the form of the reply and the settings.
+> Stays in Verity: rows, values and column names as written, file names, counts and every result.
+> What could still show: an ordinary word can be the same as a value in a file. That is accepted for this invented file only.
+> Groq is in the United States, and sees the account, the time, the sizes and the internet address of this computer.
+> Groq says that it doesn't normally keep the texts, but may do so for up to 30 days to solve errors or look into abuse. Zero retention, which the owner switches on in the account, ends that. Groq always keeps technical data without the texts.
+> This is optional. Verity works without it.
+
 **What the pilot says before it starts**
 
 > This sends invented data to **Cloudflare Workers AI**, to one model: Gemma 4 26B for data preparation, or GLM-4.7-Flash for Ask.
@@ -314,7 +324,7 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 
 ## The adapters
 
-**Built on 29 December 2026 and tested against a stand-in on the same computer.** The running API makes no adapter and has no route to a model. Outside this computer the adapter for Cloudflare takes one [address](#keys), for the two candidates and only with a key. The one for Groq takes none. No key is in the code.
+**Built on 29 December 2026 and tested against a stand-in on the same computer.** The running API makes no adapter and has no route to a model. Outside this computer the adapter for Cloudflare takes one [address](#keys), for the two candidates and only with a key. The one for Groq takes its one address, for GPT-OSS 120B and only with a key. No key is in the code.
 
 | | State |
 |---|---|
@@ -463,15 +473,15 @@ What a token costs in neurons stands beside the models in the code, with the sam
 
 ### Keys
 
-**For Cloudflare built, for the pilot only. For Groq not built.** This is the smallest setup for each provider:
+**Built for both, for a pilot only.** There is no account and no key at Groq yet. This is the smallest setup for each provider:
 
-| | Cloudflare, for the pilot | Groq, later |
+| | Cloudflare, for the pilot | Groq, for [one K6](#setting-up-groq) |
 |---|---|---|
 | Account | Free, without a payment method, used for nothing else | The same. Zero retention switched on before the first call |
 | Address, the only one allowed | `https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/` and one of the two models [C20] | `https://api.groq.com/openai/v1/` |
 | Rights of the key | "Workers AI Read" and "Workers AI Edit" for this one account [C20], nothing else | Groq has one kind of key. Its own project, if the account offers that |
 | Limits of the key | The owner decides. Cloudflare can give a key an end date, and limit it to fixed internet addresses [C21] | **UNKNOWN** |
-| Settings | `AI_CLOUDFLARE_ACCOUNT` (32 letters and digits). The key has no setting: the program reads it from the keychain, under `Verity-Cloudflare-Pilot` | `AI_GROQ_KEY` |
+| Settings | `AI_CLOUDFLARE_ACCOUNT` (32 letters and digits). The key has no setting: the program reads it from the keychain, under `Verity-Cloudflare-Pilot` | None. The program reads the key from the keychain, under `Verity-Groq-Pilot` |
 | Turned on by | [Switch](#switches) of the one use, and its [limits](#one-allowance-for-everybody) and account name | The same |
 
 - **Where a key is kept:** for the pilot in the Mac's own keychain, given to the one program that needs it. Later in the settings of the host. Never in the website, the workers, `.env` of the repository, a log, a chat, an error or Git.
@@ -509,7 +519,7 @@ security add-generic-password -U -s Verity-Cloudflare-Pilot -a verity -w
 
 ### What is still missing before the next real call
 
-A model that passes, and a new yes from the owner for every request. The replies to invented cases can now be [kept and read](#keeping-the-replies).
+A model that passes, and a new yes from the owner for every request. Next would be [one K6 at Groq](#one-k6-at-groq). The replies to invented cases can now be [kept and read](#keeping-the-replies).
 
 ## The first pilot
 
@@ -822,14 +832,14 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 
 ### GPT-OSS 120B at Groq
 
-> **Nobody has asked it.** There is no account and no key, and the adapter still refuses Groq's address. This is what Groq's own pages said on 31 December 2026, next to what the adapter does.
+> **Nobody has asked it.** There is no account and no key. This is what Groq's own pages said on 31 December 2026, read twice that day, next to what the adapter does.
 
 | | Groq's pages | Verity | Fits? |
 |---|---|---|---|
-| Authentication | A key as `Bearer` [G14] | The shared class can send one. Groq gets none yet | **To build,** after a yes |
+| Authentication | A key as `Bearer` [G14] | Sent in one header, to this one address only | Yes, tested with a stand-in |
 | Model availability | `openai/gpt-oss-120b`, for production [G9] | The same name, fixed in the code | Yes |
 | Structured output | JSON in a given form [G12] | Asked for | Yes |
-| Exact schema enforcement | Strict mode for this model: every field required, nothing else allowed, `anyOf` is fine [G12] | Strict is on. `maxLength` isn't on the page, so it isn't sent, and Verity's check refuses a long text | Yes by the page. A field that is an object or null, and `null` in a list of words, aren't described. **Only a request can show it** |
+| Exact schema enforcement | Strict mode for this model: every field required, nothing else allowed, `anyOf` is fine [G12] | Strict is on. `maxLength` isn't on the page, so it isn't sent, and Verity's check refuses a long text | Yes by the page. A field that is an object or null, and `null` in a list of words, aren't described. Only Ask uses those. **The form of K6 has none of them:** all it uses is on the page |
 | Maximum output length | 65,536 tokens [G11] | 3,000 and 1,500, reasoning included | Yes. If 1,500 is enough with reasoning is unknown |
 | Tool/function calling | Offered, but not together with strict mode [G12] | Not used | Not needed |
 | Timeout handling | About 500 tokens a second [G11] | 20 seconds, then stop | Yes |
@@ -853,7 +863,7 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 
 **Does it fit into $0?** By the pages yes: there is a free plan, and a payment method is asked for only when changing to the paid one [G8]. **No page says outright that signing up needs no card.** If the page asks for one, stop: then it needs the owner's yes to paid use, or another provider.
 
-**Missing before one request:** the owner's yes and account, zero retention switched on, a key, and a change that lets the pilot program send one request to this one address.
+**Missing before one request:** the [owner's setup](#setting-up-groq) and a yes to this one request.
 
 | Request | Bytes | Tokens in, estimated | Longest reply | SHA-256, first 16 |
 |---|---|---|---|---|
@@ -873,6 +883,59 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 | M108 with GPT-OSS | 14,442 | 3,990 | 1,500 | `051acc81aa7afa25` |
 
 `K6` and `K1` are the same two texts Gemma's requests have. So the results can be compared.
+
+### One K6 at Groq
+
+> **UNEXECUTED.** The program is ready and has only talked to a stand-in on the same computer.
+
+[`groq-k6-manifest.json`](../../backend/Verity.Api.Tests/Benchmark/groq-k6-manifest.json) fixes the model, the instructions, the form, the fixture, the whole request, the right answers, the marks and the limits. A [test](../../backend/Verity.Api.Tests/Benchmark/GroqManifest.cs) works out every value again. K6 and its marks are those of the benchmark's revision 2: 3 of 5 right, and K6.1 and K6.2 must stay open.
+
+**One request, whatever comes back.** Each of these is enough by itself:
+
+1. The program asks the gateway once. The part that corrects and changes to a second model isn't used, and the route has no second model.
+2. The door to the network lets out one request, and only the one with the hash in the manifest.
+3. The count in the database has room for one: 1 request a day, and 12,000 tokens, of which K6 reserves 11,456.
+4. A kept folder that ends with `-groq-K6` refuses every later start, also if the first one sent nothing.
+
+Tests play 22 endings with a right reply waiting for a second request, which never comes: among them a broken form, a cut reply, a refusal, a timeout, a lost connection, a redirect and errors 400, 401, 413, 422, 429, 500 and 503.
+
+**Two things differ from Cloudflare.** GPT-OSS always reasons, so that doesn't fail the request. How many tokens it took is written down. The reasoning isn't asked for, and if it comes along it is removed before anything is kept.
+
+After the setup and the owner's yes, this one line plays it:
+
+```bash
+VERITY_PILOT=groq-K6 VERITY_PILOT_KEEP=yes VERITY_PILOT_FOLDER=/a/new/folder ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
+```
+
+From 29 January 2027 it refuses to start while [kept replies](#keeping-the-replies) are older than 30 days.
+
+### Setting up Groq
+
+Only the owner does this. **Stop, and change nothing more, if a page asks for a card, a payment method, credits or a paid plan,** or says that the service isn't offered in your country. Then $0 can't be kept.
+
+1. **Account.** Open <https://console.groq.com>, sign up, and read the [agreement](https://console.groq.com/docs/legal/services-agreement) before accepting it. Use the account for nothing else.
+2. **Plan.** On [Billing](https://console.groq.com/settings/billing) it must say Free, without a payment method. Don't choose "Upgrade".
+3. **Zero retention.** On [Data Controls](https://console.groq.com/settings/data-controls) switch on Zero Data Retention for the whole organization. Load the page again and look if it is still on.
+4. **Limits.** On [Limits](https://console.groq.com/settings/limits) look for `openai/gpt-oss-120b`. It needs at least 1 request and 8,000 tokens a minute. If the page also shows a limit for tokens in or out alone, write both down: K6 needs about 2,300 in and up to 3,000 out.
+5. **Project.** Make one for this test, such as `pilot`, and choose it at the top of the page.
+6. **Key.** Make one key on [API Keys](https://console.groq.com/keys). It is shown once. Don't put it into a chat, a file or `.env`.
+7. **Store it.** Type this in a terminal of your own, and paste the key when it asks. So it stands in no command and no history:
+
+```bash
+security add-generic-password -U -s Verity-Groq-Pilot -a verity -w
+```
+
+8. **Check it without showing it.** This prints only how long it is, and should be over 40:
+
+```bash
+security find-generic-password -s Verity-Groq-Pilot -w | tr -d '\n' | wc -c
+```
+
+9. **Say that it is done:** Free without a card, zero retention on, the two limits, and the length. Never the key.
+
+**How Verity reads it:** the program asks the keychain when it starts, and macOS may ask you to allow that. The key has to begin with `gsk_`, or nothing is sent. That isn't on Groq's pages, so if yours begins otherwise, say so. It goes into one header of one request. It is never printed or logged, and a reply that holds it isn't kept. The running API doesn't read it.
+
+**Afterwards:** compare [Usage](https://console.groq.com/dashboard/usage) with one request. To end it all, delete the key on the page for keys.
 
 ### What each request holds
 
@@ -1056,7 +1119,7 @@ Each can be answered alone. "Suggested" is advice, not a choice made for the own
 | 2 | May **cleaning sentences** from invented files go to Cloudflare? To Groq? | Yes to both, for the benchmark only | **For the pilot yes: 4 texts to Cloudflare.** Two were sent, and the pilot has ended. Otherwise nothing leaves |
 | 3 | May **Ask terms** from invented questions go to Cloudflare? To Groq? | Yes to both, for the benchmark only | **For the pilot yes: 8 texts to Cloudflare.** All were sent, and the pilot has ended. Otherwise nothing leaves |
 | 4 | May **explanation sentences** leave? | No. No model, no test, little use | Nothing leaves |
-| 5 | Will the owner open the free accounts (for the pilot only Cloudflare), without a card, and check there: Nepal, the limits, zero retention at Groq? | Yes, as the next step | **Cloudflare yes, for the pilot.** No account at Groq |
+| 5 | Will the owner open the free accounts (for the pilot only Cloudflare), without a card, and check there: Nepal, the limits, zero retention at Groq? | Yes, as the next step | **Cloudflare yes, for the pilot.** At Groq not yet: [the steps](#setting-up-groq) |
 | 6 | Is it acceptable that a free account can't choose the country? | For invented data yes | **For the pilot yes** |
 | 7 | How are people told, and is a yes needed once, for each file or each time? | The two [drafts](#three-permissions), and each time the button is pressed. Before real data | They aren't asked, so AI stays off |
 | 8 | How long are records and saved replies kept? | Before real data | No rule |
