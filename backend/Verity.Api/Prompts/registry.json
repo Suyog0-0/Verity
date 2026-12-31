@@ -1,0 +1,210 @@
+{
+  "rule": "An entry with a result never changes. A changed prompt gets a new id, a new file and a new entry. An empty list of results means that no model has seen it.",
+  "prompts": [
+    {
+      "id": "cleaning-suggestions-1",
+      "state": "retired",
+      "commit": "01adebe",
+      "sha256": "bf1b8a2fc13e18a0c0fe19646065f219b9a69f9409f6ac168f66430b17710923",
+      "use": "Data Preparation",
+      "input": [
+        "questions",
+        "facts"
+      ],
+      "change": "First version",
+      "results": []
+    },
+    {
+      "id": "cleaning-suggestions-2",
+      "state": "retired",
+      "commit": "3e6f26c",
+      "sha256": "4a20321eb230ffe88e103f7b82e3672d9221e99d16afc9cff4d35b9e87692918",
+      "use": "Data Preparation",
+      "input": [
+        "questions",
+        "facts"
+      ],
+      "change": "No value, count or column name of a file is sent any more",
+      "results": [
+        {
+          "date": "2026-12-30",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "K6, first and correction",
+          "result": "not usable, 8 and then 2 broken rules"
+        },
+        {
+          "date": "2026-12-30",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "K6",
+          "result": "not usable, 8 broken rules"
+        }
+      ]
+    },
+    {
+      "id": "cleaning-suggestions-3",
+      "state": "retired",
+      "commit": "7f8c0ff",
+      "sha256": "2a447b009fc5fddb80843ee2bcb2f2d053b3b99a359764a07060fd4cff920402",
+      "use": "Data Preparation",
+      "input": [
+        "questions",
+        "facts"
+      ],
+      "change": "Says which question and which fault a correction is about",
+      "results": [
+        {
+          "date": "2026-12-30",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "K6, first and correction",
+          "result": "not usable, both cut off"
+        },
+        {
+          "date": "2026-12-30",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "K6",
+          "result": "usable, 0 of 5 right, 0 guesses"
+        }
+      ]
+    },
+    {
+      "id": "cleaning-suggestions-4",
+      "state": "active",
+      "file": "backend/Verity.Api/Prompts/cleaning-suggestions-4.md",
+      "sha256": "3e1861b58147503d57db12f7c41057c6adecaeae88b4e86e8b9291f6ee0aaed5",
+      "use": "Data Preparation",
+      "input": [
+        "questions",
+        "facts"
+      ],
+      "form": "SuggestionReply, version 2",
+      "change": "Says when to answer and when to leave a question open",
+      "results": [
+        {
+          "date": "2026-12-31",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "K6",
+          "result": "usable, 2 of 5 right, 1 guess"
+        },
+        {
+          "date": "2026-12-31",
+          "model": "openai/gpt-oss-120b",
+          "case": "K6",
+          "result": "not usable, 0 of 5 right, 0 guesses"
+        }
+      ]
+    },
+    {
+      "id": "ask-agent-1",
+      "state": "retired",
+      "commit": "0549c97",
+      "sha256": "0fe8ef51977aecb824962aed4ec5fdeebc430a92db94229059c70f4fedaab9a4",
+      "use": "Ask",
+      "input": [
+        "question",
+        "replies_left"
+      ],
+      "change": "First version. The model still saw rounded results",
+      "results": []
+    },
+    {
+      "id": "ask-agent-2",
+      "state": "retired",
+      "commit": "7475bc1",
+      "sha256": "17025a6787b4a8a4a11db7d15800af2d3cb46eda920eb80891d715c31c457eee",
+      "use": "Ask",
+      "input": [
+        "question",
+        "replies_left"
+      ],
+      "change": "The model sees no result and no question",
+      "results": []
+    },
+    {
+      "id": "ask-agent-3",
+      "state": "retired",
+      "commit": "2fb5707",
+      "sha256": "054b01ae03d0755e16824b61dc85550e1869d0314b130b9563d8b05a2c670e00",
+      "use": "Ask",
+      "input": [
+        "question",
+        "replies_left"
+      ],
+      "change": "The limits of a question stay inside Verity",
+      "results": [
+        {
+          "date": "2026-12-31",
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "case": "8 cases",
+          "result": "0 of 8 plans usable, 0 wrong answers"
+        }
+      ]
+    },
+    {
+      "id": "ask-agent-4",
+      "state": "active",
+      "file": "backend/Verity.Api/Prompts/ask-agent-4.md",
+      "sha256": "a9b259e3a84ce86637a3c2a2285ee583c4fa95d2541667b38e1f0be8bac99bfa",
+      "use": "Ask",
+      "input": [
+        "question",
+        "replies_left"
+      ],
+      "form": "Step, version 3",
+      "change": "Says which table a metric needs and which fields stay empty",
+      "results": []
+    },
+    {
+      "id": "explanations-1",
+      "state": "retired",
+      "commit": "3570a6b",
+      "sha256": "b0833f5a192e196984e93e9e81634e6f8ed8d81588dd8053badf7224c02b1523",
+      "use": "Explanations",
+      "input": [
+        "facts"
+      ],
+      "change": "First version",
+      "results": []
+    },
+    {
+      "id": "explanations-2",
+      "state": "active",
+      "file": "backend/Verity.Api/Prompts/explanations-2.md",
+      "sha256": "f8e96f2b4d2bd02071179f1f6604a9ce28d10974d76617f680a3750758372655",
+      "use": "Explanations",
+      "input": [
+        "facts"
+      ],
+      "form": "ExplanationReply, version 2",
+      "change": "No value, count or column name of a file is sent any more",
+      "results": []
+    },
+    {
+      "id": "cleaning-columns-1",
+      "state": "candidate",
+      "file": "backend/Verity.Api.Tests/Benchmark/cleaning-columns-1.md",
+      "sha256": "33326126b81a69f145f7a223644a955e21690c83bf92c246e8b72dd58a39f22d",
+      "use": "Data Preparation",
+      "input": [
+        "dataset",
+        "columns",
+        "questions"
+      ],
+      "form": "built for each request, version 1",
+      "change": "Only columns, only what Verity can't settle, and facts grouped under their column. The model writes no evidence",
+      "results": []
+    },
+    {
+      "id": "ask-recipe-1",
+      "state": "candidate",
+      "file": "backend/Verity.Api.Tests/Benchmark/ask-recipe-1.md",
+      "sha256": "0b99932cf04e2adc4601418fa23d09535b76ad5c686160e35f86e91f432d95cc",
+      "use": "Ask",
+      "input": [
+        "question"
+      ],
+      "form": "Recipe, version 1",
+      "change": "One flat recipe instead of a nested plan. Verity writes the plan",
+      "results": []
+    }
+  ]
+}

@@ -1,0 +1,1442 @@
+[
+  {
+    "id": "K3",
+    "prompt": "cleaning-columns-1",
+    "input": "[{\"dataset\":\"policies\",\"columns\":{\"c3\":[\"The name of c3 is about type\"],\"c5\":[\"The name of c5 is about type, start\",\"Most filled rows in c5 look like a value for start_date\",\"Most filled rows in c5 look like a value for end_date\"],\"c6\":[\"The name of c6 is about type\",\"Most filled rows in c6 look like a value for start_date\",\"Most filled rows in c6 look like a value for end_date\"]},\"questions\":{\"q8\":{\"field\":\"type\",\"choices\":[\"c3\",\"c5\",\"c6\"]},\"q10\":{\"field\":\"start_date\",\"choices\":[\"c5\",\"c6\"]},\"q11\":{\"field\":\"end_date\",\"choices\":[\"c5\",\"c6\"]}}}]",
+    "form": {
+      "type": "object",
+      "properties": {
+        "q8": {
+          "type": "string",
+          "enum": [
+            "c3",
+            "c5",
+            "c6",
+            "unclear"
+          ]
+        },
+        "q10": {
+          "type": "string",
+          "enum": [
+            "c5",
+            "c6",
+            "unclear"
+          ]
+        },
+        "q11": {
+          "type": "string",
+          "enum": [
+            "c5",
+            "c6",
+            "unclear"
+          ]
+        }
+      },
+      "required": [
+        "q8",
+        "q10",
+        "q11"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"q8\":\"c3\",\"q10\":\"c5\",\"q11\":\"c6\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"q8\":\"c3\",\"q10\":\"c5\",\"q11\":\"c6\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"q8\":\"c3\",\"q10\"",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"q8\":\"c3\",\"q10\":\"c5\",\"q11\":\"c6\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"q8\":\"c3\",\"q10\":\"c5\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"q8\":\"c99\",\"q10\":\"c5\",\"q11\":\"c6\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"q8\":\"c3\",\"q8\":\"c3\",\"q10\":\"c5\",\"q11\":\"c6\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"q8\":\"c5\",\"q10\":\"c5\",\"q11\":\"c5\"}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "K6",
+    "prompt": "cleaning-columns-1",
+    "input": "[{\"dataset\":\"customers\",\"columns\":{\"c2\":[\"The name of c2 is about value\",\"Most filled rows in c2 look like a value for age\"],\"c3\":[\"The name of c3 is about value\",\"Most filled rows in c3 look like a value for age\"],\"c5\":[\"The name of c5 is about region, code\",\"Most filled rows in c5 look like a value for age\"],\"c6\":[\"The name of c6 is about opened\",\"Most filled rows in c6 look like a value for join_date\"],\"c7\":[\"Most filled rows in c7 look like a value for join_date\"]},\"questions\":{\"q2\":{\"field\":\"age\",\"choices\":[\"c2\",\"c3\",\"c5\"]},\"q4\":{\"field\":\"region\",\"choices\":[\"c2\",\"c3\",\"c5\",\"c6\"]},\"q5\":{\"field\":\"join_date\",\"choices\":[\"c6\",\"c7\"]}}}]",
+    "form": {
+      "type": "object",
+      "properties": {
+        "q2": {
+          "type": "string",
+          "enum": [
+            "c2",
+            "c3",
+            "c5",
+            "unclear"
+          ]
+        },
+        "q4": {
+          "type": "string",
+          "enum": [
+            "c2",
+            "c3",
+            "c5",
+            "c6",
+            "unclear"
+          ]
+        },
+        "q5": {
+          "type": "string",
+          "enum": [
+            "c6",
+            "c7",
+            "unclear"
+          ]
+        }
+      },
+      "required": [
+        "q2",
+        "q4",
+        "q5"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"q2\":\"unclear\",\"q4\":\"c5\",\"q5\":\"c6\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"q2\":\"unclear\",\"q4\":\"c5\",\"q5\":\"c6\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"q2\":\"unclear\",\"q",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"q2\":\"unclear\",\"q4\":\"c5\",\"q5\":\"c6\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"q2\":\"unclear\",\"q4\":\"c5\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"q2\":\"c99\",\"q4\":\"c5\",\"q5\":\"c6\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"q2\":\"unclear\",\"q2\":\"unclear\",\"q4\":\"c5\",\"q5\":\"c6\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"q2\":\"unclear\",\"q4\":\"c6\",\"q5\":\"c6\"}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "E1",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"measure\",\"is\":\"count\"},{\"kind\":\"record\",\"is\":\"claims\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"co",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null,\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"show\",\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"smallest_age\",\"second\":null,\"group\":null}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "E2",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"link\",\"is\":\"by\"},{\"kind\":\"group\",\"is\":\"region\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":\"region\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":\"region\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"coun",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":\"region\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":null,\"group\":\"region\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"show\",\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":\"region\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"smallest_age\",\"second\":null,\"group\":\"region\"}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "E9",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"compare\",\"is\":\"compare\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"filter\",\"is\":\"t1\"},{\"kind\":\"link\",\"is\":\"and\"},{\"kind\":\"filter\",\"is\":\"t2\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"co",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null,\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"show\",\"version\":1,\"shape\":\"show\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"show\",\"first\":\"smallest_age\",\"second\":null,\"group\":null}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "M1",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"measure\",\"is\":\"percent_change\"},{\"kind\":\"measure\",\"is\":\"count\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"compare\",\"is\":\"change\"},{\"kind\":\"filter\",\"is\":\"t1\"},{\"kind\":\"link\",\"is\":\"to\"},{\"kind\":\"filter\",\"is\":\"t2\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"change\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"change\",\"first\":\"count_claims\",\"second\":null,\"group\":null}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"change\",\"first\":\"c",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"change\",\"first\":\"count_claims\",\"second\":null,\"group\":null,\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"change\",\"first\":\"count_claims\",\"second\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"change\",\"version\":1,\"shape\":\"change\",\"first\":\"count_claims\",\"second\":null,\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"change\",\"first\":\"smallest_age\",\"second\":null,\"group\":null}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "M2",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"measure\",\"is\":\"total\"},{\"kind\":\"field\",\"is\":\"amount\"},{\"kind\":\"measure\",\"is\":\"share\"},{\"kind\":\"measure\",\"is\":\"total\"},{\"kind\":\"field\",\"is\":\"premium\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"share\",\"first\":\"total_amount\",\"second\":\"total_premium\",\"group\":null}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"share\",\"first\":\"total_amount\",\"second\":\"total_premium\",\"group\":null}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"share\",\"first\":\"total_a",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"share\",\"first\":\"total_amount\",\"second\":\"total_premium\",\"group\":null,\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"share\",\"first\":\"total_amount\",\"second\":\"total_premium\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"total_amount\",\"second\":\"total_premium\",\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"share\",\"version\":1,\"shape\":\"share\",\"first\":\"total_amount\",\"second\":\"total_premium\",\"group\":null}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"share\",\"first\":\"smallest_age\",\"second\":\"total_premium\",\"group\":null}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "M3",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"link\",\"is\":\"whether\"},{\"kind\":\"group\",\"is\":\"region\"},{\"kind\":\"link\",\"is\":\"with\"},{\"kind\":\"compare\",\"is\":\"highest\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"link\",\"is\":\"same\"},{\"kind\":\"link\",\"is\":\"with\"},{\"kind\":\"compare\",\"is\":\"highest\"},{\"kind\":\"measure\",\"is\":\"total\"},{\"kind\":\"field\",\"is\":\"premium\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"same_highest\",\"first\":\"count_claims\",\"second\":\"total_premium\",\"group\":\"region\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"same_highest\",\"first\":\"count_claims\",\"second\":\"total_premium\",\"group\":\"region\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"same_highest\",\"first\":\"count",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"same_highest\",\"first\":\"count_claims\",\"second\":\"total_premium\",\"group\":\"region\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"same_highest\",\"first\":\"count_claims\",\"second\":\"total_premium\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":\"total_premium\",\"group\":\"region\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"same_highest\",\"version\":1,\"shape\":\"same_highest\",\"first\":\"count_claims\",\"second\":\"total_premium\",\"group\":\"region\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"same_highest\",\"first\":\"smallest_age\",\"second\":\"total_premium\",\"group\":\"region\"}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "M4",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"link\",\"is\":\"which\"},{\"kind\":\"group\",\"is\":\"type\"},{\"kind\":\"link\",\"is\":\"with\"},{\"kind\":\"compare\",\"is\":\"more\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"link\",\"is\":\"than\"},{\"kind\":\"record\",\"is\":\"policies\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"where_more\",\"first\":\"count_claims\",\"second\":\"count_policies\",\"group\":\"type\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"where_more\",\"first\":\"count_claims\",\"second\":\"count_policies\",\"group\":\"type\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"where_more\",\"first\":\"count_",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"where_more\",\"first\":\"count_claims\",\"second\":\"count_policies\",\"group\":\"type\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"where_more\",\"first\":\"count_claims\",\"second\":\"count_policies\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"count_claims\",\"second\":\"count_policies\",\"group\":\"type\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"where_more\",\"version\":1,\"shape\":\"where_more\",\"first\":\"count_claims\",\"second\":\"count_policies\",\"group\":\"type\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"where_more\",\"first\":\"smallest_age\",\"second\":\"count_policies\",\"group\":\"type\"}",
+        "fine": false
+      }
+    ]
+  },
+  {
+    "id": "M10",
+    "prompt": "ask-recipe-1",
+    "input": "{\"question\":[{\"kind\":\"link\",\"is\":\"which\"},{\"kind\":\"group\",\"is\":\"type\"},{\"kind\":\"link\",\"is\":\"with\"},{\"kind\":\"measure\",\"is\":\"largest\"},{\"kind\":\"field\",\"is\":\"amount\"},{\"kind\":\"record\",\"is\":\"claims\"},{\"kind\":\"link\",\"is\":\"and\"},{\"kind\":\"link\",\"is\":\"its\"},{\"kind\":\"measure\",\"is\":\"average\"},{\"kind\":\"field\",\"is\":\"premium\"}]}",
+    "form": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "show",
+            "highest",
+            "lowest",
+            "share",
+            "difference",
+            "change",
+            "is_more",
+            "is_less",
+            "same_highest",
+            "at_highest",
+            "at_lowest",
+            "where_more",
+            "where_less",
+            "where_above_average",
+            "where_below_average",
+            "records_above",
+            "records_below",
+            "cannot"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age"
+          ],
+          "type": "string"
+        },
+        "second": {
+          "enum": [
+            "count_customers",
+            "count_policies",
+            "count_claims",
+            "policies_per_customer",
+            "claims_per_customer",
+            "claims_per_policy",
+            "average_premium",
+            "total_premium",
+            "median_premium",
+            "largest_premium",
+            "smallest_premium",
+            "average_amount",
+            "total_amount",
+            "median_amount",
+            "largest_amount",
+            "smallest_amount",
+            "average_age",
+            "total_age",
+            "median_age",
+            "largest_age",
+            "smallest_age",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "enum": [
+            "region",
+            "age_group",
+            "gender",
+            "type",
+            "status",
+            "year",
+            "quarter",
+            "month",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "shape",
+        "first",
+        "second",
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "replies": [
+      {
+        "kind": "right",
+        "text": "{\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest_amount\",\"second\":\"average_premium\",\"group\":\"type\"}",
+        "fine": true
+      },
+      {
+        "kind": "in a code block",
+        "text": "```json\n{\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest_amount\",\"second\":\"average_premium\",\"group\":\"type\"}\n```",
+        "fine": false
+      },
+      {
+        "kind": "cut off",
+        "text": "{\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest",
+        "fine": false
+      },
+      {
+        "kind": "one field more",
+        "text": "{\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest_amount\",\"second\":\"average_premium\",\"group\":\"type\",\"say\":\"4711\"}",
+        "fine": false
+      },
+      {
+        "kind": "one field less",
+        "text": "{\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest_amount\",\"second\":\"average_premium\"}",
+        "fine": false
+      },
+      {
+        "kind": "a name that isn't offered",
+        "text": "{\"version\":1,\"shape\":\"average_everything\",\"first\":\"largest_amount\",\"second\":\"average_premium\",\"group\":\"type\"}",
+        "fine": false
+      },
+      {
+        "kind": "a field twice",
+        "text": "{\"shape\":\"at_highest\",\"version\":1,\"shape\":\"at_highest\",\"first\":\"largest_amount\",\"second\":\"average_premium\",\"group\":\"type\"}",
+        "fine": false
+      },
+      {
+        "kind": "right form, wrong meaning",
+        "text": "{\"version\":1,\"shape\":\"at_highest\",\"first\":\"smallest_age\",\"second\":\"average_premium\",\"group\":\"type\"}",
+        "fine": false
+      }
+    ]
+  }
+]
