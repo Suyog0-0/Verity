@@ -6,7 +6,7 @@ import { Explanations } from './explanations';
 import { OutputVersion, PlanAnswer, PlanState } from './plan-api';
 import { REASONS } from './review-api';
 import { Rows } from './rows';
-import { rewriting, whyExact } from './rules';
+import { rewriting, tidy, whyExact, whySame } from './rules';
 
 /** What came out of the cleaning, for the second approval. Every number was counted in the stored files that the decision is about. */
 @Component({
@@ -27,8 +27,8 @@ export class OutputPanel {
   protected readonly files = computed(() => DATASETS.flatMap((name) => { const t = this.manifest().totals[name]; return t ? [{ name, ...t }] : []; }));
   protected readonly datasets = computed(() => this.files().map((f) => f.name));
   private readonly rules = computed(() => this.state().plan?.plan.rules ?? []);
-  protected readonly rewritten = computed(() => this.rules().filter((r) => r.becomes || r.formats || rewriting(r)).map((r) => ({
-    id: r.id, where: `${r.dataset}, ${r.column}`, what: rewriting(r) ? `${rewriting(r)!.from} → ${rewriting(r)!.to}` : r.becomes ? `${r.values!.join(', ')} → ${r.becomes}` : `${r.formats!.join(', ')} → YYYY-MM-DD`, count: this.manifest().changes[r.id] ?? 0,
+  protected readonly rewritten = computed(() => this.rules().filter((r) => r.becomes || r.formats || rewriting(r) || r.op === 'tidy_text').map((r) => ({
+    id: r.id, where: `${r.dataset}, ${r.column}`, what: r.op === 'tidy_text' ? 'characters nobody can see were removed' : rewriting(r) ? `${rewriting(r)!.from} → ${rewriting(r)!.to}` : r.becomes ? `${r.values!.join(', ')} → ${r.becomes}` : `${r.formats!.join(', ')} → YYYY-MM-DD`, count: this.manifest().changes[r.id] ?? 0,
   })));
   protected readonly heldBack = computed(() => this.files().flatMap((f) => Object.entries(f.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count]) => ({ name: f.name, count, text: REASONS[reason] ?? reason }))));
   /** Things that are allowed, but that a person should know before deciding. */
@@ -38,10 +38,11 @@ export class OutputPanel {
   ]);
 
   protected readonly reason = (dataset: Dataset, column: string, before: string, after: string) => {
-    if (before.trim() === after) return 'spaces around the value were removed';
+    const same = whySame(before, after);
+    if (same) return same;
     const exact = whyExact(this.rules(), dataset, column);
     if (exact) return exact;
-    const rule = this.rules().find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : r.formats));
+    const rule = this.rules().find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(tidy(before)) : r.formats));
     return !rule ? 'written in the standard form' : `${rule.formats ? 'the same date, written as YYYY-MM-DD' : `“${before.trim()}” becomes ${after}`}${rule.origin === 'person' ? ', from your answer' : ''} (rule ${rule.id})`;
   };
 }

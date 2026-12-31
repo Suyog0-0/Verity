@@ -107,6 +107,24 @@ public class AnswerReaderTests
         Assert.Equal(format is null ? null : format.Length == 0 ? "[]" : $"[\"{format}\"]", decision?["formats"]!.ToJsonString());
     }
 
+    /// <summary>One digit or two, and any mark between them: what the person said, what is saved and what they are told are the same.</summary>
+    [Theory]
+    [InlineData("D/M/YYYY", "M/D/YYYY")]
+    [InlineData("D.M.YYYY", "M.D.YYYY")]
+    [InlineData("DD-MM-YYYY", "MM-DD-YYYY")]
+    public void Every_way_to_write_a_date_has_the_day_first_or_the_month_first(string day, string month)
+    {
+        var q = JsonSerializer.SerializeToElement(new { subject = "date", kind = "single", allowed = new[] { day, month } });
+        foreach (var (text, format, word) in new[] { ("day first", day, "day"), ("month first", month, "month") })
+        {
+            var read = AnswerReader.Read(q, text);
+            Assert.Equal([format], read.Decision!["formats"]!.AsArray().Select(f => (string?)f));
+            Assert.StartsWith($"The {word} is read first", read.Says);
+        }
+        var several = JsonSerializer.SerializeToElement(new { subject = "date", kind = "multiple", allowed = new[] { "DD-Mon-YYYY", "Month DD, YYYY" } });
+        Assert.Null(AnswerReader.Read(several, "day first").Decision); // the name of a month leaves nothing to decide
+    }
+
     [Fact]
     public void Several_date_formats_can_be_chosen()
     {

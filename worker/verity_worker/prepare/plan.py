@@ -21,12 +21,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 RULES = Path(__file__).parents[2] / "rules"
 CHECKS = json.loads((RULES / "checks.json").read_text())
+REGISTRY = json.loads((RULES / "operations.json").read_text())
+OPERATIONS = REGISTRY["operations"]  # every cleaning step there is; one that isn't in that file can't be in a plan
 # Each list is for the exact uploads in its scope, never a general rule. A scope with empty ids matches nothing.
 APPROVED, APPROVED_V2, APPROVED_V3 = (json.loads((RULES / f"approved_mappings{v}.json").read_text()) for v in ("", "_v2", "_v3"))
 MIN_CONFIDENCE = 0.8
 MAX_REPAIRS = 2  # of one plan; each is a new version that needs its own approval
 Dataset = Literal["customers", "policies", "claims"]
-DateFormat = Literal["YYYY/MM/DD", "DD Mon YYYY", "Mon DD, YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MM-YYYY", "MM-DD-YYYY"]
+DateFormat = Literal["YYYY/MM/DD", "DD Mon YYYY", "Mon DD, YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MM-YYYY", "MM-DD-YYYY",
+                     "YYYY/M/D", "YYYY-M-D", "YYYYMMDD", "DD-Mon-YYYY", "DD Month YYYY", "Month DD, YYYY", "YYYY-MM-DD hh:mm", "D/M/YYYY", "M/D/YYYY", "D.M.YYYY", "M.D.YYYY", "D-M-YYYY", "M-D-YYYY"]
 
 
 def digest(value) -> str:
@@ -64,8 +67,7 @@ class Rule(BaseModel):
     origin: Literal["system", "model", "approved", "person"]
     dataset: Dataset
     column: str | None = None
-    op: Literal["take_column", "split_column", "join_columns", "fill_constant", "convert_unit", "read_numbers", "take_id",
-                "drop_duplicates", "map_values", "parse_dates", "set_aside", "set_aside_conflicting_ids", "set_aside_wrong_order", "set_aside_unmatched"]
+    op: Literal[*OPERATIONS]
     category: str  # the kind of error it answers
     detects: str
     does: str
@@ -74,6 +76,7 @@ class Rule(BaseModel):
     severity: Literal["low", "medium", "high"]  # medium: a person should look at this one first
     expected: int  # how many values or rows the profile says it will touch
     reversible: bool = True  # originals are always kept, so every rule can be undone
+    loses: str | None = None  # what the cleaned value no longer says, for the person who approves it
     quarantines: bool
     validated_by: str  # the check that must pass afterwards
     values: list[str] | None = None
@@ -232,7 +235,7 @@ def review(proposal: Proposal, profile: dict, facts: dict, settled: list[Rule] =
 
 def covered(readable: dict, formats: list[str]) -> int:
     """Day-first and month-first share one shape, so count each shape once."""
-    return sum({re.sub("[DM]", "9", f) if f[2] in "/-" else f: readable[f] for f in formats}.values())
+    return sum({re.sub("[DM]", "9", f) if re.match("[DM]+[/.-][DM]", f) else f: readable[f] for f in formats}.values())
 
 
 # ---------- The plan ----------
@@ -260,9 +263,9 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
         nonlocal n
         n += 1
         rules.append(Rule(id=f"S{n:02d}", origin="system", dataset=dataset, column=column, op=op, category=category, detects=detects,
-                          does="keep the first copy" if op == "drop_duplicates" else "set the row aside with its original values",
-                          reason=reason, confidence=1, severity="low" if op == "drop_duplicates" else "high", expected=expected,
-                          quarantines=op != "drop_duplicates", validated_by=f"{dataset}.{validated_by}"))
+                          does="keep the first copy" if op in COPIES else "remove them" if op == "tidy_text" else "set the row aside with its original values",
+                          reason=reason, confidence=1, severity="low" if OPERATIONS[op]["risk"] == "low" else "high", expected=expected,
+                          quarantines=op.startswith("set_aside"), validated_by=f"{dataset}.{validated_by}"))
 
     # Parents first, in the order of the checks: a profile read back from the database has lost its own order.
     for d in (d for d in CHECKS["datasets"] if d in profile["datasets"]):
@@ -271,9 +274,12 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
                data["duplicate_rows"], "duplicates_are_real")
         # First where each column comes from, then the copies, then what its values mean. A unit is converted last, once its numbers can be read.
         rules[-1:-1] = [r for r in mine if r.op in COLUMN_OPS]
+        for column, p in data["columns"].items():
+            if p.get("untidy"):
+                system(d, "tidy_text", column, "unseen_characters", f"{column} has characters nobody can see, or unusual spaces", "they say nothing, and make equal values different", p["untidy"], "changes_explained")
         rules += [r for r in mine if r.op not in (*COLUMN_OPS, "convert_unit")] + [r for r in mine if r.op == "convert_unit"]
         for column, p in data["columns"].items():
-            numbers = {"out_of_range": 0} if any(r.op == "read_numbers" and r.column == column for r in mine) else {}  # known only once they are read
+            numbers = {"out_of_range": 0} if any(r.op in ("read_numbers", "read_whole") and r.column == column for r in mine) else {}  # known only once they are read
             for check, count in {**numbers, **p["problems"]}.items():
                 left = count - sum(r.expected for r in mine if r.column == column and r.validated_by.endswith(check))
                 read = check in numbers or check == "bad_format" and any(r.origin == "person" and r.op in ("parse_dates", "read_numbers") and r.column == column for r in mine)
@@ -281,6 +287,8 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
                     n += 1
                     ideas = {k: v for r in refused if (r.dataset, r.column) == (d, column) for k, v in r.suggests.items()}
                     rules.append(set_aside(n, d, column, check, max(left, 0), ideas if check == "unknown_category" else None))
+        if data["conflicting_ids"] or any(data["columns"][c].get("untidy") for c in data["columns"]) or any(r.op in ("take_id", "tidy_id") and r.column == spec["id"] for r in mine):
+            system(d, "drop_same_after_cleaning", None, "same_after_cleaning", "every column is identical to an earlier row once both are cleaned", "one record that was written in two ways", 0, "duplicates_are_real")
         system(d, "set_aside_conflicting_ids", spec["id"], "duplicate_id", f"the same {spec['id']} has different details", "nobody can tell which row is right",
                data["conflicting_ids"], f"{spec['id']}.duplicate_id")
         if "order" in spec:
@@ -295,13 +303,8 @@ def build(profile: dict, model_rules: list[Rule], refused: list[Refused], settle
     return freeze(version, rules, refused, mappings, about)
 
 
-# What each operation needs beside its dataset and column. "?" = may be left out. Nothing else is accepted, so a plan can't carry a parameter that no operation reads.
-NEEDS = {"take_column": "sources", "split_column": "sources separator part", "join_columns": "sources separator", "fill_constant": "value", "drop_duplicates": "",
-         "map_values": "values becomes", "parse_dates": "formats sure?", "read_numbers": "style", "take_id": "", "convert_unit": "factor", "set_aside": "check suggestions?",
-         "set_aside_conflicting_ids": "", "set_aside_wrong_order": "", "set_aside_unmatched": ""}
-PARAMETERS = {n.rstrip("?") for needs in NEEDS.values() for n in needs.split()}
-STAGE = {"take_column": 0, "split_column": 0, "join_columns": 0, "fill_constant": 0, "drop_duplicates": 1, "convert_unit": 3, "set_aside": 4,
-         "set_aside_conflicting_ids": 5, "set_aside_wrong_order": 6, "set_aside_unmatched": 7}  # everything else is 2: it changes values, once they are in place
+COPIES = ("drop_duplicates", "drop_same_after_cleaning")
+PARAMETERS = {n.rstrip("?") for o in OPERATIONS.values() for n in o["needs"].split()}
 
 
 def check(plan: dict) -> None:
@@ -311,23 +314,36 @@ def check(plan: dict) -> None:
     if len({r.id for r in rules}) != len(rules):
         raise ValueError("two rules of the plan have the same id")
     for r in rules:
-        columns, needs = CHECKS["datasets"][r.dataset]["columns"], NEEDS[r.op].split()
+        columns, needs = CHECKS["datasets"][r.dataset]["columns"], OPERATIONS[r.op]["needs"].split()
         has = {p for p in PARAMETERS if getattr(r, p) is not None}
         if r.dataset not in given:
             raise ValueError(f"rule {r.id} is for a file that isn't in this batch")
-        if (r.column is None) != (r.op == "drop_duplicates") or r.column is not None and r.column not in columns:
+        if (r.column is None) != (OPERATIONS[r.op]["on"] is None) or r.column is not None and r.column not in columns:
             raise ValueError(f"rule {r.id} is for a column that doesn't exist")
+        if r.column is not None and columns[r.column]["kind"] not in OPERATIONS[r.op]["on"]:
+            raise ValueError(f"rule {r.id} is for a kind of column that {r.op} can't work on")
         if not {n for n in needs if not n.endswith("?")} <= has <= {n.rstrip("?") for n in needs}:
             raise ValueError(f"rule {r.id} doesn't have exactly the parameters of {r.op}")
         if r.op in ("map_values", "fill_constant") and (r.becomes or r.value) not in columns[r.column].get("values", []):
             raise ValueError(f"rule {r.id} writes a value that isn't allowed")
-    if (order := [(datasets.index(r.dataset), STAGE.get(r.op, 2)) for r in rules]) != sorted(order):
+    if (order := [(datasets.index(r.dataset), REGISTRY["stages"].index(OPERATIONS[r.op]["stage"])) for r in rules]) != sorted(order):
         raise ValueError("the rules aren't in the order they depend on each other")
 
 
+def loses(rule: Rule) -> str | None:
+    """What a person should know before they approve this. Only a date with a time beside it loses something, no other date."""
+    return OPERATIONS[rule.op]["loses"] if rule.op != "parse_dates" or "YYYY-MM-DD hh:mm" in rule.formats else None
+
+
+def versions(rules: list[dict]) -> dict:
+    """The version of each step a plan uses. A step whose meaning changes gets a new one, and what was approved before that doesn't run."""
+    return {r["op"]: OPERATIONS.get(r["op"], {}).get("version") for r in rules}
+
+
 def freeze(version: int, rules: list[Rule], refused: list[Refused], mappings: dict | None = None, about: dict | None = None) -> dict:
-    """Fix the plan. Its hash covers every rule, the checks it will be judged by, and which files it is for (`about`)."""
-    plan = {"version": version, **(about or {}), "checks_sha256": digest(CHECKS), "rules": [r.model_dump(exclude_none=True) for r in rules],
+    """Fix the plan. Its hash covers every rule, the version of every step, the checks it will be judged by, and which files it is for (`about`)."""
+    rules = [r.model_copy(update={"loses": lost}) if (lost := loses(r)) else r for r in rules]
+    plan = {"version": version, **(about or {}), "checks_sha256": digest(CHECKS), "rules": (listed := [r.model_dump(exclude_none=True) for r in rules]), "steps": versions(listed),
             **({"approved_mappings": mappings} if mappings else {})}
     check(plan)
     return {"plan": plan, "version": version, "hash": digest(plan), "refused": [r.model_dump() for r in refused]}
@@ -346,13 +362,13 @@ def repair(plan: dict, failed: list[dict]) -> dict | None:
             return None
         new = set_aside(sum(r.origin == "system" for r in rules) + 1, dataset, *rest, expected=f["unexpected"])
         # After that dataset's last value rule, before its id and relationship rules.
-        rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op == "set_aside_conflicting_ids"), new)
+        rules.insert(next(i for i, r in enumerate(rules) if r.dataset == dataset and r.op in ("drop_same_after_cleaning", "set_aside_conflicting_ids")), new)
     about = {k: plan[k] for k in ("batch", "revision", "inputs", "columns", "formats", "answers", "suggested") if k in plan} | {"repairs": plan.get("repairs", 0) + 1}
     return freeze(plan["version"] + 1, rules, [], plan.get("approved_mappings"), about) if about["repairs"] <= MAX_REPAIRS else None
 
 
 # ---------- From plan to PySpark script ----------
-COLUMN_OPS = ("take_column", "split_column", "join_columns", "fill_constant")
+COLUMN_OPS = tuple(name for name, o in OPERATIONS.items() if o["stage"] == "place")
 
 
 def arguments(rule: Rule) -> tuple[list, dict]:
@@ -364,7 +380,7 @@ def arguments(rule: Rule) -> tuple[list, dict]:
         args += [rule.column, rule.formats]
     elif rule.op == "set_aside":
         args += [rule.column, rule.check, spec["columns"][rule.column]]
-    elif rule.op == "set_aside_conflicting_ids":
+    elif rule.op in ("set_aside_conflicting_ids", "tidy_text", "read_whole"):
         args += [rule.column]
     elif rule.op == "set_aside_wrong_order":
         args += spec["order"]
@@ -382,7 +398,7 @@ def arguments(rule: Rule) -> tuple[list, dict]:
         args += [rule.column, rule.factor]
     elif rule.op == "read_numbers":
         args += [rule.column, rule.style]
-    elif rule.op == "take_id":
+    elif rule.op in ("take_id", "tidy_id"):
         args += [rule.column, spec["columns"][rule.column]["pattern"]]
     extra = {"rule": rule.id, "suggestions": rule.suggestions, "sure": rule.sure, "dates": spec.get("not_before_parent") if rule.op == "set_aside_unmatched" else None}
     return args, {k: v for k, v in extra.items() if v is not None}
@@ -405,7 +421,7 @@ def render(plan: dict) -> str:
     return "\n".join([*lines, "", "job.finish()", ""])
 
 
-METHODS = {"load", "finish", *Rule.model_fields["op"].annotation.__args__}
+METHODS = {"load", "finish", *OPERATIONS}
 
 
 def inspect(code: str) -> None:

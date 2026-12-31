@@ -46,7 +46,10 @@ public sealed partial class Explanations
     {
         ["map_values"] = "a known meaning was written in one way", ["parse_dates"] = "dates were written as YYYY-MM-DD", ["read_numbers"] = "numbers were written in one way",
         ["take_id"] = "a reference was taken out of the text around it", ["convert_unit"] = "amounts were turned into a whole year",
+        ["read_whole"] = "whole numbers were written in one way", ["tidy_id"] = "references were written in one way", ["tidy_text"] = "characters nobody can see were removed",
     }.ToFrozenDictionary();
+    /// <summary>Only for the person. What a model may hear about didn't grow with the steps that were added later.</summary>
+    private static readonly FrozenSet<string> Untold = FrozenSet.Create("read_whole", "tidy_id", "tidy_text");
 
     private List<ExplainedFact> facts = [], sent = [];
     public IReadOnlyList<ExplainedFact> Facts => facts;
@@ -99,7 +102,7 @@ public sealed partial class Explanations
                 if (!m.TryGetProperty("changes", out var changes) || Number(changes, Text(rule, "id")!) is not (> 0 and var changed)) continue;
                 var (person, values) = (Text(rule, "origin") == "person", Text(rule, "becomes") is { } becomes ? $"“{string.Join("”, “", rule.GetProperty("values").EnumerateArray().Select(v => v.GetString()))}” became {becomes}" : null);
                 all.Add(ExplainedKind.Rewritten, dataset.Name, [Text(rule, "column")!], changed, "value", $"rewritten: {Rewrites[Text(rule, "op")!]}",
-                    person ? "Nothing to do. This follows your answer, so change that if it’s wrong" : "Nothing to do. This follows a rule of the plan you approved", ExplainedNeed.Nothing, $"manifest.changes.{Text(rule, "id")}", values);
+                    person ? "Nothing to do. This follows your answer, so change that if it’s wrong" : "Nothing to do. This follows a rule of the plan you approved", ExplainedNeed.Nothing, $"manifest.changes.{Text(rule, "id")}", values, told: !Untold.Contains(Text(rule, "op")!));
             }
         }
         if (plan is { } about && about.TryGetProperty("warnings", out var warnings))
@@ -134,13 +137,13 @@ public sealed partial class Explanations
 
     /// <param name="shown">Only for the person: with their own values.</param>
     /// <param name="often">What a model may hear of the columns, in Verity's order, and the help that fits those. Null: the same as the person.</param>
-    private void Add(ExplainedKind kind, string? dataset, string[] columns, long count, string unit, string what, string help, ExplainedNeed need, string source, string? shown = null, (string[] Columns, string Help)? often = null)
+    private void Add(ExplainedKind kind, string? dataset, string[] columns, long count, string unit, string what, string help, ExplainedNeed need, string source, string? shown = null, (string[] Columns, string Help)? often = null, bool told = true)
     {
         if (count <= 0 && kind != ExplainedKind.CheckFailed) return;
         string Counted(string n, bool one, string[] named) => $"{n} {unit}{(one ? "" : "s")}{(dataset is null ? "" : $" in {dataset}")}{(named.Length == 0 ? "" : $" ({string.Join(", ", named)})")} {(kind is ExplainedKind.ChecksPassed ? "" : kind == ExplainedKind.Unusual ? "were " : one ? "was " : "were ")}{what}";
         facts.Add(new($"f{facts.Count + 1}", kind, dataset, columns, $"{Counted(count.ToString("N0", CultureInfo.InvariantCulture), count == 1, columns)}.{(shown is null ? "" : $" {shown}.")}", $"{help}.", need, source,
             // All checks pass, or there is no result at all. So that they did says nothing about any row.
-            kind == ExplainedKind.ChecksPassed ? $"{Counted("All", false, [])}. {help}." : count < DataSummary.LeastRows ? null : $"{Counted("Some", false, often?.Columns ?? columns)}. {often?.Help ?? help}."));
+            kind == ExplainedKind.ChecksPassed ? $"{Counted("All", false, [])}. {help}." : count < DataSummary.LeastRows || !told ? null : $"{Counted("Some", false, often?.Columns ?? columns)}. {often?.Help ?? help}."));
     }
 
     private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -158,7 +161,7 @@ public sealed partial class Explanations
 
     /// <summary>Every word Verity itself can write here. A value from a file isn't among them, unless it is one of these words.</summary>
     private static readonly FrozenSet<string> Own = Words(string.Join(' ', [
-        .. Reasons.Values.SelectMany(r => new[] { r.Says, r.Help }), .. Rewrites.Values, .. Datasets.All.SelectMany(d => d.Columns.Prepend(d.Name)), .. Enum.GetValues<ExplainedKind>().Select(k => DataSummary.Named(k)), Again, YourAnswer,
+        .. Reasons.Values.SelectMany(r => new[] { r.Says, r.Help }), .. Rewrites.Where(r => !Untold.Contains(r.Key)).Select(r => r.Value), .. Datasets.All.SelectMany(d => d.Columns.Prepend(d.Name)), .. Enum.GetValues<ExplainedKind>().Select(k => DataSummary.Named(k)), Again, YourAnswer,
         "some all rows values checks in was were set aside removed rewritten every column is the same as in an earlier row nothing to do one of them was kept a check of Verity didn’t pass compare the row with the original record",
         "this follows your answer so change that if it’s wrong a rule of the plan you approved left as they are but unusual allowed so nothing was changed look at them passed for the cleaned files",
         "found by a check that didn’t pass the files aren’t what the plan allows this points to a mistake in Verity not in the file nothing was loaded facts id kind says problems"])).ToFrozenSet();

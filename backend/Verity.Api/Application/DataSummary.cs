@@ -185,11 +185,12 @@ public sealed partial class DataSummary
         var several = Text(q, "kind") == "multiple";
         // Only here does each choice have its own count.
         var often = several ? q.Body.GetProperty("found").EnumerateArray().Where(f => f.GetProperty("count").GetInt32() >= LeastRows).Select(f => f.GetProperty("value").GetString()!).ToHashSet() : [.. all];
-        string[] offered = [.. all.Where(often.Contains).Order(StringComparer.Ordinal)];
-        if (offered.Length == 0 || !offered.All(Written[subject].Contains)) return;
+        // The ways that Verity learned to read later aren't in that list, so a model doesn't hear of them: Verity asks about those itself.
+        string[] offered = [.. all.Where(v => often.Contains(v) && Written[subject].Contains(v)).Order(StringComparer.Ordinal)];
+        if (offered.Length == 0) return;
         var operation = subject switch { "date" => AiOperation.ParseDates, "number" => AiOperation.ReadNumbers, _ => AiOperation.TakeId };
         Questions.Add(new($"q{Questions.Count + 1}", dataset, field, subject, several, offered.ToDictionary(v => v, _ => operation), None, [], [q], offered.Length == all.Length));
-        if (offered.Length < all.Length) Withheld.Add($"{field} in {dataset}: a way of writing that only a few rows have was not sent.");
+        if (offered.Length < all.Length) Withheld.Add($"{field} in {dataset}: a way of writing that only a few rows have, or that Verity settles without AI, was not sent.");
 
         // Two questions about one field share these. Each is said once.
         void Say(string says, string shown) { if (!Facts.Any(f => f.About[0] == about[0] && f.Says == says)) Add(about, says, shown); }

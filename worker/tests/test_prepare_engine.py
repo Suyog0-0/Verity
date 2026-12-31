@@ -568,7 +568,7 @@ def test_nothing_is_cleaned_until_the_plan_is_approved(go):
     plan = records.results["awaiting_approval"]["plan"]
     assert status == "awaiting_approval" and records.end is None and sandbox.ran == ["/code/profile_job.py"]
     assert (plan["batch"], plan["revision"], plan["version"]) == ("b", 1, 1) and plan["inputs"][0].keys() == {"dataset", "uploadId", "sha256"}
-    assert records.facts == {"rows": {"customers": 100}, "warnings": []}
+    assert records.facts["rows"] == {"customers": 100} and records.facts["warnings"] == [] and records.facts["found"].keys() == {"customers"}
 
 
 @pytest.mark.parametrize("change, code", [
@@ -577,6 +577,7 @@ def test_nothing_is_cleaned_until_the_plan_is_approved(go):
     (lambda f: {"approval": approval(f, inputs=[{**f["plan"]["inputs"][0], "sha256": "0" * 64}])}, "not_approved"),
     (lambda f: {"plan": {**f["plan"], "rules": []}}, "plan_changed"),  # the same approval, another plan under it
     (lambda f: {"plan_hash": "0" * 64, "approval": approval(f, planHash="0" * 64)}, "plan_changed"),
+    (lambda f: (old := {**f["plan"], "steps": {**f["plan"]["steps"], "drop_duplicates": 0}}) and {"plan": old, "plan_hash": plans.digest(old), "approval": approval(f, planHash=plans.digest(old))}, "plan_changed"),  # approved before a step changed
     (lambda f: {"batch_id": "another"}, "plan_changed"),
     (lambda f: {"revision": 2}, "plan_changed"),
 ])
@@ -756,6 +757,16 @@ def test_a_name_is_only_suggested_when_its_values_fit_and_never_twice():
     assert all(q["required"] and all(c["says"] for c in q["body"]["choices"]) for q in asked.values())
     both = columns.ask({"customers": source("Customer No", "Client No", "age", "gender", "region", "join_date", c1={"customer_id": 10}, c2={"customer_id": 10})})[0]
     assert not any(c["suggested"] for c in both["body"]["choices"])  # two columns could be it, so neither is
+
+
+def test_the_values_alone_suggest_a_column_only_if_they_can_be_nothing_else():
+    def marked(*names, **fits):
+        return {q["key"].split(":")[0].split(".")[1]: [c["value"] for c in q["body"]["choices"] if c["suggested"]] for q in columns.ask({"customers": source(*names, **fits)})}
+    alone = {"c1": {"customer_id": 10}, "c2": {"age": 10}, "c3": {"gender": 10}, "c4": {"region": 6}, "c5": {"join_date": 10}}
+    assert marked("Key", "Q1", "Q2", "Q3", "Q4", **alone) == {"customer_id": ["c1"], "age": [], "gender": ["c3"], "region": ["c4"], "join_date": []}  # a number or a date could be anything
+    assert marked("Key", "Q1", "Q2", "Q3", "Q4", **{**alone, "c5": {"region": 10}})["region"] == []  # two could be it
+    assert marked("Key", "Q1", "Q2", "Q3", "Q4", **{**alone, "c3": {"gender": 5, "region": 5}, "c4": {}}) == {"customer_id": ["c1"], "age": [], "gender": [], "region": [], "join_date": []}  # one could be both
+    assert marked("Key", "Q1", "Q2", "Q3", "Q4", **{**alone, "c1": {"customer_id": 4}})["customer_id"] == []  # too few
 
 
 def test_exact_names_need_no_question_and_are_not_offered_for_anything_else():

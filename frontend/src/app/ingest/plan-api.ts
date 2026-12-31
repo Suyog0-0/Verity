@@ -59,7 +59,11 @@ export interface PlanState {
   /** The newest version, whole. */
   plan: (PlanVersion & {
     plan: { rules: Rule[]; inputs: { dataset: Dataset; sha256: string }[]; formats?: Partial<Record<Dataset, Omit<Format, 'columns'> & { columns: string[]; unused: string[] }>>; suggested?: Planned[] };
-    facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[] };
+    facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[];
+      /** How many values of each column have which problem, before cleaning. Not in plans from before 2027. */
+      found?: Partial<Record<Dataset, Record<string, Record<string, number>>>>;
+      /** What no cleaning step can read, by its form: 9 is a digit, a and A are letters. */
+      wanted?: { dataset: Dataset; column: string; shape: string; count: number }[] };
   }) | null;
   /** Newest first. */
   versions: PlanVersion[];

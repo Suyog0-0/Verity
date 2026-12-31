@@ -1,0 +1,478 @@
+{
+ "suite": "messy-holdout",
+ "version": 1,
+ "files": [
+  {
+   "name": "customers, day first",
+   "dataset": "customers",
+   "first": "day",
+   "cases": [
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "9/8/2018",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "1/12/2017",
+     "wants": "2017-12-01"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "28/2/2019",
+     "wants": "2019-02-28"
+    },
+    {
+     "kind": "date with dots",
+     "column": "join_date",
+     "raw": "9.8.2018",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with dots",
+     "column": "join_date",
+     "raw": "17.06.2015",
+     "wants": "2015-06-17"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "21 September 2018",
+     "wants": "2018-09-21"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "9-Aug-2018",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "30 JUN 2016",
+     "wants": "2016-06-30"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "1st May 2018",
+     "wants": "2018-05-01"
+    },
+    {
+     "kind": "date with a time",
+     "column": "join_date",
+     "raw": "2018-08-09 23:59:59",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with a time",
+     "column": "join_date",
+     "raw": "2018-08-09T00:00:00Z",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with a time",
+     "column": "join_date",
+     "raw": "2018-08-09 14:05",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "29/2/2019",
+     "wants": null
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "31.04.2018",
+     "wants": null
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "2018-02-30 00:00:00",
+     "wants": null
+    },
+    {
+     "kind": "date with two digits for the year",
+     "column": "join_date",
+     "raw": "9.8.18",
+     "wants": null
+    },
+    {
+     "kind": "placeholder for nothing",
+     "column": "join_date",
+     "raw": "null",
+     "wants": null
+    },
+    {
+     "kind": "placeholder for nothing",
+     "column": "join_date",
+     "raw": "unknown",
+     "wants": null
+    },
+    {
+     "kind": "placeholder for nothing",
+     "column": "join_date",
+     "raw": "?",
+     "wants": null
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "region",
+     "raw": "\ufeffSouth",
+     "wants": "South"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "region",
+     "raw": "Central\u202f",
+     "wants": "Central"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "customer_id",
+     "raw": "C80001\u00a0",
+     "wants": "C80001"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "customer_id",
+     "raw": "\u200bC80002",
+     "wants": "C80002"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "age",
+     "raw": "\u00a061",
+     "wants": "61"
+    },
+    {
+     "kind": "capitals",
+     "column": "region",
+     "raw": "wEST",
+     "wants": "West"
+    },
+    {
+     "kind": "capitals",
+     "column": "region",
+     "raw": "CENTRAL",
+     "wants": "Central"
+    },
+    {
+     "kind": "capitals",
+     "column": "gender",
+     "raw": "OTHER",
+     "wants": "other"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Westt",
+     "wants": "West"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Cenrtal",
+     "wants": "Central"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Eats",
+     "wants": "East"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "gender",
+     "raw": "mlae",
+     "wants": "male"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "gender",
+     "raw": "femal",
+     "wants": "female"
+    },
+    {
+     "kind": "another word",
+     "column": "region",
+     "raw": "Wales",
+     "wants": null
+    },
+    {
+     "kind": "another word",
+     "column": "region",
+     "raw": "Norfolk",
+     "wants": null
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "61.00",
+     "wants": "61"
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "29 years old",
+     "wants": "29"
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "44yrs",
+     "wants": "44"
+    },
+    {
+     "kind": "not a whole number",
+     "column": "age",
+     "raw": "30-40",
+     "wants": null
+    },
+    {
+     "kind": "not a whole number",
+     "column": "age",
+     "raw": "61,5",
+     "wants": null
+    },
+    {
+     "kind": "impossible number",
+     "column": "age",
+     "raw": "999",
+     "wants": null
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "c-80003",
+     "wants": "C80003"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "C_80004",
+     "wants": "C80004"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "c 80005",
+     "wants": "C80005"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "Customer C80006",
+     "wants": "C80006"
+    },
+    {
+     "kind": "id without its letter",
+     "column": "customer_id",
+     "raw": "80007",
+     "wants": null
+    },
+    {
+     "kind": "two ids in one text",
+     "column": "customer_id",
+     "raw": "C80008/C80009",
+     "wants": null
+    }
+   ],
+   "same": [
+    [
+     {
+      "join_date": "2018-08-09"
+     },
+     {
+      "join_date": "9/8/2018"
+     }
+    ],
+    [
+     {
+      "age": "61"
+     },
+     {
+      "age": "61.0"
+     }
+    ]
+   ],
+   "differ": [
+    [
+     {
+      "gender": "male"
+     },
+     {
+      "gender": "FEMALE"
+     }
+    ],
+    [
+     {
+      "join_date": "2018-08-09"
+     },
+     {
+      "join_date": "8/9/2018"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "customers, month first",
+   "dataset": "customers",
+   "first": "month",
+   "cases": [
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "8/9/2018",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "10/31/2016",
+     "wants": "2016-10-31"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "2018-8-9",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "August 9, 2018",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "Dec 1, 2018",
+     "wants": "2018-12-01"
+    },
+    {
+     "kind": "date without separators",
+     "column": "join_date",
+     "raw": "20180809",
+     "wants": "2018-08-09"
+    },
+    {
+     "kind": "date without separators",
+     "column": "join_date",
+     "raw": "20180231",
+     "wants": null
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "13/13/2018",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  },
+  {
+   "name": "premiums with a decimal point",
+   "dataset": "policies",
+   "style": "1,234.50",
+   "cases": [
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "GBP 2,050.75",
+     "wants": "2050.75"
+    },
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "99.90GBP",
+     "wants": "99.90"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "2 050.75",
+     "wants": "2050.75"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1\u2019050.00",
+     "wants": "1050.00"
+    },
+    {
+     "kind": "negative in brackets",
+     "column": "premium",
+     "raw": "(1,050.00)",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "ca. 300",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "300/400",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "3e5",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  },
+  {
+   "name": "premiums with a decimal comma",
+   "dataset": "policies",
+   "style": "1.234,50",
+   "cases": [
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "2.050,75 EUR",
+     "wants": "2050.75"
+    },
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "EUR 40",
+     "wants": "40"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "2\u00a0050,75",
+     "wants": "2050.75"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1 000 000,00",
+     "wants": "1000000.00"
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "2,050,75",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  }
+ ]
+}

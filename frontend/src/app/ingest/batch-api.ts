@@ -107,6 +107,8 @@ export interface Rule {
   confidence: number;
   /** 'approved': a person approved these spellings in advance, for this exact file only. 'person': their answer to a question about this batch. */
   origin?: 'system' | 'model' | 'approved' | 'person';
+  /** What the cleaned value no longer says. The original always stays. */
+  loses?: string;
   /** How many values or rows it was expected to touch when the files were measured. */
   expected?: number;
 }

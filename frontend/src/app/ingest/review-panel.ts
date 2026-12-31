@@ -7,14 +7,12 @@ import { Dataset, DATASETS, listOf, messageFrom, num, OUTDATED, Report, Rule } f
 import { Explanations } from './explanations';
 import { REASONS, Review, ReviewApi, ReviewRows } from './review-api';
 import { Rows } from './rows';
-import { rewriting, whyExact } from './rules';
+import { rewriting, shaped, tidy, whyExact, whySame } from './rules';
 import { marksFor, rowsPerMark, Tally } from '../ui/tally';
 import { StatusChip } from './status-chip';
 
 const REFRESH_MS = 4000;
 
-/** What a value written in this date format looks like, so two date rules on one column aren't mixed up. */
-const shaped = (format: string) => new RegExp(`^${format.replace('YYYY', '\\d{4}').replace(/DD|MM/g, '\\d{1,2}').replace('Mon', '[A-Za-z]{3}')}$`);
 
 /** The checked result, the decision on it, and the load that follows an approval. */
 @Component({
@@ -171,10 +169,11 @@ export class ReviewPanel implements OnInit {
 
   /** Why one value was rewritten. */
   protected readonly reason = (dataset: Dataset, column: string, before: string, after: string): string => {
-    if (before.trim() === after) return 'spaces around the value were removed';
+    const same = whySame(before, after);
+    if (same) return same;
     const exact = whyExact(this.report().changes, dataset, column);
     if (exact) return exact;
-    const rule = this.report().changes.find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(before.trim()) : r.formats?.some((f) => shaped(f).test(before.trim()))));
+    const rule = this.report().changes.find((r) => r.dataset === dataset && r.column === column && (r.becomes ? r.becomes === after && r.values?.includes(tidy(before)) : r.formats?.some((f) => shaped(f).test(tidy(before)))));
     if (rule?.origin === 'person') return `${rule.formats ? 'the same date, written as YYYY-MM-DD' : `“${before.trim()}” becomes ${after}`}, from your answer (rule ${rule.id})`;
     return !rule ? 'written in the standard form' : rule.formats ? `the same date, written as YYYY-MM-DD${rule.origin === 'approved' ? ` (rule ${rule.id}, ${rule.reason}, ${rule.severity} severity)` : ''}` : `${rule.reason.replace(/\.$/, '')} (${rule.origin === 'approved' ? 'approved in advance' : 'the model’s suggestion'}, ${rule.severity} severity)`;
   };

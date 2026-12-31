@@ -1,5 +1,6 @@
 [
 {"name": "semicolons, exact names", "text": "customer_id;age;gender;region;join_date\nC1;34;male;North;2020-01-01\n", "formats": [{"kind": "delimited", "separator": ";", "records": 1, "columns": 5}]},
+{"name": "separators after the last column", "text": "Id;Years;Area;;\nC1;34;London;;\nC2;35;Leeds\nC3;36;York; ;\n", "formats": [{"kind": "delimited", "separator": ";", "records": 3, "columns": 3}]},
 {"name": "tabs, empty first and last value", "text": "Id\tYears\tNote\n\t34\t\nC2\t35\t\"a\tb\"\n", "formats": [{"kind": "delimited", "separator": "\t", "records": 2, "columns": 3}]},
 {"name": "bars", "text": "Id|Years|Joined\r\nC1|34|2020-01-01\r\n", "formats": [{"kind": "delimited", "separator": "|", "records": 1, "columns": 3}]},
 {"name": "semicolons with decimal commas", "text": "Id;Years;Premium\nP1;34;1,5\nP2;35;2,5\n", "formats": [{"kind": "delimited", "separator": ";", "records": 2, "columns": 3}]},

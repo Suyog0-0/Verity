@@ -5,7 +5,21 @@ const LETTERS: Record<string, string> = { customer_id: 'C00001', policy_id: 'P00
 export const rewriting = (r: Rule): { from: string; to: string; how: string } | null =>
   r.op === 'read_numbers' ? { from: r.style!, to: '1234.50', how: `read as a number written like ${r.style}` }
     : r.op === 'convert_unit' ? { from: '100', to: String(100 * r.factor!), how: `times ${r.factor}, for a whole year` }
-      : r.op === 'take_id' ? { from: `No. ${LETTERS[r.column!]}`, to: LETTERS[r.column!], how: 'the id was taken out of the text around it' } : null;
+      : r.op === 'take_id' ? { from: `No. ${LETTERS[r.column!]}`, to: LETTERS[r.column!], how: 'the id was taken out of the text around it' }
+        : r.op === 'tidy_id' ? { from: LETTERS[r.column!].toLowerCase().replace(/^[a-z]+/, '$&-'), to: LETTERS[r.column!], how: 'the id was written the usual way' }
+          : r.op === 'read_whole' ? { from: '45.0', to: '45', how: 'read as a whole number' } : null;
+/** A value without what nobody can see. The same rule as tidy_text in the worker. */
+export const tidy = (value: string) => value.replace(/\p{Cf}/gu, '').replace(/[\p{Z}\s]/gu, ' ').trim();
+/** Why two values that look the same differ, or null if they don't look the same. */
+export const whySame = (before: string, after: string) => before.trim() === after ? 'spaces around the value were removed' : tidy(before) === after ? 'characters nobody can see were removed' : null;
+const PARTS: Record<string, [string, string]> = {
+  YYYY: ['2020', '\\d{4}'], Month: ['April', '[A-Za-z]{4,9}'], Mon: ['Apr', '[A-Za-z]{3}'], MM: ['04', '\\d{1,2}'], DD: ['03', '\\d{1,2}'], M: ['4', '\\d{1,2}'], D: ['3', '\\d{1,2}'], ' hh:mm': [' 14:30', '[ T].+'], '.': ['.', '\\.'],
+};
+const parts = (format: string, use: 0 | 1) => format.replace(/YYYY|Month|Mon|MM|DD|M|D| hh:mm|\./g, (part) => PARTS[part][use]);
+/** The same made-up day in any format, to show what a date rule does. */
+export const written = (format: string) => parts(format, 0);
+/** Whether a value has the form that a date rule reads. */
+export const shaped = (format: string) => new RegExp(`^${parts(format, 1)}$`);
 /** A rule that says where a column comes from. */
 export const placing = (r: Rule) => ['take_column', 'split_column', 'join_columns', 'fill_constant'].includes(r.op ?? '');
 /** Why this value differs, when the rules for its column decide exactly what it becomes. */

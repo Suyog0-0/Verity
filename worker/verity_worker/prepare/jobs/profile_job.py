@@ -4,9 +4,11 @@ In: /in/<dataset>.csv, /rules/context.json {checks, datasets, as_of, shape}. Out
 The same files always give the same profile: no sampling, no clock, no random numbers.
 """
 import json
+from functools import reduce
+from operator import or_
 from pathlib import Path
 
-from cleaning import DATE_FORMATS, NUMBERS, ROW, SIGN, Job, as_date, ids_in, problem, read_csv, read_number, spark_session
+from cleaning import DATE_FORMATS, NUMBERS, ROW, SIGN, TWO_WAYS, WHOLE, Job, as_date, ids_in, loose_id, parts_of, problem, read_csv, read_number, spark_session, tidied
 from pyspark.sql import functions as F
 
 context = json.loads(Path("/rules/context.json").read_text())
@@ -19,6 +21,8 @@ for d, steps in context.get("shape", {}).items():
         getattr(shaped, op)(*args, **extra)
 frames = {d: (shaped.frames[d].select(ROW, *specs[d]["columns"]) if d in shaped.frames else read_csv(spark, f"/in/{d}.csv")).cache() for d in specs}
 MOST_VALUES = 50
+WIDER = {"YYYY/M/D": "YYYY/MM/DD", "D/M/YYYY": "DD/MM/YYYY", "M/D/YYYY": "MM/DD/YYYY", "D-M-YYYY": "DD-MM-YYYY", "M-D-YYYY": "MM-DD-YYYY"}  # the first reads all that the second reads
+NOTHING = r"(?i)^(n/?a|null|none|nil|nan|unknown|tbc|tbd|-+|[?]+|[.]+)$"  # how people write that there is nothing
 
 
 def counted(df, conditions: dict) -> dict:
@@ -38,6 +42,17 @@ def profile_column(df, column: str, spec: dict) -> dict:
            "distinct": df.agg(F.count_distinct(c)).first()[0],
            "problems": {k[6:]: v for k, v in found.items() if k.startswith("check:") and v}}
 
+    if spec["kind"] != "category" and (nothing := counted(df, {"n": c.rlike(NOTHING)})["n"]):
+        out["placeholders"] = nothing  # only told: these rows are set aside either way
+    shape = F.regexp_replace(F.regexp_replace(F.regexp_replace(c, "[0-9]", "9"), "[A-Z]", "A"), "[a-z]", "a")
+    if "bad_format" in out["problems"]:  # what no step can read: a wish for a new one, told by its form and never turned into code
+        reads = {"date": lambda: [c.rlike(p) for p, _ in DATE_FORMATS.values()], "number": lambda: [c.rlike(p) for p in NUMBERS.values()], "integer": lambda: [c.rlike(WHOLE)],
+                 "id": lambda: [F.size(ids_in(column, spec["pattern"])) == 1, c.rlike(loose_id(spec["pattern"])[1])]}[spec["kind"]]()
+        unread = df.where(problem(column, "bad_format", spec) & ~c.rlike(NOTHING)).where(~reduce(or_, reads)).groupBy(shape.alias("shape")).count().orderBy(F.desc("count"), "shape").limit(5).collect()
+        if unread:
+            out["unread"] = [{"shape": r["shape"][:40], "count": r["count"]} for r in unread]
+    if spec["kind"] == "integer" and "bad_format" in out["problems"] and (whole := counted(df, {"n": problem(column, "bad_format", spec) & c.rlike(WHOLE)})["n"]):
+        out["whole"] = whole
     if spec["kind"] in ("integer", "number"):
         n = c.try_cast("double")
         s = df.agg(F.min(n), F.max(n), F.avg(n), *[F.percentile(n, F.lit(q)) for q in (0.25, 0.5, 0.75)]).first()
@@ -55,6 +70,8 @@ def profile_column(df, column: str, spec: dict) -> dict:
     elif spec["kind"] == "id" and "bad_format" in out["problems"]:
         if inside := counted(df, {"n": problem(column, "bad_format", spec) & (F.size(ids_in(column, spec["pattern"])) == 1)})["n"]:
             out["inside"] = inside
+        if loose := counted(df, {"n": problem(column, "bad_format", spec) & c.rlike(loose_id(spec["pattern"])[1])})["n"]:
+            out["loose"] = loose
     elif spec["kind"] == "category":
         counts = df.where(c.isNotNull()).groupBy(c.alias("v")).count().orderBy(F.desc("count"), "v").limit(MOST_VALUES).collect()
         out["values"] = [{"value": r["v"][:80], "count": r["count"]} for r in counts]
@@ -62,7 +79,6 @@ def profile_column(df, column: str, spec: dict) -> dict:
         real = as_date(c)
         first, last = df.agg(F.min(real), F.max(real)).first()
         out["earliest"], out["latest"] = str(first) if first else None, str(last) if last else None
-        shape = F.regexp_replace(F.regexp_replace(F.regexp_replace(c, "[0-9]", "9"), "[A-Z]", "A"), "[a-z]", "a")
         a, b = F.substring(c, 1, 2), F.substring(c, 4, 2)
         shapes = (df.where(problem(column, "bad_format", spec)).groupBy(shape.alias("shape"))
                   .agg(F.count("*").alias("count"), F.count(F.when(a > "12", 1)).alias("first_over_12"), F.count(F.when(b > "12", 1)).alias("second_over_12"))
@@ -70,7 +86,14 @@ def profile_column(df, column: str, spec: dict) -> dict:
         out["other_shapes"] = [{"shape": r["shape"][:40], "count": r["count"],
                                 **({"first_over_12": r["first_over_12"], "second_over_12": r["second_over_12"]}
                                    if r["shape"] in ("99/99/9999", "99-99-9999") else {})} for r in shapes]
-        out["readable"] = {k: v for k, v in counted(df, {f: c.rlike(p) for f, (p, _) in DATE_FORMATS.items()}).items() if v}
+        readable = counted(df, {f: c.rlike(p) & ~c.rlike(r"^\d{4}-\d{2}-\d{2}$") for f, (p, _) in DATE_FORMATS.items()})
+        for wide, narrow in WIDER.items():  # one way of writing is offered once: the wide one only if some dates need it
+            readable[narrow if readable[wide] > readable[narrow] else wide] = 0
+        out["readable"] = {k: v for k, v in readable.items() if v}
+        one, two = parts_of(column)
+        if ways := {f: c.rlike(DATE_FORMATS[f][0]) for f in out["readable"] if TWO_WAYS.fullmatch(f) and f.startswith("D") and f not in WIDER.values()}:
+            sides = counted(df, {f"{n}{f}": ok & (part > 12) for f, ok in ways.items() for n, part in enumerate((one, two))})
+            out["ways"] = {f: [sides[f"0{f}"], sides[f"1{f}"]] for f in ways}  # how many can only have the day first, and how many only the month
     return out
 
 
@@ -83,13 +106,18 @@ def far_out(df, amount: str, kind: str, spec: dict) -> int:
 
 
 profile, suspicious = {}, []
+raw, untidy = frames, {d: counted(df, {c: ~F.col(c).eqNullSafe(tidied(c)) for c in df.columns if c != ROW}) for d, df in frames.items()}
+frames = {d: df.select(ROW, *[(tidied(c) if untidy[d][c] else F.col(c)).alias(c) for c in df.columns if c != ROW]).cache() for d, df in raw.items()}  # as every later step will see it
 for d, spec in specs.items():
     df = frames[d]
     columns = [c for c in df.columns if c != ROW]
-    rows, unique = df.count(), df.select(*columns).distinct().count()
+    rows, unique = df.count(), raw[d].select(*columns).distinct().count()
     ids = df.select(*columns).distinct().where(F.col(spec["id"]).isNotNull()).groupBy(spec["id"]).count().where("count > 1").count()
     out = profile[d] = {"rows": rows, "columns": {c: profile_column(df, c, s) for c, s in spec["columns"].items()},
                         "duplicate_rows": rows - unique, "conflicting_ids": ids, "relationships": {}}
+    for c, n in untidy[d].items():
+        if n:
+            out["columns"][c]["untidy"] = n
     if "order" in spec:
         a, b = spec["order"]
         out["relationships"][f"{d}.{b}.wrong_order"] = df.where(as_date(b) < as_date(a)).count()

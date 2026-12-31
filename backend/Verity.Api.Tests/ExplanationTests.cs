@@ -53,6 +53,18 @@ public class ExplanationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Theory]
+    [InlineData("read_whole", "age", "9 values in customers (age) were rewritten: whole numbers were written in one way.")]
+    [InlineData("tidy_id", "customer_id", "9 values in customers (customer_id) were rewritten: references were written in one way.")]
+    [InlineData("tidy_text", "region", "9 values in customers (region) were rewritten: characters nobody can see were removed.")]
+    public void A_step_that_was_added_later_is_explained_to_the_person_and_not_to_a_model(string op, string column, string says)
+    {
+        var all = Explanations.Of(JsonSerializer.SerializeToElement(new { rules = new[] { new { id = "S09", origin = "system", dataset = "customers", column, op } } }),
+            JsonElement.Parse("""{"totals": {"customers": {"received": 9, "clean": 9}}, "changes": {"S09": 9}}"""), [], new HashSet<string>());
+        Assert.Equal(says, Assert.Single(all.Facts).Says);
+        Assert.Empty(all.Sent);
+    }
+
+    [Theory]
     [InlineData("customers.region.unknown_category", 9, "9 rows in customers (region) were found by a check that didn’t pass: a value has no known meaning.", ExplainedNeed.Record)]
     [InlineData("claims.policy_id.orphan", 1, "1 row in claims (policy_id) was found by a check that didn’t pass: the row it belongs to doesn’t exist.", ExplainedNeed.Record)]
     [InlineData("customers.row_accounting", 0, "0 rows in customers were found by a check that didn’t pass: the files aren’t what the plan allows.", ExplainedNeed.Nothing)]

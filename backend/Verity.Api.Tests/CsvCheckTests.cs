@@ -21,7 +21,9 @@ public class CsvCheckTests
     [Theory]
     [InlineData("missing_column", "customer_id,age,gender,region\nC1,34,F,North\n")]
     [InlineData("no_header", "C00001,34,female,North,2020-01-01\nC00002,35,female,North,2020-01-01\n")]
-    [InlineData("unnamed_column", "customer_id,age,gender,region,join_date,\nC1,34,F,North,2020-01-01,\n")]
+    [InlineData("unnamed_column", "customer_id,age,gender,region,join_date,\nC1,34,F,North,2020-01-01,x\n")]
+    [InlineData("unnamed_column", "customer_id,age,,gender,region,join_date\nC1,34,x,F,North,2020-01-01\n")]
+    [InlineData("invalid_csv", Customers + "C1,34,F,North,2020-01-01,x\n")]
     [InlineData("duplicate_column", "customer_id,age,gender,region,join_date,note,note\nC1,34,F,North,2020-01-01,a,b\n")]
     [InlineData("invalid_header", "customer_id,age,gender,region,join_date,\"no\nte\"\nC1,34,F,North,2020-01-01,a\n")]
     [InlineData("duplicate_column", "customer_id,age,age,gender,region,join_date\nC1,34,34,F,North,2020-01-01\n")]
@@ -37,6 +39,8 @@ public class CsvCheckTests
     [Theory]
     [InlineData("id,years,sex,area,joined\nC1,34,F,North,2020-01-01\n\nC2,35,F,North,2020-01-01\n", 2, 5)]
     [InlineData("customer_id,age,gender,region,join_date,notes\nC1,34,F,North,2020-01-01,hi\n", 1, 6)]
+    [InlineData("customer_id,age,gender,region,join_date,,\nC1,34,F,North,2020-01-01,,\nC2,35,F,North,2020-01-01\n", 2, 5)] // separators after the last column, as spreadsheets write them
+    [InlineData("customer_id,age,gender,region,join_date\nC1,34,F,North,2020-01-01,,\n", 1, 5)]
     [InlineData("customer_id,age,gender,join_date\nC1,34,F,2020-01-01\n", 1, 4)] // every row can be given one region
     public void Accepts_other_columns_and_says_how_the_file_was_read(string csv, int records, int columns)
     {
@@ -54,6 +58,25 @@ public class CsvCheckTests
     [Fact]
     public void Rejects_text_that_is_not_utf8() =>
         Assert.Equal("invalid_encoding", Check("customers", [.. Encoding.UTF8.GetBytes(Customers), 0xFF, 0xFE, 0x41]));
+
+    /// <summary>All rows at once, so that a person doesn't upload the file again for each of them.</summary>
+    [Fact]
+    public void Names_the_rows_with_another_number_of_values_and_never_what_is_in_them()
+    {
+        string Said(params string[] rows) => FileCheck.Run(new MemoryStream(Encoding.UTF8.GetBytes(Customers + string.Join("\n", rows))), Datasets.Find("customers")!, out _)!.Reason;
+        const string fine = "C1,34,F,North,2020-01-01", few = "C2,SECRET,F", many = "C3,34,F,SECRET, Upper,2020-01-01";
+        Assert.Equal("Data row 2 has 3 values, but the header has 5 columns. A value that holds a comma itself needs quotation marks around it.", Said(fine, few, fine));
+        Assert.Equal("6 data rows don't have 5 values, as the header has: row 1 has 3, row 2 has 6, row 4 has 3, row 5 has 3, row 6 has 6, and 1 more. A value that holds a comma itself needs quotation marks around it.", Said(few, many, fine, few, few, many, few));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x50, 0x4B, 3, 4, 20, 0 }, "workbook")]
+    [InlineData(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1 }, "workbook")]
+    [InlineData(new byte[] { 0xFF, 0xFE, 0x63, 0 }, "UTF-16")]
+    [InlineData(new byte[] { 0xFE, 0xFF, 0, 0x63 }, "UTF-16")]
+    [InlineData(new byte[] { 0x50 }, "empty|header|laid out|missing")] // shorter than any mark
+    public void Says_what_a_file_is_when_it_is_not_text_that_can_be_read(byte[] file, string word) =>
+        Assert.Matches(word, FileCheck.Run(new MemoryStream(file), Datasets.Find("customers")!, out _)!.Reason);
 
     [Fact]
     public void Messages_never_quote_the_file()

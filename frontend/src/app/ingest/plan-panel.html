@@ -36,11 +36,30 @@
       }
     }
 
+    @if (found(); as columns) {
+      <h3 class="mt-10 text-xl font-bold">What was found in each column</h3>
+      @if (columns.length) {
+        <p class="mt-1 max-w-[70ch] text-muted">Counted in your files before any cleaning. A value can count twice. Every column that isn’t here had no problem.</p>
+        <ul class="mt-2 divide-y divide-line border-y border-line">@for (c of columns; track c.id) {
+          <li class="grid gap-x-8 gap-y-0.5 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]"><span class="font-medium first-letter:uppercase">{{ c.where }}</span><span>{{ c.problems.join(', ') }}</span></li>
+        }</ul>
+      } @else { <p class="mt-2">No column had a problem.</p> }
+    }
+    @if (plan()?.facts?.wanted; as wanted) {
+      @if (wanted.length) {
+        <h4 class="mt-6 font-semibold">What no cleaning step can read yet</h4>
+        <p class="mt-1 max-w-[70ch] text-muted">Their rows are set aside, and nothing is guessed. Here 9 stands for a digit, and a and A stand for letters.</p>
+        <ul class="mt-2 divide-y divide-line border-y border-line">@for (w of wanted; track $index) {
+          <li class="grid gap-x-8 gap-y-0.5 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)_auto]"><span class="font-medium first-letter:uppercase">{{ w.dataset }}, {{ w.column }}</span><span class="wrap-anywhere">{{ w.shape }}</span><span class="text-muted tabular-nums sm:text-right">{{ num(w.count) }} {{ w.count === 1 ? 'value' : 'values' }}</span></li>
+        }</ul>
+      }
+    }
+
     <h3 class="mt-10 text-xl font-bold">What would be rewritten</h3>
     @if (rewrites().length) {
       <ul class="mt-2 divide-y divide-line border-y border-line">@for (r of rewrites(); track r.id) {
         <li class="grid gap-x-8 gap-y-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)_auto]"><span class="font-medium first-letter:uppercase">{{ r.where }}</span>
-          <span class="wrap-anywhere">@if (r.date) { <span class="text-muted">For example </span> }<span class="sr-only">Before: </span><del>{{ r.from.join(', ') }}</del>&ngsp;<span aria-hidden="true">→ </span><span class="sr-only">After: </span><ins class="font-semibold no-underline">{{ r.to }}</ins></span>
+          <span class="wrap-anywhere">@if (r.date) { <span class="text-muted">For example </span> }<span class="sr-only">Before: </span><del>{{ r.from.join(', ') }}</del>&ngsp;<span aria-hidden="true">→ </span><span class="sr-only">After: </span><ins class="font-semibold no-underline">{{ r.to }}</ins>@if (r.loses) { <span class="block text-sm text-muted">{{ r.loses }}</span> }</span>
           <span class="text-muted tabular-nums sm:text-right">{{ r.date ? 'Up to ' : '' }}{{ num(r.count) }} {{ r.count === 1 ? 'value' : 'values' }}<span class="block text-sm">{{ r.who }}</span></span></li>
       }</ul>
     } @else { <p class="mt-2 text-muted">No value. Only spaces around values are removed.</p> }

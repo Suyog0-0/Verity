@@ -131,6 +131,16 @@ def test_the_worker_still_asks_exactly_what_was_recorded(tmp_path, name):
     # Beyond the questions: what every value of a category means, also where V2 doesn't ask.
     now = json.loads(json.dumps({"rounds": desk.rounds, "means": {k[:-1]: v for k, v in truth.items() if k.endswith("=")}, "secrets": secrets}))
     everything = json.loads(RECORDED.read_text()) if RECORDED.exists() else {}
+    for asked in now["rounds"]:  # measured since the recording, which is frozen. DataSummary doesn't read it, so no model is told
+        for q in (q for q in asked["questions"] if q["body"]["subject"] == "column"):
+            for c in q["body"]["choices"]:  # since then the values alone can suggest a column. No model is told that either, and it has to be right
+                old = next((o for r in everything.get(name, {"rounds": []})["rounds"] for x in r["questions"] if x["key"] == q["key"] for o in x["body"]["choices"] if o["value"] == c["value"]), c)
+                assert c["suggested"] == old["suggested"] or c["suggested"] and q["answer"] == {"choice": c["value"]}, q["key"]
+                c["suggested"] = old["suggested"]
+        for data in (asked["profile"] or {"datasets": {}})["datasets"].values():
+            for column in data["columns"].values():
+                column.pop("placeholders", None)
+                column.pop("unread", None)
     if os.environ.get("RECORD"):
         RECORDED.write_text(json.dumps({**everything, name: now}, sort_keys=True, ensure_ascii=False) + "\n")
         return

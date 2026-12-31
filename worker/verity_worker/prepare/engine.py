@@ -216,7 +216,7 @@ class Preparation:
         plan, given = self.run.plan, self.run.approval
         if not given or given["planHash"] != self.run.plan_hash or given["planVersion"] != plan["version"] or given["inputs"] != self.about()["inputs"]:
             raise Stop("failed", "not_approved", "This plan has no approval for these exact files, so nothing was run.")
-        if plans.digest(plan) != self.run.plan_hash or plan["checks_sha256"] != plans.digest(plans.CHECKS) or any(plan.get(k) != v for k, v in self.about().items()):
+        if plans.digest(plan) != self.run.plan_hash or plan["checks_sha256"] != plans.digest(plans.CHECKS) or plan.get("steps") != plans.versions(plan["rules"]) or any(plan.get(k) != v for k, v in self.about().items()):
             raise Stop("failed", "plan_changed", "The approved plan no longer matches its fingerprint, so nothing was run.")
         try:
             plans.check(plan)
@@ -298,7 +298,9 @@ class Preparation:
         return {"batch": self.run.batch_id, "revision": self.run.revision, "inputs": [{k: f[k] for k in ("dataset", "uploadId", "sha256")} for f in self.run.files]}
 
     def hand_over(self, frozen: dict, profile: dict) -> State:
-        self.records.propose(frozen, {"rows": {d: data["rows"] for d, data in profile["datasets"].items()}, "warnings": profile["suspicious"]})
+        self.records.propose(frozen, {"rows": {d: data["rows"] for d, data in profile["datasets"].items()}, "warnings": profile["suspicious"],
+                                      "found": {d: {c: found for c, p in data["columns"].items() if (found := {**p["problems"], **{k: p[k] for k in ("untidy", "placeholders") if k in p}})} for d, data in profile["datasets"].items()},
+                                      "wanted": [{"dataset": d, "column": c, **u} for d, data in profile["datasets"].items() for c, p in data["columns"].items() for u in p.get("unread", [])]})
         return {"status": "awaiting_approval"}
 
     def fetch(self, path: str, target: Path, size: int, sha256: str) -> bool:
@@ -339,7 +341,7 @@ class Preparation:
         result, plan, output = state["result"], self.run.plan, self.run.approval["output"]
         manifest = output["manifest"]
         totals = {k: sum(t[k] for t in result["totals"].values()) for k in ("received", "clean", "set_aside", "duplicates")}
-        rules = [{**r, "changed": manifest["changes"].get(r["id"], 0)} for r in plan["rules"] if r["op"] in ("map_values", "parse_dates", "read_numbers", "take_id", "convert_unit")]
+        rules = [{**r, "changed": manifest["changes"].get(r["id"], 0)} for r in plan["rules"] if plans.OPERATIONS[r["op"]]["audit"] in ("exact", "explained")]
         return {
             "totals": totals, "datasets": result["totals"], "changes": rules, "refused": [],
             "suspicious": state["profile"]["suspicious"], "repairs": plan.get("repairs", 0),

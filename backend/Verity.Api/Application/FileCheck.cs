@@ -20,6 +20,7 @@ public static class FileCheck
     public static CsvCheck.Problem? Run(Stream file, Datasets.Definition dataset, out object? layout)
     {
         layout = null;
+        if (NotText(file) is { } other) return other;
         if (FirstByte(file) is (byte)'{' or (byte)'[')
         {
             var (wrong, records, names) = Json(file);
@@ -54,6 +55,19 @@ public static class FileCheck
 
     private static readonly CsvCheck.Problem Unknown = new("unknown_format",
         "Verity can't tell how this file is laid out. It reads text with commas, semicolons, tabs or vertical bars between the values, JSON, and lines like \"Label: value\".");
+
+    /// <summary>Files that are often taken for a CSV. Saying what they are helps more than "not UTF-8".</summary>
+    private static CsvCheck.Problem? NotText(Stream file)
+    {
+        Span<byte> first = stackalloc byte[4];
+        file.Position = 0;
+        first = first[..file.ReadAtLeast(first, 4, throwOnEndOfStream: false)];
+        file.Position = 0;
+        return first.StartsWith("PK\u0003\u0004"u8) || first.StartsWith((ReadOnlySpan<byte>)[0xD0, 0xCF, 0x11, 0xE0])
+                ? new("unknown_format", "This is a workbook or an archive, not a text file. Open it in your spreadsheet program and save the sheet as CSV UTF-8.")
+            : first.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || first.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF])
+                ? new("invalid_encoding", "This file is UTF-16 text, which some programs call Unicode Text. Save it as CSV UTF-8 and try again.") : null;
+    }
 
     private static int FirstByte(Stream file)
     {

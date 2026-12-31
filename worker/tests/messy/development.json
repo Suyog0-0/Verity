@@ -1,0 +1,498 @@
+{
+ "suite": "messy-development",
+ "version": 1,
+ "files": [
+  {
+   "name": "customers, day first",
+   "dataset": "customers",
+   "first": "day",
+   "cases": [
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "3/4/2020",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "25/3/2021",
+     "wants": "2021-03-25"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "7/11/2019",
+     "wants": "2019-11-07"
+    },
+    {
+     "kind": "date with dots",
+     "column": "join_date",
+     "raw": "03.04.2020",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date with dots",
+     "column": "join_date",
+     "raw": "25.12.2019",
+     "wants": "2019-12-25"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "3 April 2020",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "14-Feb-2021",
+     "wants": "2021-02-14"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "5 Mar 2020",
+     "wants": "2020-03-05"
+    },
+    {
+     "kind": "date with a time",
+     "column": "join_date",
+     "raw": "2020-04-03 00:00:00",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date with a time",
+     "column": "join_date",
+     "raw": "2020-04-03T09:30:00",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "31/2/2020",
+     "wants": null
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "30.02.2020",
+     "wants": null
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "0000-00-00",
+     "wants": null
+    },
+    {
+     "kind": "date with two digits for the year",
+     "column": "join_date",
+     "raw": "03/04/20",
+     "wants": null
+    },
+    {
+     "kind": "placeholder for nothing",
+     "column": "join_date",
+     "raw": "N/A",
+     "wants": null
+    },
+    {
+     "kind": "placeholder for nothing",
+     "column": "join_date",
+     "raw": "-",
+     "wants": null
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "join_date",
+     "raw": "2020-05-06\u00a0",
+     "wants": "2020-05-06"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "join_date",
+     "raw": "\u200b2020-05-07",
+     "wants": "2020-05-07"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "region",
+     "raw": "North\u00a0",
+     "wants": "North"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "region",
+     "raw": "\u00a0East",
+     "wants": "East"
+    },
+    {
+     "kind": "invisible characters and odd spaces",
+     "column": "region",
+     "raw": "West\u200b",
+     "wants": "West"
+    },
+    {
+     "kind": "capitals",
+     "column": "region",
+     "raw": "NORTH",
+     "wants": "North"
+    },
+    {
+     "kind": "capitals",
+     "column": "region",
+     "raw": "south",
+     "wants": "South"
+    },
+    {
+     "kind": "capitals",
+     "column": "gender",
+     "raw": "FEMALE",
+     "wants": "female"
+    },
+    {
+     "kind": "capitals",
+     "column": "gender",
+     "raw": "Male",
+     "wants": "male"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Nroth",
+     "wants": "North"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Soouth",
+     "wants": "South"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "region",
+     "raw": "Centrall",
+     "wants": "Central"
+    },
+    {
+     "kind": "typing mistake",
+     "column": "gender",
+     "raw": "femlae",
+     "wants": "female"
+    },
+    {
+     "kind": "another word",
+     "column": "region",
+     "raw": "Atlantis",
+     "wants": null
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "45.0",
+     "wants": "45"
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "52 years",
+     "wants": "52"
+    },
+    {
+     "kind": "whole number written another way",
+     "column": "age",
+     "raw": "38 yrs",
+     "wants": "38"
+    },
+    {
+     "kind": "not a whole number",
+     "column": "age",
+     "raw": "45.5",
+     "wants": null
+    },
+    {
+     "kind": "not a whole number",
+     "column": "age",
+     "raw": "forty",
+     "wants": null
+    },
+    {
+     "kind": "not a whole number",
+     "column": "age",
+     "raw": "N/A",
+     "wants": null
+    },
+    {
+     "kind": "impossible number",
+     "column": "age",
+     "raw": "450",
+     "wants": null
+    },
+    {
+     "kind": "impossible number",
+     "column": "age",
+     "raw": "-3",
+     "wants": null
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "c90001",
+     "wants": "C90001"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "C-90002",
+     "wants": "C90002"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "C 90003",
+     "wants": "C90003"
+    },
+    {
+     "kind": "id written another way",
+     "column": "customer_id",
+     "raw": "No. C90004",
+     "wants": "C90004"
+    },
+    {
+     "kind": "id without its letter",
+     "column": "customer_id",
+     "raw": "90005",
+     "wants": null
+    }
+   ],
+   "same": [
+    [
+     {
+      "join_date": "2020-01-02"
+     },
+     {
+      "join_date": "2020/01/02"
+     }
+    ],
+    [
+     {
+      "gender": "female"
+     },
+     {
+      "gender": "FEMALE"
+     }
+    ],
+    [
+     {
+      "region": "West"
+     },
+     {
+      "region": "West\u00a0"
+     }
+    ]
+   ],
+   "differ": [
+    [
+     {
+      "age": "31"
+     },
+     {
+      "age": "32"
+     }
+    ],
+    [
+     {
+      "region": "West"
+     },
+     {
+      "region": "East"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "customers, month first",
+   "dataset": "customers",
+   "first": "month",
+   "cases": [
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "4/3/2020",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "3/25/2021",
+     "wants": "2021-03-25"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "12/31/2019",
+     "wants": "2019-12-31"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "April 3, 2020",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date with a month name",
+     "column": "join_date",
+     "raw": "Sep 9, 2020",
+     "wants": "2020-09-09"
+    },
+    {
+     "kind": "date without separators",
+     "column": "join_date",
+     "raw": "20200403",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date without separators",
+     "column": "join_date",
+     "raw": "20201340",
+     "wants": null
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "2020-4-3",
+     "wants": "2020-04-03"
+    },
+    {
+     "kind": "date without leading zeros",
+     "column": "join_date",
+     "raw": "2020/4/9",
+     "wants": "2020-04-09"
+    },
+    {
+     "kind": "date that doesn't exist",
+     "column": "join_date",
+     "raw": "2/30/2020",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  },
+  {
+   "name": "premiums with a decimal point",
+   "dataset": "policies",
+   "style": "1,234.50",
+   "cases": [
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "USD 1,234.50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "300.00 USD",
+     "wants": "300.00"
+    },
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "USD300",
+     "wants": "300"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1 234.50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1\u00a0234.50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1'234.50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "12 345 678.90",
+     "wants": "12345678.90"
+    },
+    {
+     "kind": "negative in brackets",
+     "column": "premium",
+     "raw": "(50.00)",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "1.2k",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "TBC",
+     "wants": null
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "12 34.50",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  },
+  {
+   "name": "premiums with a decimal comma",
+   "dataset": "policies",
+   "style": "1.234,50",
+   "cases": [
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "EUR 1.234,50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "currency written as letters",
+     "column": "premium",
+     "raw": "300,00 EUR",
+     "wants": "300.00"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1 234,50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "thousands with a space or an apostrophe",
+     "column": "premium",
+     "raw": "1\u202f234,50",
+     "wants": "1234.50"
+    },
+    {
+     "kind": "not a number",
+     "column": "premium",
+     "raw": "300,00,00",
+     "wants": null
+    }
+   ],
+   "same": [],
+   "differ": []
+  }
+ ]
+}

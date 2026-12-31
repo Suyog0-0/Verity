@@ -9,11 +9,13 @@ import { Explanations } from './explanations';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
 import { isTest, SuggestionsPanel, WARNING } from './suggestions';
-import { placing, readAs, rewriting } from './rules';
+import { placing, readAs, rewriting, written } from './rules';
 
-const DAY: Record<string, string> = { YYYY: '2020', MM: '04', DD: '03', Mon: 'Apr' };
-/** The same made-up day in any format, to show what a date rule does. */
-const written = (format: string) => format.replace(/YYYY|MM|DD|Mon/g, (part) => DAY[part]);
+/** What can be wrong with the values of a column, as it was measured before cleaning. */
+const PROBLEMS: Record<string, [one: string, more: string]> = {
+  missing: ['is empty', 'are empty'], placeholders: ['only says that there’s nothing, like N/A', 'only say that there’s nothing, like N/A'], bad_format: ['isn’t in the usual form', 'aren’t in the usual form'],
+  out_of_range: ['is impossible', 'are impossible'], unknown_category: ['isn’t one of the allowed words', 'aren’t one of the allowed words'], untidy: ['has characters nobody can see', 'have characters nobody can see'],
+};
 const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'Rejected', revision_requested: 'Another version requested' };
 
 /**
@@ -71,11 +73,14 @@ export class PlanPanel {
   protected readonly rules = computed(() => this.plan()?.plan.rules ?? []);
   protected readonly rows = computed(() => DATASETS.flatMap((d) => { const n = this.plan()?.facts.rows[d]; return n === undefined ? [] : [{ name: d, count: n }]; }));
   /** What the plan rewrites, with an example each. */
-  protected readonly rewrites = computed(() => this.rules().filter((r) => r.becomes || r.formats || rewriting(r)).map((r) => ({
-    id: r.id, where: `${r.dataset}, ${r.column}`, count: r.expected ?? 0, from: r.becomes ? r.values! : r.formats?.map(written) ?? [rewriting(r)!.from], to: r.becomes ?? rewriting(r)?.to ?? '2020-04-03', date: !r.becomes,
-    who: r.origin === 'person' ? 'Your answer' : r.origin === 'approved' ? 'Your approved list' : 'Suggested by a model',
+  protected readonly rewrites = computed(() => this.rules().filter((r) => r.becomes || r.formats || rewriting(r) || r.op === 'tidy_text').map((r) => ({
+    id: r.id, loses: r.loses, where: `${r.dataset}, ${r.column}`, count: r.expected ?? 0, from: r.becomes ? r.values! : r.formats?.map(written) ?? [rewriting(r)?.from ?? 'characters nobody can see'], to: r.becomes ?? rewriting(r)?.to ?? (r.op === 'tidy_text' ? 'nothing, or an ordinary space' : null) ?? '2020-04-03', date: !r.becomes,
+    who: r.origin === 'person' ? 'Your answer' : r.origin === 'approved' ? 'Your approved list' : r.origin === 'system' ? 'Verity’s fixed rule' : 'Suggested by a model',
   })));
-  private readonly others = computed(() => this.rules().filter((r) => !r.becomes && !r.formats && !rewriting(r) && !placing(r)));
+  private readonly others = computed(() => this.rules().filter((r) => !r.becomes && !r.formats && !rewriting(r) && !placing(r) && r.op !== 'tidy_text'));
+  /** What was measured in every column before cleaning. Null for an older plan, which doesn’t say. */
+  protected readonly found = computed(() => { const f = this.plan()?.facts.found; return f ? DATASETS.flatMap((name) => Object.entries(f[name] ?? {}).map(([column, n]) => ({ id: `${name}.${column}`, where: `${name}, ${column}`,
+    problems: Object.entries(n).map(([what, count]) => `${num(count)} ${PROBLEMS[what]?.[count === 1 ? 0 : 1] ?? what}`) }))) : null; });
   protected readonly removed = computed(() => this.others().filter((r) => r.expected).map((r) => ({ id: r.id, text: `${r.dataset}: ${r.detects}`, does: r.does, count: r.expected! })));
   /** Files that aren't a CSV with Verity's own columns: how each was read, and where every column comes from. */
   protected readonly placed = computed(() => DATASETS.flatMap((name) => { const f = this.plan()?.plan.formats?.[name]; return f ? [{
@@ -101,7 +106,7 @@ export class PlanPanel {
 
   /** The rules that came from this answer, so it's clear what a change would touch. */
   protected affects = (q: Question) => q.body.subject === 'column' ? this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column && (placing(r) || r.op === 'convert_unit')).map((r) => r.id) : this.rules().filter((r) => r.origin === 'person' && r.dataset === q.body.dataset && r.column === q.body.column
-    && (r.becomes ? q.body.found.some((f) => r.values?.includes(f.value)) : ['number', 'id'].includes(q.body.subject) ? r.op === (q.body.subject === 'id' ? 'take_id' : 'read_numbers') : r.formats?.some((f) => q.body.choices.some((c) => c.value === f)))).map((r) => r.id);
+    && (r.becomes ? q.body.found.some((f) => r.values?.includes(f.value)) : ['number', 'id'].includes(q.body.subject) ? r.op === (q.body.choices.some((c) => c.value === 'whole') ? 'read_whole' : q.body.choices.some((c) => c.value === 'tidy') ? 'tidy_id' : q.body.subject === 'id' ? 'take_id' : 'read_numbers') : r.formats?.some((f) => q.body.choices.some((c) => c.value === f)))).map((r) => r.id);
   protected toggle(q: Question) { this.chosen.set(this.open() === q.id ? '' : q.id); }
 
   protected answer = (q: Question, a: { decision: Decision; typed: string | null }) => this.send('answer', () => this.api.answer(this.batch(), q.id, a.decision, a.typed), () => {

@@ -41,7 +41,7 @@ def score(out: Path, key_dir: Path) -> dict[str, Counter]:
                 totals[k["error_type"]]["corrected" if right else "missed"] += 1
         for row in rows(out / f"{name}.set_aside.csv"):
             k = planted.get(row[id_column])
-            if row["reason"] == "exact_duplicate":
+            if row["reason"] in ("exact_duplicate", "same_after_cleaning"):
                 totals["duplicate_row"]["removed"] += 1
             elif row["reason"] == "parent_set_aside":
                 (totals[k["error_type"]] if k else other)["set aside with its parent"] += 1

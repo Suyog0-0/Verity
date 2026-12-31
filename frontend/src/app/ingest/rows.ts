@@ -50,7 +50,7 @@ export class Rows implements OnInit {
     return r.total ? `Rows ${num((r.page - 1) * r.pageSize + 1)} to ${num(Math.min(r.page * r.pageSize, r.total))} of ${num(r.total)}` : 'No rows of this kind';
   });
   protected readonly whyRow = (r: ReviewRows['rows'][number]) => r.kind === 'changed' ? this.rows()!.columns.flatMap((c, i) => r.before[i] === r.after![i] ? [] : [`${c}: ${this.reason()(this.shown()!, c, r.before[i], r.after![i])}`]).join('. ')
-    : r.kind === 'duplicate' ? `an exact copy, ${r.proposed}` : r.kind === 'unchanged' ? ''
+    : r.kind === 'duplicate' ? `${r.reason === 'same_after_cleaning' ? 'one record that was written in two ways' : 'an exact copy'}, ${r.proposed}` : r.kind === 'unchanged' ? ''
     : `${r.column}: ${r.reason === 'bad_format' && r.column?.endsWith('_date') ? 'this date can’t be read with certainty, so it wasn’t guessed' : REASONS[r.reason!] ?? r.reason}${r.proposed ? `. The model suggested “${r.proposed}” but wasn’t sure, so it wasn’t used` : ''}`;
 
   /** The file in view comes first. The others follow once it's here, because the server compares every row to answer. */

@@ -164,7 +164,7 @@ public sealed class ReviewService(TenantDb db, IObjectStore store)
             else if (moreRemoved && int.Parse(removed.Current[^4]) == number)
             {
                 var r = removed.Current;
-                row = new(number, r[^3] == "exact_duplicate" ? "duplicate" : "set_aside", before, null, r[^3], r[^2].Split('.').FirstOrDefault(columns.Contains), r[^1] is "" ? null : r[^1]);
+                row = new(number, r[^3] is "exact_duplicate" or "same_after_cleaning" ? "duplicate" : "set_aside", before, null, r[^3], r[^2].Split('.').FirstOrDefault(columns.Contains), r[^1] is "" ? null : r[^1]);
                 moreRemoved = removed.MoveNext();
             }
             else throw Unaccounted();

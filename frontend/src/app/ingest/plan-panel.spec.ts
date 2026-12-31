@@ -272,6 +272,23 @@ describe('PlanPanel', () => {
     expect(text()).toContain('3 values far from the rest');
   });
 
+  it('says what was found in each column, what a step loses, and who decided it', async () => {
+    const plan = { ...PLAN!, facts: { ...PLAN!.facts, found: { customers: { age: { bad_format: 6, out_of_range: 1 }, region: { untidy: 4 } } } }, plan: { ...PLAN!.plan, rules: [
+      { ...RULE, id: 'S01', origin: 'system' as const, dataset: 'customers' as const, column: 'region', op: 'tidy_text', expected: 4 },
+      { ...RULE, id: 'Q01', origin: 'person' as const, dataset: 'customers' as const, column: 'join_date', op: 'parse_dates', formats: ['YYYY-MM-DD hh:mm'], loses: 'A time of day beside the date is dropped.', expected: 2 }] } };
+    await show(planned({ plan }));
+    expect(text()).toContain('customers, age6 aren’t in the usual form, 1 is impossible');
+    expect(text()).toContain('customers, region4 have characters nobody can see');
+    expect(text()).toContain('Verity’s fixed rule');
+    expect(text()).toContain('2020-04-03 14:30 → After: 2020-04-03A time of day beside the date is dropped.');
+    expect(text()).toContain('None that could be found in advance'); // taking away a hidden character holds nothing back
+    expect(text()).not.toContain('What no cleaning step can read yet');
+    await show(state({}));
+    await show(planned({ plan: { ...plan, facts: { ...plan.facts, found: {}, wanted: [{ dataset: 'claims', column: 'claim_date', shape: '9aa Aaa 9999', count: 2 }] } } }));
+    expect(text()).toContain('No column had a problem.');
+    expect(text()).toContain('claims, claim_date9aa Aaa 99992 values');
+  });
+
   it('shows what had been suggested beside the plan, says that a test isn’t AI, and what became of it', async () => {
     await show(planned());
     expect(text()).not.toMatch(/suggest/i); // a plan of V2

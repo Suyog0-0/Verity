@@ -14,9 +14,11 @@ from collections import Counter
 from json.decoder import scanstring
 from pathlib import Path
 
-NUMBER = r"-?[£$€]? ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)? ?[£$€]?"
+SIGN = "(?:[£$€₹¥]|USD|EUR|GBP|CHF|INR|NPR|JPY|AUD|CAD)?"
+NUMBER = rf"-?{SIGN} ?(?:[0-9]{{1,3}}(?:,[0-9]{{3}})+|[0-9]{{1,3}}(?:\.[0-9]{{3}})+|[0-9]{{1,3}}(?:[ \u00a0\u202f'\u2019][0-9]{{3}})+|[0-9]+)(?:[.,][0-9]+)? ?{SIGN}"
 LOOKS = {"integer": re.compile(r"-?[0-9]{1,9}"), "number": re.compile(NUMBER),
-         "date": re.compile(r"[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}|[0-9]{1,2} [A-Za-z]{3} [0-9]{4}|[A-Za-z]{3} [0-9]{1,2}, [0-9]{4}|[0-9]{2}([-/])[0-9]{2}\1[0-9]{4}")}
+         "date": re.compile(r"[0-9]{4}([-/])[0-9]{1,2}\1[0-9]{1,2}|[0-9]{1,2}[ -][A-Za-z]{3}[ -][0-9]{4}|[0-9]{1,2} [A-Za-z]{4,9} [0-9]{4}|[A-Za-z]{3,9} [0-9]{1,2}, [0-9]{4}|[0-9]{1,2}([-/.])[0-9]{1,2}\2[0-9]{4}"
+                            r"|(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])|[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9:.]{5,18}Z?")}
 SPACE = re.compile(r"[ \t\r\n]*")
 PLAIN = re.compile(r"(?:true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)(?![0-9A-Za-z.+-])")
 NESTED = 8
@@ -59,7 +61,9 @@ def delimited(text: str, separator: str):
             continue  # a blank line
         if names is None:
             names = [name for name, _, _ in row]
-        elif len(row) != len(names):
+            while names and not names[-1]:
+                names.pop()
+        elif len(row) < len(names) or any(value for value, _, _ in row[len(names):]):  # empty ones after the last column say nothing
             refuse(text, start, "another number of values than the header has")
         else:
             yield start, dict(zip(names, row))

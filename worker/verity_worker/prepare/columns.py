@@ -1,7 +1,7 @@
 """Which column of an unfamiliar file is which. Verity offers what is possible, and a person confirms every match.
 
 A column that already has the right name needs no question. For the others, a fixed list of names (rules/column_names.json) and the look
-of the values decide what is suggested. Nothing is matched without an answer, and no AI is asked. Each answer is one of the choices made
+of the values decide what is suggested, or the values alone where only one column can be it. Nothing is matched without an answer, and no AI is asked. Each answer is one of the choices made
 here, and becomes one rule with a known operation: take a column, split or join columns, fill in one value, convert a unit.
 """
 from __future__ import annotations
@@ -130,6 +130,14 @@ def open_columns(dataset: str, table: dict) -> list[str]:
     return [c for c in CHECKS["datasets"][dataset]["columns"] if c not in names]
 
 
+def only_fit(dataset: str, column: str, table: dict) -> list[str]:
+    """The one column whose values can only be this field, whatever it is called: ids of this kind, or its allowed words. Any date could be a birthday, and any number a postcode."""
+    spec = CHECKS["datasets"][dataset]["columns"]
+    fits = lambda c, field: (n := c["fits"].get(field, 0)) >= 5 and 2 * n >= c["filled"]
+    found = [i for i, c in enumerate(table["columns"]) if c["name"] not in spec and fits(c, column)]
+    return [f"c{found[0] + 1}"] if spec[column]["kind"] in ("id", "category") and len(found) == 1 and not any(fits(table["columns"][found[0]], other) for other in open_columns(dataset, table) if other != column) else []
+
+
 def ask(tables: dict) -> list[dict]:
     """One question for every column whose name isn't in the file. All need an answer: a row without the column can't be used."""
     asked = []
@@ -137,7 +145,7 @@ def ask(tables: dict) -> list[dict]:
         for column in open_columns(d, table):
             choices = offers(d, column, table)
             suggested = [v for v, c in choices.items() if c["suggested"]]
-            suggested = [v for v in suggested if "|" in v] or suggested  # two half-filled columns are better together than either alone
+            suggested = [v for v in suggested if "|" in v] or suggested or only_fit(d, column, table)  # two half-filled columns are better together than either alone
             asked.append({"key": f"{d}.{column}:column", "required": True, "body": {
                 "dataset": d, "column": column, "count": table["rows"], "subject": "column", "kind": "single", "found": [],
                 "title": f"Which column holds {column}?", "why": f"The {d} file has no column called “{column}”. Verity needs {looks(d, column)} in every row.",

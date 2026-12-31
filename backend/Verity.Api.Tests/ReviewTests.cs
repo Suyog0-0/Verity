@@ -177,6 +177,9 @@ public class ReviewTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("250", null, "out_of_range", "age", null), (aside.Before[1], aside.After, aside.Reason, aside.Column, aside.Proposed));
         Assert.Equal((null, null, "same as row 1"), (view.Rows[4].After, view.Rows[4].Column, view.Rows[4].Proposed));
         Assert.DoesNotContain("secret", json + await p.Http.GetStringAsync(p.Url, Ct));
+        // One record that was written in two ways is a copy as well.
+        api.Store.Files[$"secret/{p.Batch}/aside.csv"] = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(api.Store.Files[$"secret/{p.Batch}/aside.csv"]).Replace("exact_duplicate", "same_after_cleaning"));
+        Assert.Equal(("duplicate", "same_after_cleaning"), (await p.Http.GetFromJsonAsync<RowsView>($"{p.Url}/{p.Run}/customers?page=1&pageSize=5", Ct))!.Rows.Select(r => (r.Kind, r.Reason!)).Last());
 
         await Refused(HttpStatusCode.NotFound, "not_found", await p.Http.GetAsync($"{p.Url}/{p.Run}/policies", Ct));
         await Refused(HttpStatusCode.NotFound, "not_found", await p.Http.GetAsync($"{p.Url}/{p.Run}/passwords", Ct));

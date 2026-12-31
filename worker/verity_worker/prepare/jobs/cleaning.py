@@ -10,7 +10,9 @@ from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
 ROW, WHY = "source_row", "_why"
 WHY_FIELDS = ("reason", "check", "rule", "proposed")
-# How a date may be written: the shape it must have, and Spark's pattern for reading it.
+# Characters nobody can see, and spaces that aren't the ordinary one: what a copy from a website, a PDF or a spreadsheet leaves behind.
+SPACES, UNSEEN = r"[\p{Z}\s\x1c-\x1f\x85]", r"\p{Cf}"
+# How a date may be written: the shape it must have, and Spark's pattern for reading it. One M or D stands for one or two digits.
 DATE_FORMATS = {
     "YYYY/MM/DD": (r"^\d{4}/\d{2}/\d{2}$", "yyyy/MM/dd"),
     "DD Mon YYYY": (r"^\d{1,2} [A-Za-z]{3} \d{4}$", "d MMM yyyy"),
@@ -19,15 +21,31 @@ DATE_FORMATS = {
     "MM/DD/YYYY": (r"^\d{2}/\d{2}/\d{4}$", "MM/dd/yyyy"),
     "DD-MM-YYYY": (r"^\d{2}-\d{2}-\d{4}$", "dd-MM-yyyy"),
     "MM-DD-YYYY": (r"^\d{2}-\d{2}-\d{4}$", "MM-dd-yyyy"),
+    "YYYY/M/D": (r"^\d{4}/\d{1,2}/\d{1,2}$", "yyyy/M/d"),
+    "YYYY-M-D": (r"^\d{4}-\d{1,2}-\d{1,2}$", "yyyy-M-d"),
+    "YYYYMMDD": (r"^\d{8}$", "yyyyMMdd"),
+    "DD-Mon-YYYY": (r"^\d{1,2}-[A-Za-z]{3}-\d{4}$", "d-MMM-yyyy"),
+    "DD Month YYYY": (r"^\d{1,2} [A-Za-z]{4,9} \d{4}$", "d MMMM yyyy"),
+    "Month DD, YYYY": (r"^[A-Za-z]{4,9} \d{1,2}, \d{4}$", "MMMM d, yyyy"),
+    "YYYY-MM-DD hh:mm": (r"^\d{4}-\d{2}-\d{2}[ T][0-2]\d:[0-5]\d(:[0-5]\d([.]\d{1,9})?)?Z?$", "yyyy-MM-dd"),
+    "D/M/YYYY": (r"^\d{1,2}/\d{1,2}/\d{4}$", "d/M/yyyy"),
+    "M/D/YYYY": (r"^\d{1,2}/\d{1,2}/\d{4}$", "M/d/yyyy"),
+    "D.M.YYYY": (r"^\d{1,2}[.]\d{1,2}[.]\d{4}$", "d.M.yyyy"),
+    "M.D.YYYY": (r"^\d{1,2}[.]\d{1,2}[.]\d{4}$", "M.d.yyyy"),
+    "D-M-YYYY": (r"^\d{1,2}-\d{1,2}-\d{4}$", "d-M-yyyy"),
+    "M-D-YYYY": (r"^\d{1,2}-\d{1,2}-\d{4}$", "M-d-yyyy"),
 }
+TWO_WAYS = re.compile(r"[DM]{1,2}[/.-][DM]{1,2}[/.-]YYYY")  # only a person can say whether the day or the month is first
 
 
-# How a number may be written: with these separators, one currency sign or none. Everything but the digits, the sign and the decimals is dropped.
-SIGN = "[£$€]"
+# How a number may be written: with these separators, one currency or none. Everything but the digits, the sign and the decimals is dropped.
+SIGN = "([£$€₹¥]|USD|EUR|GBP|CHF|INR|NPR|JPY|AUD|CAD)"
+GAPS = "( [0-9]{3})+|(['\u2019][0-9]{3})+"  # 1 234 and 1'234 mean the same in both styles
 NUMBERS = {
-    "1,234.50": rf"^-?{SIGN}? ?([0-9]{{1,3}}(,[0-9]{{3}})+|[0-9]+)([.][0-9]+)? ?{SIGN}?$",
-    "1.234,50": rf"^-?{SIGN}? ?([0-9]{{1,3}}([.][0-9]{{3}})+|[0-9]+)(,[0-9]+)? ?{SIGN}?$",
+    "1,234.50": rf"^-?{SIGN}? ?([0-9]{{1,3}}((,[0-9]{{3}})+|{GAPS})|[0-9]+)([.][0-9]+)? ?{SIGN}?$",
+    "1.234,50": rf"^-?{SIGN}? ?([0-9]{{1,3}}(([.][0-9]{{3}})+|{GAPS})|[0-9]+)(,[0-9]+)? ?{SIGN}?$",
 }
+WHOLE = r"^([0-9]{1,9})([.]0+)? ?((years?|yrs?)( old)?)?$"  # 45.0, 45 years
 
 
 def spark_session() -> SparkSession:
@@ -53,10 +71,31 @@ def as_date(column) -> F.Column:
     return F.when(c.rlike(r"^\d{4}-\d{2}-\d{2}$"), F.try_to_date(c, "yyyy-MM-dd"))
 
 
+def date_in(column, name: str) -> F.Column:
+    """The date a text stands for in this format, or null: also when its shape is right and the day doesn't exist."""
+    c, (shape, pattern) = F.col(column), DATE_FORMATS[name]
+    return F.when(c.rlike(shape), F.try_to_date(F.substring(c, 1, 10) if name.endswith("hh:mm") else c, pattern))
+
+
+def parts_of(column) -> tuple[F.Column, F.Column]:
+    """The first two numbers of a date such as 3/4/2020."""
+    return tuple(F.regexp_extract(F.col(column), r"^(\d+)\D(\d+)", n).try_cast("int") for n in (1, 2))
+
+
+def tidied(column) -> F.Column:
+    return F.nullif(F.trim(F.regexp_replace(F.regexp_replace(F.col(column), UNSEEN, ""), SPACES, " ")), F.lit(""))
+
+
+def loose_id(pattern: str) -> tuple[str, str]:
+    """The letters an id starts with, and how it may be written: c00012, C-00012, C 00012."""
+    letters, digits = re.fullmatch(r"\^([A-Z]+)(\[0-9\]\{\d+,\})\$", pattern).groups()
+    return letters, f"^(?i:{letters})[ _.-]?({digits})$"
+
+
 def read_number(column, style: str) -> F.Column:
     """The number a text stands for in this style, or null."""
     c = F.col(column)
-    bare = F.regexp_replace(c, f"{SIGN}| ", "")
+    bare = F.regexp_replace(c, f"{SIGN}|[ '\u2019]", "")
     bare = F.regexp_replace(bare, ",", "") if style == "1,234.50" else F.translate(F.regexp_replace(bare, "[.]", ""), ",", ".")
     return F.when(c.rlike(NUMBERS[style]), bare)
 
@@ -135,6 +174,16 @@ class Job:
     def read_numbers(self, dataset: str, column: str, style: str, rule: str) -> None:
         self._rewrite(dataset, column, read_number(column, style))
 
+    def read_whole(self, dataset: str, column: str, rule: str) -> None:
+        self._rewrite(dataset, column, F.when(F.col(column).rlike(WHOLE), F.regexp_extract(column, WHOLE, 1)))
+
+    def tidy_id(self, dataset: str, column: str, pattern: str, rule: str) -> None:
+        letters, loose = loose_id(pattern)
+        self._rewrite(dataset, column, F.when(F.col(column).rlike(loose), F.concat(F.lit(letters), F.regexp_extract(column, loose, 1))))
+
+    def tidy_text(self, dataset: str, column: str, rule: str) -> None:
+        self.frames[dataset] = self.frames[dataset].withColumn(column, tidied(column))
+
     def convert_unit(self, dataset: str, column: str, factor: int, rule: str) -> None:
         """Multiplies exactly, without the rounding of floating point. A text that isn't a number stays, so a check catches it."""
         exact = (F.col(column).cast("decimal(28,10)") * F.lit(factor)).cast("decimal(38,10)").cast("string")
@@ -154,6 +203,14 @@ class Job:
         self._mark(dataset, F.col("_first") != F.col(ROW), "exact_duplicate", f"{dataset}.duplicate_row", rule,
                    F.concat(F.lit("same as row "), F.col("_first")), ["_first"])
 
+    def drop_same_after_cleaning(self, dataset: str, rule: str) -> None:
+        """One record that was written in two ways: every column is identical now. Keep the first of those nothing is wrong with."""
+        df = self.frames[dataset]
+        columns = self.taken.get(dataset) or df.schema["_original"].dataType.names
+        self.frames[dataset] = df.withColumn("_first", F.min(F.when(F.col(WHY).isNull(), F.col(ROW))).over(Window.partitionBy(*columns)))
+        self._mark(dataset, F.col("_first") != F.col(ROW), "same_after_cleaning", f"{dataset}.duplicate_row", rule,
+                   F.concat(F.lit("same as row "), F.col("_first")), ["_first"])
+
     def map_values(self, dataset: str, column: str, values: list, becomes: str, rule: str) -> None:
         self.frames[dataset] = self.frames[dataset].withColumn(
             column, F.when(F.col(column).isin(values), F.lit(becomes)).otherwise(F.col(column)))
@@ -162,12 +219,11 @@ class Job:
         """Rewrites a date as YYYY-MM-DD. One that could be read two ways (03/04/2020) is left as it is, unless a person said which way is right."""
         c, parsed = F.col(column), []
         for name in formats:
-            shape, pattern = DATE_FORMATS[name]
-            ok = c.rlike(shape)
-            if not sure and name[:2] in ("DD", "MM") and name[2] in "/-":
-                first, second = F.substring(c, 1, 2), F.substring(c, 4, 2)
-                ok = ok & ((first > "12") | (second > "12") | (first == second))
-            parsed.append(F.when(ok, F.date_format(F.try_to_date(c, pattern), "yyyy-MM-dd")))
+            read = date_in(column, name)
+            if not sure and TWO_WAYS.fullmatch(name):
+                first, second = parts_of(column)
+                read = F.when((first > 12) | (second > 12) | (first == second), read)
+            parsed.append(F.date_format(read, "yyyy-MM-dd"))
         self.frames[dataset] = self.frames[dataset].withColumn(column, F.coalesce(*parsed, c))
 
     def set_aside(self, dataset: str, column: str, check: str, spec: dict, rule: str, suggestions: dict | None = None) -> None:

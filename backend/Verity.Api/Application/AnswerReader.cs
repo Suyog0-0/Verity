@@ -37,6 +37,10 @@ public static partial class AnswerReader
     [GeneratedRegex(@"^(?:(?:it's|it is|they are|they're|read (?:it|them)|treat (?:it|them)) )?(?:as )?(?:the )?(?<first>day|month)(?: is| comes| goes)?(?: written)? first$", Loose)]
     private static partial Regex First();
 
+    /// <summary>A format of which only a person can say whether the day or the month is first. DD-Mon-YYYY isn't one.</summary>
+    [GeneratedRegex(@"^[DM]{1,2}[/.-][DM]{1,2}[/.-]YYYY$")]
+    private static partial Regex TwoWays();
+
     [GeneratedRegex(@"\s*(?:[;,\n]|\band\b)\s*", Loose)]
     private static partial Regex Between();
 
@@ -123,8 +127,7 @@ public static partial class AnswerReader
         string[]? formats = null;
         if (Unknown().IsMatch(text) || Aside().Match(text) is { Success: true } a && !a.Groups["what"].Value.StartsWith('«') || PutAside().IsMatch(text)) formats = [];
         else if (First().Match(text) is { Success: true } first)
-            formats = [.. allowed.Where(f => f.StartsWith(first.Groups["first"].Value.Equals("day", StringComparison.OrdinalIgnoreCase) ? "DD/" : "MM/", StringComparison.Ordinal)
-                                          || f.StartsWith(first.Groups["first"].Value.Equals("day", StringComparison.OrdinalIgnoreCase) ? "DD-" : "MM-", StringComparison.Ordinal))];
+            formats = [.. allowed.Where(f => TwoWays().IsMatch(f) && f[0] == char.ToUpperInvariant(first.Groups["first"].Value[0]))];
         else if (!single && text.ToLowerInvariant() is "all" or "all of them" or "all of these" or "rewrite all" or "rewrite them all") formats = allowed;
         else if (allowed.FirstOrDefault(f => string.Equals(f, text, StringComparison.OrdinalIgnoreCase)) is { } named) formats = [named];
         if (formats is null || formats.Length == 0 && First().IsMatch(text))
@@ -143,7 +146,7 @@ public static partial class AnswerReader
             return q.GetProperty("choices").EnumerateArray().Single(c => c.GetProperty("value").GetString() == decision.GetProperty("choice").GetString()).GetProperty("says").GetString()!;
         var formats = Strings(decision, "formats");
         if (formats.Length == 0) return "These dates aren't changed, and their rows will be set aside.";
-        if (q.GetProperty("kind").GetString() == "single") return $"The {(formats[0].StartsWith("DD", StringComparison.Ordinal) ? "day" : "month")} is read first. A date that doesn't exist that way is set aside.";
+        if (q.GetProperty("kind").GetString() == "single") return $"The {(formats[0][0] == 'D' ? "day" : "month")} is read first. A date that doesn't exist that way is set aside.";
         var rest = Strings(q, "allowed").Except(formats).ToArray();
         return $"Dates written as {Or(formats, "and")} are rewritten as YYYY-MM-DD.{(rest.Length > 0 ? $" Rows with {Or(rest, "and")} will be set aside." : "")}";
     }

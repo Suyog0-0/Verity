@@ -39,6 +39,9 @@ public static partial class CsvCheck
             var parser = new CsvReader(reader, separator);
             if (parser.ReadRow() is not { } header)
                 return new("empty_file", "The file is empty.");
+            // A spreadsheet often writes separators after the last column. Without a name and without a value there, nothing is lost.
+            var written = header.Length;
+            header = header[..(Array.FindLastIndex(header, h => !string.IsNullOrWhiteSpace(h)) + 1)];
             columns = header.Length;
             if (columns == 1 && separator != ',') return null; // this separator isn't used in the file
             if (header.Any(h => Data().IsMatch(h.Trim())) && dataset.Columns.Except(header.Select(h => h.Trim())).Any())
@@ -46,17 +49,24 @@ public static partial class CsvCheck
             if (CheckNames(header, dataset) is { } problem)
                 return problem;
 
-            var rows = 0;
+            var (rows, uneven, padded) = (0, new List<(int Row, int Values)>(), written > columns);
             while (parser.ReadRow() is { } fields)
             {
                 rows++;
-                if (fields.Length != header.Length)
-                    return new("invalid_csv", $"Data row {rows} has {fields.Length} values, but the header has {header.Length} columns.");
                 if (fields.Any(f => f.Contains('\0')))
                     return new("invalid_csv", "The file contains binary data, so it isn't a CSV text file.");
+                if (fields.Length == columns) continue;
+                if (fields.Length > columns && fields[columns..].All(string.IsNullOrWhiteSpace)) padded = true;
+                else if (fields.Length > columns && written > columns) return new("unnamed_column", $"Column {columns + 1} has no name, but data row {rows} has a value there.");
+                else uneven.Add((rows, fields.Length));
             }
+            // Which value belongs to which column can't be known then, so none of these rows is read by guessing. All are named at once.
+            if (uneven is [var one])
+                return new("invalid_csv", $"Data row {one.Row} has {one.Values} values, but the header has {columns} columns.{Quote(separator)}");
+            if (uneven.Count > 1)
+                return new("invalid_csv", $"{uneven.Count} data rows don't have {columns} values, as the header has: {string.Join(", ", uneven.Take(5).Select(u => $"row {u.Row} has {u.Values}"))}{(uneven.Count > 5 ? $", and {uneven.Count - 5} more" : "")}.{Quote(separator)}");
             if (rows == 0) return new("empty_file", "The file has a header but no data rows.");
-            (records, exact) = (rows, header.Length == dataset.Columns.Length && !dataset.Columns.Except(header).Any());
+            (records, exact) = (rows, !padded && columns == dataset.Columns.Length && !dataset.Columns.Except(header).Any());
             return null;
         }
         catch (CsvReader.RowTooLongException)
@@ -72,6 +82,8 @@ public static partial class CsvCheck
             return new("invalid_encoding", "The file isn't UTF-8 text. Save it as CSV UTF-8 and try again.");
         }
     }
+
+    private static string Quote(char separator) => separator is ',' or ';' ? $" A value that holds a {(separator == ',' ? "comma" : "semicolon")} itself needs quotation marks around it." : "";
 
     [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex Data();
