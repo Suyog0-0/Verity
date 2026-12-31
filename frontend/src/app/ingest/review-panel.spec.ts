@@ -229,6 +229,11 @@ describe('ReviewPanel', () => {
     expect(box().value).toBe('1200');
   });
 
+  it('shows the whole text of a row that couldn’t be put into columns, and credits no model with it', async () => {
+    await start(review(), { ...ROWS, rows: [{ row: 7, kind: 'set_aside', before: ['', '', ''], after: null, reason: 'unread', column: null, proposed: 'nobody knows' }] });
+    expect(table()).toEqual([['7', 'Set aside', '(blank)', '(blank)', '(blank)', 'its values can’t be put into columns without guessing. The original says: “nobody knows”']]);
+  });
+
   it('gets the next page once someone points at the button, and asks again for one that failed', async () => {
     await start(review());
     button('Next')!.dispatchEvent(new Event('pointerenter'));

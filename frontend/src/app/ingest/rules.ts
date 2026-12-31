@@ -28,12 +28,18 @@ export const whyExact = (rules: Rule[], dataset: string, column: string) => {
   return used.length ? `${used.map((r) => rewriting(r)!.how).join(', ')}, from your answers (${used.map((r) => `rule ${r.id}`).join(', ')})` : null;
 };
 
-const SEPARATORS: Record<string, string> = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'vertical bars' };
+const SEPARATORS: Record<string, string> = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'vertical bars', '  ': 'two spaces or more', ' ': 'spaces' };
 /** How Verity read a file that isn't a CSV with exactly its own columns. */
 export const readAs = ({ formats: [f, ...others] }: Layout) => {
   if (others.length) return `This file can be read in ${others.length + 1} ways. Verity asks which one is right after you finish the batch`;
-  const how = f.kind === 'json' ? 'JSON' : f.kind === 'labels' ? `Labels and values, ${f.starts === 'blank' ? 'with a blank line after each record' : 'where the first label starts a record'}` : `Text separated by ${SEPARATORS[f.separator!]}`;
-  return `${how}, ${num(f.records)} ${f.records === 1 ? 'record' : 'records'}`;
+  const how = f.kind === 'json' ? 'JSON' : f.kind === 'labels' ? `Labels and values, ${f.starts === 'blank' ? 'with a blank line after each record' : 'where the first label starts a record'}` : f.kind === 'aligned' ? 'Text lined up in columns' : `Text separated by ${SEPARATORS[f.separator!]}`;
+  return `${how}, ${num(f.records)} ${f.records === 1 ? 'record' : 'records'}${f.names === false ? ', without names for the columns' : ''}${f.uneven ? `. ${num(f.uneven)} ${f.uneven === 1 ? 'record doesn’t' : 'records don’t'} fit the columns and will be looked at one by one` : ''}`;
+};
+/** What was odd about a row, as uneven.py says it, and whether its values could be read. */
+export const NOTES: Record<string, string> = {
+  missing: 'Too few values. The empty cell is marked, and nothing was moved or filled in', together: 'One value had a separator in it', extra: 'Too many values. What was left over is kept in the original text, not in a column',
+  separator: 'Another separator than the rest of the file', wrapped: 'One record over two lines', quotation: 'A stray quotation mark', overlap: 'A value was longer than its column',
+  unclear: 'Not read, because the values could belong to the columns in more than one way. These rows are set aside with their whole text',
 };
 /** The endings a file's name may have. What is in the file decides how it is read. */
 export const FILE_TYPES = ['.csv', '.tsv', '.txt', '.json', '.jsonl'];

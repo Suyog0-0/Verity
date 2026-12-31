@@ -8,6 +8,7 @@ describe('readAs', () => {
     expect(readAs({ formats: [{ kind: 'json', records: 1, columns: 5 }] })).toBe('JSON, 1 record');
     expect(readAs({ formats: [{ kind: 'labels', starts: 'label', ...some }] })).toBe('Labels and values, where the first label starts a record, 1,200 records');
     expect(readAs({ formats: [{ kind: 'labels', starts: 'blank', ...some }, { kind: 'labels', starts: 'label', ...some }] })).toContain('can be read in 2 ways');
+    expect(readAs({ formats: [{ kind: 'aligned', ...some, names: false, uneven: 3 }] })).toBe('Text lined up in columns, 1,200 records, without names for the columns. 3 records don’t fit the columns and will be looked at one by one');
   });
 });
 

@@ -109,6 +109,17 @@ describe('PlanPanel', () => {
     expect(root.querySelector('h3 + p')!.textContent).not.toContain('Years'); // it isn't listed as something to hold back
   });
 
+  it('shows how a damaged file was read before anything is cleaned: its first rows, and each kind of row that didn’t fit', async () => {
+    const reading = { customers: { names: ['Nr', 'Years'], more: 0, records: 30, full: 27, above: 2, named: true, sample: [['C1', '34'], ['C2', '']], notes: { extra: 1, unclear: 2 },
+      odd: [{ line: 9, note: 'extra', raw: 'C7;34;moved', values: ['C7', '34'] }, { line: 12, note: 'unclear', raw: 'nobody knows', values: ['', ''] }] } };
+    await show(planned({ plan: { ...PLAN!, facts: { ...PLAN!.facts, reading }, plan: { ...PLAN!.plan, formats: { customers: { kind: 'delimited', separator: ';', records: 30, columns: ['Nr', 'Years'], unused: [], uneven: 3 } } } } }));
+    expect(text()).toContain('27 of 30 records fit the columns by themselves. 2 lines above the names of the columns aren’t used.');
+    expect([...root.querySelectorAll('app-glimpse')[0].querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent!.trim()))).toEqual([['Nr', 'Years'], ['C1', '34'], ['C2', '(blank)']]);
+    expect(text()).toContain('not in a column: 1 row.');
+    expect(text()).toContain('Line 12: nobody knows');
+    expect(root.querySelectorAll('app-glimpse').length).toBe(2); // none for a row that nobody could read
+  });
+
   const meaning: Suggestion = { kind: 'meaning', dataset: 'customers', field: 'region', from: [], values: [{ value: 'Mid', means: 'Central' }, { value: 'N.', means: 'North' }, { value: 'S', means: 'South' }], ask: 'Do these stand for regions?', reason: 'They look like short forms.',
     confidence: 0.8, evidence: ['“Mid” is in 40 of 100 rows'], uses: [{ question: 'q1', decision: { map: { Mid: 'Central' } } }, { question: 'q2', decision: { map: { 'N.': 'North', north: 'North' } } }], unused: ['S'], warning: null, alike: null };
   const NONE = { failure: null, provider: 'fake', left: 3, withheld: [], items: [] };

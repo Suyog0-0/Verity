@@ -11,7 +11,7 @@ export interface Question {
   body: {
     dataset: Dataset; column: string; count: number; subject: 'spelling' | 'date' | 'format' | 'column' | 'number' | 'id'; kind: 'single' | 'multiple'; becomes?: string;
     title: string; why: string; effect: string; found: { value: string; count: number }[];
-    choices: { value: string; label: string; detail: string | null; suggested: boolean }[];
+    choices: { value: string; label: string; detail: string | null; suggested: boolean; preview?: { names: string[]; rows: string[][]; more: number } }[];
   };
   /** Newest first. The first one counts. */
   answers: { version: number; decision: Decision; says: string; typed: string | null; answeredAt: string }[];
@@ -50,6 +50,19 @@ export interface OutputVersion {
     files: { name: string; sha256: string }[];
   } | null;
 }
+/** What the worker read from one file, before cleaning: its first rows, and up to three examples of every kind of row that didn't fit. */
+export interface Shown {
+  names: string[];
+  more: number;
+  records: number;
+  full: number;
+  /** Lines above the names of the columns, which hold no data. */
+  above: number;
+  named: boolean;
+  sample: string[][];
+  notes: Record<string, number>;
+  odd: { line: number; note: string; raw: string; values: string[] }[];
+}
 export interface PlanState {
   runId: string | null;
   status: string | null;
@@ -62,6 +75,8 @@ export interface PlanState {
     facts: { rows: Partial<Record<Dataset, number>>; warnings: { dataset: Dataset; column: string; what: string; count: number }[];
       /** How many values of each column have which problem, before cleaning. Not in plans from before 2027. */
       found?: Partial<Record<Dataset, Record<string, Record<string, number>>>>;
+      /** What was read from a file that isn't a CSV with Verity's own columns. Not in plans from before 2027. */
+      reading?: Partial<Record<Dataset, Shown>>;
       /** What no cleaning step can read, by its form: 9 is a digit, a and A are letters. */
       wanted?: { dataset: Dataset; column: string; shape: string; count: number }[] };
   }) | null;

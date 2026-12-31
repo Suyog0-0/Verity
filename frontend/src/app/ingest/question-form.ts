@@ -2,6 +2,7 @@ import { Component, computed, inject, input, linkedSignal, output, signal, untra
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { messageFrom } from './batch-api';
+import { Glimpse } from './glimpse';
 import { Decision, PlanApi, Question, Reading } from './plan-api';
 
 const ASIDE = 'set_aside'; // the choice that means "don't change it"
@@ -9,7 +10,7 @@ const ASIDE = 'set_aside'; // the choice that means "don't change it"
 /** One question: choose, or say it in your own words and check how Verity reads that before it is saved. */
 @Component({
   selector: 'app-question-form',
-  imports: [Doing, Icon],
+  imports: [Doing, Glimpse, Icon],
   template: `
     <p class="max-w-[70ch]">{{ body().why }}</p>
     <form class="mt-4" (submit)="$event.preventDefault(); save()">
@@ -19,7 +20,8 @@ const ASIDE = 'set_aside'; // the choice that means "don't change it"
           @for (c of body().choices; track c.value) {
             <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-edge bg-white px-3.5 py-2 hover:border-ink has-checked:border-ink has-checked:bg-canvas has-checked:inset-ring has-checked:inset-ring-ink">
               <input class="size-4.5 shrink-0 accent-deep" [type]="many() ? 'checkbox' : 'radio'" [name]="q().id" [checked]="picked().includes(c.value)" (change)="pick(c.value, $any($event.target).checked)" />
-              <span class="min-w-0 grow wrap-anywhere"><span class="font-medium">{{ c.label }}</span>@if (c.detail) { <span class="block text-sm text-muted">{{ c.detail }}</span> }</span>
+              <span class="min-w-0 grow wrap-anywhere"><span class="font-medium">{{ c.label }}</span>@if (c.detail) { <span class="block text-sm text-muted">{{ c.detail }}</span> }
+                @if (c.preview; as p) { <app-glimpse class="mt-2 block" [names]="p.names" [rows]="p.rows" [more]="p.more" /> }</span>
               @if (c.suggested) { <span class="shrink-0 text-xs font-semibold text-teal-deep">{{ body().subject === 'date' && !many() ? 'Fits the other dates' : 'Looks likely' }}</span> }
             </label>
           }

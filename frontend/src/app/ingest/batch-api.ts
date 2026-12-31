@@ -26,7 +26,8 @@ export interface Upload {
   /** Every way it can be read. Missing for a CSV with exactly Verity's columns. */
   layout?: Layout | null;
 }
-export interface Format { kind: 'delimited' | 'json' | 'labels'; separator?: string; starts?: 'blank' | 'label'; records: number; columns: number }
+/** names: false if no line holds the names of the columns. uneven: records that don't fit the table, in a file that was read with care. */
+export interface Format { kind: 'delimited' | 'aligned' | 'json' | 'labels'; separator?: string; starts?: 'blank' | 'label' | number[]; records: number; columns: number; names?: boolean; uneven?: number }
 export interface Layout { formats: Format[] }
 export interface DatasetSummary {
   dataset: Dataset;

@@ -4,12 +4,13 @@ import { Decision as DecisionDialog } from '../ui/decision';
 import { Doing } from '../ui/doing';
 import { Icon } from '../ui/icon';
 import { DATASETS, listOf, messageFrom, num, Rule } from './batch-api';
-import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question, SuggestionUse } from './plan-api';
+import { Decision, OutputVersion, PlanAnswer, PlanApi, PlanState, PlanVersion, Question, Shown, SuggestionUse } from './plan-api';
 import { Explanations } from './explanations';
+import { Glimpse } from './glimpse';
 import { OutputPanel } from './output-panel';
 import { QuestionForm } from './question-form';
 import { isTest, SuggestionsPanel, WARNING } from './suggestions';
-import { placing, readAs, rewriting, written } from './rules';
+import { NOTES, placing, readAs, rewriting, written } from './rules';
 
 /** What can be wrong with the values of a column, as it was measured before cleaning. */
 const PROBLEMS: Record<string, [one: string, more: string]> = {
@@ -24,7 +25,7 @@ const DECIDED: Record<PlanAnswer, string> = { approved: 'Approved', rejected: 'R
  */
 @Component({
   selector: 'app-plan',
-  imports: [DatePipe, DecisionDialog, Doing, Explanations, Icon, OutputPanel, QuestionForm, SuggestionsPanel],
+  imports: [DatePipe, DecisionDialog, Doing, Explanations, Glimpse, Icon, OutputPanel, QuestionForm, SuggestionsPanel],
   templateUrl: './plan-panel.html',
 })
 export class PlanPanel {
@@ -85,7 +86,9 @@ export class PlanPanel {
   /** Files that aren't a CSV with Verity's own columns: how each was read, and where every column comes from. */
   protected readonly placed = computed(() => DATASETS.flatMap((name) => { const f = this.plan()?.plan.formats?.[name]; return f ? [{
     name, read: readAs({ formats: [{ ...f, columns: f.columns.length }] }), unused: listOf(f.unused.map((c) => `“${c}”`)), columns: this.rules().filter((r) => r.dataset === name && placing(r)),
+    seen: this.plan()?.facts.reading?.[name],
   }] : []; }));
+  protected readonly notesOf = (s: Shown) => Object.entries(NOTES).filter(([note]) => s.notes[note]).map(([note, says]) => ({ note, says, count: num(s.notes[note]), rows: s.odd.filter((o) => o.note === note) }));
   /** Which columns are which is settled first, because the questions about values follow from it. */
   protected readonly columnsFirst = computed(() => this.asking() && this.questions().every((q) => ['format', 'column'].includes(q.body.subject)));
   protected readonly formatsFirst = computed(() => this.columnsFirst() && this.questions().every((q) => q.body.subject === 'format'));

@@ -31,6 +31,7 @@ export const REASONS: Record<string, string> = {
   missing: 'a required value is missing', bad_format: 'a value can’t be read safely', out_of_range: 'a value is impossible',
   unknown_category: 'a value has no known meaning', duplicate_id: 'one reference has different details', wrong_order: 'dates are in the wrong order',
   orphan: 'the row it belongs to doesn’t exist', parent_set_aside: 'the row it belongs to was set aside', before_parent: 'the claim is older than its policy',
+  unread: 'its values can’t be put into columns without guessing',
 };
 export type Kind = 'unchanged' | 'changed' | 'set_aside' | 'duplicate';
 /** One page of a file's rows, in file order, each with what became of it. */
