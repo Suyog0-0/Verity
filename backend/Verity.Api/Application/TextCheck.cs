@@ -12,7 +12,7 @@ namespace Verity.Api.Application;
 public static partial class TextCheck
 {
     private const int MostLines = 20, MostText = 20_000; // of one value over several lines, as in uneven.py
-    private const int MostWidth = 2_000, MostTop = 10;
+    private const int MostWidth = 2_000, MostTop = 10, Enough = 5; // full rows, before a table with other lines is believed. The worker learns from as many
 
     [GeneratedRegex(@"^[\s|+:=_*-]*[-=_*]{3}[\s|+:=_*-]*$")] private static partial Regex Drawn();
     [GeneratedRegex(@"^\s*[^:\d\s][^:\d]{0,40}:(\s|$)")] private static partial Regex Label();
@@ -27,11 +27,13 @@ public static partial class TextCheck
     public static object[] Find(Stream file, Datasets.Definition dataset)
     {
         var ways = new List<Way>();
-        foreach (var separator in new[] { ",", ";", "\t", "|" }) ways.AddRange(Separated(file, dataset, separator));
-        if (ways.Count == 0 && !Labels(file))
+        var clear = false; // a separator runs through the file, so the blanks in it separate nothing, even if that reading can't be used
+        foreach (var separator in new[] { ",", ";", "\t", "|" }) ways.AddRange(Separated(file, dataset, separator, ref clear));
+        if (ways.Count == 0 && !clear && !Labels(file))
         {
             foreach (var gap in new[] { 2, 1 }) ways.AddRange(Aligned(file, dataset, gap));
-            foreach (var separator in new[] { "  ", " " }) ways.AddRange(Separated(file, dataset, separator).Where(w => 5 * w.Uneven <= w.Records)); // any sentence has spaces
+            foreach (var separator in new[] { "  ", " " })
+                if (!clear) ways.AddRange(Separated(file, dataset, separator, ref clear).Where(w => 5 * w.Uneven <= w.Records)); // any sentence has spaces
             ways = [.. ways.DistinctBy(w => (w.Columns, w.Names))];
         }
         if (ways.Any(w => w.First == 0)) ways.RemoveAll(w => w.First > 0); // lines above the table only if there is no reading without them
@@ -66,18 +68,18 @@ public static partial class TextCheck
         }
     }
 
-    private static IEnumerable<Way> Separated(Stream file, Datasets.Definition dataset, string separator)
+    private static IEnumerable<Way> Separated(Stream file, Datasets.Definition dataset, string separator, ref bool clear)
     {
-        var (plain, escapes) = Separated(file, dataset, separator, false);
+        var (plain, escapes) = Separated(file, dataset, separator, false, ref clear);
         if (!escapes) return plain;
-        var (escaped, _) = Separated(file, dataset, separator, true);
+        var (escaped, _) = Separated(file, dataset, separator, true, ref clear);
         return escaped.Count > 0 && (plain.Count == 0 || escaped[0].Uneven < plain[0].Uneven) ? escaped : plain;
     }
 
     /// <summary>One pass. Each of the first records could be the line with the names: the right one is that which most later records agree with.</summary>
-    private static (List<Way> Ways, bool Escapes) Separated(Stream file, Datasets.Definition dataset, string separator, bool escape)
+    private static (List<Way> Ways, bool Escapes) Separated(Stream file, Datasets.Definition dataset, string separator, bool escape, ref bool clear)
     {
-        var (candidates, widths, records, escapes) = (new List<Candidate>(), new List<int>(), 0, false);
+        var (candidates, records, escapes) = (new List<Candidate>(), 0, false);
         using var reader = CsvCheck.Text(file);
         var lines = new Lines(reader);
         try
@@ -91,9 +93,7 @@ public static partial class TextCheck
                     var named = cells.FindLastIndex(c => !string.IsNullOrWhiteSpace(c)) + 1;
                     foreach (var width in new[] { named, cells.Count }.Distinct().Where(w => w is >= 2 and <= CsvCheck.MaxColumns))
                         candidates.Add(new(records, line, width, [.. cells.Take(width).Select(c => c.Trim())]));
-                    widths.Add(named);
                 }
-                else if (records < MostTop) widths.Add(cells.Count);
                 records++;
             }
         }
@@ -102,8 +102,9 @@ public static partial class TextCheck
             return ([], false);
         }
         if (candidates.MaxBy(c => c.Even) is not { } best) return ([], escapes);
-        // Lines with several values above it: then it is the line with the names only if nothing in it looks like a value. Otherwise the names don't fit the rows, and nobody knows which name is missing.
-        if (widths.Take(best.Index).Any(w => w > 1) && (best.Repeats || best.Cells.Any(CsvCheck.LooksLikeData))) return ([], escapes);
+        clear |= best.Width > 2 && 2 * best.Even >= records - best.Index - 1 && best.Even > 1;
+        // Lines above it: then it is the line with the names only if nothing in it looks like a value. Otherwise the names don't fit the rows, and nobody knows which name is missing.
+        if (best.Index > 0 && (best.Repeats || best.Cells.Any(CsvCheck.LooksLikeData))) return ([], escapes);
         return ([.. Named(best.Cells, dataset, best.Repeats).Select(names =>
         {
             var rows = records - best.Index - (names ? 1 : 0);
@@ -113,7 +114,7 @@ public static partial class TextCheck
             object format = escape ? new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = best.Line, names, uneven, escape }
                 : new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = best.Line, names, uneven };
             return new Way(best.Width, rows, uneven, best.Index, names, best.Cells, format) { Columns = columns };
-        }).Where(w => w.Records > 0 && 2 * w.Uneven <= w.Records && w.Records > w.Uneven && w.Columns > 1)], escapes);
+        }).Where(w => w.Records > 0 && 2 * w.Uneven <= w.Records && w.Records > w.Uneven && w.Columns > 1 && (w.Uneven == 0 || best.Even >= Enough))], escapes);
     }
 
     /// <summary>Whether the line holds the names of the columns. Both, when some of its values look like data and most don't: then a person decides.</summary>
@@ -192,72 +193,79 @@ public static partial class TextCheck
 
     // ---------- Columns that are lined up ----------
 
-    /// <summary>Where nearly every line and the names have a blank, one column ends and the next begins. Each column needs its name above it.</summary>
+    /// <summary>
+    /// Where nearly every line and the names have a blank, one column ends and the next begins. Each of the first lines could be the one with the names:
+    /// the right one is that which shows the most columns. If that is a line with values, the names don't fit the rows, and this reading is no good.
+    /// </summary>
     private static List<Way> Aligned(Stream file, Datasets.Definition dataset, int gap)
     {
-        foreach (var top in new[] { false, true })
+        var (all, tops, lines) = (new int[MostWidth], new List<Line>(), 0);
+        using (var reader = CsvCheck.Text(file))
+            try
+            {
+                for (var from = new Lines(reader); from.Peek(0) is { } line; from.Drop(1))
+                {
+                    if (string.IsNullOrWhiteSpace(line.Text) || Drawn().IsMatch(line.Text)) continue;
+                    if (line.Text.Length > MostWidth || line.Text.Any(c => c is '\t' or '\0' || char.IsSurrogate(c))) return [];
+                    for (var i = 0; i < line.Text.Length; i++) if (!char.IsWhiteSpace(line.Text[i])) all[i]++;
+                    if (tops.Count < 2 * MostTop) tops.Add(line);
+                    lines++;
+                }
+            }
+            catch (Exception e) when (e is DecoderFallbackException or InvalidDataException)
+            {
+                return [];
+            }
+        // Mostly the rows hold a number or a date and the names don't. Then the names are the last line before the rows, and a title above them can't be taken for them.
+        var data = tops.ConvertAll(l => l.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(CsvCheck.LooksLikeData));
+        var start = Math.Max(data.IndexOf(true), 0);
+        var sure = data.Skip(start).Count(d => d) is var n && n > 1 && 5 * n >= 4 * (data.Count - start);
+        (int Line, List<(int Start, int End)> Runs, string[] Cells, int[] Filled) best = (0, [], [], []);
+        for (var k = 0; k < Math.Min(MostTop, tops.Count) && lines - k > 3; k++)
         {
-            var (filled, first, number, records) = (new int[MostWidth], default(Line), 0, 0);
-            var lines = new List<Line>();
-            using (var reader = CsvCheck.Text(file))
-            {
-                var all = new Lines(reader);
-                try
-                {
-                    for (; all.Peek(0) is { } line; all.Drop(1))
-                    {
-                        if (string.IsNullOrWhiteSpace(line.Text) && top && number == 0 && line.Number <= MostTop && line.Number > 1) number = line.Number; // the table begins below the first empty line
-                        if (string.IsNullOrWhiteSpace(line.Text) || Drawn().IsMatch(line.Text) || top && number == 0) continue;
-                        if (line.Text.Length > MostWidth || line.Text.Any(c => c is '\t' or '\0' || char.IsSurrogate(c))) return [];
-                        if (first.Text is null) first = line;
-                        else
-                        {
-                            records++;
-                            for (var i = 0; i < line.Text.Length; i++) if (!char.IsWhiteSpace(line.Text[i])) filled[i]++;
-                        }
-                    }
-                }
-                catch (Exception e) when (e is DecoderFallbackException or InvalidDataException)
-                {
-                    return [];
-                }
-            }
-            if (records < 3) continue;
-            foreach (var most in new[] { 0, records / 10 })
-            {
-                var says = (int i) => i < first.Text.Length && !char.IsWhiteSpace(first.Text[i]);
-                List<(int Start, int End)> runs = [];
-                for (var i = 0; i < MostWidth; i++)
-                    if (filled[i] > most || says(i))
-                    {
-                        if (runs.Count > 0 && Blank(runs[^1].End, i) < gap) runs[^1] = (runs[^1].Start, i + 1);
-                        else runs.Add((i, i + 1));
-                    }
-                // How wide the blank is below the names, where even the names have one. A name can reach further than the values below it.
-                int Blank(int from, int to)
-                {
-                    if (from >= to) return 0;
-                    while (from > 0 && filled[from - 1] <= most) from--;
-                    while (to < MostWidth && filled[to] <= most) to++;
-                    return to - from;
-                }
-                var cells = runs.Select(r => first.Text[Math.Min(r.Start, first.Text.Length)..Math.Min(r.End, first.Text.Length)].Trim()).ToArray();
-                if (runs.Count is < 2 or > CsvCheck.MaxColumns || cells.Contains("")) continue;
-                if (runs.Any(Holds2)) return []; // the lines show two columns under what looks like one name
-                runs[0] = (0, runs[0].End);
-                bool Holds2((int Start, int End) run)
-                {
-                    var values = Enumerable.Range(run.Start, run.End - run.Start).Where(i => filled[i] > most).ToArray();
-                    return values.Zip(values.Skip(1), (a, b) => b - a > 2).Any(x => x);
-                }
-                var uneven = runs.Zip(runs.Skip(1), (a, b) => Enumerable.Range(a.End, b.Start - a.End).Max(i => filled[i])).DefaultIfEmpty(0).Max(); // the least number of lines that reach into a gap
-                return [.. Named(cells, dataset).Select(names => new Way(runs.Count, records + (names ? 0 : 1), uneven, top ? 1 : 0, names, cells, new
-                {
-                    kind = "aligned", starts = runs.ConvertAll(r => r.Start), ends = runs.ConvertAll(r => r.End), records = records + (names ? 0 : 1), columns = runs.Count, width = runs.Count, line = first.Number, names, uneven,
-                }) { Columns = runs.Count })];
-            }
+            for (var i = 0; i < tops[k].Text.Length; i++) if (!char.IsWhiteSpace(tops[k].Text[i])) all[i]--;
+            foreach (var most in new[] { 0, (lines - k) / 10 })
+                if ((!sure || k == Math.Max(start - 1, 0)) && Runs(tops[k].Text, all, most, gap) is { } runs && runs.Count > best.Runs.Count)
+                    best = (k, runs, Cells(tops[k].Text, runs), [.. all]);
         }
-        return [];
+        var (index, columns, cells, filled) = best;
+        if (columns.Count is < 2 or > CsvCheck.MaxColumns || cells.Any(c => c.Contains(gap == 1 ? " " : "  "))) return []; // with one blank between columns, nobody can tell a name of two words from two names
+        var records = lines - index - 1;
+        var values = tops.Skip(index + 1).Select(l => (l.Text, Cells: Cells(l.Text, columns))).ToArray();
+        if (values.Count(v => v.Cells.Any(c => c.Contains("  "))) > 1 || columns.Any(r => !Enumerable.Range(r.Start, r.End - r.Start).Any(i => 10 * filled[i] > records))) return []; // two columns under one name, or a name above nothing
+        var repeats = values.Any(v => v.Cells.Zip(cells).Any(c => c.First.Length > 0 && c.First.Equals(c.Second, StringComparison.OrdinalIgnoreCase)) && v.Text.Trim() != tops[index].Text.Trim());
+        if (index > 0 && (repeats || cells.Any(CsvCheck.LooksLikeData))) return [];
+        if (columns.Any(r => Enumerable.Range(r.Start, r.End - r.Start).Where(i => 10 * filled[i] > records).ToArray() is var at && at.Zip(at.Skip(1), (a, b) => b - a > 2).Any(x => x))) return [];
+        columns[0] = (0, columns[0].End);
+        var uneven = columns.Zip(columns.Skip(1), (a, b) => Enumerable.Range(a.End, b.Start - a.End).Max(i => filled[i])).Max(); // the least number of lines that reach into a gap
+        return [.. Named(cells, dataset, repeats).Select(names => new Way(columns.Count, records + (names ? 0 : 1), uneven, index, names, cells, new
+        {
+            kind = "aligned", starts = columns.ConvertAll(r => r.Start), ends = columns.ConvertAll(r => r.End), records = records + (names ? 0 : 1), columns = columns.Count, width = columns.Count, line = tops[index].Number, names, uneven,
+        }) { Columns = columns.Count })];
+    }
+
+    private static string[] Cells(string line, List<(int Start, int End)> runs) => [.. runs.Select(r => line[Math.Min(r.Start, line.Length)..Math.Min(r.End, line.Length)].Trim())];
+
+    /// <summary>The columns, if every one of them has something in the line with the names. "most" lines may have something in a gap.</summary>
+    private static List<(int Start, int End)>? Runs(string names, int[] filled, int most, int gap)
+    {
+        List<(int Start, int End)> runs = [];
+        for (var i = 0; i < MostWidth; i++)
+            if (filled[i] > most || i < names.Length && !char.IsWhiteSpace(names[i]))
+            {
+                if (runs.Count > 0 && Blank(runs[^1].End, i) < gap) runs[^1] = (runs[^1].Start, i + 1);
+                else runs.Add((i, i + 1));
+            }
+        return Cells(names, runs).Contains("") ? null : runs;
+
+        // How wide the blank is below the names, where even the names have one. A name can reach further than the values below it.
+        int Blank(int from, int to)
+        {
+            if (from >= to) return 0;
+            while (from > 0 && filled[from - 1] <= most) from--;
+            while (to < MostWidth && filled[to] <= most) to++;
+            return to - from;
+        }
     }
 
     /// <summary>Most lines are "Label: value". Then the spaces in them separate nothing.</summary>

@@ -99,7 +99,9 @@ def separated(text: str, how: dict) -> tuple[list[Cell], list[Record]]:
             last += 1
             if '"' in text[places[last][1]:places[last][2]]:
                 cells, right, still_open = by.split(text, start, places[last][2])
-        if right:
+        if right and any(len(by.split(text, a, b, literal=True)[0]) >= width for _, a, b in places[i + 1:last + 1]):
+            cells, right, i, end = [NOTHING], False, last + 1, places[last][2]  # whole rows between two quotation marks: one of the marks is a slip
+        elif right:
             i, end = last + 1, places[last][2] if last > i else end
         else:
             cells, i = by.split(text, start, end, literal=True)[0], i + 1
@@ -126,6 +128,7 @@ def aligned(text: str, how: dict) -> tuple[list[Cell], list[Record]]:
             right &= head + tail < len(gap) and not gap[head:len(gap) - tail].strip() and bool(not head or touches)
             edges.append((start + left + head, start + after - tail))
         cells = [cell(text, min(a, end), min(b, end)) for (_, a), (b, _) in zip(edges, [*edges[1:], (end, end)])]
+        right = right and not any("  " in c.value for c in cells)  # something more stands after a value
         out.append(Record(start, end, cells if right else wide.split(text, start, end)[0], right))
     return (out[0].cells, out[1:]) if how["names"] else ([NOTHING] * how["width"], out)
 
@@ -149,7 +152,9 @@ class Column:
         self.blank, seen = len(filled) < len(values), Counter(filled)
         self.seen = sorted(seen)
         self.words = set(seen) if len(filled) >= 20 and 4 * len(seen) <= len(filled) and len(seen) <= 12 and any(map(LETTER.search, seen)) else None
-        self.shapes = {s for s, n in Counter(shape(v, looks) for v in filled).items() if 100 * n >= len(filled)}
+        shapes = Counter(shape(v, looks) for v in filled)
+        self.shapes = {s for s, n in shapes.items() if 100 * n >= len(filled) and (n > 1 or len(filled) < 10)}
+        self.usual = {s for s, n in shapes.items() if 10 * n >= len(filled) and (n > 1 or len(filled) < 10)}
         most = lambda test, share=0.8: bool(filled) and sum(1 for v in filled if test(v)) >= share * len(filled)
         self.kind, self.looks = next((k for k in ("date", "number") if most(looks[k].fullmatch)), None), looks
         self.small = most(re.compile("[0-9]{1,3}").fullmatch)  # 34,120 is no age that was written with a comma
@@ -206,8 +211,9 @@ class Mender:
         return len(cells) == self.width and all(c.takes(v.value) for c, v in zip(self.columns, cells))
 
     def foreign(self, record: Record) -> bool:
-        """It has the right number of values, but none looks like the others of its column: a total, or the names once more."""
-        return self.columns is not None and not any(v.value and c.takes(v.value) for c, v in zip(self.columns, record.cells))
+        """It has the right number of values, but most don't look like the others of their column: a total, or the names once more."""
+        looks = [shape(v.value, c.looks) in c.usual for c, v in zip(self.columns or [], record.cells) if v.value]
+        return 2 * sum(looks) < len(looks)
 
     def one(self, first: Cell, last: Cell) -> Cell:
         return cell(self.text, first.start, last.end)
@@ -226,7 +232,7 @@ class Mender:
             out.append((cells, note or "overlap"))
         if self.how["kind"] == "aligned":  # its columns are known by their place, so no value can have moved
             return self.by_values(out)
-        if k < n and 2 * len(said := [c for c in cells if c.value]) >= n:  # less than half a row could be anything
+        if k < n and 2 * len(said := [c for c in cells if c.value]) > n:  # half a row could be anything
             out += [(row, "missing") for row in placed(said, self.columns)]
             if len(out) == 1:
                 row = out[0][0]
@@ -270,7 +276,7 @@ class Mender:
 
     def wrapped(self, a: Record, b: Record) -> dict[tuple, tuple]:
         """Two halves that are one record: a value, or the row between two values, went on in the next line."""
-        if not self.columns[0].strict or not b.cells[0].value:
+        if not self.columns[0].strict or not b.cells[0].value[:1].isalnum() or a.cells[-1].value.count('"') % 2:
             return {}
         out, i = [], len(a.cells) - 1
         if i + len(b.cells) == self.width:
@@ -315,7 +321,7 @@ def table(text: str, how: dict, looks: dict) -> dict:
             cells, note = next(iter(ways.values())) if len(ways) == 1 else ([NOTHING] * width, "unclear")
             if any(cells[j].value for j in range(width) if j not in used):
                 cells, note = [NOTHING] * width, "unclear"
-        elif mend.foreign(r) or mend.goes_on(r, records[i - 2] if i > 1 else None, after):
+        elif mend.words_between and mend.columns and not mend.fit(cells) or mend.foreign(r) or mend.goes_on(r, records[i - 2] if i > 1 else None, after):
             cells, note = [NOTHING] * width, "unclear"
         rows.append((r.start, {names[j]: cells[j] for j in used}, note, (r.start, end)))
     return {"names": [names[j] for j in used], "rows": rows, "records": len(records), "full": len(full)}
