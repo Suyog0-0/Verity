@@ -1,11 +1,13 @@
 """Whole preparations of files that aren't CSV, in the real container: labels, JSON and other separators, with both approvals."""
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from test_prepare_files import IMAGE, Desk, LocalAnswers, Sandbox, engine, pytestmark, rows, table  # noqa: F401  pytestmark skips these too without Docker
 
+TEXTS = Path(__file__).parent / "text"
 pick = lambda names, start=1: {f"{key}:column": {"choice": f"c{i}"} for i, key in enumerate(names.split(), start)}
 LABELS = rows(6, lambda i: f"Client: C{i:05d}\nYears: {30 + i}\n\nSex: female\nArea:{' North' if i < 6 else ''}\nJoined: 2020-01-{i:02d}\n")
 JSON = json.dumps({"policies": [{"ref": {"no": f"P{i:06d}"}, "holder": f"C{i:05d}" if i < 6 else None, "kind": "home", "cost": 1200.5, "from": "2021-01-01", "to": "2022-01-01", **({"note": "x"} if i == 2 else {})}
@@ -44,6 +46,35 @@ def test_labels_json_and_semicolons_go_the_whole_way(tmp_path):
         for row in table(d.out / f"{n}.source.csv"):
             for value, line in zip(row.values(), row["value_lines"].split(" ")):
                 assert (value == "") == (line == "0") and value in lines[int(line) - 1]
+
+
+def test_damaged_text_files_go_the_whole_way_and_nothing_is_lost(tmp_path):
+    """Lined-up columns in UTF-16, a value too many, one missing, a row over two lines, another separator, a stray quotation mark, and a line nobody can read."""
+    layouts = json.loads((TEXTS / "layouts.json").read_text(encoding="utf-8"))["whole"]
+    files = {c["dataset"]: (c["text"], layouts[c["name"]]) for c in json.loads((TEXTS / "whole.json").read_text(encoding="utf-8"))}
+    files["policies"] = (files["policies"][0].encode("utf-16"), files["policies"][1])
+    d = desk(tmp_path, files, {"policies.customer_id:column": {"choice": "c2"}})
+    report = d.result()
+    assert report["checks"]["failed"] == 0
+    clean, aside, source = ({n: table(d.out / f"{n}.{kind}.csv") for n in files} for kind in ("clean", "set_aside", "source"))
+    assert {n: (len(clean[n]), sorted(r["reason"] for r in aside[n])) for n in files} == {
+        "customers": (26, ["missing", "unread"]), "policies": (11, ["missing"]), "claims": (11, ["parent_set_aside"])}
+    [unread] = [r for r in aside["customers"] if r["reason"] == "unread"]
+    assert (unread["proposed"], unread["customer_id"]) == ("nobody knows who this was", "")  # its whole text is kept beside it
+    noted = {n: {r["raw"]: r["note"] for r in source[n] if r.get("note")} for n in files}
+    assert noted == {"customers": {"C00021;43;male;West;2020-01-13;moved in May": "extra", "C00023;44;female;2020-01-14": "missing", "nobody knows who this was": "unclear", "C00026;45;male;\nWest;2020-01-15": "wrapped"},
+                     "policies": {}, "claims": {"CL000008,P000008,2021-02-08,18.25,paid": "separator", 'CL000012|P000012|2021-02-12|22.25|"paid': "quotation"}}
+    assert {"C00021": "43", "C00026": "45"}.items() <= {r["customer_id"]: r["age"] for r in clean["customers"]}.items()
+    facts = json.loads((d.out / "plan.json").read_text())["facts"]
+    assert facts["rows"]["customers"] == 28 and facts["reading"]["customers"]["notes"] == {"extra": 1, "missing": 1, "unclear": 1, "wrapped": 1}
+
+
+def test_a_person_sees_what_each_way_of_reading_gives(tmp_path):
+    d = desk(tmp_path, UNLIKE, {})
+    assert d.go() == "awaiting_answers"
+    [question] = d.records.asked
+    first, second = (c["preview"] for c in question["body"]["choices"])
+    assert len(first["rows"]) == len(second["rows"]) == 3 and first["rows"][0] != second["rows"][0]
 
 
 def test_other_formats_with_exact_names_need_no_question(tmp_path):

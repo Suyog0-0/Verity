@@ -32,7 +32,7 @@ class Desk:
         files = []
         for name, text in texts.items():
             path = folder / f"{name}.csv"
-            path.write_text(text, encoding="utf-8")
+            path.write_bytes(text if isinstance(text, bytes) else text.encode())
             files.append({"dataset": name, "uploadId": path.name, "path": str(path), "accepted": True, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                           "sizeBytes": path.stat().st_size, "layout": layouts[name]})
         self.run = engine.Run("r", "local", "local", 1, 1, date.today().isoformat(), [*texts], files)

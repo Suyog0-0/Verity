@@ -103,7 +103,8 @@ class Preparation:
         for folder in (self.inputs, self.code, self.rules):
             folder.mkdir()
         self.datasets = [d for d in plans.CHECKS["datasets"] if d in run.expected]  # in dependency order
-        shutil.copy(JOBS / "cleaning.py", self.code)
+        for library in ("cleaning.py", "uneven.py"):
+            shutil.copy(JOBS / library, self.code)
         self.context = {"checks": plans.CHECKS, "datasets": self.datasets, "as_of": run.as_of, "run_id": run.run_id,
                         "now": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         (self.rules / "context.json").write_text(json.dumps(self.context))
@@ -137,13 +138,24 @@ class Preparation:
         if outcome.result != "ok":
             raise Stop("failed", f"reading_{outcome.result}", "A file couldn't be read the way it was read when you uploaded it, so nothing was kept.")
         found = json.loads((self.out / "tables.json").read_text())
-        if any((found[d]["rows"], len(found[d]["columns"])) != (how["records"], len(how["columns"]) if isinstance(how["columns"], list) else how["columns"]) for d, how in formats.items()):
+        if any((found[d]["records"], len(found[d]["columns"])) != (how["records"], len(how["columns"]) if isinstance(how["columns"], list) else how["columns"]) for d, how in formats.items()):
             raise Stop("failed", "reading_differs", "A file has other records or fields than when you uploaded it, so nothing was kept.")
         self.tables = self.inputs.with_name("tables")
-        self.tables.mkdir(exist_ok=True)
+        shutil.rmtree(self.tables, ignore_errors=True)
+        self.tables.mkdir()
         for d in self.datasets:
             shutil.copy((self.out if d in formats else self.inputs) / f"{d}.csv", self.tables / f"{d}.csv")
         return found
+
+    def tried(self, layouts: dict) -> dict:
+        """What each way of reading a file gives, so a person can compare them. A way that doesn't work has nothing to show."""
+        out = {}
+        for i in range(max(map(len, layouts.values()))):
+            try:
+                out |= {(d, i): t["shown"] for d, t in self.read({d: ways[i] for d, ways in layouts.items() if i < len(ways)}).items()}
+            except Stop as e:
+                log.info("run %s: reading %d can't be shown (%s)", self.run.run_id, i + 1, e.code)
+        return out
 
     def profile(self, _: State) -> State:
         shape = {}
@@ -151,7 +163,7 @@ class Preparation:
             said = self.run.questions or []
             picked = {q["key"]: int(q["decision"]["choice"]) for q in said if q["body"]["subject"] == "format" and q["decision"]}
             if (unclear := columns.ask_formats(layouts)) and any(q["key"] not in picked for q in unclear):
-                self.records.ask(unclear)
+                self.records.ask(columns.ask_formats(layouts, self.tried({d: ways for d, ways in layouts.items() if len(ways) > 1})))
                 return {"status": "awaiting_answers"}
             formats = {d: ways[picked.get(f"{d}:format", 0)] for d, ways in layouts.items()}
             tables = self.read(formats)
@@ -160,7 +172,7 @@ class Preparation:
                 return {"status": "awaiting_answers"}
             chosen = columns.rules(tables, said)
             shape = {"formats": {d: {**how, "columns": [c["name"] for c in tables[d]["columns"]], "unused": columns.unused(tables[d], d, chosen)} for d, how in formats.items()},
-                     "rules": [r.model_dump(exclude_none=True) for r in chosen]}
+                     "rules": [r.model_dump(exclude_none=True) for r in chosen], "shown": {d: t["shown"] for d, t in tables.items()}}
             self.context["shape"] = {d: [(r.op, *plans.arguments(r)) for r in chosen if r.dataset == d and r.op in plans.COLUMN_OPS] for d in formats}
             (self.rules / "context.json").write_text(json.dumps(self.context))
         outcome = self.job("profile_job.py", {self.tables: "/in", self.rules: "/rules"}, self.out)
@@ -298,7 +310,8 @@ class Preparation:
         return {"batch": self.run.batch_id, "revision": self.run.revision, "inputs": [{k: f[k] for k in ("dataset", "uploadId", "sha256")} for f in self.run.files]}
 
     def hand_over(self, frozen: dict, profile: dict) -> State:
-        self.records.propose(frozen, {"rows": {d: data["rows"] for d, data in profile["datasets"].items()}, "warnings": profile["suspicious"],
+        shown = profile.get("shape", {}).get("shown", {})  # a profile from before this was kept has none
+        self.records.propose(frozen, {"rows": {d: data["rows"] + shown.get(d, {"notes": {}})["notes"].get("unclear", 0) for d, data in profile["datasets"].items()}, "reading": shown, "warnings": profile["suspicious"],
                                       "found": {d: {c: found for c, p in data["columns"].items() if (found := {**p["problems"], **{k: p[k] for k in ("untidy", "placeholders") if k in p}})} for d, data in profile["datasets"].items()},
                                       "wanted": [{"dataset": d, "column": c, **u} for d, data in profile["datasets"].items() for c, p in data["columns"].items() for u in p.get("unread", [])]})
         return {"status": "awaiting_approval"}

@@ -153,7 +153,7 @@ class LocalRun:
         return []
 
     def propose(self, plan, facts):
-        (self.out / "plan.json").write_text(json.dumps(plan, indent=2))
+        (self.out / "plan.json").write_text(json.dumps({**plan, "facts": facts}, indent=2))
         print(f"→ awaiting_approval: read {self.out / 'plan.json'}, then run the same command with --approve {plan['hash']}")
 
     def review(self, manifest, digest, artifacts):

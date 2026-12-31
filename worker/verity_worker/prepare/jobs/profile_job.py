@@ -8,7 +8,7 @@ from functools import reduce
 from operator import or_
 from pathlib import Path
 
-from cleaning import DATE_FORMATS, NUMBERS, ROW, SIGN, TWO_WAYS, WHOLE, Job, as_date, ids_in, loose_id, parts_of, problem, read_csv, read_number, spark_session, tidied
+from cleaning import DATE_FORMATS, NUMBERS, ROW, SIGN, TWO_WAYS, WHOLE, WHY, Job, as_date, ids_in, loose_id, parts_of, problem, read_csv, read_number, spark_session, tidied
 from pyspark.sql import functions as F
 
 context = json.loads(Path("/rules/context.json").read_text())
@@ -19,7 +19,7 @@ for d, steps in context.get("shape", {}).items():
     shaped.load(d)
     for op, args, extra in steps:
         getattr(shaped, op)(*args, **extra)
-frames = {d: (shaped.frames[d].select(ROW, *specs[d]["columns"]) if d in shaped.frames else read_csv(spark, f"/in/{d}.csv")).cache() for d in specs}
+frames = {d: (shaped.frames[d].where(F.col(WHY).isNull()).select(ROW, *specs[d]["columns"]) if d in shaped.frames else read_csv(spark, f"/in/{d}.csv")).cache() for d in specs}
 MOST_VALUES = 50
 WIDER = {"YYYY/M/D": "YYYY/MM/DD", "D/M/YYYY": "DD/MM/YYYY", "M/D/YYYY": "MM/DD/YYYY", "D-M-YYYY": "DD-MM-YYYY", "M-D-YYYY": "MM-DD-YYYY"}  # the first reads all that the second reads
 NOTHING = r"(?i)^(n/?a|null|none|nil|nan|unknown|tbc|tbd|-+|[?]+|[.]+)$"  # how people write that there is nothing

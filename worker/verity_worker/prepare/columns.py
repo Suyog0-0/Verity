@@ -101,27 +101,37 @@ def offers(dataset: str, column: str, table: dict) -> dict[str, dict]:
     return {value: choice for _, value, choice in sorted(out, key=lambda o: o[0])[:MOST_CHOICES]}
 
 
-SEPARATED = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a vertical bar"}
+SEPARATED = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a vertical bar", "  ": "two spaces or more", " ": "spaces"}
 
 
 def described(how: dict) -> tuple[str, str]:
     """One way to read a file, for a person: what separates its records or values, and what that gives."""
     if how["kind"] == "delimited":
         label = f"Values are separated by {SEPARATED[how['separator']]}"
+    elif how["kind"] == "aligned":
+        label = "Values are lined up in columns"
     elif how["kind"] == "labels":
         label = "Labels and values: a blank line ends each record" if how["starts"] == "blank" else "Labels and values: each record starts with the file’s first label"
     else:
         label = "JSON"
-    return label, f"{how['records']:,} records with {how['columns']} different fields"
+    if not how.get("names", True):
+        label += ", and no line holds the names of the columns"
+    return label, f"{how['records']:,} records with {how['columns']} different fields" + (f", and {how['uneven']:,} that don’t fit" if how.get("uneven") else "")
 
 
-def ask_formats(layouts: dict) -> list[dict]:
-    """One question for every file that can be read in more than one way. None is suggested: the file itself doesn't say which is right."""
+def glimpse(shown: dict) -> dict:
+    """The first rows of one reading, small enough that four of them fit into a question."""
+    return {"names": shown["names"][:8], "rows": [row[:8] for row in shown["sample"][:3]], "more": shown["more"] + len(shown["names"][8:])}
+
+
+def ask_formats(layouts: dict, tried: dict | None = None) -> list[dict]:
+    """One question for every file that can be read in more than one way. None is suggested: the file itself doesn't say which is right. tried: what each way gave, by dataset and number."""
+    tried = tried or {}
     return [{"key": f"{d}:format", "required": True, "body": {
         "dataset": d, "column": "layout", "count": max(h["records"] for h in ways), "subject": "format", "kind": "single", "found": [],
-        "title": f"How is the {d} file laid out?", "why": "More than one reading fits every line of the file, and each gives other records.",
+        "title": f"How is the {d} file laid out?", "why": "More than one reading fits the file, and each gives other records.",
         "effect": "It only decides how the file is read. If nothing here fits, revise the batch and upload another file.",
-        "choices": [{"value": str(i), "label": label, "detail": detail, "suggested": False, "says": f"{label}. That gives {detail}."} for i, (label, detail) in enumerate(map(described, ways))]}}
+        "choices": [{"value": str(i), "label": label, "detail": detail, "suggested": False, "says": f"{label}. That gives {detail}.", **({"preview": glimpse(tried[d, i])} if (d, i) in tried else {})} for i, (label, detail) in enumerate(map(described, ways))]}}
         for d, ways in layouts.items() if len(ways) > 1]
 
 
@@ -171,6 +181,9 @@ def rules(tables: dict, asked: list[dict]) -> list[Rule]:
             for step in steps:
                 out.append(Rule(id=f"C{len(out) + 1:02d}", origin=origin, dataset=d, column=column, category="column", reason="its name is exact" if origin == "system" else "your answer",
                                 confidence=1, severity="low", expected=table["rows"], quarantines=False, validated_by=f"{d}.found_in_original", **step))
+        if unread := table["shown"]["notes"].get("unclear"):
+            out.append(Rule(id=f"C{len(out) + 1:02d}", origin="system", dataset=d, op="set_aside_unread", category="unread", detects="the row can be put into columns in more than one way, or in none",
+                            does="set the row aside with its whole text", reason="which value belongs to which column can only be guessed", confidence=1, severity="high", expected=unread, quarantines=True, validated_by=f"{d}.nothing_dropped"))
     return out
 
 

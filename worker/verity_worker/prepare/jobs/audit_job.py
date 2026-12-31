@@ -23,7 +23,7 @@ from pathlib import Path
 
 context = json.loads(Path("/rules/context.json").read_text())
 plan, checks = json.loads(Path("/rules/plan.json").read_text()), context["checks"]["datasets"]
-AS_WRITTEN = {"delimited": lambda text: (text.strip(), text.replace('""', '"').strip()), "json": lambda text: (text, json.loads(f'"{text}"').strip()), "labels": lambda text: (text,)}  # what a piece of the original can say, for each format
+AS_WRITTEN = {**dict.fromkeys(("delimited", "aligned"), lambda text: (text.strip(), text.replace('""', '"').strip())), "json": lambda text: (text, json.loads(f'"{text}"').strip()), "labels": lambda text: (text,)}  # what a piece of the original can say, for each format
 MONTHS = "january february march april may june july august september october november december".split()
 PIECES = {"YYYY": r"(?P<y>\d{4})", "Month": r"(?P<name>[A-Za-z]{4,9})", "Mon": r"(?P<short>[A-Za-z]{3})", "MM": r"(?P<m>\d\d)", "DD": r"(?P<d>\d\d)", "M": r"(?P<m>\d\d?)", "D": r"(?P<d>\d\d?)",
           "hh:mm": r"[0-2]\d:[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?Z?"}
@@ -151,9 +151,11 @@ for dataset in context["datasets"]:
     spec, rules = checks[dataset], [r for r in plan["rules"] if r["dataset"] == dataset]
     by_column = {c: [r for r in rules if r["op"] in ("map_values", "parse_dates") and r["column"] == c] for c in spec["columns"]}
     steps, exact = [r for r in rules if r["op"] in TAKES], {c: [r for r in rules if r["op"] in EXACT and r["column"] == c] for c in spec["columns"]}
-    text = Path(f"/original/{dataset}.csv").read_bytes().decode("utf-8-sig") if steps else ""
-    line_ends, places, missing = [m.start() for m in re.finditer("\n", text)], 0, 0
+    file = Path(f"/original/{dataset}.csv").read_bytes() if steps else b""
+    text = file.decode("utf-16" if file[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    line_ends, places, missing, dropped = [m.start() for m in re.finditer("\r\n|\n|\r", text)], 0, 0, 0
     how = plan["formats"][dataset]["kind"] if steps else None
+    escape = steps and plan["formats"][dataset].get("escape")
     rule_ids, reasons, seen = {r["id"] for r in rules}, Counter(), set()
     same_later = any(r["op"] == "drop_same_after_cleaning" for r in rules)
     kept_rows, removed_rows = rows_of(f"/out/{dataset}/kept"), rows_of(f"/out/{dataset}/removed")
@@ -170,7 +172,8 @@ for dataset in context["datasets"]:
         reader, good, aside = csv.reader(source), csv.writer(good, lineterminator="\n"), csv.writer(aside, lineterminator="\n")
         header, columns = next(reader), list(spec["columns"])
         good.writerow([*columns, "source_row"])
-        trace.writerow([*columns, "source_row", "source_line", "value_lines"])
+        odd = header[-1] == "note" and header[:2] == ["line", "at"]  # some rows didn't fit the table, and say why
+        trace.writerow([*columns, "source_row", "source_line", "value_lines", *(["note", "raw"] if odd else [])])
         aside.writerow([*columns, "source_row", "source_file", "reason", "failed_check", "rule_id", "proposed", "run_id", "set_aside_at"])
         for raw in (r for r in reader if r):
             received += 1
@@ -178,19 +181,27 @@ for dataset in context["datasets"]:
             untouched = [v.strip(" ") for v in raw[2:]]
             if steps:  # every value must stand in the uploaded file, word for word, at the place it was read from
                 spots = original["at"].split(" ")
-                lines_of = {}
-                for name, value, spot in zip(header[2:], raw[2:], spots):
+                lines_of, whole = {}, ""
+                if odd and raw[-1]:
+                    start, end = map(int, spots[-1].split(":"))
+                    whole, rest = text[start:end], list(text[start:end])
+                    for a, b in (map(int, s.split(":")) for s in spots[:-1] if s != "-"):
+                        rest[max(a - start, 0):b - start] = " " * (b - max(a, start))
+                    # Beside its values such a row holds only what separates them. More is told by its note: a value too many, or a row nobody could read.
+                    dropped += raw[-1] not in ("extra", "unclear") and bool("".join(rest).strip(" \t\r\n,;|\"\\")) or raw[-1] == "unclear" and any(raw[2:-1])
+                for name, value, spot in zip(header[2:], raw[2:], spots) if not odd else zip(header[2:-1], raw[2:-1], spots):
                     start, end = map(int, spot.split(":")) if spot != "-" else (0, 0)
                     places += 1
-                    missing += value not in AS_WRITTEN[how](text[start:end])
+                    missing += value not in (re.sub(r"\\(.)", r"\1", text[start:end], flags=re.S).replace('""', '"').strip(), re.sub(r"\\(.)", r"\1", text[start:end], flags=re.S).strip()) if escape else value not in AS_WRITTEN[how](text[start:end])
                     lines_of[name] = bisect.bisect_right(line_ends, start - 1) + 1 if value else 0
                 original = taken(original, spec, steps)
-                trace.writerow([*original.values(), received, raw[0], " ".join(str(next((n for s in r.get("sources") or [] if (n := lines_of[s])), 0)) for r in steps)])
+                trace.writerow([*original.values(), received, raw[0], " ".join(str(next((n for s in r.get("sources") or [] if (n := lines_of[s])), 0)) for r in steps), *([raw[-1], whole] if odd else [])])
             old = [original[c].strip(" ") for c in columns]
             fingerprint, number = hash(tuple(old)), str(received)
             in_kept, in_removed = bool(kept) and kept[0] == number, bool(removed) and removed[0] == number
             unaccounted += in_kept == in_removed  # in neither file, or in both
             if in_kept:
+                altered += bool(steps and odd and raw[-1] == "unclear")  # nobody could read it, so it can't be clean
                 row = dict(zip(kept_header, kept))
                 for column, before in zip(columns, old):
                     if exact[column]:
@@ -209,6 +220,7 @@ for dataset in context["datasets"]:
                 kept = next(kept_rows, None)
             if in_removed:
                 row = dict(zip(removed_header, removed))
+                altered += (row.get("reason") == "unread") != (steps and odd and raw[-1] == "unclear")
                 altered += [row.get(c) for c in (header[2:] if steps else columns)] != (untouched if steps else old) or row.get("rule") not in rule_ids
                 if row.get("reason") == "exact_duplicate":
                     false_duplicates += fingerprint not in seen
@@ -217,7 +229,7 @@ for dataset in context["datasets"]:
                     false_duplicates += results_of.get((row.get("proposed") or "").removeprefix("same as row ")) != mine
                 reasons[row.get("reason") or "unknown"] += 1
                 aside.writerow([*[original[c] for c in columns], number, f"{dataset}.csv", row.get("reason"), row.get("check"),
-                                row.get("rule"), row.get("proposed"), context["run_id"], context["now"]])
+                                row.get("rule"), whole.strip() if row.get("reason") == "unread" else row.get("proposed"), context["run_id"], context["now"]])
                 removed = next(removed_rows, None)
             seen.add(fingerprint)
     unaccounted += (kept is not None) + (removed is not None)  # rows that were never in the original file
@@ -229,6 +241,8 @@ for dataset in context["datasets"]:
     record(f"{dataset}.changes_explained", unexplained == 0, unexplained, clean)
     if steps:
         record(f"{dataset}.found_in_original", missing == 0, missing, places)
+        if odd:
+            record(f"{dataset}.nothing_dropped", dropped == 0, dropped, received)
     record(f"{dataset}.duplicates_are_real", false_duplicates == 0, false_duplicates, duplicates)
 
 files = [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "bytes": p.stat().st_size} for p in sorted(Path("/result").glob("*.csv"))]

@@ -38,6 +38,7 @@ public sealed partial class Explanations
         ["wrong_order"] = new("dates are in the wrong order", "Compare both dates with the original record, and fix them in the file"),
         ["orphan"] = new("the row it belongs to doesn’t exist", "Add that row to its file, or fix the reference"),
         ["parent_set_aside"] = new("the row it belongs to was set aside", "Look at that row first. Once it passes, this problem is gone too"),
+        ["unread"] = new("their values can’t be put into columns without guessing", "Write each of these rows in the file like the others"),
         ["before_parent"] = new("the claim is older than its policy", "Compare both dates with the original record, and fix them in the file"),
     }.ToFrozenDictionary();
     private const string Again = ". Then revise the batch and upload it again";

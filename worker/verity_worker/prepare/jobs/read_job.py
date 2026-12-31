@@ -5,7 +5,7 @@ In: /in/<dataset>.csv (the original, whatever its format), /rules/formats.json. 
 The table has the columns c1, c2, ... in place of the file's own names, so no name from a file ever reaches Spark or a script. `line` is
 where the record starts, and `at` says where every value stands in the original ("start:end", or "-" for none). audit_job.py looks each
 value up there again. No value is changed, added or guessed. Whatever doesn't fit the format ends the job, unless the API already found that
-some lines don't fit: then uneven.py reads them, and each of those rows has a `note` and its whole text (`raw`) in two more columns.
+some lines don't fit: then uneven.py reads them. The table gets the column `note`, which says what was odd about a row, and `at` ends with the place of the whole row.
 """
 import csv
 import json
@@ -225,10 +225,10 @@ def main() -> None:
         counts, filled = {n: Counter() for n in names}, Counter()
         with open(f"/out/{dataset}.csv", "w", newline="", encoding="utf-8") as f:
             table = csv.writer(f, lineterminator="\n")
-            table.writerow(["line", "at", *(f"c{i}" for i in range(1, len(names) + 1)), *(["note", "raw"] if odd else [])])
+            table.writerow(["line", "at", *(f"c{i}" for i in range(1, len(names) + 1)), *(["note"] if odd else [])])
             for start, record, note, span in rows:
                 row = [record.get(n) or ("", 0, 0) for n in names]
-                more = [(note or "", 0, 0), (text[slice(*span)].strip(), *span) if note else ("", 0, 0)] if odd else []
+                more = [(note or "", *(span if note else (0, 0)))] if odd else []
                 table.writerow([line(start), " ".join(f"{a}:{b}" if v and b else "-" for v, a, b in [*row, *more]), *(v for v, _, _ in [*row, *more])])
                 filled[tuple(i for i, (v, _, _) in enumerate(row) if v)] += 1
                 for name, (value, _, _) in zip(names, row):

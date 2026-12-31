@@ -167,6 +167,10 @@ class Job:
     def fill_constant(self, dataset: str, column: str, value: str, rule: str) -> None:
         self._take(dataset, column, F.lit(value))
 
+    def set_aside_unread(self, dataset: str, rule: str) -> None:
+        """A row that nobody can put into columns without guessing (uneven.py). Its columns are empty, and the audit writes its whole text beside it."""
+        self._mark(dataset, F.col("_original.note") == "unclear", "unread", f"{dataset}.unread", rule)
+
     # ---------- What a value means ----------
     def _rewrite(self, dataset: str, column: str, value) -> None:
         self.frames[dataset] = self.frames[dataset].withColumn(column, F.coalesce(value, F.col(column)))
