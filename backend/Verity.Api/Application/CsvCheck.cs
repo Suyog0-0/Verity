@@ -64,12 +64,14 @@ public static partial class CsvCheck
             if (CheckNames(header, dataset) is { } problem)
                 return problem;
 
-            var (rows, uneven, padded) = (0, new List<(int Row, int Values)>(), written > columns);
+            var (rows, uneven, padded, wide) = (0, new List<(int Row, int Values)>(), written > columns, columns);
             while (parser.ReadRow() is { } fields)
             {
                 rows++;
                 if (fields.Any(f => f.Contains('\0')))
                     return new("invalid_csv", "The file contains binary data, so it isn't a CSV text file.");
+                if (wide > 2 && fields.Any(f => f.AsSpan().ContainsAny('\n', '\r') && f.Split('\n', '\r').Any(line => line.Count(c => c == separator) >= wide - 1)))
+                    return new("invalid_csv", $"One value in data row {rows} holds whole rows. Check the file for a quotation mark that doesn't belong there.");
                 if (fields.Length == columns) continue;
                 if (fields.Length > columns && fields[columns..].All(string.IsNullOrWhiteSpace)) padded = true;
                 else if (fields.Length > columns && written > columns) return new("unnamed_column", $"Column {columns + 1} has no name, but data row {rows} has a value there.");

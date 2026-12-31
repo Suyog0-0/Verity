@@ -1,0 +1,17 @@
+[
+ {
+  "name": "customers",
+  "dataset": "customers",
+  "text": "customer_id;age;gender;region;join_date\nC00001;21;female;South;2020-01-01\nC00002;22;male;East;2020-01-02\nC00003;23;female;West;2020-01-03\nC00004;24;male;North;2020-01-04\nC00005;25;female;South;2020-01-05\nC00006;26;male;East;2020-01-06\nC00007;27;female;West;2020-01-07\nC00008;28;male;North;2020-01-08\nC00009;29;female;South;2020-01-09\nC00010;30;male;East;2020-01-10\nC00011;31;female;West;2020-01-11\nC00012;32;male;North;2020-01-12\nC00013;33;female;South;2020-01-13\nC00014;34;male;East;2020-01-14\nC00015;35;female;West;2020-01-15\nC00016;36;male;North;2020-01-16\nC00017;37;female;South;2020-01-17\nC00018;38;male;East;2020-01-18\nC00019;39;female;West;2020-01-19\nC00020;40;male;North;2020-01-20\nC00021;43;male;West;2020-01-13;moved in May\nC00022;42;male;East;2020-01-22\nC00023;44;female;2020-01-14\nC00024;44;male;North;2020-01-24\nnobody knows who this was\nC00025;45;female;South;2020-01-25\nC00026;45;male;\nWest;2020-01-15\nC00027;47;female;West;2020-01-27\n"
+ },
+ {
+  "name": "policies",
+  "dataset": "policies",
+  "text": "Policies in the old system\r\n\r\npolicy_id  holder    type    premium   start_date  end_date\r\nP000001    C00001    home    101.50    2021-01-01  2022-01-01\r\nP000002    C00002    home    102.50    2021-01-01  2022-01-01\r\nP000003    C00003    home    103.50    2021-01-01  2022-01-01\r\nP000004    C00004    home    104.50    2021-01-01  2022-01-01\r\nP000005    C00005    home    105.50    2021-01-01  2022-01-01\r\nP000006    C00006    home    106.50    2021-01-01  2022-01-01\r\nP000007    C00007    home    107.50    2021-01-01  2022-01-01\r\nP000008    C00008    home              2021-01-01  2022-01-01\r\nP000009    C00009    home    109.50    2021-01-01  2022-01-01\r\nP000010    C00010    home    110.50    2021-01-01  2022-01-01\r\nP000011    C00011    home    111.50    2021-01-01  2022-01-01\r\nP000012    C00012    home    112.50    2021-01-01  2022-01-01\r\n"
+ },
+ {
+  "name": "claims",
+  "dataset": "claims",
+  "text": "claim_id|policy_id|claim_date|amount|status\nCL000001|P000001|2021-02-01|11.25|paid\nCL000002|P000002|2021-02-02|12.25|paid\nCL000003|P000003|2021-02-03|13.25|paid\nCL000004|P000004|2021-02-04|14.25|paid\nCL000005|P000005|2021-02-05|15.25|paid\nCL000006|P000006|2021-02-06|16.25|paid\nCL000007|P000007|2021-02-07|17.25|paid\nCL000008,P000008,2021-02-08,18.25,paid\nCL000009|P000009|2021-02-09|19.25|paid\nCL000010|P000010|2021-02-10|20.25|paid\nCL000011|P000011|2021-02-11|21.25|paid\nCL000012|P000012|2021-02-12|22.25|\"paid\n"
+ }
+]

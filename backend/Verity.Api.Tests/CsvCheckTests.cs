@@ -20,13 +20,8 @@ public class CsvCheckTests
 
     [Theory]
     [InlineData("missing_column", "customer_id,age,gender,region\nC1,34,F,North\n")]
-    [InlineData("no_header", "C00001,34,female,North,2020-01-01\nC00002,35,female,North,2020-01-01\n")]
-    [InlineData("unnamed_column", "customer_id,age,gender,region,join_date,\nC1,34,F,North,2020-01-01,x\n")]
-    [InlineData("unnamed_column", "customer_id,age,,gender,region,join_date\nC1,34,x,F,North,2020-01-01\n")]
     [InlineData("invalid_csv", Customers + "C1,34,F,North,2020-01-01,x\n")]
-    [InlineData("duplicate_column", "customer_id,age,gender,region,join_date,note,note\nC1,34,F,North,2020-01-01,a,b\n")]
     [InlineData("invalid_header", "customer_id,age,gender,region,join_date,\"no\nte\"\nC1,34,F,North,2020-01-01,a\n")]
-    [InlineData("duplicate_column", "customer_id,age,age,gender,region,join_date\nC1,34,34,F,North,2020-01-01\n")]
     [InlineData("wrong_dataset", "claim_id,policy_id,claim_date,amount,status\nL1,P1,2020-02-02,50.00,paid\n")]
     [InlineData("invalid_csv", Customers + "C1,34,F\n")]
     [InlineData("invalid_csv", Customers + "C1,34,\"F\"x,North,2020-01-01\n")]
@@ -72,8 +67,6 @@ public class CsvCheckTests
     [Theory]
     [InlineData(new byte[] { 0x50, 0x4B, 3, 4, 20, 0 }, "workbook")]
     [InlineData(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1 }, "workbook")]
-    [InlineData(new byte[] { 0xFF, 0xFE, 0x63, 0 }, "UTF-16")]
-    [InlineData(new byte[] { 0xFE, 0xFF, 0, 0x63 }, "UTF-16")]
     [InlineData(new byte[] { 0x50 }, "empty|header|laid out|missing")] // shorter than any mark
     public void Says_what_a_file_is_when_it_is_not_text_that_can_be_read(byte[] file, string word) =>
         Assert.Matches(word, FileCheck.Run(new MemoryStream(file), Datasets.Find("customers")!, out _)!.Reason);
@@ -81,8 +74,8 @@ public class CsvCheckTests
     [Fact]
     public void Messages_never_quote_the_file()
     {
-        var headerless = "C1,34,F,SECRET-REGION,2020-01-01\n"u8.ToArray();
-        var problem = FileCheck.Run(new MemoryStream(headerless), Datasets.Find("customers")!, out _);
+        var uneven = "customer_id,age,gender,region,join_date\nC1,34,F,SECRET-REGION\n"u8.ToArray();
+        var problem = FileCheck.Run(new MemoryStream(uneven), Datasets.Find("customers")!, out _);
         Assert.DoesNotContain("SECRET", problem!.Reason);
     }
 

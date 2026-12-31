@@ -12,10 +12,11 @@ namespace Verity.Api.Application;
 public static partial class TextCheck
 {
     private const int MostLines = 20, MostText = 20_000; // of one value over several lines, as in uneven.py
+    private const int MostAligned = 30; // columns: every one takes two numbers of the layout, and the database keeps 2,000 bytes of it
     private const int MostWidth = 2_000, MostTop = 10, Enough = 5; // full rows, before a table with other lines is believed. The worker learns from as many
 
     [GeneratedRegex(@"^[\s|+:=_*-]*[-=_*]{3}[\s|+:=_*-]*$")] private static partial Regex Drawn();
-    [GeneratedRegex(@"^\s*[^:\d\s][^:\d]{0,40}:(\s|$)")] private static partial Regex Label();
+    [GeneratedRegex(@"^\s*[^:\s][^:]{0,60}:(\s|$)")] private static partial Regex Label();
 
     private readonly record struct Line(string Text, int Number, int Start, int End);
     private sealed record Way(int Width, int Records, int Uneven, int First, bool Names, string[] Header, object Format)
@@ -229,7 +230,7 @@ public static partial class TextCheck
                     best = (k, runs, Cells(tops[k].Text, runs), [.. all]);
         }
         var (index, columns, cells, filled) = best;
-        if (columns.Count is < 2 or > CsvCheck.MaxColumns || cells.Any(c => c.Contains(gap == 1 ? " " : "  "))) return []; // with one blank between columns, nobody can tell a name of two words from two names
+        if (columns.Count is < 2 or > MostAligned || cells.Any(c => c.Contains(gap == 1 ? " " : "  "))) return []; // with one blank between columns, nobody can tell a name of two words from two names
         var records = lines - index - 1;
         var values = tops.Skip(index + 1).Select(l => (l.Text, Cells: Cells(l.Text, columns))).ToArray();
         if (values.Count(v => v.Cells.Any(c => c.Contains("  "))) > 1 || columns.Any(r => !Enumerable.Range(r.Start, r.End - r.Start).Any(i => 10 * filled[i] > records))) return []; // two columns under one name, or a name above nothing
@@ -291,6 +292,7 @@ public static partial class TextCheck
     private sealed class Lines(TextReader reader)
     {
         private readonly List<Line> _ahead = [];
+        private readonly StringBuilder _text = new();
         private int _number, _at;
 
         public Line? Peek(int n)
@@ -305,7 +307,7 @@ public static partial class TextCheck
         private Line? Read()
         {
             if (reader.Peek() < 0) return null;
-            var (text, start) = (new StringBuilder(), _at);
+            var (text, start) = (_text.Clear(), _at);
             for (int c; (c = reader.Read()) >= 0;)
             {
                 _at++;

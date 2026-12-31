@@ -61,15 +61,55 @@ def score(name: str) -> dict[str, Counter | str]:
     cases, layouts = json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")), json.loads((HERE / "layouts.json").read_text(encoding="utf-8"))[name]
     out = {}
     for c in cases:
-        found = layouts[c["name"]]
+        found = layouts[c["name"]] or {"formats": [{"kind": "delimited", "separator": ","}]}  # nothing is kept for a plain CSV file
         ways = [judged(c, f) for f in found.get("formats", [])]
         out[c["name"]] = "refused" if not ways else ways[0] if len(ways) == 1 else "a person chooses, " + ("one is right" if any(w["columns"] and not w["wrong"] and not w["lost"] for w in ways) else "none is right")
     return out
 
 
 @pytest.mark.parametrize("name", FROZEN)
-def test_the_sets_are_the_ones_from_before_the_reader(name):
+def test_the_sets_are_the_ones_that_were_frozen(name):
     assert hashlib.sha256((HERE / f"{name}.json").read_bytes()).hexdigest() == FROZEN[name]
+
+
+# What is known not to be right: a text file in which nothing says that the names are missing. A person has to match every column, and sees the first row as names there.
+KNOWN = {"only text, no names, a short row"}
+
+
+@pytest.mark.parametrize("name", FROZEN)
+def test_no_row_is_wrong_or_lost(name):
+    results = score(name)
+    assert not {c: dict(r) for c, r in results.items() if isinstance(r, Counter) and c not in KNOWN and (r["wrong"] or r["lost"] or not r["columns"])}
+    assert "a person chooses, none is right" not in results.values()
+    total = sum((r for c, r in results.items() if isinstance(r, Counter) and c not in KNOWN), Counter())
+    assert total["right"] >= 0.95 * (total["right"] + total["aside"] + total["wrong"]), total
+    assert total["taken"] <= 1  # names or a total between the rows, in a file whose every line fits. The checks of the values catch it later
+
+
+def test_the_reader_finds_what_the_api_found():
+    layouts = json.loads((HERE / "layouts.json").read_text(encoding="utf-8"))
+    for name in FROZEN:
+        for case in json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")):
+            for how in (layouts[name][case["name"]] or {}).get("formats", []):
+                names, _, records, _ = read_job.reading(case["text"].removeprefix("\ufeff"), how)
+                assert (records, len(names)) == (how["records"], how["columns"]), case["name"]
+
+
+def test_what_a_person_sees_of_a_reading():
+    good = [f"C{i:05d};{('Butwal', 'Pokhara', 'Lalitpur')[i % 3]};{20 + i}" for i in range(12)]
+    text = "\n".join(["customer_id;city;age", *good[:9], "C00020;Butwal;44;moved", good[9], "C00021;61", good[10], "nothing here", good[11]])
+    how = {"kind": "delimited", "separator": ";", "width": 3, "line": 1, "names": True, "uneven": 3}
+    names, rows, records, full = read_job.reading(text, how)
+    seen = read_job.shown(text, how, names, rows, records, full, lambda start: text.count("\n", 0, start) + 1)
+    assert (seen["names"], seen["records"], seen["full"], seen["above"], seen["notes"]) == (["customer_id", "city", "age"], 15, 12, 0, {"extra": 1, "missing": 1, "unclear": 1})
+    assert seen["odd"] == [{"line": 11, "note": "extra", "raw": "C00020;Butwal;44;moved", "values": ["C00020", "Butwal", "44"]},
+                           {"line": 13, "note": "missing", "raw": "C00021;61", "values": ["C00021", "", "61"]}, {"line": 15, "note": "unclear", "raw": "nothing here", "values": ["", "", ""]}]
+
+
+def test_a_value_that_could_be_two_is_never_chosen():
+    text = "customer_id;age;city\n" + "".join(f"C{i:05d};{20 + i};Butwal\n" for i in range(9)) + "C00010;44;Butwal;moved\n"
+    _, rows, _, _ = read_job.reading(text, {"kind": "delimited", "separator": ";", "width": 3, "line": 1, "names": True, "uneven": 1})
+    assert rows[-1][2] == "unclear" and not any(cell[0] for cell in rows[-1][1].values())
 
 
 if __name__ == "__main__":

@@ -268,7 +268,7 @@ def second() -> list[dict]:
 
 
 def third() -> list[dict]:
-    """Written after the faults that the second set had shown were fixed. It ran once, and nothing was changed after that."""
+    """Written after the faults that the second set had shown were fixed. The new reader was not changed after its first run on this."""
     out = []
     add = lambda f: out.append(f.done()) or f
     never = lambda f: out.append({**f.done(), "columns": None, "rows": []})

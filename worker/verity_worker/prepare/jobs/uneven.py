@@ -271,7 +271,7 @@ class Mender:
 
     def goes_on(self, record: Record, before: Record | None, after: Record | None) -> bool:
         """A line with one value beside this row may be the rest of its last value, or the beginning of its first."""
-        lone = lambda r: r is not None and not r.fits and len(r.cells) == 1
+        lone = lambda r: r is not None and not r.fits and len(r.cells) == 1 and not self.ways(r)  # a whole row with another separator isn't a rest
         return self.columns is not None and self.how["kind"] != "aligned" and (lone(after) and self.columns[-1].holds_words() or lone(before) and self.columns[0].holds_words())
 
     def wrapped(self, a: Record, b: Record) -> dict[tuple, tuple]:
@@ -280,8 +280,9 @@ class Mender:
             return {}
         out, i = [], len(a.cells) - 1
         if i + len(b.cells) == self.width:
-            whole, others = self.one(a.cells[-1], b.cells[0]), [*a.cells[:-1], NOTHING, *b.cells[1:]]
-            if self.columns[i].takes_together(whole.value) and all(self.columns[j].takes(c.value) for j, c in enumerate(others) if j != i):
+            cut, others = a.cells[-1].value, [*a.cells[:-1], NOTHING, *b.cells[1:]]  # after "a;b;" the next line holds the whole value
+            whole = self.one(a.cells[-1], b.cells[0]) if cut else b.cells[0]
+            if (self.columns[i].takes_together(whole.value) if cut else self.columns[i].takes(whole.value)) and all(self.columns[j].takes(c.value) for j, c in enumerate(others) if j != i):
                 out.append(((*a.cells[:-1], whole, *b.cells[1:]), "wrapped"))
         if self.fit([*a.cells, *b.cells]):
             out.append(((*a.cells, *b.cells), "wrapped"))
@@ -310,7 +311,7 @@ def table(text: str, how: dict, looks: dict) -> dict:
         after = records[i + 1] if i + 1 < len(records) else None
         end, i = r.end, i + 1
         if not r.fits:
-            if after and not after.fits and mend.halves(r, after):
+            if after and not after.fits and not text[r.end:after.start].strip() and mend.halves(r, after):
                 ways = mend.wrapped(r, after)
                 if len(ways) == 1:
                     end, i = after.end, i + 1
