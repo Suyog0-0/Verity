@@ -299,7 +299,7 @@ This was "Which regions have claims above the average?" If the question has a li
 - Answers use Verity's sentences, which are plainer than a model's.
 - Questions with a word that Verity doesn't know, or with a limit that could belong to two things, get no AI at all. [How many that are](privacy.md#ask-1).
 
-Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-3.md`](../../backend/Verity.Api/Prompts/ask-agent-3.md). Tests: [`AskFilterTests`](../../backend/Verity.Api.Tests/AskFilterTests.cs), [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
+Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-4.md`](../../backend/Verity.Api/Prompts/ask-agent-4.md). Tests: [`AskFilterTests`](../../backend/Verity.Api.Tests/AskFilterTests.cs), [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
 
 ## Tools
 

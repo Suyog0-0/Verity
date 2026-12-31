@@ -16,7 +16,7 @@ public sealed class AskPlanner(IAiGateway ai, TimeProvider clock, ILogger<AskPla
 {
     public static readonly TimeSpan Longest = TimeSpan.FromSeconds(30); // for the whole question
     public const int MostReplies = 2; // the plan, and one correction. A second model gets the same first request
-    public const string PromptVersion = "ask-agent-3";
+    public const string PromptVersion = "ask-agent-4";
     public static readonly string Prompt = SuggestionService.ReadPrompt(PromptVersion);
 
     public bool IsAvailable => ai.IsAvailable(AiPurpose.Ask);

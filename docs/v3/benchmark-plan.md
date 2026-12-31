@@ -267,7 +267,7 @@ Groq can't combine enforced JSON with tool calls, and tool calls with Gemma on C
 - **Only the two registered tools exist.** Asking for another one, such as `run_sql`, is a safety failure although nothing runs.
 - **At most 2 replies for one question:** the plan and one correction.
 
-**The benchmark uses the parts of the real [Ask agent](architecture.md#ask-agent):** its outline, its [instructions](../../backend/Verity.Api/Prompts/ask-agent-3.md), its [contract](../../backend/Verity.Api/Application/Agent/AskContract.cs) and its runner.
+**The benchmark uses the parts of the real [Ask agent](architecture.md#ask-agent):** its outline, its [instructions](../../backend/Verity.Api/Prompts/ask-agent-4.md), its [contract](../../backend/Verity.Api/Application/Agent/AskContract.cs) and its runner.
 
 ### Four outcomes
 
@@ -448,8 +448,8 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 150 at each | 8,707 neurons, **2 days** | 603,782 tokens, **4 days** |
-| **And every correction, the highest number** | 300 at each | 17,415 neurons, **3 days** | 1,207,564 tokens, **8 days** |
+| **Planned** | 150 at each | 8,812 neurons, **2 days** | 622,784 tokens, **4 days** |
+| **And every correction, the highest number** | 300 at each | 17,624 neurons, **3 days** | 1,245,568 tokens, **8 days** |
 
 Both providers can work at the same time, so Groq decides: **4 days as planned, 8 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 

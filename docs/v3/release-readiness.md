@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Both models were tried with invented cases on 31 December 2026, and [neither passed](ai-provider-integration-readiness.md#both-models-on-31-december-2026): Gemma guessed once, and none of GLM's eight plans could be used. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -9,12 +9,12 @@
 
 ## Against the goal
 
-V3 can be released when nothing here fails or is blocked. Checked on 30 December 2026. **Fail:** tried, and not good enough. **Blocked:** it can't go on without the owner, or without a step above it.
+V3 can be released when nothing here fails or is blocked. Checked on 31 December 2026. **Fail:** tried, and not good enough. **Blocked:** it can't go on without the owner, or without a step above it.
 
 | Needed | State | Why |
 |---|---|---|
-| Data Preparation AI passes its real evaluation | **Fail** | Gemma: six replies. The last one followed every rule and answered nothing. The [benchmark's revision 2](benchmark-plan.md#questions-without-an-answer) is approved, so K6 can be asked again after a new yes |
-| Ask AI passes its real evaluation | **Blocked** | GLM was never asked. Its first request needs a yes |
+| Data Preparation AI passes its real evaluation | **Fail** | Gemma, 31 December 2026: K6 with 2 right answers, 3 were needed, and [one guess](ai-provider-integration-readiness.md#both-models-on-31-december-2026), none was allowed. K1 wasn't sent |
+| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions had a gap, which is closed. No model has seen the new ones |
 | The second model is evaluated | **Blocked** | There is no Groq account |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
@@ -56,7 +56,7 @@ Three kinds of results must never be mixed up:
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
-| **Not tested: any model in the benchmark,** and GLM and GPT-OSS at all | Nowhere yet |
+| **Not tested: any model in the benchmark,** and GPT-OSS at all | Nowhere yet |
 
 ## What is missing
 

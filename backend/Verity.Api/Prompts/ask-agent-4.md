@@ -45,9 +45,13 @@ Choose one `action`:
 ## Calls
 
 - `run_query` counts or measures. It has no place for a limit.
+  - `metric` says what is measured. `of` is always the table that is counted, or the table that has the field.
+    - To count: `kind` is count, and `field` is null. `per` is null too, except for an average count, such as policies for each customer: count of policies `per` customers.
+    - For every other `kind`: `field` is age of customers, premium of policies, or amount of claims, and `per` is null. This stays so if the question names another record.
+  - `dimensions` holds what to group by: nothing, one field or two. `grain` is year, quarter or month for a date, and null for every other field. If nothing is grouped, the list is empty and `order` is none.
   - `filters` holds names from the question. If there are several names, every query has exactly one of them, and every name is used: "compare a1 and a2" is one query with `a1` and one with `a2`. If `a1` is the only one, it is a part of a whole: one query has `a1` and one has an empty list, so a share is `percent_of` with the `a1` result on the left. If the question has no `filter`, every list is empty.
   - `earlier` limits a query by an earlier result. Use it only if the question has above_average or below_average, or points back with `its`, `same` or `which`. With `over` or `under`, `r1` stands for its number, if that is an average, a median, or the largest or smallest of the same field. With `is`, `r1.top` and `r1.bottom` stand for the group with the highest or lowest number, if that is the same field. So "claims above the average amount" is: r1 the average amount, r2 the count with amount over `r1`.
-- `calculate` works with earlier results that are one number.
+- `calculate` works with earlier results that are one number. A call has either a `query` or a `calculation`, and the other one is null.
   - `difference`: left less right. `percent_change`: from left to right. `percent_of`: left as a part of right. Both must be the same kind of number: counts, money, ages or average counts.
   - `average_of_groups`: the average of all groups of a result, such as the average number of claims of a region. `right` is null.
 
