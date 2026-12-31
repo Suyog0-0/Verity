@@ -9,6 +9,7 @@
 2. **No framework was the cause, and none is the cure.** V3 sends its prompts with its own code. LangChain was never part of that.
 3. **Keep Verity's gateway, and make the two tasks smaller.** Candidates for both are built and tested without a model. They aren't used by the product.
 4. **One real gap is closed:** Ask accepted a plan about something else than the question.
+5. **For messy files, the engine was the limit, not the prompt.** A better model couldn't have cleaned what no step can read. The engine knows [more steps](transformations.md) now, without AI.
 
 [What went wrong](#what-went-wrong) · [How it works today](#how-it-works-today) · [Frameworks](#frameworks) · [The smaller contracts](#the-smaller-contracts) · [What the tests say](#what-the-tests-say) · [Prompts and versions](#prompts-and-versions) · [Recommendation](#recommendation) · [What needs a new yes](#what-needs-a-new-yes)
 
@@ -26,7 +27,7 @@
 
 In 24 of the 32 column questions of the benchmark, only one column fits the measurements. Verity can settle those itself, and still asks the model about every one.
 
-`SuggestionCheck` asks for one fact about the chosen column, and lets further facts about other columns pass. The instructions say "at least one", so that is what was promised, and it stays as it is for `cleaning-suggestions-4`. The smaller contract has no evidence to get wrong.
+`SuggestionCheck` asks for one fact about the chosen column, and lets further facts about other columns pass. The instructions say "at least one", so that is what was promised, and it stays as it is for `cleaning-suggestions-4`. The person sees only the facts about the chosen column, on the page and in the plan. The smaller contract has no evidence to get wrong.
 
 ### Ask
 
@@ -212,10 +213,11 @@ The rules were written with the 30 in view, tried once on the 12, and not change
 | Plans, over all cases | 30 known | 12 unseen |
 |---|---|---|
 | Passed before | 208,210 | 116,301 |
-| Pass now | **452** | **209** |
-| Of these, give the right answer | 46 | 36 |
+| Pass if they keep to what is named | 452 | 209 |
+| Pass now: also the right end, and the kind of answer that was asked for | **262** | **116** |
+| Of these, give the right answer | 40 | 32 |
 
-So a wrong plan can still pass, such as "lowest" where "highest" was asked. The page still has to show what was calculated.
+Every case still has a right plan that passes. Some plans that happened to give the right numbers in another form, such as a yes or no that nobody asked for, don't pass any more. A wrong plan can still pass, such as "more" where "less" was asked. The page still has to show what was calculated.
 
 **Sizes,** in characters:
 
@@ -231,7 +233,9 @@ Time and tokens with a model are known only for the [old requests](ai-provider-i
 
 ## Prompts and versions
 
-[`registry.json`](../../backend/Verity.Api/Prompts/registry.json) lists all twelve prompts there have been, with hash, input, form, change and the results of exactly that version. A test fails if a file changes, is missing, or isn't in the list. An entry with a result never changes: a new wording is a new entry.
+[`registry.json`](../../backend/Verity.Api/Prompts/registry.json) lists all fourteen prompts there have been, with hash, input, form, change and the results of exactly that version. It also names the models, and the prompts that passed the marks: **none**. A test fails if a file changes, is missing, or isn't in the list. An entry with a result never changes: a new wording is a new entry.
+
+`cleaning-columns-2` and `ask-recipe-2` say the same as the first candidates, under eleven fixed headings: role, task, what you get, terms, rules, evidence, allowed, not allowed, when you are unsure, reply, examples. **They are longer, and nobody knows whether they are better.** Only a comparison with a real model can show that, on cases whose marks are fixed first.
 
 Templates stay out. The instructions are fixed text and the input is a separate JSON message, so there is nothing to fill in and nothing to inject.
 
@@ -246,7 +250,7 @@ Templates stay out. The instructions are fixed text and the input is a separate 
 | Move to Agent Framework | Not now. The best fit if Verity ever needs many steps with a model, since it runs in .NET |
 | Pause AI | Not needed. But if the next evaluation fails too, let Verity settle the columns itself and leave the rest to people |
 
-**One step helps without any AI:** Verity could show the columns that it settles itself as its own suggestions. That changes the product, so it is a proposal and not built.
+**One step helps without any AI, and is built since:** Verity suggests a column by its values alone if it is an id or a category and nothing else fits. [The limits](transformations.md#what-it-cant-read) are strict, and a person decides.
 
 ## What needs a new yes
 

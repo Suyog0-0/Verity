@@ -45,7 +45,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release. Only the person who owns a batch can decide about it, and only if they are on the list of approvers. So nobody checks a second time. If a suggestion was only a guess, the plan and its approval say so |
 | [A person's yes](architecture.md#a-persons-yes) | Built: asked for each use, provider and model, saved, checked before every call, and can be taken back. No text is approved, so nobody can allow anything yet |
 | Database | Eight changes, tested only in throwaway databases. Each refuses any other |
-| Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |
+| Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests. They know [more cleaning steps](transformations.md): of 71 unseen messy values 70 end right and none wrong, where V2 got 35 right and 1 wrong |
 | With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
 | Tests on every push | API and database, workers and sandbox, website, and the secret scan |
 
@@ -126,5 +126,7 @@ The [security audit](security-audit.md) of 30 December 2026 found nothing critic
 - **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through, if none of its values gives it away.
 - **A model can misread a question for Ask.** Its queries stand beside the numbers, so that the person can check them.
 - **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
+- **Plans that were approved in V2 and haven't run yet need a new approval,** because they don't say which version of each step they mean.
+- **Some files are still refused or set aside.** [Which ones](transformations.md#what-it-cant-read).
 - **English only,** and only customers, policies and claims.
 - **The rules and most tests have the same author.** That finds fewer mistakes than a second pair of eyes.

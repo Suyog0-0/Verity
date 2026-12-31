@@ -9,9 +9,9 @@
 
 **The model returns data that Verity checks. It never returns something Verity runs.**
 
-**Why both models failed, and which smaller contracts could replace today's,** is in the [reassessment](architecture-reassessment.md). It also says why no AI framework is used.
+**Why both models failed, and which smaller contracts could replace today's,** is in the [reassessment](architecture-reassessment.md). **What the cleaning steps are, how well they do on messy files and how to add one,** is in [cleaning steps](transformations.md). It also says why no AI framework is used.
 
-V2 already has the structures this needs: a fixed set of 14 cleaning operations, plans with a fingerprint, and a typed query for Ask. A model fills them in. The checks behind them stay.
+V2 already has the structures this needs: a fixed set of 14 cleaning operations (18 in V3), plans with a fingerprint, and a typed query for Ask. A model fills them in. The checks behind them stay.
 
 ## The parts
 

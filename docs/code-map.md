@@ -71,7 +71,7 @@ More about steps 9 to 13: [The second approval](learn/phase-4-output-approval.md
 
 **A new state** must be added everywhere the states are listed: the check on `app.runs`, `claim_run`, `ActivityService`, and `gate.ts`, `status-chip.ts`, `preparation-panel.ts`, `batch-api.ts`, `batches-page.ts`, `batch-page.ts`, `activity-api.ts` and `batch-activity-page.ts`.
 
-**A new cleaning operation** touches `Rule`, `build()`, `render()` and `inspect()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `audit_job.py`, and the wording in `rules.ts`.
+**A new cleaning operation** starts in `worker/rules/operations.json`, and [these steps](v3/transformations.md#a-new-step) follow. It touches `Rule`, `build()`, `render()` and `inspect()` in `plan.py`, `Job` in `cleaning.py`, the matching check in `audit_job.py`, and the wording in `rules.ts`.
 
 **A new file format** touches `FileCheck.cs`, `READERS` in `read_job.py`, `AS_WRITTEN` in `audit_job.py`, `described()` in `columns.py`, `readAs` in `rules.ts` and the shared examples in `worker/tests/formats.json`.
 
