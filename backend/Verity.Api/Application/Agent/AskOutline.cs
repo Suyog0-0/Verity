@@ -21,7 +21,7 @@ public sealed record Outlined(AskOutline? Outline, string Message = "", IReadOnl
 ///
 /// A rare combination of limits can point to somebody. It doesn't leave, and the counts below are a second layer. Explained in docs/v3/privacy.md.
 /// </summary>
-public sealed class AskOutline
+public sealed partial class AskOutline
 {
     public const int MostDetails = 3; // different limits at once. A month or a quarter counts as two
     public const int MostAboutPerson = 2; // of region, gender, age and join date
@@ -155,13 +155,15 @@ public sealed class AskOutline
         ALimit = At($@"(?<age>ages?|aged|older|younger)?(?: )?(?:{Bound})(?<age> years? olds?| years of age| years)?"), Aged = new("age|old|young", RegexOptions.CultureInvariant),
         ARank = At(@"(?:top|(?:highest|largest|biggest)|(?<low>bottom|lowest|smallest)) (?<n>[1-9]\d?)"), HowMany = At($@"(?<n>[1-9]\d?)(?= (?:(?:{Types}|{Statuses}) )*(?:{Policies}|{Claims})(?!\S))");
 
+    [GeneratedRegex(@"\bdifferences? (in|between)\b", RegexOptions.CultureInvariant)] private static partial Regex Between();
+
     public static Outlined Of(Guid user, string question, DateOnly today)
     {
         if (user == Guid.Empty) throw new ArgumentException("An outline belongs to a person.", nameof(user));
         if (question.Trim().Length is < 3 or > AskService.MaxQuestion) return new(null, $"Write a question of 3 to {AskService.MaxQuestion} characters.");
         if (AskGate.Sensitive(question) is { } sensitive) return new(null, Not + sensitive);
 
-        var text = AskWording.Plain(string.Join(' ', Split(question)));
+        var text = AskWording.Plain(Between().Replace(string.Join(' ', Split(question)), "gap $1")); // for the fixed rules a difference is only a comparison
         var parts = new List<Part>();
         var (vague, one) = (false, false);
         string? unknown = null, wrong = null;

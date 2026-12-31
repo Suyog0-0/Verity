@@ -145,7 +145,8 @@ internal static partial class Contract
         If(step.Calls.Index().Any(c => c.Item.Id != $"r{c.Index + 1}"), InOrder);
         var queries = step.Calls.Select(c => c.Query).Concat(step.Choices).OfType<QueryArgs>().ToList();
         If(queries.Any(q => q.Filters.Any(f => !outline.Filters.Sides.ContainsKey(f))) || step.Action switch { StepAction.Plan => !outline.Filters.Fits([.. queries.Select(q => q.Filters)]), StepAction.Ask => outline.Filters.Sides.Count > 0, _ => false }, Filters);
-        bool Has(string kind, params string[] names) => outline.Parts.Any(p => p.Kind == kind && names.Contains(p.Is));
+        var parts = AskIntent.Plain(outline.Parts);
+        bool Has(string kind, params string[] names) => parts.Any(p => p.Kind == kind && names.Contains(p.Is));
         If(queries.SelectMany(q => q.Earlier).Any(e => !(e.Is switch { EarlierKind.Over => Has("compare", "above_average"), EarlierKind.Under => Has("compare", "below_average"), _ => Has("link", "its", "same", "which") })), NotEarlier);
         if (step.Calls.Any(c => !Registered.Contains(c.Tool)))
         {

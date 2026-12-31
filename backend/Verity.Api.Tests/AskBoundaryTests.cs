@@ -231,9 +231,9 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         var plan = Plan(ConclusionKind.Show, ["r1"], Run("r1", ByRegion));
         var (alone, after) = (new Tap(plan), new Tap(plan));
         await using var one = Api(alone);
-        await AskAsync(Client(one, user), "Which regions have claims above the average?");
+        await AskAsync(Client(one, user), "Which region has the most claims?");
         await using var many = Api(after);
-        foreach (var q in new[] { "How many claims are there in each region?", "claims by region", "Which regions have claims above the average?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
+        foreach (var q in new[] { "How many claims are there in each region?", "claims by region", "Which region has the most claims?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
         Assert.Equal(alone.Got.Single(), after.Got[^1]);
         Assert.Equal([typeof(bool), typeof(IAiGateway), typeof(Microsoft.Extensions.Logging.ILogger<AskPlanner>), typeof(TimeProvider)], typeof(AskPlanner).GetFields(Every).Where(f => !f.IsStatic).Select(f => f.FieldType).OrderBy(t => t.Name));
         Assert.All(typeof(AskPlanner).GetFields(Every).Where(f => f.IsStatic), f => Assert.True(f.IsInitOnly || f.IsLiteral));

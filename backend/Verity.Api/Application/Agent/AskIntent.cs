@@ -25,7 +25,10 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
     private bool Has(string kind, params string[] names) => Parts.Any(p => p.Kind == kind && names.Contains(p.Is));
     private int Find(string kind, params string[] names) => Parts.Index().FirstOrDefault(p => p.Item.Kind == kind && names.Contains(p.Item.Is), (-1, null!)).Index;
 
-    /// <summary>Two ways to write one thing: "the price of a policy" is its premium, and "more claims than the average" are claims above the average.</summary>
+    /// <summary>
+    /// Two ways to write one thing: "the price of a policy" is its premium, "more claims than the average" and "claims above the average claim amount" are claims above the average,
+    /// and "the lowest premium by type" is the smallest one of each type. "Which type has the lowest premium" stays: it could be the lowest total as well.
+    /// </summary>
     public static IReadOnlyList<Part> Plain(IReadOnlyList<Part> parts)
     {
         List<Part> plain = [.. parts.Select((p, i) => p is { Kind: "field", Is: "value" } && i + 1 < parts.Count
@@ -36,8 +39,28 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
             plain[more] = new("compare", plain[more].Is == "more" ? "above_average" : "below_average");
             plain.RemoveRange(than, 2);
         }
+        more = plain.FindIndex(p => p is { Kind: "compare", Is: "more" or "less" });
+        var average = more < 0 ? -1 : more + (plain.ElementAtOrDefault(more + 1) is { Kind: "link", Is: "than" } ? 2 : 1);
+        if (more > 0 && plain.ElementAtOrDefault(average) is { Kind: "measure", Is: "average" } && plain.ElementAtOrDefault(average + 1) is { Kind: "field" } of
+            && plain[..more] is var said && said.Any(p => p is { Kind: "measure", Is: "count" }) && !said.Any(p => p.Kind == "field" && p != of || p is { Kind: "link", Is: "whether" }))
+        {
+            plain[more] = new("compare", plain[more].Is == "more" ? "above_average" : "below_average");
+            plain.RemoveRange(more + 1, average + 1 - more);
+            if (!said.Contains(of)) plain.Insert(more, of);
+        }
+        var grouped = plain.FindIndex(p => p.Kind == "group");
+        if (!plain.Any(p => p is { Kind: "rank" } or { Kind: "link", Is: "which" or "whether" }) && (grouped < 0 || plain.ElementAtOrDefault(grouped - 1) is { Kind: "link", Is: "by" or "per" }))
+            for (var i = 0; i + 1 < plain.Count; i++)
+                if (plain[i] is { Kind: "compare", Is: "highest" or "lowest" } && plain[i + 1] is { Kind: "field", Is: "premium" or "amount" or "age" }) plain[i] = new("measure", plain[i].Is == "highest" ? "largest" : "smallest");
         return plain;
     }
+
+    /// <summary>Whether the difference of two numbers is asked for. "Compare 2023 and 2024" asks for both, and "how does A compare with B" for the gap as well.</summary>
+    public static bool Gap(IReadOnlyList<Part> parts) => parts.Any(p => p is { Kind: "measure", Is: "difference" }) || parts.Any(p => p is { Kind: "compare", Is: "compare" }) && !parts.Any(p => p.Kind == "filter");
+
+    /// <summary>"Which region has the most claims" asks for the name of one end. Null: no end, or more than one thing is asked.</summary>
+    public static Shape? End(IReadOnlyList<Part> parts) => !parts.Any(p => p is { Kind: "link", Is: "which" }) || parts.Any(p => p is { Kind: "rank" } or { Kind: "link", Is: "its" or "same" or "whether" }) ? null
+        : parts.Where(p => p is { Kind: "compare" }).Select(p => p.Is).Distinct().ToList() switch { ["highest"] => Shape.Highest, ["lowest"] => Shape.Lowest, _ => null };
 
     public static AskIntent Of(IReadOnlyList<Part> parts)
     {
@@ -96,8 +119,8 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
         // Each calculation has to be asked for, and each that is asked for has to be there
         if (Sum(CalculationKind.PercentOf) && !Has("measure", "share", "percent") || share && !Sum(CalculationKind.PercentOf)) return false;
         if (Sum(CalculationKind.PercentChange) && !change && !Has("measure", "percent_change", "percent") || Has("measure", "percent_change") && !Sum(CalculationKind.PercentChange)) return false;
-        if (Sum(CalculationKind.Difference) && !change && !Has("measure", "difference") && !Has("compare", "compare")) return false;
-        if (Has("measure", "difference") && !grouped && !Sum(CalculationKind.Difference) && !Sum(CalculationKind.PercentChange) && end.Kind != ConclusionKind.Change) return false;
+        if (Sum(CalculationKind.Difference) && !change && !Gap(Parts) && !Has("compare", "compare")) return false;
+        if (Gap(Parts) && (Has("measure", "difference") || needed.Count == 2) && !grouped && !Sum(CalculationKind.Difference) && !Sum(CalculationKind.PercentChange) && end.Kind != ConclusionKind.Change) return false;
         if (change && both && end.Kind != ConclusionKind.Change && !Has("measure", "difference", "percent_change")) return false;
         // "the claims as a share of the premiums": what stands before it is the part
         if (share && Settled && needed is [var part, var whole] && Find("measure", "share") is var of && part.At < of && of < whole.At && sums.Any(s => s.Kind == CalculationKind.PercentOf && !(part.Is(Query(s.Left)!) && whole.Is(Query(s.Right)!)))) return false;
@@ -114,7 +137,11 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
         if (compared is not [var word] || Has("measure", "difference", "percent_change")) return true;
         var (more, average) = (word is "more" or "above_average", word is "above_average" or "below_average");
         if (whether && !grouped) return end.Kind is ConclusionKind.IsMore or ConclusionKind.IsLess && Fits(end.Kind == ConclusionKind.IsMore);
-        if (grouped && !whether && average) return end.Kind is not (ConclusionKind.WhereMore or ConclusionKind.WhereLess) || Query(end.On[1]) is not null || end.Kind == ConclusionKind.WhereMore == more;
+        // "How many policies have a premium above the average": the records are counted, and the average is of that field.
+        if (average && !whether && Has("measure", "count") && Parts.FirstOrDefault(p => p is { Kind: "field", Is: "premium" or "amount" or "age" }) is { } value)
+            return step.Calls.All(c => c.Query is { } q && (q.Earlier.Length > 0 ? q.Metric.Kind == MetricKind.Count && end.On.Contains(c.Id) : q.Metric.Kind == MetricKind.Average && DataSummary.Named(q.Metric.Field!.Value) == value.Is))
+                && step.Calls.Any(c => c.Query!.Earlier.Length > 0);
+        if (grouped && !whether && average) return end.Kind is ConclusionKind.WhereMore or ConclusionKind.WhereLess && (Query(end.On[1]) is not null || end.Kind == ConclusionKind.WhereMore == more);
         if (grouped && !whether && needed.Count == 2 && Sides(false) is not null) return end.Kind is ConclusionKind.WhereMore or ConclusionKind.WhereLess && Fits(end.Kind == ConclusionKind.WhereMore);
         return true;
 
@@ -125,7 +152,7 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
     /// <summary>What stands before "than" and what stands after it. Null: the parts don't settle it.</summary>
     private (Operand Left, Operand Right)? Sides(bool average)
     {
-        var at = average ? Find("compare", "above_average", "below_average") : Find("link", "than");
+        var at = average ? Find("compare", "above_average", "below_average") : Find("link", "than") is >= 0 and var than ? than : Find("compare", "more", "less"); // "is A above B"
         var filters = Parts.Index().Where(p => p.Item.Kind == "filter").Select(p => (Name: p.Item.Is, At: p.Index)).ToList();
         if (at < 0 || !Settled) return null;
         return (Measures.Where(w => w.Needed).ToList(), filters) switch

@@ -164,8 +164,8 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// The numbers say how many different plans about something else today's check lets through, and how many are left with <see cref="Contract.Strays"/>.
     /// </summary>
     [Theory]
-    [InlineData(false, "208210 pass the check, 41 keep to the question, 36 are right")]
-    [InlineData(true, "116301 pass the check, 31 keep to the question, 19 are right")]
+    [InlineData(false, "203607 pass the check, 36 keep to the question, 36 are right")]
+    [InlineData(true, "114842 pass the check, 19 keep to the question, 19 are right")]
     public async Task Every_case_has_a_right_recipe_and_few_wrong_ones_pass(bool unseen, string expected)
     {
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);
@@ -195,7 +195,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public void A_recipe_that_does_not_belong_together_has_no_plan()
     {
-        var (plain, sides, times) = (AskAgentTests.Outline("claims by region"), AskAgentTests.Outline("Compare the average claim amount of women and men"), AskAgentTests.Outline("Did the total claim amount rise or fall between 2024 and 2025?"));
+        var (plain, sides, times) = (AskAgentTests.Outline("claims by region"), AskAgentTests.Outline("What is the difference between the average claim amount of women and men?"), AskAgentTests.Outline("Did the total claim amount rise or fall between 2024 and 2025?"));
         Recipe Of(Shape shape, What first, What? second = null, By? group = null, int version = 1) => new(version, shape, first, second, group);
         Assert.NotNull(Of(Shape.Show, What.CountClaims, null, By.Region).Plan(plain));
         Assert.Null(Of(Shape.Show, What.CountClaims, null, By.Region, 2).Plan(plain));

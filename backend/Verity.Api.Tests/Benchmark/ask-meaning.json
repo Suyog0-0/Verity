@@ -1,0 +1,365 @@
+{
+ "status": "DEVELOPMENT. The check of a plan may be changed because of these.",
+ "cases": [
+  {
+   "question": "How many policies are there per region?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "count_policies",
+    "second": null,
+    "group": "region"
+   }
+  },
+  {
+   "question": "What is the smallest premium?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "smallest_premium",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "Which region has the lowest average premium?",
+   "right": {
+    "version": 1,
+    "shape": "lowest",
+    "first": "average_premium",
+    "second": null,
+    "group": "region"
+   }
+  },
+  {
+   "question": "Do women have a higher average age than men?",
+   "right": {
+    "version": 1,
+    "shape": "is_more",
+    "first": "average_age",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "Is the median claim amount lower than the average claim amount?",
+   "right": {
+    "version": 1,
+    "shape": "is_less",
+    "first": "median_amount",
+    "second": "average_amount",
+    "group": null
+   }
+  },
+  {
+   "question": "Which policy types have a higher average claim amount than average premium?",
+   "right": {
+    "version": 1,
+    "shape": "where_more",
+    "first": "average_amount",
+    "second": "average_premium",
+    "group": "type"
+   }
+  },
+  {
+   "question": "How many claims are above the average claim amount?",
+   "right": {
+    "version": 1,
+    "shape": "records_above",
+    "first": "count_claims",
+    "second": "average_amount",
+    "group": null
+   }
+  },
+  {
+   "question": "What share of policies are motor policies?",
+   "right": {
+    "version": 1,
+    "shape": "share",
+    "first": "count_policies",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "What is the difference between the average premium of motor and home policies?",
+   "right": {
+    "version": 1,
+    "shape": "difference",
+    "first": "average_premium",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "Which age group has the fewest claims?",
+   "right": {
+    "version": 1,
+    "shape": "lowest",
+    "first": "count_claims",
+    "second": null,
+    "group": "age_group"
+   }
+  },
+  {
+   "question": "How many claims are there per customer in each region?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "claims_per_customer",
+    "second": null,
+    "group": "region"
+   }
+  },
+  {
+   "question": "Did the number of claims go up or down from 2023 to 2024?",
+   "right": {
+    "version": 1,
+    "shape": "change",
+    "first": "count_claims",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "What is the total premium by year?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "total_premium",
+    "second": null,
+    "group": "year"
+   }
+  },
+  {
+   "question": "Which gender has the highest total claim amount, and what is its average age?",
+   "right": {
+    "version": 1,
+    "shape": "at_highest",
+    "first": "total_amount",
+    "second": "average_age",
+    "group": "gender"
+   }
+  },
+  {
+   "question": "Compare the total premium of the North and the South",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "total_premium",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "Are there more claims than customers?",
+   "right": {
+    "version": 1,
+    "shape": "is_more",
+    "first": "count_claims",
+    "second": "count_customers",
+    "group": null
+   }
+  },
+  {
+   "question": "Which regions have fewer customers than the average region?",
+   "right": {
+    "version": 1,
+    "shape": "where_below_average",
+    "first": "count_customers",
+    "second": null,
+    "group": "region"
+   }
+  },
+  {
+   "question": "What is the average number of policies per customer?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "policies_per_customer",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "How much did the total claim amount change from 2023 to 2024?",
+   "right": {
+    "version": 1,
+    "shape": "change",
+    "first": "total_amount",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "What is the largest claim by status?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "largest_amount",
+    "second": null,
+    "group": "status"
+   }
+  },
+  {
+   "question": "In which region is the average age the highest?",
+   "right": {
+    "version": 1,
+    "shape": "highest",
+    "first": "average_age",
+    "second": null,
+    "group": "region"
+   }
+  },
+  {
+   "question": "What is the total claim amount as a percentage of the total premium?",
+   "right": {
+    "version": 1,
+    "shape": "share",
+    "first": "total_amount",
+    "second": "total_premium",
+    "group": null
+   }
+  },
+  {
+   "question": "Is the region with the most policies also the one with the most claims?",
+   "right": {
+    "version": 1,
+    "shape": "same_highest",
+    "first": "count_policies",
+    "second": "count_claims",
+    "group": "region"
+   }
+  },
+  {
+   "question": "Which policy type has the fewest policies, and what is its total claim amount?",
+   "right": {
+    "version": 1,
+    "shape": "at_lowest",
+    "first": "count_policies",
+    "second": "total_amount",
+    "group": "type"
+   }
+  },
+  {
+   "question": "How many policies and how many customers are there?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "count_policies",
+    "second": "count_customers",
+    "group": null
+   }
+  },
+  {
+   "question": "What are the average age and the median age of customers by region?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "average_age",
+    "second": "median_age",
+    "group": "region"
+   }
+  },
+  {
+   "question": "Which age groups have a higher total premium than the average age group?",
+   "right": {
+    "version": 1,
+    "shape": "where_above_average",
+    "first": "total_premium",
+    "second": null,
+    "group": "age_group"
+   }
+  },
+  {
+   "question": "How many more claims than policies are there?",
+   "right": {
+    "version": 1,
+    "shape": "difference",
+    "first": "count_claims",
+    "second": "count_policies",
+    "group": null
+   }
+  },
+  {
+   "question": "Which regions have fewer policies than claims?",
+   "right": {
+    "version": 1,
+    "shape": "where_less",
+    "first": "count_policies",
+    "second": "count_claims",
+    "group": "region"
+   }
+  },
+  {
+   "question": "How many claims have an amount above the average, by region?",
+   "right": {
+    "version": 1,
+    "shape": "records_above",
+    "first": "count_claims",
+    "second": "average_amount",
+    "group": "region"
+   }
+  },
+  {
+   "question": "Is the average claim amount of women lower than the average claim amount of men?",
+   "right": {
+    "version": 1,
+    "shape": "is_less",
+    "first": "average_amount",
+    "second": null,
+    "group": null
+   }
+  },
+  {
+   "question": "How many customers joined in each year?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "count_customers",
+    "second": null,
+    "group": "year"
+   }
+  },
+  {
+   "question": "Which month has the most claims?",
+   "right": {
+    "version": 1,
+    "shape": "highest",
+    "first": "count_claims",
+    "second": null,
+    "group": "month"
+   }
+  },
+  {
+   "question": "What is the lowest premium by policy type?",
+   "right": {
+    "version": 1,
+    "shape": "show",
+    "first": "smallest_premium",
+    "second": null,
+    "group": "type"
+   }
+  },
+  {
+   "question": "How many policies have a premium below the average premium?",
+   "right": {
+    "version": 1,
+    "shape": "records_below",
+    "first": "count_policies",
+    "second": "average_premium",
+    "group": null
+   }
+  },
+  {
+   "question": "Is the total premium above the total claim amount?",
+   "right": {
+    "version": 1,
+    "shape": "is_more",
+    "first": "total_premium",
+    "second": "total_amount",
+    "group": null
+   }
+  }
+ ]
+}

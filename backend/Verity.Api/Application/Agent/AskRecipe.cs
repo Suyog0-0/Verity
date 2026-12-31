@@ -49,12 +49,19 @@ internal sealed record Recipe(int Version, Shape Shape, What First, What? Second
 
         if (Version != 1) return null;
         if (Shape == Shape.Cannot) return new(3, StepAction.Refuse, [], null, RefusalKind.NotInData, []);
+        if (Second == First) return (this with { Second = null }).Plan(outline);
+        var parts = AskIntent.Plain(outline.Parts);
+        var gap = AskIntent.Gap(parts); // whether the difference is asked for, so Verity adds it or leaves it out
         switch (Shape)
         {
+            case Shape.Show when gap && !whole && Group is null && (sides.Length == 2 && Second is null || sides.Length == 0 && Second is not null): return Again(Shape.Difference);
+            case Shape.Difference when !gap && !whole && Group is null && sides.Length == 2 && Second is null: return Again(Shape.Show);
+            case Shape.Show when Group is not null && Second is null && sides.Length == 0 && AskIntent.End(parts) is { } end: return Again(end); // a list holds the answer, and doesn't name it
             case Shape.Show:
                 if (whole) return null;
                 foreach (var what in Second is { } more ? [First, more] : new[] { First }) foreach (var side in sides.Length == 0 ? [null] : sides.Cast<string?>()) Query(what, side);
                 return End(ConclusionKind.Show, [.. calls.Select(c => c.Id)]);
+            case Shape.Highest or Shape.Lowest when Group is not null && outline.Filters.Rank is null && !parts.Any(p => p is { Kind: "compare", Is: "highest" or "lowest" } or { Kind: "link", Is: "which" }): return Again(Shape.Show); // "the largest claim by status" is a number for each
             case Shape.Highest or Shape.Lowest when Group is not null && Second is null && sides.Length == 0:
                 return outline.Filters.Rank is not null ? Again(Shape.Show) : End(Shape == Shape.Highest ? ConclusionKind.Top : ConclusionKind.Bottom, Query(First));
             case Shape.Share when Group is null && Two() is var (part, all): return End(ConclusionKind.Show, Work(CalculationKind.PercentOf, part, all));
