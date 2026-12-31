@@ -220,7 +220,7 @@ for dataset in context["datasets"]:
                 kept = next(kept_rows, None)
             if in_removed:
                 row = dict(zip(removed_header, removed))
-                altered += (row.get("reason") == "unread") != (steps and odd and raw[-1] == "unclear")
+                altered += (row.get("reason") == "unread") != bool(steps and odd and raw[-1] == "unclear")
                 altered += [row.get(c) for c in (header[2:] if steps else columns)] != (untouched if steps else old) or row.get("rule") not in rule_ids
                 if row.get("reason") == "exact_duplicate":
                     false_duplicates += fingerprint not in seen
