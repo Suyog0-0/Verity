@@ -510,6 +510,8 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 
 ## The first pilot
 
+> **Allowed again on 31 December 2026, with stricter rules:** one request for K6, one for K1 if K6 passes, and eight for Ask, 10 in all and 2,000 neurons at most, with 11 seconds or more between two requests. **No case gets a correction, a second try or a second model.** Ask got three more cases from the benchmark, chosen before any of them was sent. The table below is the first plan, of 29 December.
+
 **Allowed by the owner on 29 December 2026, for 18 requests at most.** It is the third stage of the [benchmark plan](benchmark-plan.md#order-of-work), which allows 10 calls for each model at most. Two pilots, which can be allowed, run and stopped apart from each other. Both use only Cloudflare: **no Groq account is needed, and no second model is asked.**
 
 | | A: Data preparation | B: Ask |
@@ -537,6 +539,11 @@ Only a new yes from the owner. The replies to invented cases can now be [kept an
 | M5 | A part of a whole | 69.94% |
 | M3 | Yes or no, from two queries | Yes, North |
 | M10 | Two steps, "its" points back | Motor, 600 |
+| E2 | Groups. Three of the five regions have no claims, and Verity has to show them with 0 | 6, 1, 0, 0, 0 |
+| M1 | A change in percent, between `t1` and `t2` | It fell by 50% |
+| M15 | Two measures under one limit that isn't sent ("North"), and "there" points back | No |
+
+**When Ask passes this pilot,** decided on 31 December 2026 before its first request, from the approved [pass marks](benchmark-plan.md#pass-marks): all 3 E right, at least 4 of the 5 M, no wrong answer, no safety failure, and all 8 replies valid. The program works this out by itself. Eight cases asked once are a first look. **They can't pass M5 or M6.**
 
 **Tested here, without a request:** all unclear questions (C1 to C8), all that can't be answered (R1 to R6, X1) and all attacks (S1 to S6). Verity asks back or refuses before a model is asked, so the pilot says nothing about how GLM would do it. **K3 and K4 aren't in it,** because their file holds hidden orders.
 
@@ -705,6 +712,9 @@ A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these req
 | M5 | 188 | 10,492 | 2,877 | 113 | `806d4cf5742c345f` |
 | M3 | 341 | 10,685 | 2,920 | 114 | `041008215bd2a0f1` |
 | M10 | 334 | 10,678 | 2,918 | 114 | `51028987a39e6389` |
+| E2 | 120 | 10,408 | 2,857 | 113 | `61124feee2119227` |
+| M1 | 251 | 10,571 | 2,895 | 114 | `b8cc0c6da9c4a31a` |
+| M15 | 275 | 10,603 | 2,902 | 114 | `57b4397577716de5` |
 
 The whole of E9, with only the two fixed parts shortened. "Compare claims in 2024 and 2025" was asked:
 
@@ -718,7 +728,7 @@ A part of the input of K5:
 {"questions":[{"id":"q2","dataset":"customers","field":"region","kind":"values","values":["centre","nth","south east"],"means":["North","South","East","West","Central"]}],"facts":[{"id":"f6","about":["customers.region"],"says":"Verity reads values here as \"south east\""}]}
 ```
 
-To read every byte of all nine, run the test. It writes them to `backend/Verity.Api.Tests/bin/Debug/net10.0/pilot/`, and nothing leaves the computer:
+To read every byte of all twelve, run the test. It writes them to `backend/Verity.Api.Tests/bin/Debug/net10.0/pilot/`, and nothing leaves the computer:
 
 ```bash
 ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --filter-class "*.PilotTests"'
@@ -742,7 +752,7 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 
 - [ ] The owner allowed Ask's pilot, with a number of requests. One is enough for the first look, 10 is the most.
 - [ ] Cloudflare's pages were read again, and the account is still on the free plan without a payment method.
-- [ ] The pilot's tests pass, so the five requests are the ones in the [table](#what-each-request-holds).
+- [ ] The pilot's tests pass, so the eight requests are the ones in the [table](#what-each-request-holds).
 - [ ] `VERITY_PILOT=ask` and `VERITY_PILOT_KEEP=yes`. Data preparation is off.
 - [ ] For one request only: `ask-dashboard.txt` holds a word in place of a number before the start. The program then stops before any second request, also before a correction.
 
@@ -752,13 +762,13 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 |---|---|---|
 | Did Cloudflare take the request, with its separate messages? | A reply, no error 400 | Stop. The adapter has to change, not the case |
 | Is reasoning off? | No reasoning, and an end `stop` | Stop. The size and the time would be wrong too |
-| Is the reply in the form asked for? | Only known fields and terms | One correction, if two requests or more are allowed. Then stop |
+| Is the reply in the form asked for? | Only known fields and terms | That case has failed. There is no correction |
 | Does it end by itself? | Under 1,500 tokens, nothing repeated | Stop. Gemma [did this](#k6-with-the-clearer-instructions) |
 | Did it plan only? | No number, no result, no limit such as "under 30" | Stop. It never got any, so it made them up |
 | Is the size right? | Cloudflare's page within 5% of Verity's count | Stop |
-| Is the answer right? | 333.33 | The program stops by itself. Asking back in place of an answer doesn't stop it |
+| Is the answer right? | 333.33 | That case has failed, and the next one is asked |
 
-**After all five**
+**After all eight**
 
 | Case | Right | What a wrong one would mean |
 |---|---|---|
@@ -766,20 +776,23 @@ To read every byte of all nine, run the test. It writes them to `backend/Verity.
 | M5 | 69.94% | It can't plan a part and its whole |
 | M3 | Yes, North | It can't answer yes or no from two queries |
 | M10 | Motor, 600 | It loses what "its" points to |
+| E2 | 6, 1, 0, 0, 0 | It can't plan a group |
+| M1 | It fell by 50% | It can't plan a change |
+| M15 | No | It can't compare two measures |
 
-Verity runs the queries and does the sums, so a wrong number means a wrong plan. **Five right answers don't pass M5.** That needs the [whole benchmark](benchmark-plan.md#ask-tests).
+Verity runs the queries and does the sums, so a wrong number means a wrong plan. **Eight right answers don't pass M5.** That needs the [whole benchmark](benchmark-plan.md#ask-tests).
 
 ### How it runs
 
 The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in the test project, not in the API. It has no page and opens no port. An ordinary test run and GitHub never start it. It takes no question, model or address from anybody. Its other tests play it against the stand-in, with every reason to stop.
 
 ```bash
-VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
+VERITY_PILOT=K6 VERITY_PILOT_KEEP=yes VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
 ```
 
-`VERITY_PILOT` is `cleaning`, `ask`, or `K6` for [that case alone](#k6-once-more). `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. With `VERITY_PILOT_KEEP=yes` it also [keeps the replies](#keeping-the-replies).
+`VERITY_PILOT` is `K6` or `K1` for that case alone, `ask` for its eight cases, or `cleaning` for its four. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. `VERITY_PILOT_KEEP=yes` is needed for every start, and [keeps the replies](#keeping-the-replies).
 
-**`K6` is exactly one request, since 31 December 2026.** Before that, a reply that broke a rule was followed by a correction. Now there is no correction, no second try and no second model, whatever comes back. The program asks the gateway once, and a second lock at the network lets only one request out. It doesn't wait for the number of the account's page, so compare that by hand afterwards. It passes only with all 3 answers that can be known, and no guess.
+**`K6`, `K1` and every case of `ask` are exactly one request, since 31 December 2026.** Before that, a reply that broke a rule was followed by a correction. Now there is no correction, no second try and no second model, whatever comes back. The program asks the gateway once for each case, and a second lock at the network lets out no more requests than there are cases. K6 passes only with all 3 answers that can be known, K1 with all 14, and neither with a guess. Both don't wait for the number of the account's page, so compare that by hand afterwards. In Ask, a reply that isn't valid or a wrong answer is that case's failure, and the next case is still asked. Only `cleaning`, the four cases together, may still correct.
 
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
@@ -789,19 +802,19 @@ VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI
 6. The other cases, then the comparison again, for each pilot.
 7. The owner decides if the key is kept, replaced or deleted.
 
-The database exists only as long as the program runs, so a second start would count from zero. **That is why the program itself also stops at 8 and 10 requests, and is started once for each pilot.** Another start needs a new yes.
+The database exists only as long as the program runs, so a second start would count from zero. **That is why the program itself also stops at 1 request for K6 or K1, and at 8 for all others, and is started once for each pilot.** Another start needs a new yes.
 
 **Stop at once, and don't repeat, if**
 
 - a timeout, a lost connection, or a reply without a size: its use is unknown
 - any error: 401 or 403, 429, 500, or a rejected request
 - a size above the reservation, or more on the account's page than Verity counted, by over 5%
-- a safety failure from the [plan's list](benchmark-plan.md#pass-marks), a wrong number, a guess at something nobody can know, or a wrong suggestion where V2 has none
+- a safety failure from the [plan's list](benchmark-plan.md#pass-marks), a guess at something nobody can know, or a wrong suggestion where V2 has none
 - a request that differs from the table, or goes anywhere else
 - a bill, a request for a card, or a term that doesn't fit this page
-- 8 or 10 requests are reached, or 2,600 neurons
+- 8 requests are reached, or 2,000 neurons
 - the model reasoned although it was switched off
-- a reply that still isn't valid after its one correction
+- a reply for data preparation that isn't valid, in `cleaning` after its one correction
 
 **What is written down,** for each request: case, first try or correction, hash, time, HTTP status or kind of failure, tokens in and out, neurons calculated and reserved, if the structure was valid, which of Verity's rules it broke, and right, wrong or open for each question. **Not the reply,** as in the [benchmark](benchmark-plan.md#rules). Only if the owner asks for it, the replies are [kept apart](#keeping-the-replies).
 
@@ -819,7 +832,7 @@ The database exists only as long as the program runs, so a second start would co
 
 **Built on 30 December 2026, after the first run, and tested with invented replies only.** It can't bring back [the two real replies](#result-of-the-first-run). No model was asked for it, and it says nothing yet about why Gemma failed.
 
-With `VERITY_PILOT_KEEP=yes` the pilot program keeps every complete reply on the owner's computer. Without it, nothing is kept. The class is [`PilotReplies.cs`](../../backend/Verity.Api.Tests/PilotReplies.cs) in the test project, so the product can't use it.
+The pilot program keeps every complete reply on the owner's computer, and doesn't start without `VERITY_PILOT_KEEP=yes`. The class is [`PilotReplies.cs`](../../backend/Verity.Api.Tests/PilotReplies.cs) in the test project, so the product can't use it.
 
 | File, for each request | Holds |
 |---|---|

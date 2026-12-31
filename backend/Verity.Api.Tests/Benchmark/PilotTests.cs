@@ -14,7 +14,7 @@ namespace Verity.Api.Tests.Benchmark;
 /// </summary>
 public sealed class PilotTests
 {
-    internal static readonly string[] Cleaning = ["K6", "K2", "K5", "K1"], Ask = ["E5", "E9", "M5", "M3", "M10"]; // in this order
+    internal static readonly string[] Cleaning = ["K6", "K2", "K5", "K1"], Ask = ["E5", "E9", "E2", "M5", "M3", "M10", "M1", "M15"]; // in this order
     private static readonly Guid Person = new("11111111-1111-4111-8111-111111111111");
     internal static readonly DateOnly Today = new(2026, 12, 24);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
