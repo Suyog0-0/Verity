@@ -286,7 +286,7 @@ This was "Which regions have claims above the average?" If the question has a li
 
 - **Up to 5 calls,** each a typed query without limits or a calculation, from fixed lists. Never SQL. Verity writes the SQL and checks it as it does today.
 - **One kind of conclusion,** such as "highest group", "more than" or "rose or fell", and which results it is about. There is no field for text or for a number about the data.
-- **Or no plan,** if the recipe says that the data can't answer. The older form could also ask back with queries to choose from, and name one of four reasons. The recipe can't. If a word has several meanings, Verity still asks by itself, before anything is sent.
+- **Or no plan,** if the recipe says that the data can't answer. The older form could also ask back with queries to choose from, and name one of four reasons. The recipe can't. [Verity offers choices itself](#choices-without-a-model).
 
 **Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
 
@@ -295,11 +295,40 @@ This was "Which regions have claims above the average?" If the question has a li
 | Refused | Example |
 |---|---|
 | The wrong way around | "less than" for "more than", also with the two sides swapped |
-| Another calculation | A total for an average, a count for an amount |
-| Another kind of answer | A list for a question about a change, or a share that nobody asked for |
+| Another calculation | A total for an average, a count for an amount, the median where the average was asked for |
+| Another kind of answer | A list for a question about a change, a share or a difference that nobody asked for, or two numbers without the difference that was asked for |
 | Part of the question left out, or a step that nobody needs | One of two sides, or a third query |
 
-What the parts don't settle isn't refused. All plans of a small kind were tried on the known questions. 41 pass, where 262 did, and 36 of them are right. Four right ones were lost.
+What the parts don't settle isn't refused.
+
+**Small repairs that can't change the meaning.** If the question asks for a difference and the recipe lists two numbers, Verity adds the difference. If it asks for two numbers and the recipe adds a difference, Verity leaves it out. "Which region has the most" gets the name of the region, not only a list. The same measure named twice counts once.
+
+**How well this check tells right from wrong,** on 31 December 2026. For each question there is one right recipe, and a program tried every other one that can be written. No model took part.
+
+| Questions | Different plans | Right ones refused | Wrong ones accepted | Not sent at all |
+|---|---|---|---|---|
+| 36, used to build it | 809,175 | 0 of 45 | 0 | 0 |
+| 40 unseen, **first run** | 1,032,012 | **3 of 49** | **57,** 48 of them for one question | 2 |
+| The same 40, after the causes were fixed | 840,828 | 0 of 49 | 0 | 2 |
+| **40 others, unseen, only run** | 821,991 | **1 of 47** | **0** | **4** |
+
+- **The last line is the one that counts.** Nothing was changed after it, although it showed one fault: "Do customers in the North have a higher average age than customers in the South?" gets no answer.
+- **"Not sent" is a safe stop,** but a question without an answer. Two are about a change "from 2022 to 2023", one has the word "open", and one gets two meanings to choose from.
+- "Right" means the same as the question, not only the same number by chance. A plan and its mirror image, such as "A is more than B" and "B is less than A", both count as right.
+- The same person wrote the questions, the right recipes and the check. The sets are in [`MeaningTests`](../../backend/Verity.Api.Tests/Benchmark/MeaningTests.cs).
+
+On the 30 questions of the [benchmark](benchmark-plan.md) that need a plan, 36 plans pass now and all 36 give the right answer. It was 36 of 41. On the 12 of the last comparison it is 19 of 19, and was 19 of 31.
+
+### Choices without a model
+
+The model can't ask back any more, because a list of queries from a model was the part of the old form that went wrong most easily. Verity offers choices by itself:
+
+| When | What the person can choose |
+|---|---|
+| A word has several meanings | One of the meanings. Nothing is sent |
+| The model's plan is refused, no model answers, or it says that the data can't answer | Up to 4 numbers that the question names, each with its limits and its group. Ask answers the chosen one by its fixed rules |
+
+These come from the question's own parts and never from a model, and the page doesn't show them as the answer. **What is lost:** a model could suggest a reading that isn't in the words of the question. Verity can't.
 
 **Verity writes the answer** from the results, by fixed rules. Each number comes from a query or calculation shown below it.
 
@@ -313,7 +342,7 @@ What the parts don't settle isn't refused. All plans of a small kind were tried 
 | A plan names a limit that isn't there, or leaves one out | Nothing runs |
 | An earlier step has no single result | Stops, and says so |
 
-**The plan must be about the question.** Verity compares what the plan measures, counts and groups by with the parts of the question. If something was added or left out, the plan is refused. It can't see every mix-up, for example lowest for highest.
+**The plan must be about the question.** Verity compares what the plan measures, counts and groups by with the parts of the question. If something was added or left out, the plan is refused. What it can't settle from the parts, it leaves to the person.
 
 **Limits:** one plan, 5 calls, 30 seconds. There is no correction, because the prompt was never tried with one. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
 
@@ -336,7 +365,7 @@ In both ways the second model needs a permission, a reservation and a record of 
 
 **No forecasts and no causes.** Verity refuses both before anything is sent. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
 
-**What it can still get wrong:** a model can misread a question and choose a query that answers a different one. The numbers are then right for that query. So each query stands beside its result in plain words, and the page asks the person to check that it is what they meant.
+**What it can still get wrong:** a model can misread a question and choose a query that answers a different one. The numbers are then right for that query. The check above finds most of these mistakes, and nobody can promise all. So each query stands beside its result in plain words, and the page asks the person to check that it is what they meant.
 
 **What this costs,** compared with the agent that saw rounded results:
 

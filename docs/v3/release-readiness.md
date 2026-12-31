@@ -28,10 +28,11 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | `main` and `v3-dev` are protected, and alerts for packages are on | **Fail** | [The owner's settings](security-audit.md#findings) |
 | Supabase's rules for passwords and a second factor are known | **Blocked** | Only the owner can see them |
 | The website's parts for AI were used with a real model | **Blocked** | Only stand-ins until now |
+| No text file puts a value into a wrong column without a word | Pass | On [invented files](text-files.md#how-well-it-works). No real file was tried |
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is the [next evaluation](next-evaluation.md),** with new cases. It needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is the [next evaluation](next-evaluation.md),** with new cases. Its 69 requests are frozen, and it needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -40,7 +41,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | [Gateway](architecture.md#ai-gateway) | Built: strict replies, 20 seconds, 50 calls for each person and day, a record without contents, and a switch that is off |
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. The website asks no AI for them |
-| [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
+| [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity [checks that the plan means the same as the question](architecture.md#ask-agent), runs it and writes the answer. Without a plan it offers the numbers that the question names. Forecasts and causes are refused before anything is sent |
 | [Privacy](privacy.md) | For cleaning, Verity's own sentences: no count and no column name from a file, and of the values only what common ones mean. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release. Only the person who owns a batch can decide about it, and only if they are on the list of approvers. So nobody checks a second time. If a suggestion was only a guess, the plan and its approval say so |
 | [A person's yes](architecture.md#a-persons-yes) | Built: asked for each use, provider and model, saved, checked before every call, and can be taken back. No text is approved, so nobody can allow anything yet |
@@ -125,7 +126,7 @@ The [security audit](security-audit.md) of 30 December 2026 found nothing critic
 ## Known limits
 
 - **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through, if none of its values gives it away.
-- **A model can misread a question for Ask.** Its queries stand beside the numbers, so that the person can check them.
+- **A model can misread a question for Ask.** Verity refused every wrong plan for 40 fresh questions, but refused 1 right one too, and 4 questions were not sent at all. The queries stand beside the numbers, so that the person can check them.
 - **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
 - **Plans that were approved in V2 and haven't run yet need a new approval,** because they don't say which version of each step they mean.
 - **Some files are still refused or set aside.** [Which ones](transformations.md#what-it-cant-read).

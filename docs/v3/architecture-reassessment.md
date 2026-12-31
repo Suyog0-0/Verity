@@ -149,6 +149,36 @@ The [prototypes](../../experiments/v3-frameworks/README.md) get the same instruc
 
 The .NET packages of Agent Framework were installed and counted. Its prototype is in Python, so nothing was built with the .NET version.
 
+### LangChain once more
+
+The owner asked for a second look, and not to judge LangChain by its parsers alone. So on 31 December 2026 its own [provider class](../../experiments/v3-frameworks/request.py), `langchain-openai` 1.8.11, was tried with the new prompts. **No request left the computer.**
+
+**What it would send,** compared with Verity's request:
+
+| Way to get structured output | Difference from Verity's request |
+|---|---|
+| `json_schema` | **None** in the body. It adds nine headers about the computer and the library |
+| `function_calling` | The form goes along as a tool |
+| `json_mode` | The form isn't sent at all |
+
+**Why bad replies got through:**
+
+| Bad reply | LangChain with `json_schema`, strict, form as JSON |
+|---|---|
+| In a code block, cut off, a field written twice | Handed over. Its JSON parser repairs what it can, and nobody is told |
+| A field too many, one missing, or a name that isn't offered | Handed over. "Strict" is a wish to the provider. LangChain doesn't check the reply against it |
+| Right form, wrong meaning | Handed over. Only Verity knows the question |
+
+With the form as a Python class it does check fields and names. A field written twice and a code block [still got through](#the-same-ten-cases-in-each). So Verity's own check stays, whatever writes the prompt.
+
+**Hidden requests:** with its default settings it sent 3 requests when the provider was busy. `max_retries=0` stops that.
+
+**So one thing is left to test:** the examples as turns of a conversation, which LangChain's few-shot template writes. [`candidate-2.json`](../../experiments/v3-frameworks/candidate-2.json) has the new prompt letter by letter, and its examples once more as 4 pairs of turns for Ask and 3 for columns. A test shows that nothing else differs. The request goes through Verity's gateway, limits and checks, with no LangChain in the API.
+
+- **If it does better, the turns are the reason, not the framework.** Verity's request can hold them too, and does so in this test.
+- **What it costs in the product:** a Python service beside the .NET API, or nothing if only the turns are taken over. `langchain-core` and `langchain-openai` bring about 38 packages and 52 MB.
+- **Recommendation: keep the native way.** The arm is in the [next evaluation](next-evaluation.md) because the owner asked for the comparison, and because the turns could help.
+
 ## The smaller contracts
 
 No model has seen these first versions, and only tests use them. The second ones say the same under fixed headings. They were [tried](prompt-comparison.md) and are in the code since, for [columns](../../backend/Verity.Api/Application/Columns.cs) and for [Ask](../../backend/Verity.Api/Application/Agent/AskRecipe.cs).

@@ -23,18 +23,24 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 70 requests at most, with invented data, on the free plans. Its cases and marks are fixed, and no model has seen them.
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 69 requests, with invented data, on the free plans. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
 | Tell Gemma's two scores apart, and say [what the comparison can't show](prompt-comparison.md#what-this-comparison-cant-show) | Done |
 | New cases and marks, frozen before the code changed | Done |
 | The new prompts in the code, with AI off and the old ones kept | [Done](next-evaluation.md#what-was-built) |
-| Freeze the exact requests, then ask each model once | **Waits for a yes** |
+| [Every answer of the last comparison](prompt-comparison-cases.md) told apart: right, guessed, usable or not | Done, and a test keeps the pages in step |
+| Text files: no row in a wrong column, also with only words and no names | Done. [120 fresh files](text-files.md#how-well-it-works): 0 wrong, 0 lost |
+| Ask: refuse a plan that means something else, and keep the right ones | Done. [40 fresh questions](architecture.md#ask-agent): 0 wrong accepted, 1 of 47 right ones refused |
+| [Choices](architecture.md#choices-without-a-model) when there is no plan | Done, without a model |
+| LangChain once more, as a third arm | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
+| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent) |
+| Ask each model once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | The benchmark, then M2 and M5 | Another yes |
 
-**There is another way for Ask.** A few fixed rules, without any model, get [15 of the 20 new questions right and none wrong](next-evaluation.md#the-cases). On the 12 before they got 7 right and 2 wrong. If no model is clearly better, Ask can do without one.
+**There is another way for Ask.** A few fixed rules, without any model, get [15 of the 20 new questions right and none wrong](next-evaluation.md#the-cases). On the 12 before they get 8 right and none wrong. If no model is clearly better, Ask can do without one.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 

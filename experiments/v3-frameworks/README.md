@@ -23,4 +23,16 @@ uv venv --python 3.12 /tmp/fw-langchain && uv pip install --python /tmp/fw-langc
 
 Nothing needs a key or an account.
 
-`candidate.py` makes `candidate.json`: the one framework candidate that could become a third arm of the [comparison of the prompts](../../docs/v3/prompt-comparison.md). It was frozen before any reply. **It wasn't sent:** the new prompts [did better](../../docs/v3/prompt-comparison.md#what-follows) than the old ones, and it was only meant for the case that they don't. It needs nothing but the worker's own Python.
+## The LangChain arm
+
+| File | What it is |
+|---|---|
+| `candidate-2.json` | **The third arm of the [next evaluation](../../docs/v3/next-evaluation.md).** The new prompts letter by letter, with their examples once more as turns of a conversation. No model has seen it |
+| `candidate.py` | Makes and checks it with LangChain's few-shot template. It needs nothing but the worker's own Python |
+| `request.py` | Shows what LangChain's own provider class would send and what it hands over. [What came out](../../docs/v3/architecture-reassessment.md#langchain-once-more) |
+| `candidate.json` | The first candidate, for the [comparison](../../docs/v3/prompt-comparison.md) of 31 December 2026. It was never sent, and stays as it was |
+
+```bash
+uv venv --python 3.12 /tmp/fw-request && uv pip install --python /tmp/fw-request/bin/python langchain-core==1.9.8 langchain-openai==1.8.11
+/tmp/fw-request/bin/python request.py
+```

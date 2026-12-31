@@ -164,7 +164,7 @@ What the model chose. If a person would have seen something else, that comes aft
 
 1. **Go on with the new prompts, not with the old ones.** For Gemma and GLM the rule says so. For GPT-OSS the old one stays the baseline until a new test says otherwise.
 2. **The new prompts are in the code since, and nothing is switched on.** No provider is connected, and no model was asked again. [What was built](next-evaluation.md#what-was-built). `approved` in the [list of prompts](../../backend/Verity.Api/Prompts/registry.json) stays empty.
-3. **No framework.** That test was only for the case that the new prompts don't help. They did, so the 24 extra requests weren't sent, and the candidate stays unseen.
+3. **No framework.** That test was only for the case that the new prompts don't help. They did, so the 24 extra requests weren't sent, and the candidate stays unseen. Since then the owner asked for a LangChain arm in the [next evaluation](next-evaluation.md), with [another candidate](architecture-reassessment.md#langchain-once-more).
 4. **No prompt is changed because of these cases.** They are known now. A better wording needs a new version and new cases, written before anybody asks a model.
 
 **What it doesn't show:** how reliable any of this is. Each case was asked once, there are few, and the author of the prompts wrote them. One other answer could change a line of the table. [More about that](#what-this-comparison-cant-show). The [benchmark](benchmark-plan.md) asks far more, several times over.
