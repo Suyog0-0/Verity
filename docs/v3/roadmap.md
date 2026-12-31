@@ -71,8 +71,8 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 
 | Question | Suggestion | Needed before |
 |---|---|---|
-| May a question from Ask go to an outside model? **Until this is decided: no.** Five invented ones were allowed for the pilot, and none was sent | Only one the fixed rules can't answer and that passes the [filter](privacy.md#ask), with invented data, after the provider was checked | M5 with a real model |
-| May a filtered summary of a file go to one? **Until this is decided: no.** Only invented ones were allowed for the pilot, and one was sent | Yes, with invented data only | M2 with a real model |
+| May a question from Ask go to an outside model? **Until this is decided: no.** Eight invented ones were allowed for the pilot, and it has ended | Only one the fixed rules can't answer and that passes the [filter](privacy.md#ask), with invented data, after the provider was checked | M5 with a real model |
+| May a filtered summary of a file go to one? **Until this is decided: no.** Only invented ones were allowed for the pilot, and it has ended | Yes, with invented data only | M2 with a real model |
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
 | Keep conversations in Ask? | Not in the first release | M5 |
 

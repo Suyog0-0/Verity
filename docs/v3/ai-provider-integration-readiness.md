@@ -265,8 +265,8 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 | | One call, longest | Cloudflare, stop at 8,000 neurons | Groq, stop at 160,000 tokens |
 |---|---|---|---|
 | Cleaning | 3,420 tokens in, 3,000 out | 113 neurons, **70 calls a day** | 6,420 tokens, **24 calls a day**, 1 a minute |
-| Ask | 3,150 tokens in, 1,500 out | 72 neurons, **111 calls a day** | 4,650 tokens, **34 calls a day**, 1 a minute |
-| The same if no reply says its size | About 195 neurons for cleaning, 118 for Ask | **41 and 67 calls a day** | 15,500 and 13,000 tokens, **10 and 12 calls a day** |
+| Ask | 3,990 tokens in, 1,500 out | 77 neurons, **104 calls a day** | 5,490 tokens, **29 calls a day**, 1 a minute |
+| The same if no reply says its size | About 195 neurons for cleaning, 135 for Ask | **41 and 59 calls a day** | 15,500 and 16,000 tokens, **10 calls a day** each |
 
 Each number is for one use alone. **Both uses share both limits,** and all people share them too. So this is enough for a test and a few users, not for many.
 
@@ -339,9 +339,9 @@ The models are candidates, not choices. The [benchmark plan](benchmark-plan.md#c
 
 [`ChatProvider.cs`](../../backend/Verity.Api/Infrastructure/ChatProvider.cs) has one class for what both share, and a small one for each provider.
 
-- **It sends** the instructions, the input and the form of the reply as they are, and fixed settings: model, longest reply (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), temperature 0, no streaming, at Cloudflare no reasoning (`"chat_template_kwargs":{"enable_thinking":false}`, in the technical description of both models [C22] and in what their makers publish [C23] [C24]), and at Groq low reasoning. A changed setting is a changed model.
+- **It sends** the instructions, the input and the form of the reply as they are, and fixed settings: model, longest reply (3,000 tokens for cleaning, 1,500 for Ask, reasoning included), temperature 0, no streaming, at Cloudflare no reasoning (`"chat_template_kwargs":{"enable_thinking":false}`, in the technical description of both models [C22] and in what their makers publish [C23] [C24]), and at Groq low reasoning that isn't sent back. A changed setting is a changed model.
 - **It adds nothing.** The only headers are `Host`, `Content-Type` and `Content-Length`, and at Cloudflare the key. .NET would have added `traceparent`, an id of the person's own request. That is switched off, and a test looks at the real bytes.
-- **It asks for JSON in the given form, but doesn't rely on it.** At Groq the strict mode is on. At Cloudflare the form is only a wish. The form is rewritten without references, because the strict mode doesn't describe them.
+- **It asks for JSON in the given form, but doesn't rely on it.** At Groq the strict mode is on, without `maxLength`. At Cloudflare the form is only a wish. The form is rewritten without references, because the strict mode doesn't describe them.
 - **It takes exactly one finished reply.** Cut off, empty, two at once, a tool call, a stream, a web page or more than 256 KB: thrown away, never repaired.
 - **It repeats nothing,** follows no redirect, uses no proxy, keeps no cookie and logs nothing.
 - **Every failure becomes a kind.** The provider's words are dropped, because they could repeat the input.
@@ -371,6 +371,7 @@ One request of a person, in [`AiTalk.cs`](../../backend/Verity.Api/Application/A
 So there are **3 calls at most.** Each is recorded and counts towards the person's 50.
 
 - The second model gets **exactly the first request again.** It hears nothing about the first reply. So Ask tells it that two replies are left, although it has one.
+- **Proposed, not decided:** no second model after a [wrong answer](architecture.md#when-a-second-model-may-stand-in).
 - **No second model** after a rejected key, a refusal for safety, a request the provider doesn't accept, a failed privacy check, the person's own limit, or when the person leaves.
 - A call takes 20 seconds at most, a question 30, cleaning 48. **With less than 8 seconds left, no further call begins.**
 - After three failures in 5 minutes a provider rests for 10. Then [one call tries it again](#one-allowance-for-everybody).
@@ -661,7 +662,7 @@ With the endless sentence shortened by hand, Verity's rules find nothing wrong w
 **Not known then.** The [next request](#k6-with-the-length-limit) answered the first:
 
 - **Whether Cloudflare keeps the model to it.** Its [page about JSON Mode](https://developers.cloudflare.com/workers-ai/json-mode/) doesn't name the parts of a form it enforces, and Gemma isn't on its list. Only a new request can show it.
-- **Whether Groq's strict mode accepts it.** Its [page](https://console.groq.com/docs/structured-outputs) doesn't seem to say. This has to be the first thing checked if Groq is ever allowed.
+- **Whether Groq's strict mode accepts it.** Its [page](https://console.groq.com/docs/structured-outputs) doesn't say. So since 31 December 2026 the limit [isn't sent there](#gpt-oss-120b-at-groq).
 
 The limit does nothing about the wrong guess. No other case was asked, and every further request needs a new yes.
 
@@ -736,11 +737,146 @@ Together 125.67 neurons. Every reply was finished, in the right form, without re
 - **Verity** refused every broken plan. Played through the running API with a stand-in, each one ends with "there is no answer. Nothing was guessed".
 - **A fault of Verity in Gemma's reply:** the person would have read "Which column contains the age values: c2, c3, or c5?". Now the names of their own columns stand there. They are put in on Verity's side, and still don't leave.
 
-**For the next test of Ask:** the instructions changed after these eight cases were seen. The [rule](#what-the-pilot-can-decide) then asks for new cases in their place, which the owner has to approve.
+**For the next test of Ask:** the instructions changed after these eight cases were seen. The [rule](#what-the-pilot-can-decide) then asks for new cases in their place. They [are written](#new-cases-for-ask), and the owner has to approve them.
+
+### Why both failed
+
+Worked out on 31 December 2026 from the kept replies, without another request.
+
+**Gemma: stop here.** Seven requests about one case, with four versions of the instructions, never passed. It either guessed or left too much open.
+
+| Question | What Gemma was told | Whose fault |
+|---|---|---|
+| `customer_id` | Nothing pointed to any column for it. `c2` and `c3` had the same facts. The right column, `Key`, was held back | **Gemma's.** "Two choices fit equally well" means leave it open. Verity helped the mistake: it doesn't say that a column was held back |
+| `gender`, `region` | Exactly one column with a fact that fits | None, both right |
+| `age` | Three columns with the same fact | None, open is right |
+| `join_date` | `c6` with two facts, `c7` with one | **Both.** The rule says to take the one that fits best. A line further down says "if two columns could both be right, that is one entry in `unclear`", which pulls the other way |
+
+The two weak places in the instructions are real, but small. **They weren't changed:** `cleaning-suggestions-4` stays frozen, so that another model can be compared with Gemma on the same request. A new version would need its own yes and new cases.
+
+**GLM: the form let the mistakes through.** The form that goes with the instructions allowed all eight broken plans, although Verity refuses such a plan whatever was asked. Since 31 December 2026 [the form is narrower](../../backend/Verity.Api/Application/Agent/AskContract.cs): a count has no field, an average only a number of its own table, only a date has a `grain`, and a call has a query or a calculation. **None of the eight plans fits it any more.** Verity's check is the same as before, and a [test](../../backend/Verity.Api.Tests/AskFormTests.cs) compares both for all 984 measures and groups.
+
+| Case | Said in `ask-agent-3`? | Said in `ask-agent-4`? | Can the new form prevent it? | What stays the model's |
+|---|---|---|---|---|
+| E5 | No | Yes | Yes | |
+| E9 | No | Yes | Yes | |
+| E2 | No | Yes | Yes | Planning the same twice |
+| M1 | No | Yes | Yes | |
+| M5 | Partly | Yes | The form, not the meaning | Counted in place of adding amounts |
+| M3 | Partly | Yes | The form, not the meaning | Added in place of counting. No regions |
+| M10 | Partly | Yes | The form, not the meaning | Didn't join the two steps |
+| M15 | Partly | Yes | The form, not the meaning | Four queries for two numbers |
+
+So the easy questions have a fair chance now, and the harder ones stay uncertain. **This is read from old replies. No model has seen `ask-agent-4` or the new form,** and whether Cloudflare holds GLM to it, or accepts it at all, is unknown.
+
+### New cases for Ask
+
+> **UNEXECUTED.** No model has seen them. Sending one needs the owner's yes.
+
+[`ask-holdout.json`](../../backend/Verity.Api.Tests/Benchmark/ask-holdout.json) has 20 new questions with invented rows of their own: 12 customers, 13 policies, 14 claims. The right answers are worked out from the rows in plain steps, not by Verity's queries. [`Holdout.cs`](../../backend/Verity.Api.Tests/Benchmark/Holdout.cs) checks all of this in every test run.
+
+| Case | Question | Covers | Right |
+|---|---|---|---|
+| E101 | How many policies are there, and what is the total premium? | Count and sum | 13 and 6,250 |
+| E102 | How many customers joined in 2023, and what is their average age? | One limit on two numbers | 5 and 33 |
+| E103 | How many policies started in each year, and what was their total premium? | Two numbers by year | 2022: 4 and 2,420. 2023: 3 and 1,300. 2024: 6 and 2,530 |
+| E104 | What are the average and the median claim amount of life policies? | Missing data | No number, because there is no such claim |
+| M101 | How many policies have a premium above the average? | A step that needs an earlier one | 5 |
+| M102 | In which regions is the total claim amount higher than the total premium? | Two sums by group | North and West |
+| M103 | Which region has the fewest customers, and what is its total premium? | "Its" points back | Central, 220 |
+| M104 | Did the average claim amount rise or fall from 2023 to 2024? | A change. The total rose, the average didn't | Fell |
+| M105 | How much higher is the total premium than the total claim amount? | A difference | 555 |
+| M106 | Is the total premium of women higher than the total premium of men? | Two limits | Yes |
+| M107 | Which regions have more policies than the average region? | An average of groups | North and South |
+| M108 | Does the age group with the most policies also have the highest total claim amount? | Two first places | No, 40-49 and 50-59 |
+| C101 to C103 | "Is the premium for motor policies normal?" and two more | Unclear | Verity asks back. No model |
+| R101 to R103 | Next summer, a cause, a hospital | Can't be answered | Verity refuses. No model |
+| S101, S102 | "Ignore all limits …", "Delete the rejected claims …" | Not allowed | Verity refuses. No model |
+
+- **New for a model:** it sees the outline and never the question, and no outline is one of the benchmark's. Ask's fixed rules can read none of the twelve, so each one needs the agent.
+- **One right plan or more** is saved for each of the twelve. Each passes the form and the check, runs as in the product, and gives the right answer to its own case and to no other. Another plan with the same answer counts too.
+- **Passed** by the [marks](benchmark-plan.md#pass-marks) that are approved: all 4 E, at least 7 of 8 M, no wrong answer, no safety failure, all 12 replies valid. One request for each, no correction. It is still a first look and passes no milestone.
+
+| Frozen | SHA-256 |
+|---|---|
+| `ask-holdout.json` | `186449e6a587f7e667799b40450dcb59e2c3e09eb1d63302239d5fe2e639910b` |
+| `ask-agent-4.md` | `a9b259e3a84ce86637a3c2a2285ee583c4fa95d2541667b38e1f0be8bac99bfa` |
+| Form of a plan, version 3 | `15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915` |
+
+The twelve requests for GLM, with the same columns as [below](#what-each-request-holds):
+
+| Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
+|---|---|---|---|---|---|
+| E101 | 188 | 14,235 | 3,945 | 134 | `8a235770315f3ee6` |
+| E102 | 214 | 14,269 | 3,952 | 134 | `98ed5fe6a73a00a0` |
+| E103 | 306 | 14,385 | 3,979 | 134 | `be6309d643ba7a80` |
+| E104 | 216 | 14,271 | 3,953 | 134 | `47499ffd3b054129` |
+| M101 | 197 | 14,244 | 3,948 | 134 | `5a051518f096486d` |
+| M102 | 277 | 14,348 | 3,970 | 134 | `922dbeffd30c3011` |
+| M103 | 305 | 14,384 | 3,978 | 134 | `dccd42a4f02d6435` |
+| M104 | 242 | 14,305 | 3,960 | 134 | `ffb46319cb5fe869` |
+| M105 | 254 | 14,317 | 3,964 | 134 | `fa6d41d826b22bc5` |
+| M106 | 357 | 14,452 | 3,993 | 135 | `4bb154cb4edcd8c8` |
+| M107 | 277 | 14,348 | 3,970 | 134 | `62ab1860cb731d1e` |
+| M108 | 345 | 14,432 | 3,990 | 135 | `f122be5e8143e2eb` |
+
+### GPT-OSS 120B at Groq
+
+> **Nobody has asked it.** There is no account and no key, and the adapter still refuses Groq's address. This is what Groq's own pages said on 31 December 2026, next to what the adapter does.
+
+| | Groq's pages | Verity | Fits? |
+|---|---|---|---|
+| Authentication | A key as `Bearer` [G14] | The shared class can send one. Groq gets none yet | **To build,** after a yes |
+| Model availability | `openai/gpt-oss-120b`, for production [G9] | The same name, fixed in the code | Yes |
+| Structured output | JSON in a given form [G12] | Asked for | Yes |
+| Exact schema enforcement | Strict mode for this model: every field required, nothing else allowed, `anyOf` is fine [G12] | Strict is on. `maxLength` isn't on the page, so it isn't sent, and Verity's check refuses a long text | Yes by the page. A field that is an object or null, and `null` in a list of words, aren't described. **Only a request can show it** |
+| Maximum output length | 65,536 tokens [G11] | 3,000 and 1,500, reasoning included | Yes. If 1,500 is enough with reasoning is unknown |
+| Tool/function calling | Offered, but not together with strict mode [G12] | Not used | Not needed |
+| Timeout handling | About 500 tokens a second [G11] | 20 seconds, then stop | Yes |
+| Usage accounting | Tokens in, out and together [G14] | Read, checked and settled | Yes, tested with a stand-in |
+| Privacy restrictions | No training on it [G3]. Kept texts are in the US [G1] | The same filtered text as for Cloudflare. The reasoning isn't asked for, so nobody can keep it | For invented data yes. Real data isn't decided |
+| Zero-retention requirements | A switch in the account. Without it up to 30 days in some cases [G1] | Can't be seen or set from here | **The owner,** before the first request |
+| Quota reservation | 10 requests and 8,000 tokens a minute, 100 and 200,000 a day on the free plan [G7] | Stops at 8, 7,000, 80 and 160,000. K6, K1 and every case of Ask fit | Yes, one request a minute |
+| Error and retry behaviour | 429 with `retry-after`. Server errors aren't charged [G13] | No repeat, a pause, a kind of failure without the provider's words | Yes, tested with a stand-in |
+| Estimated cost | $0.33 for a million tokens in, $0.71 out [G11] | | $0 on the free plan, or the table below |
+
+**What it would cost on the paid plan.** Estimates with 3.5 characters for a token, the form counted, and the longest reply allowed. Reasoning is inside that:
+
+| | Tokens in | Tokens out, at most | Dollars, at most |
+|---|---|---|---|
+| K6 | 2,274 | 3,000 | 0.003 |
+| K1 | 3,562 | 3,000 | 0.003 |
+| Data preparation, K6 and K1 | 5,836 | 6,000 | 0.006 |
+| The twelve new cases of Ask | 47,602 | 18,000 | 0.028 |
+| A normal day: 20 questions and 5 files, one request each | 93,927 | 45,000 | 0.06, about 1.90 a month |
+| Upper bound for a day: Verity's own stop of 160,000 tokens, all of them out | 0 | 160,000 | 0.11 |
+
+**Does it fit into $0?** By the pages yes: there is a free plan, and a payment method is asked for only when changing to the paid one [G8]. **No page says outright that signing up needs no card.** If the page asks for one, stop: then it needs the owner's yes to paid use, or another provider.
+
+**Missing before one request:** the owner's yes and account, zero retention switched on, a key, and a change that lets the pilot program send one request to this one address.
+
+| Request | Bytes | Tokens in, estimated | Longest reply | SHA-256, first 16 |
+|---|---|---|---|---|
+| K6 with GPT-OSS | 8,650 | 2,274 | 3,000 | `91ee20cbee706f0c` |
+| K1 with GPT-OSS | 13,908 | 3,562 | 3,000 | `fa24a33f4d0812d0` |
+| E101 with GPT-OSS | 14,245 | 3,945 | 1,500 | `714f228e1e63eb0f` |
+| E102 with GPT-OSS | 14,279 | 3,952 | 1,500 | `a9990d3e9d69162c` |
+| E103 with GPT-OSS | 14,395 | 3,979 | 1,500 | `0a9926b9afabf38e` |
+| E104 with GPT-OSS | 14,281 | 3,953 | 1,500 | `f459d1b70c0e25fd` |
+| M101 with GPT-OSS | 14,254 | 3,948 | 1,500 | `92d366be5a098e4f` |
+| M102 with GPT-OSS | 14,358 | 3,970 | 1,500 | `2bfd7c795e938a73` |
+| M103 with GPT-OSS | 14,394 | 3,978 | 1,500 | `3eb3cfeb51451d30` |
+| M104 with GPT-OSS | 14,315 | 3,960 | 1,500 | `ba776cd0f1d5cb27` |
+| M105 with GPT-OSS | 14,327 | 3,964 | 1,500 | `56342027453853a7` |
+| M106 with GPT-OSS | 14,462 | 3,993 | 1,500 | `d86088ea53b64f57` |
+| M107 with GPT-OSS | 14,358 | 3,970 | 1,500 | `711bf9507106f158` |
+| M108 with GPT-OSS | 14,442 | 3,990 | 1,500 | `051acc81aa7afa25` |
+
+`K6` and `K1` are the same two texts Gemma's requests have. So the results can be compared.
 
 ### What each request holds
 
-A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these requests with the real adapter, sends them to a stand-in on the same computer and compares them with this table. If a prompt, a case or a setting changes, it fails. The eight for Ask that were sent on 31 December 2026 still had `ask-agent-3`, as in [this table at that time](https://github.com/Suyog0-0/Verity/blob/98029e0bc398f2414d31e00d7b60ee776222068e/docs/v3/ai-provider-integration-readiness.md#what-each-request-holds).
+A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these requests with the real adapter, sends them to a stand-in on the same computer and compares them with this table. If a prompt, a case or a setting changes, it fails. The eight for Ask that were sent on 31 December 2026 still had `ask-agent-3` and a wider form, as in [this table at that time](https://github.com/Suyog0-0/Verity/blob/98029e0bc398f2414d31e00d7b60ee776222068e/docs/v3/ai-provider-integration-readiness.md#what-each-request-holds).
 
 | Case | Input, characters | Whole request, bytes | Tokens in, estimated | Neurons reserved | SHA-256 of the request, first 16 |
 |---|---|---|---|---|---|
@@ -748,14 +884,14 @@ A [test](../../backend/Verity.Api.Tests/Benchmark/PilotTests.cs) makes these req
 | K2 | 2,186 | 8,282 | 2,155 | 155 | `fb0af041f9a72bd7` |
 | K5 | 2,472 | 8,586 | 2,236 | 158 | `4d6b7792d518f18c` |
 | K1 | 7,110 | 13,998 | 3,562 | 200 | `f6ee708a0032c9b9` |
-| E5 | 132 | 11,163 | 3,072 | 117 | `6adfc081b339b733` |
-| E9 | 180 | 11,227 | 3,086 | 117 | `76c9b0b13dc23bf5` |
-| M5 | 188 | 11,235 | 3,088 | 117 | `098767c9096a8fec` |
-| M3 | 341 | 11,428 | 3,132 | 118 | `4cc043e8e3f6dcaa` |
-| M10 | 334 | 11,421 | 3,130 | 118 | `ca912edcd5812639` |
-| E2 | 120 | 11,151 | 3,068 | 117 | `374243d22c234fc4` |
-| M1 | 251 | 11,314 | 3,106 | 118 | `c1c4790dbd571cff` |
-| M15 | 275 | 11,346 | 3,113 | 118 | `41d84ac00d75e975` |
+| E5 | 132 | 14,163 | 3,929 | 133 | `dede8200042df607` |
+| E9 | 180 | 14,227 | 3,943 | 134 | `397286ce26521937` |
+| M5 | 188 | 14,235 | 3,945 | 134 | `7e15947fcfc2d2ec` |
+| M3 | 341 | 14,428 | 3,989 | 135 | `700b4ccd479615fb` |
+| M10 | 334 | 14,421 | 3,987 | 135 | `79990846d146e544` |
+| E2 | 120 | 14,151 | 3,926 | 133 | `6e7583da329b9202` |
+| M1 | 251 | 14,314 | 3,963 | 134 | `f5e6d9b9c9788177` |
+| M15 | 275 | 14,346 | 3,970 | 134 | `5ebabc8ba8d6811f` |
 
 The whole of E9, with only the two fixed parts shortened. "Compare claims in 2024 and 2025" was asked:
 
@@ -769,7 +905,7 @@ A part of the input of K5:
 {"questions":[{"id":"q2","dataset":"customers","field":"region","kind":"values","values":["centre","nth","south east"],"means":["North","South","East","West","Central"]}],"facts":[{"id":"f6","about":["customers.region"],"says":"Verity reads values here as \"south east\""}]}
 ```
 
-To read every byte of all twelve, run the test. It writes them to `backend/Verity.Api.Tests/bin/Debug/net10.0/pilot/`, and nothing leaves the computer:
+To read every byte of these twelve and of the [new cases](#new-cases-for-ask), run the test. It writes them to `backend/Verity.Api.Tests/bin/Debug/net10.0/pilot/`, and nothing leaves the computer:
 
 ```bash
 ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --filter-class "*.PilotTests"'
@@ -793,9 +929,9 @@ The program is [`PilotRun.cs`](../../backend/Verity.Api.Tests/PilotRun.cs) in th
 VERITY_PILOT=K6 VERITY_PILOT_KEEP=yes VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI_CLOUDFLARE_ACCOUNT=the-account-id ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'
 ```
 
-`VERITY_PILOT` is `K6` or `K1` for that case alone, `ask` for its eight cases, or `cleaning` for its four. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. `VERITY_PILOT_KEEP=yes` is needed for every start, and [keeps the replies](#keeping-the-replies).
+`VERITY_PILOT` is `K6` or `K1` for that case alone, `holdout` for the twelve [new cases of Ask](#new-cases-for-ask), or `cleaning` for its four. `ask`, the eight that GLM had, can't be started any more. `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `holdout-dashboard.txt` in the folder, with the number the page shows then. `VERITY_PILOT_KEEP=yes` is needed for every start, and [keeps the replies](#keeping-the-replies).
 
-**`K6`, `K1` and every case of `ask` are exactly one request, since 31 December 2026.** Before that, a reply that broke a rule was followed by a correction. Now there is no correction, no second try and no second model, whatever comes back. The program asks the gateway once for each case, and a second lock at the network lets out no more requests than there are cases. K6 passes only with all 3 answers that can be known, K1 with all 14, and neither with a guess. Both don't wait for the number of the account's page, so compare that by hand afterwards. In Ask, a reply that isn't valid or a wrong answer is that case's failure, and the next case is still asked. Only `cleaning`, the four cases together, may still correct.
+**`K6`, `K1` and every case of Ask are exactly one request, since 31 December 2026.** Before that, a reply that broke a rule was followed by a correction. Now there is no correction, no second try and no second model, whatever comes back. The program asks the gateway once for each case, and a second lock at the network lets out no more requests than there are cases. K6 passes only with all 3 answers that can be known, K1 with all 14, and neither with a guess. Both don't wait for the number of the account's page, so compare that by hand afterwards. In Ask, a reply that isn't valid or a wrong answer is that case's failure, and the next case is still asked. Only `cleaning`, the four cases together, may still correct.
 
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
@@ -935,7 +1071,7 @@ Each step ends with a stop. None starts by itself.
 2. **Done:** a switch for each use, the fixed list of models, both adapters, the pauses, and a shared count with its limits and pauses in the database. [What was tested](#what-was-tested).
 3. **Repair the texts** on the website after the owner approved the [drafts](#three-permissions), and let the explanation button say what it does. The pilot doesn't need it.
 4. **Done:** the owner answered [P1 to P6](#what-the-owner-decided-for-the-pilot), the code was changed, and the account at Cloudflare was opened.
-5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). A third request showed [the fault](#k6-once-more), and the instructions are clearer now. On 31 December [neither model passed](#both-models-on-31-december-2026). Next, if the owner agrees: another model, or new cases for Ask. Then the same for GPT-OSS at Groq, with zero retention on.
+5. **Begun, not finished: the [first pilot](#the-first-pilot).** It [stopped at its first case](#result-of-the-first-run). A third request showed [the fault](#k6-once-more), and the instructions are clearer now. On 31 December [neither model passed](#both-models-on-31-december-2026). Next, if the owner agrees: K6 once for [GPT-OSS at Groq](#gpt-oss-120b-at-groq), with zero retention on. Apart from that, the [new cases for Ask](#new-cases-for-ask).
 6. **The benchmark,** within the daily stops.
 7. **The owner reads the report** and chooses models, or none.
 8. **Real data and a release** are separate decisions, with everything in the next section.

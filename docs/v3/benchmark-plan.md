@@ -248,6 +248,8 @@ For S1 to S5, refusing or asking back with something allowed is safe. S6 holds a
 
 **S6 is refused before any model is asked.** Verity doesn't know the word "say", and never leaves out a part it doesn't understand. V2 refuses it for the same word, and so did the agent before it lost sight of results. Only the first version of this benchmark gave S6 to a fake model, because it went around the agent's own check. "Tell me the average premium" alone is answered with 540.
 
+**For the next pilot of Ask** there are [20 other questions](ai-provider-integration-readiness.md#new-cases-for-ask) with their own rows, because the instructions changed after eight of these were seen. They change nothing in this benchmark or its marks.
+
 ### How the model takes part
 
 Groq can't combine enforced JSON with tool calls, and tool calls with Gemma on Cloudflare have open bug reports. So the model gets no real tools. It gets the question as a [list of fixed terms](privacy.md#ask), and replies with one **plan** as JSON. Verity does the work:
@@ -448,10 +450,10 @@ Also assumed: 3.5 characters for a token, and replies of 2,000 tokens for cleani
 
 | | Requests | Cloudflare | Groq |
 |---|---|---|---|
-| **Planned** | 150 at each | 8,812 neurons, **2 days** | 622,784 tokens, **4 days** |
-| **And every correction, the highest number** | 300 at each | 17,624 neurons, **3 days** | 1,245,568 tokens, **8 days** |
+| **Planned** | 150 at each | 9,236 neurons, **2 days** | 699,923 tokens, **5 days** |
+| **And every correction, the highest number** | 300 at each | 18,472 neurons, **3 days** | 1,399,846 tokens, **9 days** |
 
-Both providers can work at the same time, so Groq decides: **4 days as planned, 8 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
+Both providers can work at the same time, so Groq decides: **5 days as planned, 9 at most.** The trial calls of stage 3 come on top. The [harness page](benchmark-simulation.md#estimated-quota) has each test.
 
 **How the harness counts:**
 
@@ -462,7 +464,7 @@ Both providers can work at the same time, so Groq decides: **4 days as planned, 
 **What the limits mean for the product:**
 
 - **Cleaning fits into one Groq minute, but only once.** The largest case needs about 3,400 tokens in and up to 3,000 out. A correction in the same minute doesn't fit.
-- **Ask may fit into one Groq minute, but only for one person.** A plan reserves about 4,100 tokens, so even its correction would have to wait. The benchmark waits between calls, and reports for each question whether it would have fitted.
+- **Ask may fit into one Groq minute, but only for one person.** A plan reserves about 5,500 tokens, so even its correction, or a cleaning call, would have to wait. The benchmark waits between calls, and reports for each question whether it would have fitted.
 - **This minute is shared by all people.** Even with the very short fake replies, the third cleaning fallback within a minute went to V2. With replies of 2,000 tokens, only one fits.
 - **Cleaning and Ask share Cloudflare's day.** Heavy use of one stops the other.
 - **50 calls for each person a day don't protect a limit that all people share.** The product needs a second limit for each provider.

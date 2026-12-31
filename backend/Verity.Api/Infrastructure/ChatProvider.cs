@@ -154,8 +154,11 @@ public sealed partial class CloudflareProvider(string model, Uri address, HttpMe
 }
 
 /// <summary>Groq. Its strict mode holds the model to the form. Verity checks the reply all the same. It may not be connected.</summary>
-public sealed class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, "chat/completions", false, transport, null)
+public sealed partial class GroqProvider(string model, Uri address, HttpMessageHandler? transport = null) : ChatProvider("groq", model, address, "chat/completions", false, transport, null)
 {
-    private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["strict"] = true, ["schema"] = schema };
-    private protected override void AddSettings(JsonObject body) => body["reasoning_effort"] = "low";
+    /// <summary>Its page doesn't name this word among those that strict mode knows, and an unknown one may cost the whole request. SuggestionCheck refuses a text that is too long all the same.</summary>
+    [GeneratedRegex(@",""maxLength"":\d+")] private static partial Regex Longest();
+
+    private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["strict"] = true, ["schema"] = JsonNode.Parse(Longest().Replace(schema.ToJsonString(), "")) };
+    private protected override void AddSettings(JsonObject body) => (body["reasoning_effort"], body["include_reasoning"]) = ("low", false); // it always reasons, and nobody here may read or keep that
 }

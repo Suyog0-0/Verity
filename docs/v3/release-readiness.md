@@ -14,8 +14,8 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Needed | State | Why |
 |---|---|---|
 | Data Preparation AI passes its real evaluation | **Fail** | Gemma, 31 December 2026: K6 with 2 right answers, 3 were needed, and [one guess](ai-provider-integration-readiness.md#both-models-on-31-december-2026), none was allowed. K1 wasn't sent |
-| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions had a gap, which is closed. No model has seen the new ones |
-| The second model is evaluated | **Blocked** | There is no Groq account |
+| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions and the form had a gap, which is closed. No model has seen either, and [new cases](ai-provider-integration-readiness.md#new-cases-for-ask) are ready |
+| The second model is evaluated | **Blocked** | There is no Groq account. [What its pages say](ai-provider-integration-readiness.md#gpt-oss-120b-at-groq) |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
 | M6 | **Blocked** | Begun: security audit, and a rehearsal with invented data. The rest needs the rows above and below |

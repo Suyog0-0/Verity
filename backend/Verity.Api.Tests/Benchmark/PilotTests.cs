@@ -25,20 +25,20 @@ public sealed class PilotTests
     {
         var routes = AiRoutes.Candidates(new ConfigurationBuilder().Build(), TimeProvider.System, at.Cloudflare, at.Groq).ToDictionary(r => r.Purpose, r => r.First);
         var cleaning = CleaningCase.All().ToDictionary(c => c.Id);
-        var ask = AskCase.All.ToDictionary(c => c.Id);
+        var ask = AskCase.All.Concat(Holdout.Asked).ToDictionary(c => c.Id);
         return
         [
             .. Cleaning.Select(id => (Id: id, cleaning[id].Round.Summary, cleaning[id].Secrets)).Select(c => new Sent(c.Id, routes[AiPurpose.CleaningPlan], SuggestionService.Prompt,
                 AiInput.Of(c.Summary), AiInput.Of(c.Summary, [SuggestionCheck.NoStructure]), Contract.Schema<SuggestionReply>(), [.. c.Secrets.Where(s => !s.All(char.IsLower))])), // small words are in Verity's own sentences too
-            .. Ask.Select(id => (Id: id, ask[id].Question, Outline: AskOutline.Of(Person, ask[id].Question, Today).Outline!)).Select(c => new Sent(c.Id, routes[AiPurpose.Ask], AskPlanner.Prompt,
-                AiInput.Of(c.Outline, 2), AiInput.Of(c.Outline, 1, [Contract.NoStructure]), Contract.Schema<Step>(), [c.Question, "2024", "2025", "30", "motor", "North", Person.ToString()])),
+            .. Ask.Concat(Holdout.Asked.Select(c => c.Id)).Select(id => (Id: id, ask[id].Question, Outline: AskOutline.Of(Person, ask[id].Question, Today).Outline!)).Select(c => new Sent(c.Id, routes[AiPurpose.Ask], AskPlanner.Prompt,
+                AiInput.Of(c.Outline, 2), AiInput.Of(c.Outline, 1, [Contract.NoStructure]), Contract.Schema<Step>(), [c.Question, "2022", "2023", "2024", "2025", "30", "motor", "North", Person.ToString()])),
         ];
     }
 
     [Fact]
     public async Task Each_request_of_the_pilot_is_the_one_on_the_page()
     {
-        var says = Enumerable.Repeat(StandIn.Says("{}"), 2 * (Cleaning.Length + Ask.Length)).ToArray();
+        var says = Enumerable.Repeat(StandIn.Says("{}"), 2 * (Cleaning.Length + Ask.Length + Holdout.Asked.Length)).ToArray();
         await using var at = await StandIn.StartAsync(says);
         var folder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "pilot")).FullName;
         var rows = new List<string>();

@@ -89,7 +89,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         };
         if (instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
-        var schema = Json.GetJsonSchemaAsNode(typeof(T));
+        var schema = Contract.Schema<T>();
         var whole = instructions + request.Input.Text + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
         var id = Guid.NewGuid();

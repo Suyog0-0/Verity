@@ -289,6 +289,21 @@ This was "Which regions have claims above the average?" If the question has a li
 
 **One second model at most.** If the first one fails, the second gets the same outline once. Then the question ends. A provider that isn't in the route is never asked.
 
+### When a second model may stand in
+
+**Proposed on 31 December 2026, not decided.** A second model stands in for a provider that can't answer, not for a model that answered wrongly. Otherwise two weak models get two chances to pass the same check by luck. Nothing is connected, so no person is affected by either way.
+
+| What happened to the first model | Today, in tests | Proposed |
+|---|---|---|
+| Can't be reached, server error, busy, too slow | Second model | The same |
+| Its limit is used up, or it pauses | Second model | The same |
+| **The reply breaks the form or a rule** | One correction, then the second model | One correction, **then the end.** V2 answers |
+| The reply is valid and wrong | Nobody can tell. The person sees the queries and suggestions, and decides | The same |
+| Key rejected, request refused or not accepted | End | The same |
+| No permission, own limit, privacy check, too large, switched off | End | The same |
+
+In both ways the second model needs a permission, a reservation and a record of its own, gets the same request and nothing about the first reply, and has to pass the same check. Nobody goes back to the first. [`AskFormTests`](../../backend/Verity.Api.Tests/AskFormTests.cs) plays both ways with fake models. In the code it is `secondAfterBadReply` in [`AiTalk.cs`](../../backend/Verity.Api/Application/AiTalk.cs), and nothing uses the proposed way.
+
 **No forecasts and no causes.** Verity refuses both before anything is sent. When a policy ends is recorded, so that is [no forecast](../learn/technical/ask.md#forecasts).
 
 **What it can still get wrong:** a model can misread a question and choose a query that answers a different one. The numbers are then right for that query. So each query stands beside its result in plain words, and the page asks the person to check that it is what they meant.

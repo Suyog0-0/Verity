@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.RegularExpressions;
+using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Application.Agent;
 
@@ -59,7 +60,47 @@ internal static partial class Contract
         Again = "a query is in the plan twice", Filters = "use the names of the question's filters as it does, and no others", NotEarlier = "the question has no limit that comes from an earlier result", BadConclusion = "the conclusion doesn't fit its results";
     /// <summary>Everything that <see cref="Check"/> can say. Only these go back to a model, so a reply can't come back as input. All of them follow from the plan alone: nothing has run yet.</summary>
     public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion];
-    public static JsonNode Schema<T>() => Json.GetJsonSchemaAsNode(typeof(T));
+    /// <summary>The form a reply is asked for in, from the gateway as well as from the benchmark.</summary>
+    public static JsonNode Schema<T>()
+    {
+        var form = Json.GetJsonSchemaAsNode(typeof(T));
+        return typeof(T) == typeof(Step) ? Narrow(ChatProvider.Plain(form)) : form;
+    }
+
+    /// <summary>
+    /// Leaves out of a plan's form what <see cref="Check"/> refuses whatever was asked: a premium of customers, a count with a field, a region by year, a query and a calculation in one call.
+    /// A model that is held to the form can't write them. One that isn't is still refused, because the check stays the same.
+    /// </summary>
+    private static JsonNode Narrow(JsonNode form)
+    {
+        static JsonObject Only(params string?[] names) => new() { ["enum"] = new JsonArray([.. names.Select(n => (JsonNode?)n)]), ["type"] = names.Contains(null) ? new JsonArray("string", "null") : "string" };
+        static JsonObject Nothing() => new() { ["type"] = "null" };
+        static JsonNode With(JsonNode shape, params (string Name, JsonNode Form)[] fields)
+        {
+            var copy = shape.DeepClone();
+            copy["type"] = "object"; // and no longer null
+            foreach (var (name, field) in fields) copy["properties"]![name] = field;
+            return copy;
+        }
+        static JsonObject OneOf(params IEnumerable<JsonNode> forms) => new() { ["anyOf"] = new JsonArray([.. forms]) };
+        static string[] Names<T>(Func<T, bool> which) where T : struct, Enum => [.. Enum.GetValues<T>().Where(which).Select(v => JsonNamingPolicy.SnakeCaseLower.ConvertName(v.ToString()))];
+        static string[] Fields(FieldKind kind, Entity? of = null) => Names<Field>(f => Application.Schema.Of(f) is var info && info.Kind == kind && (of is null || info.Entity == of));
+
+        var (call, query) = (form["properties"]!["calls"]!["items"]!, form["properties"]!["choices"]!["items"]!);
+        var (metric, dimension, calculation) = (query["properties"]!["metric"]!, query["properties"]!["dimensions"]!["items"]!, call["properties"]!["calculation"]!);
+        query["properties"]!["metric"] = OneOf(Enum.GetValues<Entity>().SelectMany(of => (JsonNode[])
+        [
+            With(metric, ("kind", Only("count")), ("of", Only(Names<Entity>(e => e == of))), ("field", Nothing()), ("per", of == Entity.Customers ? Nothing() : Only([.. Names<Entity>(e => e < of), null]))),
+            With(metric, ("kind", Only(Names<MetricKind>(k => k != MetricKind.Count))), ("of", Only(Names<Entity>(e => e == of))), ("field", Only(Fields(FieldKind.Number, of))), ("per", Nothing())),
+        ]));
+        query["properties"]!["dimensions"]!["items"] = OneOf(With(dimension, ("field", Only(Fields(FieldKind.Category))), ("grain", Nothing())), With(dimension, ("field", Only(Fields(FieldKind.Date))), ("grain", Only(Names<Grain>(_ => true)))));
+        form["properties"]!["calls"]!["items"] = OneOf(
+            With(call, ("tool", Only(RunQuery)), ("query", query.DeepClone()), ("calculation", Nothing())),
+            With(call, ("tool", Only(Calculate)), ("query", Nothing()), ("calculation", OneOf(
+                With(calculation, ("kind", Only(Names<CalculationKind>(k => k == CalculationKind.AverageOfGroups))), ("right", Nothing())),
+                With(calculation, ("kind", Only(Names<CalculationKind>(k => k != CalculationKind.AverageOfGroups))), ("right", new JsonObject { ["type"] = "string" }))))));
+        return form;
+    }
 
     /// <summary>
     /// The strict parser, and one thing more: null inside a list. The parser lets that through. Such a reply is not valid,

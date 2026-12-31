@@ -113,7 +113,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     [Theory]
     [InlineData(false, """{"model":"@cf/zai-org/glm-4.7-flash","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false,"chat_template_kwargs":{"enable_thinking":false}}""")]
-    [InlineData(true, """{"model":"openai/gpt-oss-120b","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","strict":true,"schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false,"reasoning_effort":"low"}""")]
+    [InlineData(true, """{"model":"openai/gpt-oss-120b","messages":[{"role":"system","content":"Do this."},{"role":"user","content":"{\"a\":\"“b” é\"}"}],"response_format":{"type":"json_schema","json_schema":{"name":"reply","strict":true,"schema":FORM}},"max_completion_tokens":1234,"temperature":0,"stream":false,"reasoning_effort":"low","include_reasoning":false}""")]
     public async Task The_request_has_these_bytes_and_no_others(bool groq, string expected)
     {
         await using var at = await StandIn.StartAsync([StandIn.Says("{}")], StandIn.Says("{}"));
@@ -135,7 +135,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData(typeof(Step), 0)] // Ask's form has no free text
     public void The_form_of_a_reply_fits_a_strict_mode(Type reply, int texts)
     {
-        var form = ChatProvider.Plain(AiGateway.Json.GetJsonSchemaAsNode(reply));
+        var form = ChatProvider.Plain((JsonNode)typeof(Contract).GetMethod(nameof(Contract.Schema))!.MakeGenericMethod(reply).Invoke(null, null)!); // as the gateway asks for it
         Assert.Equal("object", form["type"]!.GetValue<string>());
         var objects = 0;
         void Look(JsonNode? node)
@@ -144,7 +144,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
             if (node is not JsonObject o) return;
             Assert.False(o.ContainsKey("$ref"));
             if (o["enum"] is not null) Assert.NotNull(o["type"]);
-            if (o["items"] is { } items) Assert.IsAssignableFrom<JsonValue>(items["type"]); // one type, so never null
+            if (o["items"] is { } items) Assert.True(items["type"] is JsonValue || items["anyOf"]!.AsArray().All(i => i!["type"] is JsonValue)); // one type, so never null
             if (o["properties"] is JsonObject fields)
             {
                 objects++;
@@ -156,6 +156,22 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         Look(form);
         Assert.True(objects >= 6);
         Assert.Equal(texts, form.ToJsonString().Split("{\"type\":\"string\",\"maxLength\":240}").Length - 1);
+    }
+
+    /// <summary>Groq's page doesn't name "maxLength" for strict mode, so it isn't sent there. The check refuses a long text whatever a provider does.</summary>
+    [Fact]
+    public async Task Groq_gets_no_longest_length_and_a_long_text_is_refused_all_the_same()
+    {
+        await using var at = await StandIn.StartAsync([StandIn.Says("{}")], StandIn.Says("{}"));
+        foreach (var groq in (bool[])[false, true]) await Provider(groq, at).CompleteAsync(Prompt<SuggestionReply>(), Ct);
+        var (cloudflare, strict) = (at.All.First().Body, at.All.Last().Body);
+        Assert.Equal((6, 0), (cloudflare.Split("maxLength").Length - 1, strict.Split("maxLength").Length - 1));
+        Assert.Contains("\"reason\":{\"type\":\"string\"}", strict);
+        var summary = SuggestionTests.Values.Summary;
+        var reply = JsonNode.Parse(SuggestionTests.Good(SuggestionTests.Values))!;
+        Assert.Empty(SuggestionCheck.Problems(Contract.Parse<SuggestionReply>(reply.ToJsonString())!, summary));
+        reply["meanings"]![0]!["reason"] = new string('a', SuggestionCheck.MostText + 1);
+        Assert.NotEmpty(SuggestionCheck.Problems(Contract.Parse<SuggestionReply>(reply.ToJsonString())!, summary));
     }
 
     /// <summary>Until the owner allows a provider. An address that only looks local isn't.</summary>

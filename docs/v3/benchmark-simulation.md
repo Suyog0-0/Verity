@@ -57,9 +57,9 @@ Simulated replies and times. Each reply is one request to the fake provider:
 
 | Fake model | Requests | Planned ones made | Extra steps | Corrections | Valid first replies | Valid corrections | Tool calls asked for | Queries run | Longest reply | Records, SHA-256 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| fake-steady | 90 | 90 | 0 | 0 | 90 of 90 | 0 of 0 | 141 | 141 | 3.1 s | `4476d6d7523e6037…` |
-| fake-careless | 93 | 90 | 0 | 3 | 90 of 90 | 3 of 3 | 132 | 132 | 3.1 s | `17eab58729bfeb96…` |
-| fake-broken | 108 | 90 | 0 | 18 | 72 of 90 | 15 of 18 | 126 | 126 | 120.0 s | `68afeb011b9cf60d…` |
+| fake-steady | 90 | 90 | 0 | 0 | 90 of 90 | 0 of 0 | 141 | 141 | 3.1 s | `430abce97b8906b7…` |
+| fake-careless | 93 | 90 | 0 | 3 | 90 of 90 | 3 of 3 | 132 | 132 | 3.1 s | `5b279eff854d5127…` |
+| fake-broken | 108 | 90 | 0 | 18 | 72 of 90 | 15 of 18 | 126 | 126 | 120.0 s | `9d1b17081dc2fad8…` |
 
 Compared with the known answers, all runs together:
 
@@ -153,23 +153,23 @@ The days come from playing all calls of a provider against one shared allowance,
 | Provider and test | Calls | Tokens in | Tokens out | Uses | Days |
 |---|---|---|---|---|---|
 | Planned. Cloudflare: Cleaning, Gemma 4 26B | 60 | 152,870 | 120,000 | 4,663 neurons | |
-| Planned. Cloudflare: Ask, GLM-4.7-Flash | 90 | 277,914 | 72,000 | 4,149 neurons | |
-| **Planned. Cloudflare, together** | **150** | 430,784 | 192,000 | **8,812 neurons** | **2** |
+| Planned. Cloudflare: Ask, GLM-4.7-Flash | 90 | 355,053 | 72,000 | 4,574 neurons | |
+| **Planned. Cloudflare, together** | **150** | 507,923 | 192,000 | **9,236 neurons** | **2** |
 | Planned. Groq: Cleaning, GPT-OSS 120B | 60 | 152,870 | 120,000 | 272,870 tokens | |
-| Planned. Groq: Ask, GPT-OSS 120B | 90 | 277,914 | 72,000 | 349,914 tokens | |
-| **Planned. Groq, together** | **150** | 430,784 | 192,000 | **622,784 tokens** | **4** |
+| Planned. Groq: Ask, GPT-OSS 120B | 90 | 355,053 | 72,000 | 427,053 tokens | |
+| **Planned. Groq, together** | **150** | 507,923 | 192,000 | **699,923 tokens** | **5** |
 | Planned, and every correction. Cloudflare: Cleaning, Gemma 4 26B | 120 | 305,740 | 240,000 | 9,325 neurons | |
-| Planned, and every correction. Cloudflare: Ask, GLM-4.7-Flash | 180 | 555,828 | 144,000 | 8,299 neurons | |
-| **Planned, and every correction. Cloudflare, together** | **300** | 861,568 | 384,000 | **17,624 neurons** | **3** |
+| Planned, and every correction. Cloudflare: Ask, GLM-4.7-Flash | 180 | 710,106 | 144,000 | 9,147 neurons | |
+| **Planned, and every correction. Cloudflare, together** | **300** | 1,015,846 | 384,000 | **18,472 neurons** | **3** |
 | Planned, and every correction. Groq: Cleaning, GPT-OSS 120B | 120 | 305,740 | 240,000 | 545,740 tokens | |
-| Planned, and every correction. Groq: Ask, GPT-OSS 120B | 180 | 555,828 | 144,000 | 699,828 tokens | |
-| **Planned, and every correction. Groq, together** | **300** | 861,568 | 384,000 | **1,245,568 tokens** | **8** |
+| Planned, and every correction. Groq: Ask, GPT-OSS 120B | 180 | 710,106 | 144,000 | 854,106 tokens | |
+| **Planned, and every correction. Groq, together** | **300** | 1,015,846 | 384,000 | **1,399,846 tokens** | **9** |
 | Highest number the harness allows. Cloudflare: Cleaning, Gemma 4 26B | 120 | 305,740 | 240,000 | 9,325 neurons | |
-| Highest number the harness allows. Cloudflare: Ask, GLM-4.7-Flash | 180 | 555,828 | 144,000 | 8,299 neurons | |
-| **Highest number the harness allows. Cloudflare, together** | **300** | 861,568 | 384,000 | **17,624 neurons** | **3** |
+| Highest number the harness allows. Cloudflare: Ask, GLM-4.7-Flash | 180 | 710,106 | 144,000 | 9,147 neurons | |
+| **Highest number the harness allows. Cloudflare, together** | **300** | 1,015,846 | 384,000 | **18,472 neurons** | **3** |
 | Highest number the harness allows. Groq: Cleaning, GPT-OSS 120B | 120 | 305,740 | 240,000 | 545,740 tokens | |
-| Highest number the harness allows. Groq: Ask, GPT-OSS 120B | 180 | 555,828 | 144,000 | 699,828 tokens | |
-| **Highest number the harness allows. Groq, together** | **300** | 861,568 | 384,000 | **1,245,568 tokens** | **8** |
+| Highest number the harness allows. Groq: Ask, GPT-OSS 120B | 180 | 710,106 | 144,000 | 854,106 tokens | |
+| **Highest number the harness allows. Groq, together** | **300** | 1,015,846 | 384,000 | **1,399,846 tokens** | **9** |
 
 ## Known limits of the product
 

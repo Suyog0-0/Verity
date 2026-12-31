@@ -201,8 +201,11 @@ public sealed class HarnessTests
     [Fact]
     public async Task Cleaning_and_Ask_share_the_allowance_of_the_fallback()
     {
-        var w = new World([World.Fails(Fault.Unreachable), World.Fails(Fault.Unreachable)], [World.Ok(), World.Plan()]);
+        var w = new World([World.Fails(Fault.Unreachable), World.Fails(Fault.Unreachable), World.Fails(Fault.Unreachable)], [World.Ok(), World.Plan()]);
         await w.CleanAsync(Ct);
+        await w.AskAsync(Ct); // the longest reply to both doesn't fit into one minute
+        Assert.Equal(1, w.Groq.RequestsToday);
+        w.Clock.Now += TimeSpan.FromMinutes(1);
         await w.AskAsync(Ct);
         Assert.Equal(2, w.Groq.RequestsToday);
     }

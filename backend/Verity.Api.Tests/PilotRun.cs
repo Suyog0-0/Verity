@@ -33,10 +33,12 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     /// <param name="Replies">Where <see cref="PilotReplies"/> keeps the complete replies. Null: they aren't kept.</param>
     /// <param name="Only">One case of cleaning and nothing after it.</param>
     /// <param name="Neurons">The most of a day. Only a test gives another number.</param>
+    /// <param name="PerMinute">Only a test, which doesn't wait between requests, gives another number.</param>
+    /// <param name="New">The new cases of Ask (<see cref="Holdout"/>) in place of the eight that GLM had on 31 December 2026.</param>
     /// <param name="Swap">Only for a test: other input for a case. The gateway and the guard still check it.</param>
-    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, string? Only = null, int Neurons = 2000, Func<AiInput, AiInput>? Swap = null)
+    private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, string? Only = null, int Neurons = 2000, Func<AiInput, AiInput>? Swap = null, bool New = false, int PerMinute = 10)
     {
-        public string Name => Cleaning ? "cleaning" : "ask";
+        public string Name => Cleaning ? "cleaning" : New ? "holdout" : "ask";
         /// <summary>One request for each case, without a correction. Only all four cases of cleaning together may still correct.</summary>
         public bool Once => Only is not null || !Cleaning;
         public string Dashboard => Path.Combine(Folder, Name + "-dashboard.txt");
@@ -49,14 +51,14 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         static string Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException(name + " is missing.");
         Assert.Null(Environment.GetEnvironmentVariable("CI"));
         var (which, account) = (Setting("VERITY_PILOT"), Setting("AI_CLOUDFLARE_ACCOUNT"));
-        Assert.Contains(which, (string[])["cleaning", "ask", "K6", "K1"]);
+        Assert.Contains(which, (string[])["cleaning", "holdout", "K6", "K1"]); // the eight of Ask were seen before its instructions changed, so they prove nothing any more
         Assert.Matches(Account(), account);
         Assert.Equal("yes", Setting("VERITY_PILOT_KEEP")); // a request whose reply nobody can read is wasted
         using var asked = Process.Start(new ProcessStartInfo("/usr/bin/security", ["find-generic-password", "-s", Keychain, "-w"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         var key = (await asked.StandardOutput.ReadToEndAsync(Ct)).Trim();
         Assert.True(Key().IsMatch(key), "There is no usable key in the keychain under " + Keychain); // never what was found
-        var stop = await PlayAsync(new(which != "ask", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
-            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2), PilotReplies.Home, which is "K6" or "K1" ? which : null));
+        var stop = await PlayAsync(new(which != "holdout", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), key, Setting("VERITY_PILOT_FOLDER"),
+            double.Parse(Setting("VERITY_PILOT_BEFORE"), CultureInfo.InvariantCulture), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(11), TimeSpan.FromHours(2), PilotReplies.Home, which is "K6" or "K1" ? which : null, New: which == "holdout"));
         TestContext.Current.TestOutputHelper!.WriteLine(stop is null ? "Every case was played." : "Stopped: " + stop);
     }
 
@@ -72,11 +74,11 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         await using var record = new StreamWriter(new FileStream(Path.Combine(setup.Folder, setup.Name + ".jsonl"), FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         void Write(object line) => record.WriteLine(JsonSerializer.Serialize(line, JsonSerializerOptions.Web));
 
-        var ids = setup.Only is { } only ? [only] : setup.Cleaning ? PilotTests.Cleaning : PilotTests.Ask;
+        var ids = setup.Only is { } only ? [only] : setup.Cleaning ? PilotTests.Cleaning : setup.New ? [.. Holdout.Asked.Select(c => c.Id)] : PilotTests.Ask;
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [setup.Cleaning ? "AI_CLEANING_ENABLED" : "AI_ASK_ENABLED"] = "true", // and not the other
-            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = setup.Neurons.ToString(CultureInfo.InvariantCulture), ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "10",
+            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = setup.Neurons.ToString(CultureInfo.InvariantCulture), ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = setup.PerMinute.ToString(CultureInfo.InvariantCulture),
         }).Build();
         var account = setup.Address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
         var kept = setup.Replies is null ? null : new PilotReplies(setup.Replies, setup.Name, [setup.Key, .. account]);
@@ -87,7 +89,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route]) { Timeout = setup.Call }.SayingYes([route]); // in a throwaway database. The owner's yes is for this start
         Write(new { what = "told", text = Told(), model = route.First.Provider.Model, address = setup.Address.Host, before = setup.Before, repliesKept = kept is not null, outOfBackups = kept?.OutOfBackups });
 
-        var (cleaning, asks) = (CleaningCase.All().ToDictionary(c => c.Id), AskCase.All.ToDictionary(c => c.Id));
+        var (cleaning, asks) = (CleaningCase.All().ToDictionary(c => c.Id), AskCase.All.Concat(Holdout.Asked).ToDictionary(c => c.Id));
         var asked = new Dictionary<string, Outcome>();
         foreach (var id in ids)
         {
@@ -147,7 +149,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
 
         async Task AskAsync(AskCase c)
         {
-            var user = await AskAccuracyTests.Loaded.Value;
+            var user = await (setup.New ? Holdout.Loaded : AskAccuracyTests.Loaded).Value;
             var outline = AskOutline.Of(user, c.Question, PilotTests.Today).Outline!;
             var step = await TalkAsync(c.Id, user, null, p => AiInput.Of(outline, p is null ? AskPlanner.MostReplies : AskPlanner.MostReplies - 1, p), Contract.NoStructure, text => Contract.Check(text, outline));
             if (step is null) { asked[c.Id] = Outcome.NoResult; Write(new { what = "case", id = c.Id, results = new[] { Report.Name(Outcome.NoResult) } }); return; }
@@ -315,7 +317,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         })];
     }
 
-    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, string? only = null, int neurons = 2000, Func<AiInput, AiInput>? swap = null)
+    private async Task<(string? Stop, int Calls, string Record)> TryAsync(bool cleaning, Func<HttpContext, Task>[] replies, string? dashboard = "100", double seconds = 20, Action<string>? look = null, string? only = null, int neurons = 2000, Func<AiInput, AiInput>? swap = null, bool @new = false)
     {
         // The database knows one account for each provider, so another test's has to go first
         await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool like 'cloudflare:%') select 1");
@@ -324,7 +326,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         var folder = Directory.CreateTempSubdirectory("verity-pilot").FullName;
         try
         {
-            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name), only, neurons, swap);
+            var setup = new Setup(cleaning, at.Cloudflare, TestKey, folder, 90, TimeSpan.FromSeconds(seconds), TimeSpan.Zero, TimeSpan.FromMilliseconds(300), look is null ? null : Path.Combine(folder, PilotReplies.Name), only, neurons, swap, @new, 12); // the real one waits between its requests
             if (dashboard is not null) await File.WriteAllTextAsync(setup.Dashboard, dashboard, Ct);
             var stop = await PlayAsync(setup);
             var record = await File.ReadAllTextAsync(Path.Combine(folder, setup.Name + ".jsonl"), Ct);
@@ -339,7 +341,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         finally
         {
             Directory.Delete(folder, true);
-            await ApiFixture.ScalarAsync<long>("with gone as (delete from app.ai_calls where owner_id = $1 returning 1) select count(*) from gone", await AskAccuracyTests.Loaded.Value); // other tests need this person's 50 calls of the day
+            await ApiFixture.ScalarAsync<long>("with gone as (delete from app.ai_calls where owner_id = $1 returning 1) select count(*) from gone", await (@new ? Holdout.Loaded : AskAccuracyTests.Loaded).Value); // other tests need this person's 50 calls of the day
         }
     }
 
@@ -358,6 +360,20 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     /// <summary>Each case of Ask gets one request. A bad reply or a wrong answer is that case's failure: it isn't corrected, and the next case is still asked.</summary>
+    /// <summary>The new cases of Ask, which no model has had: one request each, in order, and judged by the marks of their kind.</summary>
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "E 4 of 4, M 7 of 8, 1 wrong, 0 without a result")]
+    public async Task The_new_cases_are_one_request_each(bool wrong, string? why)
+    {
+        string[] right = [.. Holdout.Asked.Select(c => Holdout.All.Plans[c.Id][0].GetRawText())];
+        if (wrong) right[^1] = right[^1].Replace("\"total\"", "\"smallest\"");
+        var (stop, calls, record) = await TryAsync(false, [.. right.Select(r => Wrapped(r)), .. right.Select(r => Wrapped(r))], @new: true);
+        Assert.Equal((why, 12), (stop, calls));
+        Assert.Equal(Holdout.Asked.Select(c => c.Id), record.Trim().Split('\n').Select(l => JsonNode.Parse(l)!).Where(l => (string?)l["what"] == "sent").Select(l => (string)l["id"]!));
+        Assert.DoesNotContain("\"correction\":true", record);
+    }
+
     [Theory]
     [InlineData("not the form", "E 2 of 3, M 5 of 5, 0 wrong, 1 without a result")]
     [InlineData("not json", "E 2 of 3, M 5 of 5, 0 wrong, 1 without a result")]
