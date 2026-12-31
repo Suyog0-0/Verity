@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { PlanState, Question, Suggestion, Suggestions } from './plan-api';
+import { Planned, PlanState, Question, Suggestion, Suggestions } from './plan-api';
 import { PlanPanel } from './plan-panel';
 
 const ALLOWED = ['North', 'South', 'Central'];
@@ -289,6 +289,21 @@ describe('PlanPanel', () => {
     await show(planned({ plan: { ...PLAN!, plan: { ...PLAN!.plan, suggested: [{ ...suggested[0], provider: 'other', model: 'm-1' }] } } }));
     expect(text()).toContain('Suggested by m-1');
     expect(text()).not.toContain('No AI was asked');
+  });
+
+  it('says before the approval, and for as long as the plan is shown, that an answer was only a guess', async () => {
+    const a = { key: 'customers.age:column', answer: 1, says: 'The column “Value 1” is used as age.', reason: 'Whole numbers.', confidence: 0.9, evidence: ['Value 1: 40 of 40 rows look like a whole number'], alike: ['Value 2'], outcome: 'used' as const, rules: ['Q01'] };
+    const plan = (...answers: Planned['answers']) => ({ ...PLAN!, plan: { ...PLAN!.plan, suggested: [{ id: 's1', provider: 'other', model: 'm-1', answers, notes: [] }] } });
+    await show(planned({ plan: plan(a) }));
+    expect(text()).toContain('One answer is the same as a suggestion that was only a guess');
+    expect(text()).toContain('What Verity measured is exactly the same for Value 2');
+    expect(text()).toContain('Compare the columns in your file before you approve.');
+    expect(text()).toContain('only a guess: age in customers. Approve only if you compared'); // also in the last dialog
+    await show(state({ status: 'loaded', plan: plan(a) })); // later, and after a reload
+    expect(text()).toContain('The column “Value 1” is used as age.');
+    expect(text()).not.toContain('before you approve');
+    await show(planned({ plan: plan({ ...a, outcome: 'changed' }, { ...a, key: 'k2', alike: [] }) }));
+    expect(text()).not.toContain('only a guess'); // the person decided otherwise, or the facts did tell them apart
   });
 
   it('approves the version and fingerprint on screen', async () => {

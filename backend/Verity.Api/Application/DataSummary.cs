@@ -441,8 +441,8 @@ public sealed partial class DataSummary
         """.Replace("\n", ""), RegexOptions.CultureInvariant);
 
     [GeneratedRegex(@"^(?:[A-Z]{1,2}|[a-z])\z")] private static partial Regex LetterCode { get; }
-    /// <summary>One to three letters, also as J.S. or J S. NA is how people write that there is nothing.</summary>
-    [GeneratedRegex(@"^(?![Nn][Aa]\z)\p{L}(?:[. ]?\p{L}){0,2}\.?\z")] private static partial Regex Initials { get; }
+    /// <summary>One to three letters, also as J.S., J. S. or J-S. NA is how people write that there is nothing.</summary>
+    [GeneratedRegex(@"^(?![Nn][Aa]\z)\p{L}(?:[. -]{0,3}\p{L}){0,2}\.?\z")] private static partial Regex Initials { get; }
     [GeneratedRegex($@"^(?:{Choice}|{OneColumn}\+{OneColumn}\+{OneColumn})\z")] private static partial Regex ColumnChoice { get; }
     [GeneratedRegex($@"^{OneColumn}\z")] private static partial Regex WholeColumn { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }

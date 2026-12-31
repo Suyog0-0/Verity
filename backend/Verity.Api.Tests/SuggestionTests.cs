@@ -216,6 +216,8 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         var items = SuggestionService.Items(HeldOutTests.Perfect(round.Summary, round, []), round.Summary).ToDictionary(i => i.Field);
         Assert.Equal(["Value 1", "Value 2"], [.. items["age"].From, .. items["age"].Alike!]);
         Assert.Single(items["age"].Uses); // the person can still take it
+        // The plan says it too, for whoever approves it.
+        Assert.Equal([["Value 2"]], SuggestionService.Proposal(HeldOutTests.Perfect(round.Summary, round, []), round.Summary).Answers.Select(a => a.Alike).Where(a => a.Length > 0));
         Assert.Empty(items["gender"].Alike!);
         Assert.Empty(items["join_date"].Alike!); // two columns fit, but one has a name that says more
     }

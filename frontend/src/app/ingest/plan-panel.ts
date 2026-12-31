@@ -50,6 +50,10 @@ export class PlanPanel {
   protected readonly percent = (n: number) => Math.round(n * 100);
   protected readonly became = { used: 'You gave this answer.', changed: 'You answered differently, and only your answer counts.', unanswered: 'Not answered, so it isn’t used.' };
   protected readonly decided = DECIDED;
+  protected readonly list = listOf;
+  /** Answers that are the same as a suggestion that was only a guess. They stay marked for as long as this plan is shown, also after it was approved. */
+  protected readonly guesses = computed(() => this.asking() ? [] : (this.plan()?.plan.suggested ?? []).flatMap((s) => s.answers.filter((a) => a.outcome === 'used' && a.alike?.length)));
+  protected readonly guessed = computed(() => listOf([...new Set(this.guesses().map((g) => g.key.replace(/^(.*?)\.(.*?):.*$/s, '$2 in $1')))]));
 
   protected readonly questions = computed(() => this.state()?.questions ?? []);
   protected readonly answered = computed(() => this.questions().filter((q) => q.answers.length).length);

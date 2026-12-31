@@ -31,6 +31,7 @@ public partial class PrivacyTests
         new("Initials that are no region", "region", ["Region code"], 9, (Is.Direct, "JS*10|RF*10|LI*10|J*10"), (Is.Sensitive, "NW*30|SE*30")),
         new("A few initials among region codes", "region", ["Region"], 9, (Is.Direct, "JS*3|RF*2"), (Is.Sensitive, "SW*5|NE*5"), (Is.Safe, "Northern*85")),
         new("Initials with a middle name", "region", ["Region"], 9, (Is.Direct, "JAS*5|R.F.*5|t k*5"), (Is.Sensitive, "SW*10|Est*10"), (Is.Safe, "Southern*65")),
+        new("Initials with a dot and a space", "region", ["Region"], 9, (Is.Direct, "J. S.*3|R-F*2|A. - B.*5"), (Is.Sensitive, "SW*10|NE*10"), (Is.Safe, "Southern*70")),
         new("Mostly initials, and a surname", "region", ["Region"], 9, (Is.Direct, "JS*30"), (Is.Sensitive, "NW*40|west*30")),
         new("Initials under Verity's own name", "status", null, 9, (Is.Direct, "JS*10"), (Is.Sensitive, "PD*10|OP*10"), (Is.Safe, "settled*70")),
         new("Too few unknown codes to say so", "region", ["Region"], 9, (Is.Quasi, "JS*4"), (Is.Safe, "NW*48|SE*48")),
@@ -76,6 +77,7 @@ public partial class PrivacyTests
         // Personal, and let through: nothing in the file tells them from a region.
         new("Initials in a column called Region", "region", ["Region"], 5, (Is.Limit, "SW*50"), (Is.Safe, "Northern*50")),
         new("Surnames in a column called Region", "region", ["Region"], 5, (Is.Limit, "west*50"), (Is.Safe, "Northern*50")),
+        new("Full names beside initials", "region", ["Region"], 9, (Is.Direct, "Rosalind Fairweather*20"), (Is.Limit, "SW*20"), (Is.Safe, "Northern*60")),
     ];
 
     private static IEnumerable<(string Value, int Rows)> Split(string values) => values.Split('|').Select(v => v.LastIndexOf('*') is var at ? (v[..at], int.Parse(v[(at + 1)..])) : default);
@@ -128,7 +130,7 @@ public partial class PrivacyTests
             }
         }
         Assert.Empty(passed);
-        Assert.Equal("Direct 0 of 50, Sensitive 0 of 51, Quasi 0 of 11, Safe 39 of 58, Limit 2 of 2", string.Join(", ", found.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value.Sent} of {f.Value.Of}")));
+        Assert.Equal("Direct 0 of 54, Sensitive 0 of 53, Quasi 0 of 11, Safe 41 of 60, Limit 3 of 3", string.Join(", ", found.OrderBy(f => f.Key).Select(f => $"{f.Key} {f.Value.Sent} of {f.Value.Of}")));
         Assert.Equal(["Northern", "N", "PD", "OP", "Nth", "Nth", "1", "2", "03", "R3", "Midlands", "Highlands", "Coastal", "N", "S", "NW", "SE", "f", "m"], lost);
     }
 

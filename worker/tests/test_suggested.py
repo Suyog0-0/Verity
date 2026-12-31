@@ -38,7 +38,7 @@ def test_the_worker_accepts_exactly_what_the_api_writes(name):
     for proposed, r in zip(PROPOSED[name], json.loads((HERE / "held_out.json").read_text())[name]["rounds"], strict=True):
         said = [{**q, "decision": q["answer"]} for q in r["questions"]]
         out = questions.suggested([{**ABOUT, **proposed}], said, [])
-        assert [a["key"] for s in out for a in s["answers"]] == [a["key"] for a in proposed["answers"]]
+        assert [(a["key"], a["alike"]) for s in out for a in s["answers"]] == [(a["key"], a["alike"]) for a in proposed["answers"]]
         assert {a["outcome"] for s in out for a in s["answers"]} <= {"used"}  # the test's reply was written from the truth
 
 
@@ -64,6 +64,13 @@ def test_a_whole_run_keeps_the_suggestions_to_the_report(go):
     first.made = [made(item())]
     status, records, _ = go(records=first, questions=given(), run={"profile": profile()})
     assert status == "ready_for_review" and records.end["report"]["modelSkipped"] == engine.SUGGESTED
+
+
+def test_the_plan_still_says_that_a_suggestion_was_a_guess(go):
+    first = go(approve=False)[1]
+    first.made = [made(item(alike=["Value 2"]), item("customers.region:=Mid", "Central"))]
+    plan = go(records=first, questions=given(), run={"profile": profile()}, approve=False)[1].results["awaiting_approval"]["plan"]
+    assert [a["alike"] for a in plan["suggested"][0]["answers"]] == [["Value 2"], []]
 
 
 @pytest.mark.parametrize("wrong", [

@@ -24,12 +24,12 @@ export interface PlanVersion {
   createdAt: string;
   decision: { decision: PlanAnswer; comment: string | null; decidedAt: string; invalidatedBy: 'answer_changed' | 'new_plan' | 'output_returned' | null } | null;
 }
-/** What AI had suggested, as the worker wrote it into the plan. No rule comes from it: those come from the person's answers. */
+/** What AI had suggested, as the worker wrote it into the plan. alike: columns with the same facts, so it was a guess. No rule comes from it: those come from the person's answers. */
 export interface Planned {
   id: string;
   provider: string | null;
   model: string | null;
-  answers: { key: string; answer: number | null; says: string; reason: string; confidence: number; evidence: string[]; outcome: 'used' | 'changed' | 'unanswered'; rules: string[] }[];
+  answers: { key: string; answer: number | null; says: string; reason: string; confidence: number; evidence: string[]; alike?: string[]; outcome: 'used' | 'changed' | 'unanswered'; rules: string[] }[];
   notes: { kind: 'unclear' | 'warning'; dataset: Dataset; column: string; says: string; reason: string; evidence: string[] }[];
 }
 /** A cleaned result. Its fingerprint covers every file in it. */

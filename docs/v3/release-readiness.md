@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 30 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. One real model was sent six requests, about one invented case. Only the last reply had the right form, and it [answered nothing](ai-provider-integration-readiness.md#k6-with-the-length-limit). The benchmark hasn't begun, so nobody knows how good a model's suggestions, wording or answers are. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -41,8 +41,8 @@ V3 can be released when nothing here fails or is blocked. Checked on 30 December
 | [Cleaning suggestions](architecture.md#cleaning-suggestions) and [plan](architecture.md#cleaning-agent) | Built. A suggestion becomes part of a plan only through a person's answer. A frozen plan can't change |
 | [Explanations](architecture.md#explanations) | Built, and useful without AI. The website asks no AI for them |
 | [Ask agent](architecture.md#ask-agent) | Built: a model only plans typed queries. It never sees a result, the person's words or the limits in them, such as a region or an age. Verity runs the plan and writes the answer. Forecasts and causes are refused before anything is sent |
-| [Privacy](privacy.md) | For cleaning, Verity's own sentences: no value, count or column name from a file. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
-| Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release |
+| [Privacy](privacy.md) | For cleaning, Verity's own sentences: no count and no column name from a file, and of the values only what common ones mean. For Ask, fixed terms in place of the question, without its limits, and no results. Both reduce what leaves. Neither makes it anonymous |
+| Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release. Only the person who owns a batch can decide about it, and only if they are on the list of approvers. So nobody checks a second time. If a suggestion was only a guess, the plan and its approval say so |
 | [A person's yes](architecture.md#a-persons-yes) | Built: asked for each use, provider and model, saved, checked before every call, and can be taken back. No text is approved, so nobody can allow anything yet |
 | Database | Eight changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests |

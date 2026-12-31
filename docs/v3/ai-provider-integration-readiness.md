@@ -162,7 +162,7 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 | **Model** | [Two candidates](#the-two-providers) | [Two candidates](#the-two-providers) | **None, and no test for one** |
 | **Suggestion** | Allow for invented data first | Allow for invented data first | **Leave it off.** The least use, no model, no benchmark |
 
-**What people should be told before they press the button.** Two drafts, for the owner to change or approve. Nothing of this is on the website. Each stands directly above its button, not behind a link.
+**What people should be told before they press the button.** Two drafts, for the owner to change or approve. Nothing of this is on the website. Compared on 31 December 2026 with the exact text that Verity would send, and with Cloudflare's pages of that day. The older drafts didn't say that the meaning of common values is sent, that programs may scan the text, or what Verity keeps. Each stands directly above its button, not behind a link.
 
 **Draft for data preparation**
 
@@ -170,10 +170,12 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 >
 > If you press the button, Verity asks an AI model at **Cloudflare** to suggest answers to the open questions about your files.
 >
-> - **What is sent:** sentences that Verity writes about your files, such as “the name of c3 is about region”, and the answers you can choose from.
-> - **What stays in Verity:** your files, their rows, your column names as you wrote them, and all counts.
+> - **What is sent:** sentences that Verity writes about your files, such as “the name of c3 is about region”, how dates and numbers are written, and the answers you can choose from. **Also what common values mean,** such as “south west” for `SW`. A plain word such as “Eastern” is sent as that word. If a reply breaks a rule, Verity asks again and says which rule, in its own words.
+> - **What stays in Verity:** your files, their rows, your column names as you wrote them, names, ids, dates, amounts, and all counts.
 > - **What could still show:** a hint of something personal, for example if people's initials stand in a column called “Region”. No filter finds everything.
-> - **At Cloudflare:** it says that it doesn't keep these texts or train models on them. It does keep technical data, such as the time and the size of a request.
+> - **At Cloudflare:** it says that it doesn't keep these texts after the reply or train models on them, except where security or the law needs it. Programs of Cloudflare or of the model's maker may scan them for abuse. It does keep technical data, such as the account, the model, the time and the size of a request. Verity doesn't know in which country it is processed.
+> - **What Verity keeps:** who asked, when, which model, and how long it took. Also the suggestions and their reasons, with the plan. There is no date yet on which this is deleted.
+> - **Taking it back:** at any time, under Activity. Then nothing more is sent. What was sent before can't be called back.
 >
 > Nothing is answered until you use a suggestion. You can also answer every question yourself, without AI.
 >
@@ -185,16 +187,20 @@ An adapter gets none of them, so it can't leak them. It must not ask for more ei
 >
 > Verity's own rules can't answer this question. If you press the button, Verity asks an AI model at **Cloudflare** which calculations are needed.
 >
-> - **What is sent:** a list of fixed terms, such as “average, premium, customers”.
+> - **What is sent:** a list of fixed terms, such as “average, premium, customers”. If a reply breaks a rule, Verity asks again and says which rule, in its own words.
 > - **What stays in Verity:** your words, your limits (such as a region, an age or a year), your data and every result. Verity does the calculations itself.
 > - **What it can still tell:** what kind of question somebody asks, and when.
-> - **At Cloudflare:** it says that it doesn't keep these texts or train models on them. It does keep technical data, such as the time and the size of a request.
+> - **At Cloudflare:** it says that it doesn't keep these texts after the reply or train models on them, except where security or the law needs it. Programs of Cloudflare or of the model's maker may scan them for abuse. It does keep technical data, such as the account, the model, the time and the size of a request. Verity doesn't know in which country it is processed.
+> - **What Verity keeps:** who asked, when, which model, and how long it took. Not the text that was sent. There is no date yet on which this is deleted.
+> - **Taking it back:** at any time, under Activity. Then nothing more is sent. What was sent before can't be called back.
 >
 > You can also ask in another way, without AI.
 >
 > **[Ask AI]**
 
 - **If Groq may be asked as well,** both need one more line: "If Cloudflare doesn't answer, the same text goes to **Groq**. It doesn't normally keep it, but may do so for up to 30 days to solve errors or look into abuse." The last part goes away once [zero retention](#the-providers) is on, and not before.
+- **Read again before anybody approves.** Cloudflare's [new agreement](https://www.cloudflare.com/terms-update/) starts on 15 January 2027 and names prompts and replies as the customer's content. Its [page about data](https://developers.cloudflare.com/workers-ai/platform/data-usage/) can change at any time.
+- **How long Verity keeps its own records isn't decided.** Nothing deletes them today: see [finding 11](provider-data-boundary-review.md#10-findings-most-important-first).
 - **Explanations** need no text, because they have no model.
 - **Asking for a yes, built on 30 December 2026:** a person reads the text and presses "Allow this", once for each use, provider and model. Verity [saves it and checks it before every call](architecture.md#a-persons-yes). It can be taken back at any time. Nothing is ticked in advance. **The texts above aren't in the database,** because they are drafts. Until the owner approves them, nobody can allow anything, and nothing can be sent. If one yes is enough for real data is [decision 7](#decisions).
 - **The pilot has its own text,** because only the owner starts it and no page is involved:

@@ -187,6 +187,7 @@ class Suggested(BaseModel):
     reason: Annotated[str, Field(min_length=1, max_length=240)]
     confidence: Annotated[float, Field(ge=0, le=1)]  # the model's own estimate
     evidence: Annotated[list[Words], Field(min_length=1, max_length=12)]
+    alike: list[Words] = []  # other columns with the same facts, so it was a guess
 
 
 class Note(BaseModel):

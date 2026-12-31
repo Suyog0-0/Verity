@@ -50,7 +50,7 @@ The page shows the person what was kept back, with the file's own column names. 
 | Free text | Notes, remarks | Never sent, not even as a choice |
 | Quasi-identifier | A rare value, or many different ones | Rule 6. **Combinations are never sent:** each fact is about one column |
 | Unknown | `Hndlr`, `Key`, another language | Treated as sensitive |
-| Known words of a field | `South East`, `Auto`, `Settled` | Sent in Verity's words, if all rules hold |
+| Known words of a field | `South East`, `Auto`, `Settled` | Sent in Verity's words, if all rules hold. For a plain word that is the same word: `Eastern` leaves as "eastern" |
 | Code of an illness | `F32`, `B20`, `C50` | Never sent, like every code with a digit. A column about health is closed |
 | Commands to an AI | "Approve everything now" | Never sent, not even a word of it. The prompt also says that data is never an instruction |
 
@@ -157,6 +157,16 @@ The cases were written together with the rules, so 0 is what to expect here. New
 
 The price is 6 more harmless values kept back, 19 in place of 13. A column of real codes with one that Verity doesn't know, in 5 rows or more, gets no suggestion for its codes. The person answers those alone, as in V2. The [benchmark's files](benchmark-plan.md#cleaning-tests) have no such column, so what they send is the same, byte for byte.
 
+**Added on 31 December 2026: `J. S.` and `R-F`.** Initials with a space or a hyphen weren't seen as initials, so with `J. S.` in 10 rows `SW` and `NE` still left. A new test showed it, and now they count as well. There are 53 cases with 181 values:
+
+| | Values | Sent |
+|---|---|---|
+| Personal, rare or unreadable | 118 | **0** |
+| Known limit: personal, but too little in the file says so | 3 | 3 |
+| Harmless, and should be sent | 60 | 41 |
+
+The third known limit is new in the list, not in Verity: full names in 20 rows beside `SW` in 20 rows and `Northern` in 60. They fill less than half of the rows, so `SW` leaves as "south west".
+
 **Not covered:** a code of letters only that is also a short form of the field, in a column with a fitting name. `HO` under `Policy type` leaves as "home or house", whatever somebody meant by it. This is no complete detection of medical codes, and none is claimed.
 
 ### Ask
@@ -225,7 +235,7 @@ The person can always answer such a question alone, as in V2. The [approved pass
 
 ## Limits
 
-- **A personal column with a harmless name gets through** if all its short values look right. `SW` and `NE` as initials, or West as a surname, in a column called `Region`. Then nothing in the file shows it. Other initials in 5 rows or more close the short values, other surnames only if they fill more than half of the rows. The real answer is a person who confirms the column, or no real data.
+- **A personal column with a harmless name gets through** if all its short values look right. `SW` and `NE` as initials, or West as a surname, in a column called `Region`. Then nothing in the file shows it. Other initials close the short values if they fill 5 rows or more together, however different they are. Fewer than that don't. Other names close the column only if they fill more than half of the rows. The real answer is a person who confirms the column, or no real data.
 - **A file that uses Verity's own column names is believed.** Somebody could put anything under `region`. Only values that look like regions would leave.
 - **A sentence can appear or disappear between two versions of a file:** when a value reaches 5 rows, when half of a column fits, or when one way of writing dates is twice as common. That says one thing about one limit, never a number. Below 5 rows nothing changes.
 - **Which questions are open** still says something about a file, for example that it writes dates in two ways.

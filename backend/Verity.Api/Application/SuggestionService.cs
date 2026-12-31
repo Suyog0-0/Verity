@@ -151,7 +151,7 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
         var bodies = summary.Questions.SelectMany(q => q.Behind).DistinctBy(b => b.Id).ToDictionary(b => b.Id, b => b.Body);
         var items = Items(reply, summary).ToList();
         return new([.. bodies.Keys],
-            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence!.Value, i.Evidence)))],
+            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence!.Value, i.Evidence, i.Alike ?? [])))],
             [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
 

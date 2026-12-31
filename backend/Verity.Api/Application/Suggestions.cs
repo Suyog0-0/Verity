@@ -147,6 +147,7 @@ public sealed record SuggestionUse(Guid Question, JsonNode Decision);
 public sealed record PlanProposal(Guid[] Questions, ProposedAnswer[] Answers, ProposedNote[] Notes);
 /// <param name="Says">What the answer would do, in Verity's words.</param>
 /// <param name="Evidence">Verity's measurements, not the model's words.</param>
-public sealed record ProposedAnswer(Guid Question, string Operation, JsonNode Decision, string Says, string Reason, double Confidence, string[] Evidence);
+/// <param name="Alike">Other columns with the same facts, so the suggestion was a guess. The person who approves the plan has to see it too.</param>
+public sealed record ProposedAnswer(Guid Question, string Operation, JsonNode Decision, string Says, string Reason, double Confidence, string[] Evidence, string[] Alike);
 /// <param name="Says">The question the model would ask, or the kind of warning.</param>
 public sealed record ProposedNote(string Kind, string Dataset, string Column, string Says, string Reason, string[] Evidence);

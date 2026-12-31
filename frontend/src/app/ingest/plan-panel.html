@@ -14,6 +14,12 @@
     @if (s.canAnswer && s.runId) { <app-suggestions [batch]="batch()" [run]="s.runId" [questions]="s.questions" [busy]="busy()" (use)="use($event)" /> }
   }
 
+  @if (guesses().length) {
+    <div class="notice mt-4 bg-marker-tint"><app-icon name="alert" /><div class="max-w-[70ch] wrap-anywhere"><p class="font-semibold">{{ guesses().length === 1 ? 'One answer is' : guesses().length + ' answers are' }} the same as a suggestion that was only a guess</p>
+      <ul class="list-disc pl-5 marker:text-muted">@for (g of guesses(); track g.key) { <li>{{ g.says }} What Verity measured is exactly the same for {{ list(g.alike!) }}, so it doesn’t show which is right.</li> }</ul>
+      @if (toDecide() || output()) { <p>Compare the columns in your file before you approve.</p> }</div></div>
+  }
+
   @if (toDecide() && plan(); as p) {
     <p class="mt-3 max-w-[70ch]"><span class="font-semibold">This is a preview.</span> Nothing has been cleaned yet. The numbers were counted in your files, and a row with two problems counts under both. Version {{ p.version }}, {{ made(p) }}.</p>
     <dl class="mt-6 flex flex-wrap gap-x-12 gap-y-4">@for (r of rows(); track r.name) { <div class="border-t-2 border-ink pt-2"><dt class="capitalize">{{ r.name }}</dt><dd class="display text-4xl leading-none!">{{ num(r.count) }}</dd><dd class="text-sm text-muted">rows received</dd></div> }</dl>
@@ -138,6 +144,7 @@
 
 <app-decision #approving heading="Approve this plan?" field="plan-note" cancel="Keep reading" confirm="Approve version {{ plan()?.version }}" (decided)="decide('approved', $event)">
   <ul class="list-disc space-y-1 pl-5 marker:text-muted">
+    @if (guesses().length) { <li class="font-semibold">{{ guesses().length === 1 ? 'One answer is' : guesses().length + ' answers are' }} the same as a suggestion that was only a guess: {{ guessed() }}. Approve only if you compared the columns in your file.</li> }
     <li>Verity cleans copies of your files with exactly this plan, version {{ plan()?.version }}. Your uploads don’t change.</li>
     <li>If a check fails afterwards, the changed plan comes back to you first.</li>
     <li>The cleaned result comes back to you before anything checks or keeps it.</li>
