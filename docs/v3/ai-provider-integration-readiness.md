@@ -779,6 +779,8 @@ VERITY_PILOT=cleaning VERITY_PILOT_BEFORE=0 VERITY_PILOT_FOLDER=/a/new/folder AI
 
 `VERITY_PILOT` is `cleaning`, `ask`, or `K6` for [that case alone](#k6-once-more). `VERITY_PILOT_BEFORE` is what the account's page shows before the start. After the first request the program waits up to two hours for a file `cleaning-dashboard.txt` or `ask-dashboard.txt` in the folder, with the number the page shows then. With `VERITY_PILOT_KEEP=yes` it also [keeps the replies](#keeping-the-replies).
 
+**`K6` is exactly one request, since 31 December 2026.** Before that, a reply that broke a rule was followed by a correction. Now there is no correction, no second try and no second model, whatever comes back. The program asks the gateway once, and a second lock at the network lets only one request out. It doesn't wait for the number of the account's page, so compare that by hand afterwards. It passes only with all 3 answers that can be known, and no guess.
+
 1. **Read Cloudflare's pages again,** on the day itself: prices, limits, rules.
 2. The owner looks at the account's page: free plan, no payment method, and the neurons used today. It should say 0.
 3. The program checks the hashes above, and that the switch of only one use is on.

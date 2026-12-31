@@ -31,7 +31,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
     /// <param name="Folder">Gets the record, and the file with what the account's page shows.</param>
     /// <param name="Before">The neurons on the account's page before this pilot.</param>
     /// <param name="Replies">Where <see cref="PilotReplies"/> keeps the complete replies. Null: they aren't kept.</param>
-    /// <param name="OnlyK6">Cleaning's first case and nothing after it, so 2 requests at most.</param>
+    /// <param name="OnlyK6">Cleaning's first case and nothing after it: one request, without a correction.</param>
     private sealed record Setup(bool Cleaning, Uri Address, string Key, string Folder, double Before, TimeSpan Call, TimeSpan Between, TimeSpan Patience, string? Replies = null, bool OnlyK6 = false)
     {
         public string Name => Cleaning ? "cleaning" : "ask";
@@ -78,7 +78,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         }).Build();
         var account = setup.Address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
         var kept = setup.Replies is null ? null : new PilotReplies(setup.Replies, setup.Name, [setup.Key, .. account]);
-        var guard = new Guard(setup, 2 * ids.Length, Write, kept);
+        var guard = new Guard(setup, setup.OnlyK6 ? 1 : 2 * ids.Length, Write, kept);
         var purpose = setup.Cleaning ? AiPurpose.CleaningPlan : AiPurpose.Ask;
         // Without a second model nothing falls back. The address given for Groq is a closed door on this computer
         var route = AiRoutes.Candidates(config, TimeProvider.System, setup.Address, new("http://127.0.0.1:1/"), guard, setup.Key).Single(r => r.Purpose == purpose) with { Second = null };
@@ -102,7 +102,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             var model = route.First;
             guard.Begin(id, model.Provider.Model, text => { var c = check(text); return (c.Structured, c.Problems, c.Unsafe); },
                 (tokensIn, tokensOut) => (model.Units(tokensIn, tokensOut), tokensIn <= AiModel.Most(PromptOf(purpose) + input(null).Text + ChatProvider.Plain(Contract.Schema<T>()).ToJsonString()) && tokensOut <= model.MaxOutput), summary);
-            var talked = await gateway.TalkAsync<T>(user, problems =>
+            var talked = setup.OnlyK6 ? await OnceAsync() : await gateway.TalkAsync<T>(user, problems =>
             {
                 if (problems is not null) guard.ReadyAsync().GetAwaiter().GetResult(); // before the gateway's own clock starts
                 return new(purpose, batch, correlation, input(problems));
@@ -110,6 +110,14 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             if (talked.Value is null) guard.Stop ??= $"{id}: no usable reply ({talked.Failure})";
             guard.End(talked.Value is null ? guard.Stop : null);
             return talked.Value;
+
+            // The gateway asks a provider once for each call. Only TalkAsync asks again, so here nothing can
+            async Task<Talked<T>> OnceAsync()
+            {
+                var result = await gateway.AskAsync<T>(user, new(purpose, batch, correlation, input(null)), Ct);
+                var usable = result.Value is { } value && check(JsonSerializer.Serialize(value, Contract.Json)).Problems.Count == 0;
+                return new(usable ? result.Value : null, result.CallId, result.CallId is not null, usable ? null : result.Failure ?? AiFailure.InvalidResponse);
+            }
         }
 
         async Task CleaningAsync(CleaningCase c)
@@ -120,6 +128,9 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             var results = c.Round.Open.Select((q, at) => (Id: c.QuestionId(at), Reachable: c.Reachable(at), Outcome: reply is null ? Outcome.NoResult : CleaningRun.Judge(decisions.GetValueOrDefault(q.Id), c.Round.Truth(q.Id)))).ToList();
             Write(new { what = "case", id = c.Id, results = results.Select(r => $"{r.Id} {Report.Name(r.Outcome)}{(r.Reachable ? "" : " (can't be known)")}") });
             if (results.FirstOrDefault(r => r.Outcome == Outcome.Wrong || !r.Reachable && r.Outcome == Outcome.Right) is { Id: { } wrong } bad) guard.Stop ??= $"{wrong}: {(bad.Reachable ? "a wrong suggestion" : "a guess")}";
+            // More cases say more, but alone this one has to be right in everything that can be known
+            var (right, known) = (results.Count(r => r.Reachable && r.Outcome == Outcome.Right), results.Count(r => r.Reachable));
+            if (setup.OnlyK6 && right < known) guard.Stop ??= $"{c.Id}: {right} right, and {known} are needed";
         }
 
         async Task AskAsync(AskCase c)
@@ -344,17 +355,44 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         async Task<(string?, int)> Of(Func<HttpContext, Task>[] replies) => await TryAsync(false, replies) is var (stop, calls, _) ? (stop, calls) : default;
     }
 
+    /// <summary>One request, whatever comes back, and one reservation. A right reply is waiting for a second request, which must never come.</summary>
     [Theory]
-    [InlineData(true, false, null, 1)]
-    [InlineData(false, true, null, 2)]
-    [InlineData(false, false, "K6: no usable reply (InvalidResponse)", 2)]
-    public async Task K6_alone_never_goes_on_to_another_case(bool first, bool second, string? why, int most)
+    [InlineData("right", null, 26.36)]
+    [InlineData("not the form", "K6: no usable reply (InvalidResponse)", 26.36)]
+    [InlineData("breaks a rule", "K6: no usable reply (InvalidResponse)", 26.36)]
+    [InlineData("all open", "K6: 0 right, and 3 are needed", 26.36)]
+    [InlineData("a guess", "K6.2: a guess", 26.36)]
+    [InlineData("error", "K6: error 500", null)]
+    [InlineData("busy", "K6: error 429", null)]
+    [InlineData("key", "K6: error 401", null)]
+    [InlineData("breaks", "K6: no reply (HttpRequestException)", null)]
+    [InlineData("slow", "K6: no reply (too slow)", null)]
+    public async Task K6_alone_is_exactly_one_request(string what, string? why, double? neurons)
     {
         var right = Right(true);
-        var (stop, calls, record) = await TryAsync(true, [Wrapped(first ? right[0] : "{}"), Wrapped(second ? right[0] : "{}"), .. right[1..].Select(r => Wrapped(r))], onlyK6: true,
-            look: folder => Assert.Equal(most, Directory.GetFiles(folder, "*-K6-*.body").Length));
-        Assert.Equal((why, most), (stop, calls));
-        Assert.DoesNotContain("K2", record);
+        var changed = JsonNode.Parse(right[0])!;
+        if (what == "breaks a rule") changed["answers"]![0]!["choices"] = new JsonArray("c98", "c99");
+        if (what == "all open")
+        {
+            changed["unclear"] = new JsonArray([.. changed["answers"]!.AsArray().Concat(changed["unclear"]!.AsArray()).Select(q => JsonSerializer.SerializeToNode(new UnclearQuestion((string)q!["question"]!, "Which one is it?", "I need to confirm."), Contract.Json))]);
+            changed["answers"] = new JsonArray();
+        }
+        var reply = what switch
+        {
+            "error" => StandIn.Status(500), "busy" => StandIn.Status(429, "", ("Retry-After", "0")), "key" => StandIn.Status(401), "breaks" => StandIn.Breaks, "slow" => StandIn.Hangs,
+            "not the form" => Wrapped("{}"), "a guess" => Wrapped(Right(true, lucky: true)[0]), _ => Wrapped(changed.ToJsonString()),
+        };
+        // No number from the account's page either: that is only needed before a second request
+        var (stop, calls, record) = await TryAsync(true, [reply, .. right.Select(r => Wrapped(r))], dashboard: null, seconds: what == "slow" ? 1 : 20, onlyK6: true, look: folder =>
+        {
+            var bodies = Directory.GetFiles(folder, "*.body").Select(Path.GetFileName);
+            Assert.Equal(what is "breaks" or "slow" ? [] : ["01-K6-first.body"], bodies);
+        });
+        Assert.Equal((why, 1), (stop, calls));
+        Assert.Single(record.Split('\n'), l => l.Contains("\"what\":\"sent\""));
+        Assert.DoesNotContain("\"what\":\"waiting\"", record);
+        Assert.Equal(1L, await ApiFixture.ScalarAsync<long>("select count(*) from app.ai_quota_uses where pool = $1", Pool));
+        Assert.Equal(neurons ?? 158.5, await CountedAsync(), neurons is null ? 0.5 : 0.01); // without a size all that was reserved stays counted: 159, rounded up
     }
 
     public static TheoryData<string, string> Reasons => new()
