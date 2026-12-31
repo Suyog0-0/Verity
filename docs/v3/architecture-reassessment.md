@@ -2,6 +2,8 @@
 
 > [!IMPORTANT]
 > **No model was asked for this, and neither specialist has passed.** Everything here comes from the code, the saved replies and tests with invented data, on 31 December 2026. A test that passes shows that the code works. It doesn't show that a model answers well.
+>
+> **Tried since, the same day:** the second candidates were [compared with the old prompts](prompt-comparison.md). They did better with Gemma and GLM, and GPT-OSS got the most right. No model passed.
 
 **In short:**
 
@@ -149,7 +151,7 @@ The .NET packages of Agent Framework were installed and counted. Its prototype i
 
 ## The smaller contracts
 
-Both are **candidates**. They live in the [test project](../../backend/Verity.Api.Tests/Benchmark/Candidates.cs), the product doesn't use them, and no model has seen them.
+Both are **candidates**. They live in the [test project](../../backend/Verity.Api.Tests/Benchmark/Candidates.cs), the product doesn't use them, and no model has seen these first versions. The second ones, which say the same under fixed headings, were [tried](prompt-comparison.md).
 
 ### Data Preparation: `cleaning-columns-1`
 
@@ -235,7 +237,7 @@ Time and tokens with a model are known only for the [old requests](ai-provider-i
 
 [`registry.json`](../../backend/Verity.Api/Prompts/registry.json) lists all fourteen prompts there have been, with hash, input, form, change and the results of exactly that version. It also names the models, and the prompts that passed the marks: **none**. A test fails if a file changes, is missing, or isn't in the list. An entry with a result never changes: a new wording is a new entry.
 
-`cleaning-columns-2` and `ask-recipe-2` say the same as the first candidates, under eleven fixed headings: role, task, what you get, terms, rules, evidence, allowed, not allowed, when you are unsure, reply, examples. **They are longer, and nobody knows whether they are better.** Only a comparison with a real model can show that, on cases whose marks are fixed first.
+`cleaning-columns-2` and `ask-recipe-2` say the same as the first candidates, under eleven fixed headings: role, task, what you get, terms, rules, evidence, allowed, not allowed, when you are unsure, reply, examples. They are longer. [A comparison with real models](prompt-comparison.md) found them better than the old prompts with two of three models. Nobody compared them with the first candidates.
 
 Templates stay out. The instructions are fixed text and the input is a separate JSON message, so there is nothing to fill in and nothing to inject.
 
@@ -248,13 +250,13 @@ Templates stay out. The instructions are fixed text and the input is a separate 
 | **Own gateway, smaller contracts** | **Recommended.** It removes the causes that were found |
 | Own gateway with LangChain's prompt parts | No. The request is the same, the check is weaker, and it needs Python beside the API |
 | Move to Agent Framework | Not now. The best fit if Verity ever needs many steps with a model, since it runs in .NET |
-| Pause AI | Not needed. But if the next evaluation fails too, let Verity settle the columns itself and leave the rest to people |
+| Pause AI | Not needed. The next evaluation [didn't pass either](prompt-comparison.md), but came much closer. If a new one fails too, let Verity settle the columns itself and leave the rest to people |
 
 **One step helps without any AI, and is built since:** Verity suggests a column by its values alone if it is an id or a category and nothing else fits. [The limits](transformations.md#what-it-cant-read) are strict, and a person decides.
 
 ## What needs a new yes
 
-Each line is a decision of its own. None is made here.
+Each line is a decision of its own. None is made here. The owner said yes to the new column cases and the 12 unseen questions, and [both were played](prompt-comparison.md) with the second versions.
 
 | Step | Why |
 |---|---|

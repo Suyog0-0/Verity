@@ -140,7 +140,7 @@ public sealed partial class PilotRun
         var groq = provider == "groq";
         var account = address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
         var kept = replies is null || OperatingSystem.IsWindows() ? null : new PilotReplies(replies, "comparison-" + provider, [key, .. account]);
-        var gate = new Gate(address, groq, sent, before.Sum(l => (double?)l["neurons"] ?? 0), Write, kept);
+        var gate = new Gate(address, groq, sent, before.Where(l => (string?)l["what"] == "reply").Sum(l => (double?)l["neurons"] ?? 0), Write, kept);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AI_CLEANING_ENABLED"] = "true", ["AI_ASK_ENABLED"] = "true",

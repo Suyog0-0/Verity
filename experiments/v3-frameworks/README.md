@@ -23,4 +23,4 @@ uv venv --python 3.12 /tmp/fw-langchain && uv pip install --python /tmp/fw-langc
 
 Nothing needs a key or an account.
 
-`candidate.py` makes `candidate.json`: the one framework candidate that could become a third arm of the [comparison of the prompts](../../docs/v3/prompt-comparison.md). It was frozen before any reply. It needs nothing but the worker's own Python.
+`candidate.py` makes `candidate.json`: the one framework candidate that could become a third arm of the [comparison of the prompts](../../docs/v3/prompt-comparison.md). It was frozen before any reply. **It wasn't sent:** the new prompts [did better](../../docs/v3/prompt-comparison.md#what-follows) than the old ones, and it was only meant for the case that they don't. It needs nothing but the worker's own Python.

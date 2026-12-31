@@ -189,7 +189,7 @@ sequenceDiagram
 
 **The worker checks again,** because it trusts nobody. A suggestion must be about a question that still applies, give an answer that this question offers, and name the operation behind it. If one entry doesn't fit, all are left out, and the plan is written without them.
 
-**What a plan may hold.** Before a plan is saved, and again before an approved one runs, the worker checks that it has only the 14 known operations, exactly their own parameters, files of this batch, columns that exist, allowed values and the right order. Otherwise nothing runs. Code, SQL or a new operation has no place in it.
+**What a plan may hold.** Before a plan is saved, and again before an approved one runs, the worker checks that it has only the 19 known operations, exactly their own parameters, files of this batch, columns that exist, allowed values and the right order. Otherwise nothing runs. Code, SQL or a new operation has no place in it.
 
 **When something changes.** The fingerprint covers the whole plan with its suggestions, and the approval is for that fingerprint. A new answer takes the approval away and leads to a new version that needs its own. After new files, or new measurements, old suggestions don't appear any more. All of this holds in the database, not only on the page.
 
@@ -274,6 +274,17 @@ This was "Which regions have claims above the average?" If the question has a li
 - **Or it asks back** with queries to choose from, or gives one of four reasons why the data can't answer.
 
 **Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
+
+**A plan with the right form can still answer another question.** So Verity works out from the parts what the question asks for, and refuses a plan that doesn't fit. [`AskIntent`](../../backend/Verity.Api/Application/Agent/AskIntent.cs) uses only the parts that the model gets too, so nothing more leaves.
+
+| Refused | Example |
+|---|---|
+| The wrong way around | "less than" for "more than", also with the two sides swapped |
+| Another calculation | A total for an average, a count for an amount |
+| Another kind of answer | A list for a question about a change, or a share that nobody asked for |
+| Part of the question left out, or a step that nobody needs | One of two sides, or a third query |
+
+What the parts don't settle isn't refused. All plans of a small kind were tried on the known questions. 41 pass, where 262 did, and 36 of them are right. Four right ones were lost.
 
 **Verity writes the answer** from the results, by fixed rules. Each number comes from a query or calculation shown below it.
 

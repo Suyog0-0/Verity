@@ -1,6 +1,6 @@
 {
   "rule": "An entry with a result never changes. A changed prompt gets a new id, a new file and a new entry. An empty list of results means that no model has seen it.",
-  "states": "active: the code uses it, and AI is off. candidate: only tests use it, and no model has seen it. retired: only in Git, at its commit.",
+  "states": "active: the code uses it, and AI is off. candidate: only tests use it, and no model has seen it. tried: only tests use it, and it has results. retired: only in Git, at its commit.",
   "approved": [],
   "substitution": "No prompt has a gap to fill. It goes to the model as it stands here, and the input goes beside it as one JSON object with exactly the fields under input. So nothing from a file or a question can become an instruction.",
   "models": [
@@ -99,6 +99,18 @@
           "model": "openai/gpt-oss-120b",
           "case": "K6",
           "result": "not usable, 0 of 5 right, 0 guesses"
+        },
+        {
+          "date": "2026-12-31",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "H1 to H6, 19 questions",
+          "result": "4 of 6 replies usable, 7 right, 2 guesses"
+        },
+        {
+          "date": "2026-12-31",
+          "model": "openai/gpt-oss-120b",
+          "case": "H1 to H6, 19 questions",
+          "result": "6 of 6 replies usable, 14 right, 0 wrong"
         }
       ]
     },
@@ -145,6 +157,12 @@
           "model": "@cf/zai-org/glm-4.7-flash",
           "case": "8 cases",
           "result": "0 of 8 plans usable, 0 wrong answers"
+        },
+        {
+          "date": "2026-12-31",
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "case": "12 unseen questions",
+          "result": "3 of 12 plans usable, 3 right, 0 wrong answers"
         }
       ]
     },
@@ -217,7 +235,7 @@
     },
     {
       "id": "cleaning-columns-2",
-      "state": "candidate",
+      "state": "tried",
       "file": "backend/Verity.Api.Tests/Benchmark/cleaning-columns-2.md",
       "sha256": "74a5cc51d790d7f1350e84ed75a793a86ae7bb8b4cad99b2aaf39375330bc89f",
       "use": "Data Preparation",
@@ -228,11 +246,24 @@
       ],
       "form": "built for each request, version 1",
       "change": "The same rules under eleven fixed headings, and what counts as evidence, what isn't allowed and what a measurement is said outright",
-      "results": []
+      "results": [
+        {
+          "date": "2026-12-31",
+          "model": "@cf/google/gemma-4-26b-a4b-it",
+          "case": "H1 to H6, 19 questions",
+          "result": "6 of 6 replies usable, 14 right, 1 wrong"
+        },
+        {
+          "date": "2026-12-31",
+          "model": "openai/gpt-oss-120b",
+          "case": "H1 to H6, 19 questions",
+          "result": "6 of 6 replies usable, 17 right, 0 wrong, 1 guess that Verity stopped"
+        }
+      ]
     },
     {
       "id": "ask-recipe-2",
-      "state": "candidate",
+      "state": "tried",
       "file": "backend/Verity.Api.Tests/Benchmark/ask-recipe-2.md",
       "sha256": "4b340dcdfaed01691d85d35bdd11f8abe208128452e2aee7168af8b3d0f99e93",
       "use": "Ask",
@@ -241,7 +272,14 @@
       ],
       "form": "Recipe, version 1",
       "change": "The same rules under eleven fixed headings, and when to use cannot and what isn't allowed said outright",
-      "results": []
+      "results": [
+        {
+          "date": "2026-12-31",
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "case": "12 unseen questions",
+          "result": "8 of 12 plans usable, 8 right, 0 wrong answers"
+        }
+      ]
     }
   ]
 }

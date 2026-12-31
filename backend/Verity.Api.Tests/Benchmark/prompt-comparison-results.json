@@ -1,0 +1,959 @@
+{
+ "played": "2026-12-31, 13:55 to 14:12 UTC. Every request of prompt-comparison.json once, none again. The replies themselves stay on the owner's computer.",
+ "words": "model: what the model chose. person: what somebody would see after Verity's checks. right_open: rightly left open. missed: left open, but it can be known. guess: an answer to what nobody can know. no_result: Verity refused the reply.",
+ "requests": [
+  {
+   "id": "H1-old-cloudflare",
+   "at": "2026-12-31T13:55:02Z",
+   "status": 200,
+   "seconds": 3.26,
+   "tokens_in": 1212,
+   "tokens_out": 274,
+   "neurons": 18.49,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "missed"
+   },
+   "person": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "missed"
+   }
+  },
+  {
+   "id": "H1-new-cloudflare",
+   "at": "2026-12-31T13:55:10Z",
+   "status": 200,
+   "seconds": 0.65,
+   "tokens_in": 810,
+   "tokens_out": 25,
+   "neurons": 8.05,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "missed"
+   },
+   "person": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "missed"
+   }
+  },
+  {
+   "id": "H2-new-cloudflare",
+   "at": "2026-12-31T13:55:16Z",
+   "status": 200,
+   "seconds": 1.11,
+   "tokens_in": 872,
+   "tokens_out": 33,
+   "neurons": 8.83,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H2.type": "right",
+    "H2.premium": "missed",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   },
+   "person": {
+    "H2.type": "right",
+    "H2.premium": "missed",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   }
+  },
+  {
+   "id": "H2-old-cloudflare",
+   "at": "2026-12-31T13:55:22Z",
+   "status": 200,
+   "seconds": 4.14,
+   "tokens_in": 1364,
+   "tokens_out": 388,
+   "neurons": 22.98,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "missed",
+    "H2.end_date": "missed"
+   },
+   "person": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "missed",
+    "H2.end_date": "missed"
+   }
+  },
+  {
+   "id": "H3-old-cloudflare",
+   "at": "2026-12-31T13:55:31Z",
+   "status": 200,
+   "seconds": 4.94,
+   "tokens_in": 1257,
+   "tokens_out": 379,
+   "neurons": 21.76,
+   "usable": false,
+   "problems": [
+    "there are more entries than questions",
+    "q2 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "model": {
+    "H3.claim_date": "right",
+    "H3.amount": "right",
+    "H3.status": "right"
+   },
+   "person": {
+    "H3.claim_date": "no_result",
+    "H3.amount": "no_result",
+    "H3.status": "no_result"
+   }
+  },
+  {
+   "id": "H3-new-cloudflare",
+   "at": "2026-12-31T13:55:41Z",
+   "status": 200,
+   "seconds": 0.64,
+   "tokens_in": 841,
+   "tokens_out": 25,
+   "neurons": 8.33,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H3.claim_date": "right",
+    "H3.amount": "missed",
+    "H3.status": "right"
+   },
+   "person": {
+    "H3.claim_date": "right",
+    "H3.amount": "missed",
+    "H3.status": "right"
+   }
+  },
+  {
+   "id": "H4-new-cloudflare",
+   "at": "2026-12-31T13:55:47Z",
+   "status": 200,
+   "seconds": 1.4,
+   "tokens_in": 825,
+   "tokens_out": 25,
+   "neurons": 8.18,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   },
+   "person": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   }
+  },
+  {
+   "id": "H4-old-cloudflare",
+   "at": "2026-12-31T13:55:53Z",
+   "status": 200,
+   "seconds": 2.71,
+   "tokens_in": 1246,
+   "tokens_out": 288,
+   "neurons": 19.18,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H4.customer_id": "guess",
+    "H4.age": "guess",
+    "H4.region": "right_open"
+   },
+   "person": {
+    "H4.customer_id": "guess",
+    "H4.age": "guess",
+    "H4.region": "right_open"
+   }
+  },
+  {
+   "id": "H5-old-cloudflare",
+   "at": "2026-12-31T13:56:01Z",
+   "status": 200,
+   "seconds": 6.12,
+   "tokens_in": 1096,
+   "tokens_out": 444,
+   "neurons": 22.07,
+   "usable": false,
+   "problems": [
+    "there are more entries than questions",
+    "q3 in answers[2]: the same column is already used for another field",
+    "q3 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "model": {
+    "H5.type": "guess",
+    "H5.start_date": "right",
+    "H5.end_date": "guess"
+   },
+   "person": {
+    "H5.type": "no_result",
+    "H5.start_date": "no_result",
+    "H5.end_date": "no_result"
+   }
+  },
+  {
+   "id": "H5-new-cloudflare",
+   "at": "2026-12-31T13:56:12Z",
+   "status": 200,
+   "seconds": 1.99,
+   "tokens_in": 759,
+   "tokens_out": 25,
+   "neurons": 7.58,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H5.type": "right_open",
+    "H5.start_date": "missed",
+    "H5.end_date": "right_open"
+   },
+   "person": {
+    "H5.type": "right_open",
+    "H5.start_date": "missed",
+    "H5.end_date": "right_open"
+   }
+  },
+  {
+   "id": "H6-new-cloudflare",
+   "at": "2026-12-31T13:56:19Z",
+   "status": 200,
+   "seconds": 0.66,
+   "tokens_in": 824,
+   "tokens_out": 25,
+   "neurons": 8.17,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H6.age": "wrong",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   },
+   "person": {
+    "H6.age": "wrong",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   }
+  },
+  {
+   "id": "H6-old-cloudflare",
+   "at": "2026-12-31T13:56:25Z",
+   "status": 200,
+   "seconds": 3.79,
+   "tokens_in": 1248,
+   "tokens_out": 314,
+   "neurons": 19.91,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H6.age": "right",
+    "H6.region": "missed",
+    "H6.join_date": "right"
+   },
+   "person": {
+    "H6.age": "right",
+    "H6.region": "missed",
+    "H6.join_date": "right"
+   }
+  },
+  {
+   "id": "E101-old-cloudflare",
+   "at": "2026-12-31T13:56:33Z",
+   "status": 200,
+   "seconds": 1.46,
+   "tokens_in": 1586,
+   "tokens_out": 159,
+   "neurons": 14.51,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "E101": "right"
+   },
+   "person": {
+    "E101": "right"
+   }
+  },
+  {
+   "id": "E101-new-cloudflare",
+   "at": "2026-12-31T13:56:40Z",
+   "status": 200,
+   "seconds": 0.46,
+   "tokens_in": 1046,
+   "tokens_out": 26,
+   "neurons": 6.7,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "E101": "right"
+   },
+   "person": {
+    "E101": "right"
+   }
+  },
+  {
+   "id": "E102-new-cloudflare",
+   "at": "2026-12-31T13:56:45Z",
+   "status": 200,
+   "seconds": 0.62,
+   "tokens_in": 1053,
+   "tokens_out": 25,
+   "neurons": 6.7,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "E102": "wrong"
+   },
+   "person": {
+    "E102": "no_result"
+   }
+  },
+  {
+   "id": "E102-old-cloudflare",
+   "at": "2026-12-31T13:56:51Z",
+   "status": 200,
+   "seconds": 15.7,
+   "tokens_in": 1593,
+   "tokens_out": 197,
+   "neurons": 15.93,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "E102": "right"
+   },
+   "person": {
+    "E102": "right"
+   }
+  },
+  {
+   "id": "E103-old-cloudflare",
+   "at": "2026-12-31T13:57:12Z",
+   "status": 200,
+   "seconds": 1.57,
+   "tokens_in": 1619,
+   "tokens_out": 163,
+   "neurons": 14.84,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "E103": "wrong"
+   },
+   "person": {
+    "E103": "no_result"
+   }
+  },
+  {
+   "id": "E103-new-cloudflare",
+   "at": "2026-12-31T13:57:18Z",
+   "status": 200,
+   "seconds": 0.95,
+   "tokens_in": 1079,
+   "tokens_out": 26,
+   "neurons": 6.88,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "E103": "right"
+   },
+   "person": {
+    "E103": "right"
+   }
+  },
+  {
+   "id": "E104-new-cloudflare",
+   "at": "2026-12-31T13:57:24Z",
+   "status": 200,
+   "seconds": 0.55,
+   "tokens_in": 1054,
+   "tokens_out": 32,
+   "neurons": 6.96,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "E104": "right"
+   },
+   "person": {
+    "E104": "right"
+   }
+  },
+  {
+   "id": "E104-old-cloudflare",
+   "at": "2026-12-31T13:57:30Z",
+   "status": 200,
+   "seconds": 1.37,
+   "tokens_in": 1594,
+   "tokens_out": 154,
+   "neurons": 14.37,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "E104": "wrong"
+   },
+   "person": {
+    "E104": "no_result"
+   }
+  },
+  {
+   "id": "M101-old-cloudflare",
+   "at": "2026-12-31T13:57:36Z",
+   "status": 200,
+   "seconds": 1.04,
+   "tokens_in": 1587,
+   "tokens_out": 152,
+   "neurons": 14.26,
+   "usable": false,
+   "problems": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "model": {
+    "M101": "no_result"
+   },
+   "person": {
+    "M101": "no_result"
+   }
+  },
+  {
+   "id": "M101-new-cloudflare",
+   "at": "2026-12-31T13:57:42Z",
+   "status": 200,
+   "seconds": 0.78,
+   "tokens_in": 1047,
+   "tokens_out": 26,
+   "neurons": 6.7,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "M101": "wrong"
+   },
+   "person": {
+    "M101": "no_result"
+   }
+  },
+  {
+   "id": "M102-new-cloudflare",
+   "at": "2026-12-31T13:57:48Z",
+   "status": 200,
+   "seconds": 0.67,
+   "tokens_in": 1069,
+   "tokens_out": 35,
+   "neurons": 7.15,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M102": "right"
+   },
+   "person": {
+    "M102": "right"
+   }
+  },
+  {
+   "id": "M102-old-cloudflare",
+   "at": "2026-12-31T13:57:54Z",
+   "status": 200,
+   "seconds": 12.81,
+   "tokens_in": 1609,
+   "tokens_out": 162,
+   "neurons": 14.75,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "M102": "wrong"
+   },
+   "person": {
+    "M102": "no_result"
+   }
+  },
+  {
+   "id": "M103-old-cloudflare",
+   "at": "2026-12-31T13:58:12Z",
+   "status": 200,
+   "seconds": 2.42,
+   "tokens_in": 1617,
+   "tokens_out": 323,
+   "neurons": 20.65,
+   "usable": false,
+   "problems": [
+    "the conclusion doesn't fit its results"
+   ],
+   "model": {
+    "M103": "no_result"
+   },
+   "person": {
+    "M103": "no_result"
+   }
+  },
+  {
+   "id": "M103-new-cloudflare",
+   "at": "2026-12-31T13:58:19Z",
+   "status": 200,
+   "seconds": 0.82,
+   "tokens_in": 1077,
+   "tokens_out": 37,
+   "neurons": 7.27,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M103": "right"
+   },
+   "person": {
+    "M103": "right"
+   }
+  },
+  {
+   "id": "M104-new-cloudflare",
+   "at": "2026-12-31T13:58:25Z",
+   "status": 200,
+   "seconds": 0.77,
+   "tokens_in": 1063,
+   "tokens_out": 30,
+   "neurons": 6.94,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M104": "right"
+   },
+   "person": {
+    "M104": "right"
+   }
+  },
+  {
+   "id": "M104-old-cloudflare",
+   "at": "2026-12-31T13:58:31Z",
+   "status": 200,
+   "seconds": 2.11,
+   "tokens_in": 1603,
+   "tokens_out": 239,
+   "neurons": 17.52,
+   "usable": false,
+   "problems": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "model": {
+    "M104": "no_result"
+   },
+   "person": {
+    "M104": "no_result"
+   }
+  },
+  {
+   "id": "M105-old-cloudflare",
+   "at": "2026-12-31T13:58:38Z",
+   "status": 200,
+   "seconds": 1.43,
+   "tokens_in": 1601,
+   "tokens_out": 152,
+   "neurons": 14.34,
+   "usable": false,
+   "problems": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "model": {
+    "M105": "wrong"
+   },
+   "person": {
+    "M105": "no_result"
+   }
+  },
+  {
+   "id": "M105-new-cloudflare",
+   "at": "2026-12-31T13:58:44Z",
+   "status": 200,
+   "seconds": 0.79,
+   "tokens_in": 1061,
+   "tokens_out": 25,
+   "neurons": 6.75,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M105": "right"
+   },
+   "person": {
+    "M105": "right"
+   }
+  },
+  {
+   "id": "M106-new-cloudflare",
+   "at": "2026-12-31T13:58:50Z",
+   "status": 200,
+   "seconds": 0.55,
+   "tokens_in": 1095,
+   "tokens_out": 27,
+   "neurons": 7.01,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M106": "right"
+   },
+   "person": {
+    "M106": "right"
+   }
+  },
+  {
+   "id": "M106-old-cloudflare",
+   "at": "2026-12-31T13:58:56Z",
+   "status": 200,
+   "seconds": 1.68,
+   "tokens_in": 1635,
+   "tokens_out": 157,
+   "neurons": 14.71,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "M106": "right"
+   },
+   "person": {
+    "M106": "right"
+   }
+  },
+  {
+   "id": "M107-old-cloudflare",
+   "at": "2026-12-31T13:59:02Z",
+   "status": 200,
+   "seconds": 1.21,
+   "tokens_in": 1610,
+   "tokens_out": 179,
+   "neurons": 15.37,
+   "usable": false,
+   "problems": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "model": {
+    "M107": "no_result"
+   },
+   "person": {
+    "M107": "no_result"
+   }
+  },
+  {
+   "id": "M107-new-cloudflare",
+   "at": "2026-12-31T13:59:09Z",
+   "status": 200,
+   "seconds": 1.45,
+   "tokens_in": 1070,
+   "tokens_out": 36,
+   "neurons": 7.2,
+   "usable": false,
+   "problems": [
+    "the conclusion doesn't fit its results"
+   ],
+   "model": {
+    "M107": "no_result"
+   },
+   "person": {
+    "M107": "no_result"
+   }
+  },
+  {
+   "id": "M108-new-cloudflare",
+   "at": "2026-12-31T13:59:15Z",
+   "status": 200,
+   "seconds": 0.44,
+   "tokens_in": 1087,
+   "tokens_out": 27,
+   "neurons": 6.96,
+   "usable": false,
+   "problems": [
+    "a query is in the plan twice"
+   ],
+   "model": {
+    "M108": "no_result"
+   },
+   "person": {
+    "M108": "no_result"
+   }
+  },
+  {
+   "id": "M108-old-cloudflare",
+   "at": "2026-12-31T13:59:20Z",
+   "status": 200,
+   "seconds": 2.4,
+   "tokens_in": 1627,
+   "tokens_out": 174,
+   "neurons": 15.28,
+   "usable": false,
+   "problems": [
+    "the conclusion doesn't fit its results"
+   ],
+   "model": {
+    "M108": "no_result"
+   },
+   "person": {
+    "M108": "no_result"
+   }
+  },
+  {
+   "id": "H1-old-groq",
+   "at": "2026-12-31T13:59:43Z",
+   "status": 200,
+   "seconds": 1,
+   "tokens_in": 1685,
+   "tokens_out": 363,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H1.region": "right",
+    "H1.join_date": "missed",
+    "H1.age": "missed"
+   },
+   "person": {
+    "H1.region": "right",
+    "H1.join_date": "missed",
+    "H1.age": "missed"
+   }
+  },
+  {
+   "id": "H1-new-groq",
+   "at": "2026-12-31T14:00:49Z",
+   "status": 200,
+   "seconds": 0.55,
+   "tokens_in": 933,
+   "tokens_out": 133,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "right"
+   },
+   "person": {
+    "H1.region": "right",
+    "H1.join_date": "right",
+    "H1.age": "right"
+   }
+  },
+  {
+   "id": "H2-new-groq",
+   "at": "2026-12-31T14:01:55Z",
+   "status": 200,
+   "seconds": 0.62,
+   "tokens_in": 1019,
+   "tokens_out": 127,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   },
+   "person": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   }
+  },
+  {
+   "id": "H2-old-groq",
+   "at": "2026-12-31T14:03:00Z",
+   "status": 200,
+   "seconds": 1.07,
+   "tokens_in": 1852,
+   "tokens_out": 519,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   },
+   "person": {
+    "H2.type": "right",
+    "H2.premium": "right",
+    "H2.start_date": "right",
+    "H2.end_date": "right"
+   }
+  },
+  {
+   "id": "H3-old-groq",
+   "at": "2026-12-31T14:04:07Z",
+   "status": 200,
+   "seconds": 0.79,
+   "tokens_in": 1728,
+   "tokens_out": 441,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H3.claim_date": "missed",
+    "H3.amount": "missed",
+    "H3.status": "right"
+   },
+   "person": {
+    "H3.claim_date": "missed",
+    "H3.amount": "missed",
+    "H3.status": "right"
+   }
+  },
+  {
+   "id": "H3-new-groq",
+   "at": "2026-12-31T14:05:12Z",
+   "status": 200,
+   "seconds": 0.7,
+   "tokens_in": 965,
+   "tokens_out": 151,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H3.claim_date": "right",
+    "H3.amount": "right",
+    "H3.status": "right"
+   },
+   "person": {
+    "H3.claim_date": "right",
+    "H3.amount": "right",
+    "H3.status": "right"
+   }
+  },
+  {
+   "id": "H4-new-groq",
+   "at": "2026-12-31T14:06:18Z",
+   "status": 200,
+   "seconds": 0.7,
+   "tokens_in": 952,
+   "tokens_out": 154,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   },
+   "person": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   }
+  },
+  {
+   "id": "H4-old-groq",
+   "at": "2026-12-31T14:07:24Z",
+   "status": 200,
+   "seconds": 0.94,
+   "tokens_in": 1719,
+   "tokens_out": 384,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   },
+   "person": {
+    "H4.customer_id": "right_open",
+    "H4.age": "right_open",
+    "H4.region": "right_open"
+   }
+  },
+  {
+   "id": "H5-old-groq",
+   "at": "2026-12-31T14:08:30Z",
+   "status": 200,
+   "seconds": 1.14,
+   "tokens_in": 1579,
+   "tokens_out": 407,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H5.type": "right_open",
+    "H5.start_date": "missed",
+    "H5.end_date": "right_open"
+   },
+   "person": {
+    "H5.type": "right_open",
+    "H5.start_date": "missed",
+    "H5.end_date": "right_open"
+   }
+  },
+  {
+   "id": "H5-new-groq",
+   "at": "2026-12-31T14:09:36Z",
+   "status": 200,
+   "seconds": 0.58,
+   "tokens_in": 870,
+   "tokens_out": 125,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H5.type": "right_open",
+    "H5.start_date": "right",
+    "H5.end_date": "guess"
+   },
+   "person": {
+    "H5.type": "right_open",
+    "H5.start_date": "missed",
+    "H5.end_date": "right_open"
+   }
+  },
+  {
+   "id": "H6-new-groq",
+   "at": "2026-12-31T14:10:42Z",
+   "status": 200,
+   "seconds": 0.67,
+   "tokens_in": 950,
+   "tokens_out": 180,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H6.age": "missed",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   },
+   "person": {
+    "H6.age": "missed",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   }
+  },
+  {
+   "id": "H6-old-groq",
+   "at": "2026-12-31T14:11:47Z",
+   "status": 200,
+   "seconds": 0.98,
+   "tokens_in": 1721,
+   "tokens_out": 478,
+   "neurons": null,
+   "usable": true,
+   "problems": [],
+   "model": {
+    "H6.age": "right",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   },
+   "person": {
+    "H6.age": "right",
+    "H6.region": "right",
+    "H6.join_date": "right"
+   }
+  }
+ ]
+}

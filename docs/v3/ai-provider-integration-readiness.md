@@ -320,7 +320,7 @@ Each number is for one use alone. **Both uses share both limits,** and all peopl
 5. **Limits:** 20,000 characters, 20 seconds, one correction, 50 calls for each person and day. The database counts, one at a time.
 6. **Strict replies.** Unknown, missing, repeated or null fields are refused.
 7. **Errors** are logged as a kind and a place in the code, never with their text. This holds for the whole API.
-8. **No model decides.** It can't approve, reject, load, send or change anything. The workers check a suggestion again and run only their 14 operations.
+8. **No model decides.** It can't approve, reject, load, send or change anything. The workers check a suggestion again and run only their 19 operations.
 
 ## The adapters
 
@@ -781,7 +781,7 @@ So the easy questions have a fair chance now, and the harder ones stay uncertain
 
 ### New cases for Ask
 
-> **UNEXECUTED.** No model has seen them. Sending one needs the owner's yes.
+> **Played once on 31 December 2026,** the 12 that reach a model, with `ask-agent-3` and `ask-recipe-2`: [3 and 8 right](prompt-comparison.md#what-happened). They count as known now. `ask-agent-4`, which the marks here were written for, has never been tried.
 
 [`ask-holdout.json`](../../backend/Verity.Api.Tests/Benchmark/ask-holdout.json) has 20 new questions with invented rows of their own: 12 customers, 13 policies, 14 claims. The right answers are worked out from the rows in plain steps, not by Verity's queries. [`Holdout.cs`](../../backend/Verity.Api.Tests/Benchmark/Holdout.cs) checks all of this in every test run.
 

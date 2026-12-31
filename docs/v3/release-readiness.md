@@ -1,9 +1,9 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Both models were tried with invented cases on 31 December 2026, and [neither passed](ai-provider-integration-readiness.md#both-models-on-31-december-2026): Gemma guessed once, and none of GLM's eight plans could be used. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Three models were tried with invented cases on 31 December 2026, and [none passed](prompt-comparison.md#what-happened), also not with better prompts. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
 
 > [!IMPORTANT]
-> **Whether any data may go to an outside AI company isn't decided.** The owner allowed only one [pilot with invented data](ai-provider-integration-readiness.md#the-first-pilot), which has ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
+> **Whether any data may go to an outside AI company isn't decided.** The owner allowed only [pilots with invented data](ai-provider-integration-readiness.md#the-first-pilot) and one [comparison](prompt-comparison.md), which have ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
 
 [Against the goal](#against-the-goal) · [What is ready](#what-is-ready) · [What is missing](#what-is-missing) · [What only the owner can do](#what-only-the-owner-can-do) · [Release steps](#release-steps) · [Known limits](#known-limits)
 
@@ -13,9 +13,9 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 
 | Needed | State | Why |
 |---|---|---|
-| Data Preparation AI passes its real evaluation | **Fail** | Gemma, 31 December 2026: K6 with 2 right answers, 3 were needed, and [one guess](ai-provider-integration-readiness.md#both-models-on-31-december-2026), none was allowed. K1 wasn't sent |
-| Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions and the form had a gap, which is closed. No model has seen either, and [new cases](ai-provider-integration-readiness.md#new-cases-for-ask) are ready. [Why both failed](architecture-reassessment.md), with smaller contracts that are tested without a model |
-| The second model is evaluated | **Blocked** | GPT-OSS 120B had [one K6](ai-provider-integration-readiness.md#one-k6-at-groq) on 31 December 2026 and failed. It has had nothing for Ask |
+| Data Preparation AI passes its real evaluation | **Fail** | 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, and 1 guess that Verity stopped. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
+| Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used |
+| The second model is evaluated | **Blocked** | GPT-OSS 120B did best at column questions, in 13 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
 | M6 | **Blocked** | Begun: security audit, and a rehearsal with invented data. The rest needs the rows above and below |
@@ -45,7 +45,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Three human decisions | Unchanged. No tool or function lets a model approve, reject, load or release. Only the person who owns a batch can decide about it, and only if they are on the list of approvers. So nobody checks a second time. If a suggestion was only a guess, the plan and its approval say so |
 | [A person's yes](architecture.md#a-persons-yes) | Built: asked for each use, provider and model, saved, checked before every call, and can be taken back. No text is approved, so nobody can allow anything yet |
 | Database | Eight changes, tested only in throwaway databases. Each refuses any other |
-| Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests. They know [more cleaning steps](transformations.md): of 71 unseen messy values 70 end right and none wrong, where V2 got 35 right and 1 wrong |
+| Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests. They know [more cleaning steps](transformations.md): of 71 unseen messy values 70 end right and none wrong, where V2 got 35 right and 1 wrong. They also read [messy text files](text-files.md), and set a row aside when nobody can tell which value belongs where |
 | With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
 | Tests on every push | API and database, workers and sandbox, website, and the secret scan |
 
