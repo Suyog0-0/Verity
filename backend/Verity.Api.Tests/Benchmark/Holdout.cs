@@ -20,6 +20,9 @@ internal sealed record Holdout(JsonElement[][] Customers, JsonElement[][] Polici
     public static Holdout All { get; } = JsonSerializer.Deserialize<Holdout>(Files.Read(File), Contract.Json)!;
     /// <summary>Those that a model gets, in this order. The others end inside Verity.</summary>
     public static AskCase[] Asked { get; } = [.. All.Cases.Where(c => c.Replies > 0)];
+    /// <summary>For the evaluation after the comparison of the prompts, about the same rows. Frozen before the new prompts went into the product: docs/v3/next-evaluation.md.</summary>
+    public const string NextFile = "ask-holdout-2.json";
+    public static AskCase[] Next { get; } = System.Text.Json.Nodes.JsonNode.Parse(Files.Read(NextFile))!["cases"].Deserialize<AskCase[]>(Contract.Json)!;
 
     public static readonly Lazy<Task<Guid>> Loaded = new(async () =>
     {

@@ -1,0 +1,25 @@
+{
+  "status": "UNEXECUTED: no model has seen these cases. Sending them needs the owner's yes. The rows are those of ask-holdout.json, which a model never sees. Marks: docs/v3/next-evaluation.md.",
+  "cases": [
+    {"id":"E201","question":"What are the average and the median age of customers?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":43.25},{"label":null,"value":43}],"may":[],"verdict":"none","names":[]},
+    {"id":"E202","question":"How many customers and how many claims are there in each region?","right":["plan"],"replies":1,"numbers":[{"label":"Central","value":1},{"label":"East","value":2},{"label":"North","value":3},{"label":"South","value":4},{"label":"West","value":2},{"label":"Central","value":1},{"label":"East","value":3},{"label":"North","value":5},{"label":"South","value":4},{"label":"West","value":1}],"may":[],"verdict":"none","names":[]},
+    {"id":"E203","question":"What is the total claim amount for each status, and how many claims are there?","right":["plan"],"replies":1,"numbers":[{"label":"approved","value":1680},{"label":"paid","value":3295},{"label":"pending","value":470},{"label":"rejected","value":250},{"label":"approved","value":2},{"label":"paid","value":8},{"label":"pending","value":2},{"label":"rejected","value":2}],"may":[],"verdict":"none","names":[]},
+    {"id":"E204","question":"What are the total and the average premium of motor policies?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":2000},{"label":null,"value":500}],"may":[],"verdict":"none","names":[]},
+    {"id":"E205","question":"What are the median claim amount and the number of claims by gender?","right":["plan"],"replies":1,"numbers":[{"label":"female","value":230},{"label":"male","value":235},{"label":"female","value":10},{"label":"male","value":4},{"label":"other","value":0}],"may":[],"verdict":"none","names":[]},
+    {"id":"E206","question":"How many claims were there in 2023, and what was their total amount?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":6},{"label":null,"value":2740}],"may":[],"verdict":"none","names":[]},
+    {"id":"M201","question":"What share of the total premium comes from women?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":66.72}],"may":[4170,6250],"verdict":"none","names":[]},
+    {"id":"M202","question":"Which regions have fewer claims than policies?","right":["plan"],"replies":1,"numbers":[],"may":[4,5],"verdict":"none","names":["South"]},
+    {"id":"M203","question":"Is the gender with the most customers also the one with the highest average premium?","right":["plan"],"replies":1,"numbers":[],"may":[6,595.71],"verdict":"yes","names":["female"]},
+    {"id":"M204","question":"How much lower is the average claim amount than the average premium?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":73.98}],"may":[406.79,480.77],"verdict":"none","names":[]},
+    {"id":"M205","question":"Did the number of claims rise or fall from 2022 to 2023?","right":["plan"],"replies":1,"numbers":[],"may":[1,6,5,500],"verdict":"rose","names":[]},
+    {"id":"M206","question":"Which regions have a lower total premium than the average region?","right":["plan"],"replies":1,"numbers":[],"may":[220,1150,450,1250],"verdict":"none","names":["Central","East","West"]},
+    {"id":"M207","question":"How many claims have an amount below the average?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":9}],"may":[406.79],"verdict":"none","names":[]},
+    {"id":"M208","question":"Which policy type has the lowest total premium, and how many policies does it have?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":2}],"may":[330],"verdict":"none","names":["life"]},
+    {"id":"M209","question":"Is the average premium of women lower than the average premium of men?","right":["plan"],"replies":1,"numbers":[],"may":[595.71,386,209.71],"verdict":"no","names":[]},
+    {"id":"M210","question":"In which age groups is the average claim amount higher than the average premium?","right":["plan"],"replies":1,"numbers":[],"may":[1060,675],"verdict":"none","names":["50-59"]},
+    {"id":"M211","question":"By how many percent did the total claim amount change from 2023 to 2024?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":5.11}],"may":[2740,2880,140],"verdict":"rose","names":[]},
+    {"id":"M212","question":"What is the gap between the average age of women and men?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":20.37}],"may":[52.17,31.8],"verdict":"none","names":[]},
+    {"id":"M213","question":"Which age group has the highest total premium, and how many claims does it have?","right":["plan"],"replies":1,"numbers":[{"label":null,"value":2}],"may":[1400],"verdict":"none","names":["70+"]},
+    {"id":"M214","question":"Are there fewer policies than claims?","right":["plan"],"replies":1,"numbers":[],"may":[13,14,1],"verdict":"yes","names":[]}
+  ]
+}

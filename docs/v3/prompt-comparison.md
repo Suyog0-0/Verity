@@ -73,11 +73,44 @@ One more candidate is ready, frozen before any reply: [`candidate.json`](../../e
 | **Better by the rule?** | | **Yes** | | **No** | | **Yes** |
 | **Passed the marks?** | No | No | No | No | No | No |
 
-- **Gemma: more careful, not better at finding.** Of the 14 columns that can be known, it chose 9 with the new prompt and 10 with the old one. The gain is that it stopped guessing, and that Verity could use every reply. It made one new mistake, in H6.
-- **GPT-OSS: the best result, and not better by the rule.** It chose 13 of the 14, where the old prompt got 9. But it also guessed once, in H5: it gave one column to two fields. Verity turned both into open questions, so nobody would have seen the guess. The rule counts what the model chose too, and the old prompt had no guess. Counted only after the checks, it would have been better, and would have met the marks with 12 of 14.
+- **Gemma: more careful, not better at finding.** Of the 14 columns that can be known, the model chose 9 with the new prompt and 10 with the old one. The gain is that it stopped guessing, and that Verity could use every reply. It made one new mistake, in H6. [Why 7 and 11 are both right](#why-gemma-has-two-scores).
+- **GPT-OSS: the best result, and not better by the rule.** The model chose 13 of the 14, where the old prompt got 9. But it also guessed once, in H5: it gave one column to two fields. Verity turned both into open questions, so nobody would have seen the guess. The rule counts what the model chose too, and the old prompt had no guess. Counted only after the checks, it would have been better, and would have met the marks with 12 of 14.
 - **GLM: clearly better plans, still too few.** 3 of 4 easy ones and 5 of 8 others. All 4 and 7 were needed. Fixed rules without any model get 7 of these 12, with [two wrong answers](architecture-reassessment.md#what-the-tests-say).
 - **Verity's checks stopped every wrong plan for Ask,** 4 with the old prompt and 2 with the new one. The older check did that. The new one about the [kind of answer](architecture.md#ask-agent) wasn't needed here.
 - **No reply cited evidence about another column.** The new form can't, because the model names none there.
+
+### Why Gemma has two scores
+
+**Corrected on 31 December 2026, after the first report.** That report said "from 7 to 14 of 19" and "9 of 14, and 10 with the old prompt" side by side, without saying that these are two measures. The saved results were right and haven't changed. A [test](../../backend/Verity.Api.Tests/Benchmark/NextTests.cs) now counts this table and the one above again from them.
+
+| Gemma, 19 questions | Old, the model chose | Old, a person sees | New, both the same |
+|---|---|---|---|
+| Right column, of the 14 that can be known | 10 | 6 | 9 |
+| Rightly left open, of the 5 that can't | 1 | 1 | 5 |
+| **Right in all** | **11** | **7** | **14** |
+| Left open, but it can be known | 4 | 4 | 4 |
+| Guess at one of the 5 | 4 | 2 | 0 |
+| Wrong column | 0 | 0 | 1 |
+| No result, because Verity refused the reply | | 6 | 0 |
+
+- **For a person, 7 became 14.** 4 of the 7 more come from H3 and H5, where Verity refused the whole old reply. The other 3 come from the four files where both replies could be used.
+- **By the model's own choice, 11 became 14.** All of that is from leaving open what nobody can know: 5 in place of 1. It found one column less, 9 in place of 10.
+- **So the new prompt and form didn't make Gemma better at finding columns.** They made it more careful, and its replies usable. "Better by the rule" still holds, in both measures.
+
+### What this comparison can't show
+
+- **What the wording did.** The prompt, the layout of the input and the form of the reply changed together.
+- **What Gemma owes to the form alone.** One fault in an old reply refuses all answers about that file. In H3 and H5 Gemma answered a question and also called it unclear. The new form can't say that. It lost 6 answers this way, and 4 of them were right.
+- **How well a model finds evidence.** The old form asks for it. With the new one Verity adds it, so the model is asked for less.
+- **How reliable it is.** 6 files and 12 questions, each asked once. One other answer changes the table.
+- **How it is in daily use.** There was no correction and no second model. The product allows both with the old prompts.
+- **A neutral view.** The same author wrote the prompts, the rules and the cases.
+- **Anything about `ask-agent-4`.** The old side for Ask was `ask-agent-3`. No model has seen its successor, which was the prompt in the code.
+- **GPT-OSS for Ask,** or any model for dates, numbers, ids and codes. Only questions about columns were asked.
+- **That a model is needed.** Fixed rules without one got 7 of the 12 questions for Ask, with 2 wrong answers. GLM got 8, with none.
+- **The same work as in the product.** 3 of the 19 column questions are ones that Verity now leaves to the person without asking a model. They were asked here so that both sides got the same.
+
+These cases are known now, so they can't be used as a test again. The [next evaluation](next-evaluation.md) has new ones.
 
 ### Each column question
 
@@ -129,8 +162,8 @@ What the model chose. If a person would have seen something else, that comes aft
 ## What follows
 
 1. **Go on with the new prompts, not with the old ones.** For Gemma and GLM the rule says so. For GPT-OSS the old one stays the baseline until a new test says otherwise.
-2. **Nothing is switched on or put into the product.** `approved` in the [list of prompts](../../backend/Verity.Api/Prompts/registry.json) stays empty.
+2. **The new prompts are in the code since, and nothing is switched on.** No provider is connected, and no model was asked again. [What was built](next-evaluation.md#what-was-built). `approved` in the [list of prompts](../../backend/Verity.Api/Prompts/registry.json) stays empty.
 3. **No framework.** That test was only for the case that the new prompts don't help. They did, so the 24 extra requests weren't sent, and the candidate stays unseen.
 4. **No prompt is changed because of these cases.** They are known now. A better wording needs a new version and new cases, written before anybody asks a model.
 
-**What it doesn't show:** how reliable any of this is. Each case was asked once, there are few, and the author of the prompts wrote them. One other answer could change a line of the table. The [benchmark](benchmark-plan.md) asks far more, several times over.
+**What it doesn't show:** how reliable any of this is. Each case was asked once, there are few, and the author of the prompts wrote them. One other answer could change a line of the table. [More about that](#what-this-comparison-cant-show). The [benchmark](benchmark-plan.md) asks far more, several times over.

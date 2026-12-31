@@ -17,7 +17,9 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     // ---------- Data Preparation ----------
     internal sealed record File(string Id, string Dataset, string About, JsonElement[][] Columns, Dictionary<string, string> Truth)
     {
-        public static File[] All { get; } = JsonNode.Parse(Files.Read("columns-holdout.json"))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
+        public static File[] All { get; } = Of("columns-holdout.json");
+        public static File[] Next { get; } = Of("columns-holdout-2.json");
+        private static File[] Of(string name) => JsonNode.Parse(Files.Read(name))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
         /// <summary>The questions as the worker writes them: every column is a choice, with how many rows look like the field.</summary>
         public DataSummary Summary => DataSummary.Of([.. Truth.Keys.Select((needed, i) => new OpenQuestion(new Guid(i + 1, 0, 0, new byte[8]), JsonSerializer.SerializeToElement(new
         {
