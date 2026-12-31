@@ -7,6 +7,7 @@ namespace Verity.Api.Application;
 /// <summary>
 /// Finds out how a file is laid out: separated text, JSON or "Label: value" lines. It looks at the contents, never at the file's name.
 /// If more than one reading fits, all of them are kept and a person chooses. Messages say where, and never quote the file.
+/// If none fits every line, TextCheck looks for a table with some lines that don't fit.
 /// The worker reads the file again its own way (read_job.py) and stops if it doesn't find the same number of records and columns.
 /// </summary>
 public static class FileCheck
@@ -34,7 +35,7 @@ public static class FileCheck
         {
             file.Position = 0;
             var r = CsvCheck.Run(file, dataset, separator);
-            if (separator == ',' && r.Exact) return null;
+            if (separator == ',' && r.Exact && CsvCheck.Utf16(file) is null) return null;
             readings.Add((r, new { kind = "delimited", separator = separator.ToString(), records = r.Records, columns = r.Columns }));
         }
         var most = readings.MaxBy(r => r.Reading.Columns).Reading; // what the file most looks like, for the message
@@ -50,11 +51,16 @@ public static class FileCheck
             layout = new { formats = good.Select(r => r.Format) };
             return null;
         }
+        if (TextCheck.Find(file, dataset) is { Length: > 0 } found)
+        {
+            layout = new { formats = found };
+            return null;
+        }
         return most.Columns < 2 && labels.Length > 0 ? notLabels ?? Unknown : most.Problem ?? Unknown;
     }
 
     private static readonly CsvCheck.Problem Unknown = new("unknown_format",
-        "Verity can't tell how this file is laid out. It reads text with commas, semicolons, tabs or vertical bars between the values, JSON, and lines like \"Label: value\".");
+        "Verity can't tell how this file is laid out. It reads text with commas, semicolons, tabs, vertical bars or spaces between the values, columns that are lined up, JSON, and lines like \"Label: value\".");
 
     /// <summary>Files that are often taken for a CSV. Saying what they are helps more than "not UTF-8".</summary>
     private static CsvCheck.Problem? NotText(Stream file)
@@ -65,8 +71,7 @@ public static class FileCheck
         file.Position = 0;
         return first.StartsWith("PK\u0003\u0004"u8) || first.StartsWith((ReadOnlySpan<byte>)[0xD0, 0xCF, 0x11, 0xE0])
                 ? new("unknown_format", "This is a workbook or an archive, not a text file. Open it in your spreadsheet program and save the sheet as CSV UTF-8.")
-            : first.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || first.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF])
-                ? new("invalid_encoding", "This file is UTF-16 text, which some programs call Unicode Text. Save it as CSV UTF-8 and try again.") : null;
+            : null;
     }
 
     private static int FirstByte(Stream file)

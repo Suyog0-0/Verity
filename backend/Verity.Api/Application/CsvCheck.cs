@@ -14,14 +14,29 @@ public static partial class CsvCheck
     public sealed record Problem(string Code, string Reason);
 
     public const int MaxColumns = 60;
+    public const int MostRow = 100_000; // characters
     private const int MaxNameBytes = 100;
 
     /// <param name="Records">How many there are, when nothing is wrong.</param>
     /// <param name="Exact">The columns are exactly Verity's own.</param>
     public sealed record Reading(Problem? Problem, int Columns, int Records, bool Exact);
 
-    public static StreamReader Text(Stream file) =>
-        new(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+    /// <summary>The file as text, from its start: UTF-8, or UTF-16 if it begins with the mark of that.</summary>
+    public static StreamReader Text(Stream file)
+    {
+        Encoding encoding = Utf16(file) is { } big ? new UnicodeEncoding(big, byteOrderMark: true, throwOnInvalidBytes: true) : new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+        return new(file, encoding, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+    }
+
+    /// <returns>Whether its first byte is the high one, or null for any other text.</returns>
+    public static bool? Utf16(Stream file)
+    {
+        Span<byte> first = stackalloc byte[2];
+        file.Position = 0;
+        first = first[..file.ReadAtLeast(first, 2, throwOnEndOfStream: false)];
+        file.Position = 0;
+        return first switch { [0xFF, 0xFE] => false, [0xFE, 0xFF] => true, _ => null };
+    }
 
     public static Reading Run(Stream csv, Datasets.Definition dataset, char separator = ',')
     {
@@ -87,6 +102,7 @@ public static partial class CsvCheck
 
     [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex Data();
+    public static bool LooksLikeData(string cell) => Data().IsMatch(cell.Trim());
 
     /// <summary>The names of the columns, whichever format they came from.</summary>
     public static Problem? CheckNames(string[] header, Datasets.Definition dataset)

@@ -1,0 +1,65 @@
+"""Messy text files, against right answers that were fixed before the reader was written (text/build.py). TextCheckTests in the API finds the layouts used here.
+
+The one thing that must never happen is a wrong row that looks right. Setting a readable row aside is allowed, and counted.
+Run it as a program to see every case: python tests/test_text.py development
+"""
+import hashlib
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from verity_worker.prepare.jobs import read_job
+
+HERE = Path(__file__).parent / "text"
+FROZEN = {"development": "698f1ad5e32f8fe5fe29bceeb7ce3b60624c09f1eb621a90cdb84e8e3af373df", "holdout": "e642caab6fdc06a66b81f5225e5a817222c2358a493806f46384a9d52702b660"}
+
+
+def judged(case: dict, how: dict) -> Counter:
+    """right, aside (readable, but set aside), refused (rightly set aside), wrong (other values than the right ones), taken (accepted, though nobody can say what it means), lost."""
+    text = case["text"].removeprefix("\ufeff")
+    names, rows, _, _ = read_job.reading(text, how)
+    out = Counter(columns=names == case["columns"])
+    at = 0
+    for start, record, note, span in rows:
+        got = [record.get(n, ("",))[0] for n in names]
+        if note:
+            assert span[0] == start and text[slice(*span)].strip(), "the whole row is kept"
+        if at >= len(case["rows"]):
+            out["wrong"] += 1
+            continue
+        want = case["rows"][at]
+        values = want.get("values") if isinstance(want, dict) else want
+        at += 1
+        if note == "unclear":
+            out["refused" if values is None else "aside"] += 1
+            if values and "\n" in "".join(values) and "\n" not in text[slice(*span)].strip():  # one record over two lines, set aside as two
+                at -= sum(out[k] for k in ("half",)) == 0
+                out["half"] = 1 - out["half"]
+                out["aside"] -= out["half"]
+        elif values is None:
+            out["taken"] += 1
+        else:
+            out["right" if [v.replace("\r\n", "\n") for v in got] == values and (note == "extra") == isinstance(want, dict) else "wrong"] += 1
+    out["lost"] = len(case["rows"]) - at
+    return out
+
+
+def score(name: str) -> dict[str, Counter | str]:
+    cases, layouts = json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")), json.loads((HERE / "layouts.json").read_text(encoding="utf-8"))[name]
+    return {c["name"]: judged(c, f[0]) if len(f := layouts[c["name"]].get("formats", [])) == 1 else f"{len(f)} readings" for c in cases}
+
+
+@pytest.mark.parametrize("name", FROZEN)
+def test_the_sets_are_the_ones_from_before_the_reader(name):
+    assert hashlib.sha256((HERE / f"{name}.json").read_bytes()).hexdigest() == FROZEN[name]
+
+
+if __name__ == "__main__":
+    total = Counter()
+    for case, result in score(sys.argv[1]).items():
+        print(f"{case:48}", dict(result) if isinstance(result, Counter) else result)
+        total.update(result if isinstance(result, Counter) else {"not one reading": 1})
+    print("ALL", dict(total))

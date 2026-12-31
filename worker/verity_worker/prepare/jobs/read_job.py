@@ -4,7 +4,8 @@ In: /in/<dataset>.csv (the original, whatever its format), /rules/formats.json. 
 
 The table has the columns c1, c2, ... in place of the file's own names, so no name from a file ever reaches Spark or a script. `line` is
 where the record starts, and `at` says where every value stands in the original ("start:end", or "-" for none). audit_job.py looks each
-value up there again. No value is changed, added or guessed. Whatever doesn't fit the format ends the job.
+value up there again. No value is changed, added or guessed. Whatever doesn't fit the format ends the job, unless the API already found that
+some lines don't fit: then uneven.py reads them, and each of those rows has a `note` and its whole text (`raw`) in two more columns.
 """
 import csv
 import json
@@ -13,6 +14,8 @@ from bisect import bisect_right
 from collections import Counter
 from json.decoder import scanstring
 from pathlib import Path
+
+import uneven
 
 SIGN = "(?:[£$€₹¥]|USD|EUR|GBP|CHF|INR|NPR|JPY|AUD|CAD)?"
 NUMBER = rf"-?{SIGN} ?(?:[0-9]{{1,3}}(?:,[0-9]{{3}})+|[0-9]{{1,3}}(?:\.[0-9]{{3}})+|[0-9]{{1,3}}(?:[ \u00a0\u202f'\u2019][0-9]{{3}})+|[0-9]+)(?:[.,][0-9]+)? ?{SIGN}"
@@ -168,6 +171,31 @@ def labelled(text: str, starts: str):
 READERS = {"delimited": lambda text, how: delimited(text, how["separator"]), "json": lambda text, how: structured(text), "labels": lambda text, how: labelled(text, how["starts"])}
 
 
+def decoded(raw: bytes) -> str:
+    return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+
+
+def reading(text: str, how: dict) -> tuple[list[str], list[tuple], int, int]:
+    """The names, the rows [(start, {name: (value, start, end)}, note, (start, end) of the whole row)], how many records there are, and how many fit."""
+    if "uneven" in how:
+        t = uneven.table(text, how, LOOKS)
+        return t["names"], t["rows"], t["records"], t["full"]
+    rows = [(start, record, None, None) for start, record in READERS[how["kind"]](text, how)]
+    return [*dict.fromkeys(name for _, record, _, _ in rows for name in record)], rows, len(rows), len(rows)
+
+
+def shown(text: str, how: dict, names: list[str], rows: list[tuple], records: int, full: int, line) -> dict:
+    """What a person sees of a file before anything is cleaned: its first rows, and examples of every kind of row that didn't fit. Long texts are cut."""
+    short = lambda value, most=40: value if len(value) <= most else value[:most - 1] + "\u2026"
+    values = lambda record: [short((record.get(n) or ("",))[0]) for n in names[:12]]
+    odd, notes = [], Counter(note for _, _, note, _ in rows if note)
+    for start, record, note, span in rows:
+        if note and sum(o["note"] == note for o in odd) < 3:
+            odd.append({"line": line(start), "note": note, "raw": short(text[span[0]:span[1]], 200), "values": values(record)})
+    return {"names": [short(n) for n in names[:12]], "more": max(0, len(names) - 12), "records": records, "full": full, "above": how.get("line", 1) - 1, "named": how.get("names", True),
+            "sample": [values(record) for _, record, note, _ in rows if note != "unclear"][:5], "notes": dict(notes), "odd": odd}
+
+
 def similar(value: str, target: str) -> bool:
     a, b = re.sub("[^a-z]", "", value.lower()), target.lower()
     return re.fullmatch(r"[A-Za-z]+\.?", value) is not None and (a.startswith(b) or b.startswith(a))
@@ -189,17 +217,19 @@ def main() -> None:
     formats, checks = json.loads(Path("/rules/formats.json").read_text()), json.loads(Path("/rules/context.json").read_text())["checks"]["datasets"]
     tables = {}
     for dataset, how in formats.items():
-        text = Path(f"/in/{dataset}.csv").read_bytes().decode("utf-8-sig")
-        lines = [m.start() for m in re.finditer("\n", text)]
-        records = list(READERS[how["kind"]](text, how))
-        names = [*dict.fromkeys(name for _, record in records for name in record)]
+        text = decoded(Path(f"/in/{dataset}.csv").read_bytes())
+        lines = [m.start() for m in re.finditer("\r\n|\n|\r", text)]
+        line = lambda start: bisect_right(lines, start - 1) + 1
+        names, rows, records, full = reading(text, how)
+        odd = any(note for _, _, note, _ in rows)
         counts, filled = {n: Counter() for n in names}, Counter()
         with open(f"/out/{dataset}.csv", "w", newline="", encoding="utf-8") as f:
             table = csv.writer(f, lineterminator="\n")
-            table.writerow(["line", "at", *(f"c{i}" for i in range(1, len(names) + 1))])
-            for start, record in records:
+            table.writerow(["line", "at", *(f"c{i}" for i in range(1, len(names) + 1)), *(["note", "raw"] if odd else [])])
+            for start, record, note, span in rows:
                 row = [record.get(n) or ("", 0, 0) for n in names]
-                table.writerow([bisect_right(lines, start - 1) + 1, " ".join(f"{a}:{b}" if v else "-" for v, a, b in row), *(v for v, _, _ in row)])
+                more = [(note or "", 0, 0), (text[slice(*span)].strip(), *span) if note else ("", 0, 0)] if odd else []
+                table.writerow([line(start), " ".join(f"{a}:{b}" if v and b else "-" for v, a, b in [*row, *more]), *(v for v, _, _ in [*row, *more])])
                 filled[tuple(i for i, (v, _, _) in enumerate(row) if v)] += 1
                 for name, (value, _, _) in zip(names, row):
                     if value:
@@ -224,7 +254,7 @@ def main() -> None:
         # Pairs of columns of which no record fills both, such as two names for the same thing.
         both = {pair for group in filled for i, a in enumerate(group) for pair in ((a, b) for b in group[i + 1:])}
         apart = [[a, b] for a in range(len(names)) for b in range(a + 1, len(names)) if (a, b) not in both and columns[a]["filled"] and columns[b]["filled"]]
-        tables[dataset] = {"rows": len(records), "columns": columns, "apart": apart}
+        tables[dataset] = {"rows": len(rows), "records": records, "columns": columns, "apart": apart, "shown": shown(text, how, names, rows, records, full, line)}
     Path("/out/tables.json").write_text(json.dumps(tables))
 
 
