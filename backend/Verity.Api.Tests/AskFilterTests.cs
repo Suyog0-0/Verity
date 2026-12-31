@@ -189,7 +189,7 @@ Assert.Equal(0L, await ApiFixture.ScalarAsync<long>($"select count(*) from app.a
         // A limit that doesn't fit what the plan counts: nothing runs, and no second reply is asked for, because that would say something about the limit
         var tap = new Tap(One(Claims));
         await using var app = AskAgentTests.Api(api, tap);
-        var answer = await AskAsync(Client(app, user), "How many customers have no policy?");
+        var answer = await AskAsync(Client(app, user), "How many claims do customers with no policy have?");
         Assert.Equal(("unavailable", "limits_not_added", 0, 1), (answer.Outcome, answer.Failure, answer.Evidence.Count, tap.Got.Count));
     }
 

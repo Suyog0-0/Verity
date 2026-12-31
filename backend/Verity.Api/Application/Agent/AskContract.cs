@@ -57,9 +57,10 @@ internal static partial class Contract
     private const string Version = "version must be 3", OnlyPlan = "only the action plan has calls and a conclusion, and it needs both", OnlyRefuse = "only the action refuse has a refusal, and it needs one", OnlyAsk = "only the action ask has choices",
         Choices = "ask with 1 to 4 choices the data can answer", Calls = "use 1 to 5 calls", InOrder = "number the calls r1, r2 and so on, in order", NoTool = "there is no such tool", Arguments = "the arguments don't belong to the tool",
         NoResult = "something names a result that doesn't exist before it, or isn't one number where it must be", NoFit = "a calculation needs numbers of the same kind", BadQuery = "that query can't be answered correctly",
-        Again = "a query is in the plan twice", Filters = "use the names of the question's filters as it does, and no others", NotEarlier = "the question has no limit that comes from an earlier result", BadConclusion = "the conclusion doesn't fit its results";
-    /// <summary>Everything that <see cref="Check"/> can say. Only these go back to a model, so a reply can't come back as input. All of them follow from the plan alone: nothing has run yet.</summary>
-    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion];
+        Again = "a query is in the plan twice", Filters = "use the names of the question's filters as it does, and no others", NotEarlier = "the question has no limit that comes from an earlier result", BadConclusion = "the conclusion doesn't fit its results",
+        NotNamed = "the plan measures or groups by something that the question doesn't name, or leaves out something that it names";
+    /// <summary>Everything that <see cref="Check"/> and <see cref="Strays"/> can say. Only these go back to a model, so a reply can't come back as input. All of them follow from the plan alone: nothing has run yet.</summary>
+    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion, NotNamed];
     /// <summary>The form a reply is asked for in, from the gateway as well as from the benchmark.</summary>
     public static JsonNode Schema<T>()
     {
@@ -159,6 +160,33 @@ internal static partial class Contract
             if (problems.Count == 0) If(!known.Fits(step.Conclusion!) || !known.Uses(step.Conclusion!, outline.Filters.Sides.Keys) || outline.Filters.Rank is not null && (step.Conclusion!.Kind != ConclusionKind.Show || !queries.Any(q => q.Dimensions.Length == 1)), BadConclusion); // a list that is cut off has no top
         }
         return new(step, true, [.. problems.Distinct()], dangers);
+    }
+
+    /// <summary>
+    /// Whether a plan is about what the question names. A plan can have the right form and still total a premium where the average claim was asked for, and nobody would see that from its form.
+    /// It says no only if the parts settle it: a word such as "highest" can mean several measures, so it settles none.
+    /// Not a part of <see cref="Check"/>: the benchmark counts such a plan as a wrong answer of the model, and its marks were fixed before this existed.
+    /// </summary>
+    public static IReadOnlyList<string> Strays(Step step, AskOutline outline) => step.Action != StepAction.Plan || Keeps(step, [.. step.Calls.Select(c => c.Query).OfType<QueryArgs>()], outline.Parts) ? [] : [NotNamed];
+
+    private static bool Keeps(Step step, List<QueryArgs> queries, IReadOnlyList<Part> parts)
+    {
+        bool Has(string kind, params string[] names) => parts.Any(p => p.Kind == kind && names.Contains(p.Is));
+        var measured = queries.Where(q => q.Metric.Field is not null).Select(q => (Kind: DataSummary.Named(q.Metric.Kind), Field: DataSummary.Named(q.Metric.Field!.Value))).ToList();
+        var groups = queries.SelectMany(q => q.Dimensions).Select(d => DataSummary.Named(d.Grain is { } grain ? grain : d.Field)).ToHashSet();
+        string[] times = ["year", "quarter", "month"], fields = ["premium", "amount", "age"], kinds = ["average", "total", "median", "largest", "smallest"];
+        var asked = kinds.Where(k => Has("measure", k)).ToList();
+
+        var averages = queries.Any(q => q.Metric.Per is not null) || step.Calls.Any(c => c.Calculation?.Kind == CalculationKind.AverageOfGroups);
+        var counted = queries.Where(q => q.Metric.Field is null).Select(q => DataSummary.Named(q.Metric.Of)).ToList();
+        return measured.All(m => Has("field", m.Field) || m.Field == "amount" && asked.Count > 0 && Has("record", "claims")) // "the average claim"
+            && counted.All(of => Has("record", of) || !parts.Any(p => p.Kind == "record") && (measured.Count == 0 || Has("measure", "count"))) && (counted.Count > 0 || !Has("measure", "count"))
+            && queries.All(q => q.Metric.Per is not { } per || Has("record", DataSummary.Named(per)))
+            && fields.All(f => !Has("field", f) || measured.Any(m => m.Field == f))
+            && (asked.Count == 0 || measured.All(m => asked.Contains(m.Kind) || Has("compare", "highest", "lowest", "above_average", "below_average")))
+            && asked.All(k => measured.Any(m => m.Kind == k) || k == "average" && averages || k == "total" && measured.Count == 0) // "the total claims" are a count
+            && groups.All(g => Has("group", g) || times.Contains(g) && Has("compare", "change", "rise", "fall")) // "over time"
+            && parts.Where(p => p.Kind == "group").All(p => groups.Contains(p.Is) || times.Contains(p.Is) && Has("filter", "t1"));
     }
 
     /// <summary>What is known about results before they exist: which query, which groups, which unit.</summary>

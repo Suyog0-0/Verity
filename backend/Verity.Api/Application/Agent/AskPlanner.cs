@@ -27,7 +27,7 @@ public sealed class AskPlanner(IAiGateway ai, TimeProvider clock, ILogger<AskPla
     {
         var id = Guid.NewGuid();
         var talked = await ai.TalkAsync<Step>(outline.User, problems => new(AiPurpose.Ask, null, id, AiInput.Of(outline, problems is null ? MostReplies : MostReplies - 1, problems)), Longest, Contract.NoStructure,
-            step => Contract.Check(JsonSerializer.Serialize(step, Contract.Json), outline).Problems, log, ct);
+            step => Contract.Check(JsonSerializer.Serialize(step, Contract.Json), outline).Problems is { Count: > 0 } wrong ? wrong : Contract.Strays(step, outline), log, ct);
         return new(talked.Value, talked.Call, talked.Asked, talked.Failure is { } f ? DataSummary.Named(f) : null);
     }
 }

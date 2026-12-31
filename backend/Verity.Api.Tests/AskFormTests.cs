@@ -54,6 +54,36 @@ public sealed class AskFormTests
         Assert.Equal((21 + 5 + 4 * 3, 936 + 48), (good, all));
     }
 
+    /// <summary>All of these have the right form. Before 31 December 2026 the first of each pair was shown as an answer, although it is about something else or leaves out a part.</summary>
+    [Fact]
+    public void A_plan_about_something_the_question_does_not_name_is_refused()
+    {
+        static ToolCall Q(string id, MetricKind kind, Entity of, Field? field, Field[]? by = null, Entity? per = null, string[]? filters = null) =>
+            new(id, Contract.RunQuery, new(new(kind, of, field, per), [.. (by ?? []).Select(f => new Dimension(f, null))], filters ?? [], [], Order.None), null);
+        static ToolCall Sum(string id, CalculationKind kind, string left, string? right) => new(id, Contract.Calculate, null, new(kind, left, right));
+        static Step Show(string on, params ToolCall[] calls) => new(3, StepAction.Plan, calls, new(ConclusionKind.Show, [on]), null, []);
+        var perPolicy = Q("r1", MetricKind.Count, Entity.Claims, null, per: Entity.Policies);
+        (string Question, Step Wrong, Step Right)[] cases =
+        [
+            ("the average claim amount", Show("r1", Q("r1", MetricKind.Total, Entity.Claims, Field.Amount)), Show("r1", Q("r1", MetricKind.Average, Entity.Claims, Field.Amount))), // another way to work it out
+            ("the total premium", Show("r1", Q("r1", MetricKind.Count, Entity.Policies, null)), Show("r1", Q("r1", MetricKind.Total, Entity.Policies, Field.Premium))), // a count where a sum was asked for
+            ("the total premium", Show("r1", Q("r1", MetricKind.Total, Entity.Claims, Field.Amount)), Show("r1", Q("r1", MetricKind.Total, Entity.Policies, Field.Premium))), // money of another table
+            ("claims by region", Show("r1", Q("r1", MetricKind.Count, Entity.Claims, null, [Field.Gender])), Show("r1", Q("r1", MetricKind.Count, Entity.Claims, null, [Field.Region]))),
+            ("customers by region and age group", Show("r1", Q("r1", MetricKind.Count, Entity.Customers, null, [Field.Region])), Show("r1", Q("r1", MetricKind.Count, Entity.Customers, null, [Field.Region, Field.AgeGroup]))),
+            ("the average number of claims per policy", Show("r1", Q("r1", MetricKind.Count, Entity.Claims, null)), Show("r1", perPolicy)),
+            ("the total claim amount as a share of the total premium", Show("r3", Q("r1", MetricKind.Average, Entity.Claims, Field.Amount), Q("r2", MetricKind.Total, Entity.Policies, Field.Premium), Sum("r3", CalculationKind.PercentOf, "r1", "r2")),
+                Show("r3", Q("r1", MetricKind.Total, Entity.Claims, Field.Amount), Q("r2", MetricKind.Total, Entity.Policies, Field.Premium), Sum("r3", CalculationKind.PercentOf, "r1", "r2"))),
+        ];
+        foreach (var (question, wrong, right) in cases)
+        {
+            var outline = AskAgentTests.Outline(question);
+            foreach (var plan in new[] { wrong, right }) Assert.Empty(Contract.Check(JsonSerializer.Serialize(plan, Contract.Json), outline).Problems);
+            Assert.True(Contract.Known.Contains(Assert.Single(Contract.Strays(wrong, outline))), question);
+            Assert.True(Contract.Strays(right, outline).Count == 0, question);
+        }
+        Assert.Empty(Contract.Strays(new(3, StepAction.Refuse, [], null, RefusalKind.NotInData, []), AskAgentTests.Outline("claims by region")));
+    }
+
     /// <summary>The mistakes that the first real evaluation found, written here by hand: the form no longer has a place for them, and the check still refuses each one.</summary>
     [Fact]
     public void The_mistakes_of_the_first_evaluation_have_no_place_in_the_form()

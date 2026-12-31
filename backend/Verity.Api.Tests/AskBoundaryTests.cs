@@ -173,7 +173,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
             ("How many customers are there?", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null))))], ""),
             ("How many customers are not in Central?", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null))))], ""),
             ("total claim amount, average claim amount and number of claims by region and policy type", [Plan(ConclusionKind.Show, ["r1", "r2", "r3"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r2", Query(new(MetricKind.Average, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r3", Query(by: [new(Field.Region, null), new(Field.Type, null)])))], "Central"),
-            ("customers by region, age group and month", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null), [new(Field.Region, null), new(Field.AgeGroup, null)])))], ""),
+            ("customers by region and age group", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null), [new(Field.Region, null), new(Field.AgeGroup, null)])))], ""),
             // A plan that is wrong at first, so that a second request leaves
             ("total claim amount by region", [Plan(ConclusionKind.Top, ["r2"], Run("r1", ByRegion)), Plan(ConclusionKind.Top, ["r1"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null)])))], "South"),
         ];
@@ -233,7 +233,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var one = Api(alone);
         await AskAsync(Client(one, user), "Which regions have claims above the average?");
         await using var many = Api(after);
-        foreach (var q in new[] { "largest claim amount by policy type", "claims by region", "Which regions have claims above the average?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
+        foreach (var q in new[] { "How many claims are there in each region?", "claims by region", "Which regions have claims above the average?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
         Assert.Equal(alone.Got.Single(), after.Got[^1]);
         Assert.Equal([typeof(IAiGateway), typeof(Microsoft.Extensions.Logging.ILogger<AskPlanner>), typeof(TimeProvider)], typeof(AskPlanner).GetFields(Every).Where(f => !f.IsStatic).Select(f => f.FieldType).OrderBy(t => t.Name));
         Assert.All(typeof(AskPlanner).GetFields(Every).Where(f => f.IsStatic), f => Assert.True(f.IsInitOnly || f.IsLiteral));
