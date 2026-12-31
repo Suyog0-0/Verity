@@ -525,7 +525,7 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task A_provider_that_fails_is_not_asked_again_and_a_preparation_has_a_limit()
     {
-        var (w, fake) = (await Wait(Columns), new FakeProvider(_ => throw new HttpRequestException("key-very-secret")));
+        var (w, fake) = (await Wait(Values), new FakeProvider(_ => throw new HttpRequestException("key-very-secret")));
         await using var app = Api(fake);
         var http = Client(app, w.User);
         for (var i = 1; i <= 4; i++)

@@ -319,8 +319,6 @@ public sealed partial class DataSummary
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { return false; }
 
-        static bool Only(JsonElement e, string needed, string allowed = "") => e.EnumerateObject().Select(p => p.Name).ToList() is var found && found.Distinct().Count() == found.Count
-            && needed.Split(' ').All(found.Contains) && found.All(n => needed.Split(' ').Contains(n) || allowed.Split(' ').Contains(n));
         static bool Is(JsonElement e, string text) => e.GetString() == text;
 
         static bool Asks(JsonElement q, int number)
@@ -347,7 +345,7 @@ public sealed partial class DataSummary
             var about = f.GetProperty("about").EnumerateArray().Select(a => a.GetString()!.Split('.')).ToList();
             if (about.Count == 0 || !about.All(a => a.Length == 2 && Datasets.Find(a[0]) is { } d && (d.Columns.Contains(a[1]) || WholeColumn.IsMatch(a[1])))) return false;
             if (Sentence.Match(f.GetProperty("says").GetString()!) is not { Success: true } says) return false;
-            return says.Groups["topics"] is { Success: true, Value: var topics } ? topics == string.Join(", ", TopicList.Where(topics.Split(", ").Contains))
+            return says.Groups["topics"] is { Success: true, Value: var topics } ? Ordered(topics)
                 : says.Groups["reading"] is { Success: true, Value: var reading } ? Values.ContainsKey(about[0][1]) && IsReading(about[0][1], reading)
                 : !says.Groups["field"].Success || says.Groups["field"].Value == about[0][1];
         }
@@ -355,6 +353,27 @@ public sealed partial class DataSummary
         static bool IsReading(string field, string text) => text.Split(' ') is var words && words.Length <= 4 && words.All(w => (Values[field].Contains(w) || AnyValue.Contains(w)) && !Fillers.Contains(w)) && text == Said(words)
             || Codes[field].Contains(text);
     }
+
+    /// <summary>The same second look for questions about columns, which have a layout of their own (<see cref="Columns"/>).</summary>
+    public static bool IsClearColumns(string input)
+    {
+        try
+        {
+            var files = JsonElement.Parse(input);
+            return files.GetArrayLength() > 0 && files.EnumerateArray().Select(f => f.GetProperty("dataset").GetString()).ToList() is var names && names.Distinct().Count() == names.Count && files.EnumerateArray().All(f =>
+                Only(f, "dataset columns questions") && Datasets.Find(f.GetProperty("dataset").GetString()) is { } dataset && f.GetProperty("columns").EnumerateObject().ToList() is var columns && columns.DistinctBy(c => c.Name).Count() == columns.Count
+                && columns.All(c => OperationOf(c.Name) is not null && c.Value.EnumerateArray().All(s => Sentence.Match(s.GetString()!) is { Success: true } says && !says.Groups["reading"].Success
+                    && (!says.Groups["topics"].Success || Ordered(says.Groups["topics"].Value)) && (!says.Groups["field"].Success || dataset.Columns.Contains(says.Groups["field"].Value))))
+                && f.GetProperty("questions").EnumerateObject().ToList() is { Count: > 0 } questions && questions.DistinctBy(q => q.Name).Count() == questions.Count
+                && questions.All(q => QuestionId.IsMatch(q.Name) && Only(q.Value, "field choices") && dataset.Columns.Contains(q.Value.GetProperty("field").GetString()!)
+                    && q.Value.GetProperty("choices").EnumerateArray().Select(c => c.GetString()).ToList() is { Count: > 0 } choices && choices.All(c => columns.Any(known => known.Name == c))));
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException) { return false; }
+    }
+
+    private static bool Only(JsonElement e, string needed, string allowed = "") => e.EnumerateObject().Select(p => p.Name).ToList() is var found && found.Distinct().Count() == found.Count
+        && needed.Split(' ').All(found.Contains) && found.All(n => needed.Split(' ').Contains(n) || allowed.Split(' ').Contains(n));
+    private static bool Ordered(string topics) => topics == string.Join(", ", TopicList.Where(topics.Split(", ").Contains));
 
     /// <summary>customerNo, CUSTOMER_NO and "Customer no." have the same words. An accent or another alphabet makes a word unknown.</summary>
     private static string[] Split(string name) => Separators.Split(Hump.Replace(name, " ")).Where(w => w != "").Select(w => w.ToLowerInvariant()).ToArray();
@@ -446,6 +465,7 @@ public sealed partial class DataSummary
     [GeneratedRegex(@"^(?![Nn][Aa]\z)\p{L}(?:[. -]{0,3}\p{L}){0,2}\.?\z")] private static partial Regex Initials { get; }
     [GeneratedRegex($@"^(?:{Choice}|{OneColumn}\+{OneColumn}\+{OneColumn})\z")] private static partial Regex ColumnChoice { get; }
     [GeneratedRegex($@"^{OneColumn}\z")] private static partial Regex WholeColumn { get; }
+    [GeneratedRegex(@"^q[1-9][0-9]{0,3}\z")] private static partial Regex QuestionId { get; }
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     [GeneratedRegex("^([0-9,]+) of ([0-9,]+) rows? ")] private static partial Regex Fit { get; }
     [GeneratedRegex($@"^{Shape}\z")] private static partial Regex DateShape { get; }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Verity.Api.Application;
+using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests;
@@ -9,7 +11,7 @@ internal static class Inputs
 {
     /// <summary>What the product can't do: input for the gateway from any text. By its private constructor, so that only a test gets there.</summary>
     public static AiInput Raw(string text, AiPurpose purpose = AiPurpose.Ask, bool cleared = true, Guid? owner = null) =>
-        (AiInput)Activator.CreateInstance(typeof(AiInput), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, [purpose, text, cleared, owner], null)!;
+        (AiInput)Activator.CreateInstance(typeof(AiInput), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, [purpose, text, cleared, owner, null], null)!;
 }
 
 /// <summary>The switches and routes that the running API doesn't have.</summary>
@@ -26,6 +28,13 @@ internal static class TestAi
     {
         foreach (var route in Routes(first, second)) services.AddSingleton(route);
         services.AddSingleton<IAiGateway>(p => ActivatorUtilities.CreateInstance<AiGateway>(p).SayingYes(p.GetServices<AiRoute>()));
+    }
+
+    /// <summary>Asks with the prompts and forms from before Columns and Recipe. A whole plan or reply can say far more than the smaller forms, so this is how the checks behind both are attacked.</summary>
+    public static void UseOldForms(this IServiceCollection services)
+    {
+        services.AddSingleton(p => new AskPlanner(p.GetRequiredService<IAiGateway>(), p.GetRequiredService<TimeProvider>(), p.GetRequiredService<ILogger<AskPlanner>>()) { OldForm = true });
+        services.AddSingleton(p => new SuggestionService(p.GetRequiredService<TenantDb>(), p.GetRequiredService<IAiGateway>(), p.GetRequiredService<ILogger<SuggestionService>>()) { OldForm = true });
     }
 
     public static AiRoute[] Routes(IAiProvider first, IAiProvider? second = null) =>

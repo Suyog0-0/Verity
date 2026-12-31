@@ -40,7 +40,7 @@ public sealed class PilotReplayTests(ApiFixture api) : IClassFixture<ApiFixture>
         var purpose = cleaning is null ? AiPurpose.Ask : AiPurpose.CleaningPlan;
         var config = new ConfigurationBuilder().AddInMemoryCollection([new("AI_CLOUDFLARE_POOL", "replay"), new("AI_CLOUDFLARE_NEURONS_PER_DAY", "8000"), new("AI_CLOUDFLARE_REQUESTS_PER_MINUTE", "10")]).Build();
         var route = AiRoutes.Candidates(config, TimeProvider.System, at.Cloudflare, at.Groq).Single(r => r.Purpose == purpose) with { Second = null };
-        await using var app = api.WithWebHostBuilder(b => b.UseAi().ConfigureTestServices(s => s.AddSingleton(route)));
+        await using var app = api.WithWebHostBuilder(b => b.UseAi().ConfigureTestServices(s => { s.UseOldForms(); s.AddSingleton(route); }));
 
         var waiting = cleaning is null ? null : await SuggestionTests.Wait(cleaning.Round);
         var user = waiting?.User ?? await AskAccuracyTests.Loaded.Value;

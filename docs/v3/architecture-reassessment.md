@@ -3,13 +3,13 @@
 > [!IMPORTANT]
 > **No model was asked for this, and neither specialist has passed.** Everything here comes from the code, the saved replies and tests with invented data, on 31 December 2026. A test that passes shows that the code works. It doesn't show that a model answers well.
 >
-> **Tried since, the same day:** the second candidates were [compared with the old prompts](prompt-comparison.md). They did better with Gemma and GLM, and GPT-OSS got the most right. No model passed.
+> **Tried since, the same day:** the second candidates were [compared with the old prompts](prompt-comparison.md). They did better with Gemma and GLM, and GPT-OSS got the most right. No model passed. The owner then asked to build them in, with AI off: [what was built](next-evaluation.md#what-was-built).
 
 **In short:**
 
 1. **Part of the failure was Verity's own.** Both tasks asked a model for much that Verity already knows, in forms that leave room for mistakes.
 2. **No framework was the cause, and none is the cure.** V3 sends its prompts with its own code. LangChain was never part of that.
-3. **Keep Verity's gateway, and make the two tasks smaller.** Candidates for both are built and tested without a model. They aren't used by the product.
+3. **Keep Verity's gateway, and make the two tasks smaller.** Both are [in the code](next-evaluation.md#what-was-built) now, switched off.
 4. **One real gap is closed:** Ask accepted a plan about something else than the question.
 5. **For messy files, the engine was the limit, not the prompt.** A better model couldn't have cleaned what no step can read. The engine knows [more steps](transformations.md) now, without AI.
 
@@ -151,7 +151,7 @@ The .NET packages of Agent Framework were installed and counted. Its prototype i
 
 ## The smaller contracts
 
-Both are **candidates**. They live in the [test project](../../backend/Verity.Api.Tests/Benchmark/Candidates.cs), the product doesn't use them, and no model has seen these first versions. The second ones, which say the same under fixed headings, were [tried](prompt-comparison.md).
+No model has seen these first versions, and only tests use them. The second ones say the same under fixed headings. They were [tried](prompt-comparison.md) and are in the code since, for [columns](../../backend/Verity.Api/Application/Columns.cs) and for [Ask](../../backend/Verity.Api/Application/Agent/AskRecipe.cs).
 
 ### Data Preparation: `cleaning-columns-1`
 
@@ -263,6 +263,7 @@ Each line is a decision of its own. None is made here. The owner said yes to the
 | One request with `cleaning-columns-1` for the columns of K6 | Shows whether a model can use the form. K6 was seen before, so it proves no quality |
 | The six new column cases | They are the real test. Pass marks have to be fixed first |
 | `ask-recipe-1` on development cases, then on the 12 unseen ones | The marks for the 12 are [fixed](ai-provider-integration-readiness.md#new-cases-for-ask), but were approved for `ask-agent-4` |
-| Use a candidate in the product | Only after it has passed |
+| Switch AI on with one of them | Only after a model has passed. They are in the code since 31 December 2026, because the owner asked for that, and AI stays off |
+| The [next evaluation](next-evaluation.md) | New cases, because all of these are known now |
 
 **Risks that stay:** the cases were written by the person who wrote the rules. A smaller form prevents wrong forms, not wrong choices. And "highest" can still mean another measure than the person had in mind.

@@ -93,14 +93,16 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         var (version, instructions) = request.Purpose switch
         {
             _ when Trial is { } t => (t.Version, t.Instructions),
+            AiPurpose.CleaningPlan when request.Input.Form is not null => (Columns.PromptVersion, Columns.Prompt),
             AiPurpose.CleaningPlan => (SuggestionService.PromptVersion, SuggestionService.Prompt),
             AiPurpose.Explanation => (ExplanationService.PromptVersion, ExplanationService.Prompt),
+            _ when typeof(T) == typeof(Recipe) => (Recipe.PromptVersion, Recipe.Prompt),
             _ => (AskPlanner.PromptVersion, AskPlanner.Prompt),
         };
         var input = Trial?.Input ?? request.Input.Text;
         if (instructions.Length + input.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
-        var schema = Trial?.Form ?? Contract.Schema<T>();
+        var schema = Trial?.Form ?? request.Input.Form ?? Contract.Schema<T>();
         var whole = instructions + input + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
         var id = Guid.NewGuid();

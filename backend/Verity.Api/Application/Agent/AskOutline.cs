@@ -289,7 +289,7 @@ public sealed class AskOutline
     /// <summary>The whole input for a model. There is nothing else, and nothing in it comes from the data.</summary>
     /// <param name="left">How many replies it still has.</param>
     /// <param name="problems">Verity's own words about its last plan.</param>
-    public string Input(int left, IReadOnlyList<string>? problems = null) => JsonSerializer.Serialize(new
+    public string Input(int? left = null, IReadOnlyList<string>? problems = null) => JsonSerializer.Serialize(new
     {
         question = Parts.Select(p => new { kind = p.Kind, @is = p.Is }), replies_left = left, problems,
     }, Compact);
@@ -303,7 +303,7 @@ public sealed class AskOutline
             var root = JsonElement.Parse(input);
             return Only(root, "question", "replies_left", "problems")
                 && root.GetProperty("question").GetArrayLength() is >= 1 and <= MostParts && root.GetProperty("question").EnumerateArray().All(p => Only(p, "kind", "is") && Allowed(new(p.GetProperty("kind").GetString()!, p.GetProperty("is").GetString()!)))
-                && root.GetProperty("replies_left").GetInt32() is >= 1 and <= AskPlanner.MostReplies
+                && (!root.TryGetProperty("replies_left", out var left) || left.GetInt32() is >= 1 and <= AskPlanner.MostReplies)
                 && (!root.TryGetProperty("problems", out var problems) || problems.EnumerateArray().All(p => Contract.Known.Contains(p.GetString()!)));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { return false; }

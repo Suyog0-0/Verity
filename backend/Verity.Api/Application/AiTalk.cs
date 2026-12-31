@@ -20,8 +20,9 @@ internal static class AiTalk
     /// <param name="ask">The request, and with problems its correction. The second model gets exactly the first request, and nothing about what the first one said.</param>
     /// <param name="check">What is wrong with a reply, in Verity's own words. Nothing: it can be used.</param>
     /// <param name="secondAfterBadReply">False is the proposed contract in docs/v3/architecture.md: a second model stands in for a provider that can't answer, not for a model that answered wrongly. Nobody passes it until the owner decides.</param>
+    /// <param name="correct">False: a wrong reply isn't sent back. A prompt that says nothing about corrections was never tried with one.</param>
     public static async Task<Talked<T>> TalkAsync<T>(this IAiGateway ai, Guid user, Func<IReadOnlyList<string>?, AiRequest> ask, TimeSpan whole, string noStructure,
-        Func<T, IReadOnlyList<string>> check, ILogger log, CancellationToken ct, bool secondAfterBadReply = true) where T : class
+        Func<T, IReadOnlyList<string>> check, ILogger log, CancellationToken ct, bool secondAfterBadReply = true, bool correct = true) where T : class
     {
         var watch = Stopwatch.StartNew();
         var first = ask(null);
@@ -43,7 +44,7 @@ internal static class AiTalk
             }
             last = new(null, null, asked, failure);
             if (request.Second || whole - watch.Elapsed < Least) return last;
-            if (failure == AiFailure.InvalidResponse && !corrected) (request, corrected) = (ask(problems), true);
+            if (failure == AiFailure.InvalidResponse && correct && !corrected) (request, corrected) = (ask(problems), true);
             else if (failure == AiFailure.InvalidResponse && secondAfterBadReply || failure is AiFailure.TimedOut or AiFailure.NoRoom || failure == AiFailure.ProviderFailed && result.Fault is not (AiFault.KeyRejected or AiFault.Refused or AiFault.Rejected)) request = first with { Second = true };
             else return last;
         }

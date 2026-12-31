@@ -105,11 +105,13 @@ public class AuditTests
         var cleaning = CleaningCase.All().Where(c => c.Round.Asked is not null).Select(c => AiInput.Of(c.Round.Summary, [SuggestionCheck.NoStructure])).ToList();
         var explained = AiInput.Of(Explanations.Of(null, null, [("customers.region.missing", 8)], new HashSet<string>()), [ExplanationCheck.NoStructure]);
         var ask = Questions.SelectMany(q => Filled(q).Take(1)).Select(q => AskOutline.Of(Me, q, Today).Outline).OfType<AskOutline>().Select(o => AiInput.Of(o, 1, [Contract.NoStructure])).ToList();
+        var columns = CleaningCase.All().Where(c => c.Columns).Select(c => Columns.Of(c.Round.Summary)).Where(r => r.Asked.Count > 0).Select(AiInput.Of).ToList();
+        static string Plain(string path) => Regex.Replace(Regex.Replace(path, @"^\[\]\.columns\..*", "[].columns.c3[]"), @"^\[\]\.questions\.q[0-9]+", "[].questions.q1"); // the names of these fields are places and numbers
         foreach (var (heading, sent, clear) in new (string, List<AiInput>, Func<string, bool>)[]
-            { ("Cleaning suggestions", cleaning, DataSummary.IsClear), ("Explanations", [explained], Explanations.IsClear), ("Ask", ask, AskOutline.IsClear) })
+            { ("Cleaning suggestions", cleaning, DataSummary.IsClear), ("Columns", columns, DataSummary.IsClearColumns), ("Explanations", [explained], Explanations.IsClear), ("Ask", ask, AskOutline.IsClear) })
         {
             Assert.All(sent, s => Assert.True(s.Cleared));
-            Assert.Equal(Listed(heading), sent.SelectMany(s => Paths(JsonElement.Parse(s.Text))).Distinct().Order(StringComparer.Ordinal));
+            Assert.Equal(Listed(heading), sent.SelectMany(s => Paths(JsonElement.Parse(s.Text))).Select(Plain).Distinct().Order(StringComparer.Ordinal));
 
             // One field more, at every place that can have one.
             foreach (var text in sent.Select(s => s.Text))
@@ -141,6 +143,9 @@ public class AuditTests
         Assert.Equal((true, false, false), (DataSummary.IsClear(file), Explanations.IsClear(file), AskOutline.IsClear(file)));
         Assert.Equal((false, true, false), (DataSummary.IsClear(facts), Explanations.IsClear(facts), AskOutline.IsClear(facts)));
         Assert.Equal((false, false, true), (DataSummary.IsClear(question), Explanations.IsClear(question), AskOutline.IsClear(question)));
+        var columns = Columns.Of(CleaningCase.All().Single(c => c.Id == "K6").Round.Summary).Input;
+        Assert.Equal((true, false, false, false), (DataSummary.IsClearColumns(columns), DataSummary.IsClear(columns), Explanations.IsClear(columns), AskOutline.IsClear(columns)));
+        Assert.All([file, facts, question], t => Assert.False(DataSummary.IsClearColumns(t)));
         // The three prompts belong to three purposes, and the gateway picks by purpose. A request has no place for a text of its own, only for which model and how much time.
         Assert.Equal([typeof(AiPurpose), typeof(Guid?), typeof(Guid), typeof(AiInput), typeof(bool), typeof(TimeSpan?)], typeof(AiRequest).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => p.PropertyType));
     }

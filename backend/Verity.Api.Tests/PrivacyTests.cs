@@ -359,14 +359,14 @@ public partial class PrivacyTests
         Assert.Equal((1, 1), (first.Calls, second.Calls));
     }
 
-    /// <summary>There are three ways to make input for a model, one for each purpose, and each starts from something filtered.</summary>
+    /// <summary>There are four ways to make input for a model, one for each prompt, and each starts from something filtered.</summary>
     [Fact]
     public void Nothing_in_the_product_can_turn_a_text_into_input()
     {
         Assert.Empty(typeof(AiInput).GetConstructors());
         var makers = typeof(AiInput).Assembly.GetTypes().SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
             .Where(m => m.ReturnType == typeof(AiInput) && !m.IsSpecialName).ToList();
-        Assert.Equal([nameof(AskOutline), nameof(DataSummary), nameof(Explanations)], makers.Select(m => m.GetParameters()[0].ParameterType.Name).Order());
+        Assert.Equal([nameof(AskOutline), nameof(DataSummary), nameof(Explanations), "Round"], makers.Select(m => m.GetParameters()[0].ParameterType.Name).Order());
         Assert.Empty(typeof(AskOutline).GetConstructors()); // only from a question that passed
         Assert.Empty(typeof(Explanations).GetConstructors()); // only from saved results
     }

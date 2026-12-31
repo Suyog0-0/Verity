@@ -144,7 +144,16 @@ If a model chose between columns it was told exactly the same about, the page sa
 
 Then a second check reads the finished text, and the gateway refuses anything that didn't pass. No filter finds everything. The whole way of the data, the tests and the limits are on the [privacy page](privacy.md).
 
-**The prompt** is a [file with a version](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md). It says that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
+**The prompt** is a file with a version. There are two:
+
+| If the open questions are | Prompt | The model returns |
+|---|---|---|
+| All about columns | [`cleaning-columns-2`](../../backend/Verity.Api/Prompts/cleaning-columns-2.md) | For each question a column or "unclear", and nothing else |
+| About dates, numbers, ids or values | [`cleaning-suggestions-4`](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md) | The longer form with reasons, evidence and confidence |
+
+For columns, Verity first settles what only one choice fits, and leaves open what nothing can tell apart. The page names these columns. If nothing is left, no model is asked. Verity adds the evidence itself, and there is no correction.
+
+Both prompts say that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 
 **The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one.
 
@@ -262,16 +271,22 @@ flowchart TB
 
 ```json
 {"question":[{"kind":"link","is":"which"},{"kind":"group","is":"region"},{"kind":"link","is":"with"},
- {"kind":"record","is":"claims"},{"kind":"compare","is":"above_average"}],"replies_left":2}
+ {"kind":"record","is":"claims"},{"kind":"compare","is":"above_average"}]}
 ```
 
 This was "Which regions have claims above the average?" If the question has a limit, the model isn't told. If it compares two, it gets names, such as `a1` and `a2`. The [privacy page](privacy.md#ask) says more.
 
-**What it returns is a plan, complete from the start:**
+**What it returns is a recipe:** one of a few kinds of answer, one or two things to measure, and a group, all from [short lists](../../backend/Verity.Api/Application/Agent/AskRecipe.cs). It has no field for text or for a number.
+
+```json
+{"version":1,"shape":"where_above_average","first":"count_claims","second":null,"group":"region"}
+```
+
+**Verity turns it into a plan, complete from the start:**
 
 - **Up to 5 calls,** each a typed query without limits or a calculation, from fixed lists. Never SQL. Verity writes the SQL and checks it as it does today.
 - **One kind of conclusion,** such as "highest group", "more than" or "rose or fell", and which results it is about. There is no field for text or for a number about the data.
-- **Or it asks back** with queries to choose from, or gives one of four reasons why the data can't answer.
+- **Or no plan,** if the recipe says that the data can't answer. The older form could also ask back with queries to choose from, and name one of four reasons. The recipe can't. If a word has several meanings, Verity still asks by itself, before anything is sent.
 
 **Steps that depend on each other** stay possible, because a plan can name a result it doesn't know: "claims above the average amount" is a query for the average, `r1`, and one with "over `r1`". Verity puts the number in. `r1.top` stands for the group with the highest number.
 
@@ -298,9 +313,9 @@ What the parts don't settle isn't refused. All plans of a small kind were tried 
 | A plan names a limit that isn't there, or leaves one out | Nothing runs |
 | An earlier step has no single result | Stops, and says so |
 
-**The plan must be about the question.** Verity compares what the plan measures, counts and groups by with the parts of the question. If something was added or left out, the plan is refused and may be corrected once. It can't see every mix-up, for example lowest for highest.
+**The plan must be about the question.** Verity compares what the plan measures, counts and groups by with the parts of the question. If something was added or left out, the plan is refused. It can't see every mix-up, for example lowest for highest.
 
-**Limits:** one plan and one correction, 5 calls, 30 seconds. A correction gets only Verity's fixed sentences about what was wrong with the plan. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
+**Limits:** one plan, 5 calls, 30 seconds. There is no correction, because the prompt was never tried with one. The first query runs after the last reply, so nothing about the data can be in it. A failed query ends the question, and no model hears of it.
 
 **One second model at most.** If the first one fails, the second gets the same outline once. Then the question ends. A provider that isn't in the route is never asked.
 
@@ -312,7 +327,7 @@ What the parts don't settle isn't refused. All plans of a small kind were tried 
 |---|---|---|
 | Can't be reached, server error, busy, too slow | Second model | The same |
 | Its limit is used up, or it pauses | Second model | The same |
-| **The reply breaks the form or a rule** | One correction, then the second model | One correction, **then the end.** V2 answers |
+| **The reply breaks the form or a rule** | One correction, or none for columns and Ask. Then the second model | The same, **then the end.** V2 answers |
 | The reply is valid and wrong | Nobody can tell. The person sees the queries and suggestions, and decides | The same |
 | Key rejected, request refused or not accepted | End | The same |
 | No permission, own limit, privacy check, too large, switched off | End | The same |
@@ -329,7 +344,7 @@ In both ways the second model needs a permission, a reservation and a record of 
 - Answers use Verity's sentences, which are plainer than a model's.
 - Questions with a word that Verity doesn't know, or with a limit that could belong to two things, get no AI at all. [How many that are](privacy.md#ask-1).
 
-Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-agent-4.md`](../../backend/Verity.Api/Prompts/ask-agent-4.md). Tests: [`AskFilterTests`](../../backend/Verity.Api.Tests/AskFilterTests.cs), [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
+Neither the question nor the answer is saved. The record of calls has only the time, model, length and result. The instructions are in [`ask-recipe-2.md`](../../backend/Verity.Api/Prompts/ask-recipe-2.md). The older [`ask-agent-4.md`](../../backend/Verity.Api/Prompts/ask-agent-4.md), where the model writes the whole plan and may correct it once, stays as the way back, and only tests can switch to it. Tests: [`NewFormsTests`](../../backend/Verity.Api.Tests/NewFormsTests.cs), [`AskFilterTests`](../../backend/Verity.Api.Tests/AskFilterTests.cs), [`AskBoundaryTests`](../../backend/Verity.Api.Tests/AskBoundaryTests.cs), [`AskOutlineTests`](../../backend/Verity.Api.Tests/AskOutlineTests.cs), [`AskRunnerTests`](../../backend/Verity.Api.Tests/AskRunnerTests.cs) and [`AskAgentTests`](../../backend/Verity.Api.Tests/AskAgentTests.cs).
 
 ## Tools
 

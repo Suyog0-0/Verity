@@ -97,7 +97,7 @@
         @if (isTest(s.provider)) { <p class="notice mt-3 bg-marker-tint"><app-icon name="alert" /><span>These suggestions come from a test program. No AI was asked.</span></p> } @else { <p class="mt-3 text-sm text-muted">Suggested by {{ s.model ?? 'an unknown model' }}</p> }
         <ul class="mt-2 divide-y divide-line border-y border-line">
           @for (a of s.answers; track a.key) { <li class="py-3"><p class="font-medium wrap-anywhere">{{ a.says }}</p><p class="wrap-anywhere">{{ a.reason }}</p>
-            <p class="text-sm text-muted">{{ became[a.outcome] }}{{ a.rules.length ? ' It became step ' + a.rules.join(', ') + '.' : '' }} The model was {{ percent(a.confidence) }}% sure by its own estimate.</p>
+            <p class="text-sm text-muted">{{ became[a.outcome] }}{{ a.rules.length ? ' It became step ' + a.rules.join(', ') + '.' : '' }}{{ a.confidence ? ' The model was ' + percent(a.confidence) + '% sure by its own estimate.' : '' }}</p>
             <details><summary>What Verity measured</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (e of a.evidence; track $index) { <li class="wrap-anywhere">{{ e }}</li> }</ul></details></li> }
           @for (n of s.notes; track $index) { <li class="py-3"><p class="text-sm text-muted first-letter:uppercase">{{ n.dataset }}{{ n.column ? ', ' + n.column : '' }}</p><p class="font-medium wrap-anywhere">{{ n.kind === 'unclear' ? 'Not clear: ' + n.says : warning(n.says) }}</p><p class="wrap-anywhere">{{ n.reason }}</p></li> }
         </ul>

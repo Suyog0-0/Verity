@@ -40,7 +40,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     internal static WebApplicationFactory<Program> Api(ApiFixture api, IAiProvider? provider, string enabled = "true") => api.WithWebHostBuilder(b => b.UseAi(enabled)
-        .ConfigureTestServices(s => { if (provider is not null) s.AddAi(provider); }));
+        .ConfigureTestServices(s => { s.UseOldForms(); if (provider is not null) s.AddAi(provider); }));
     private WebApplicationFactory<Program> Api(IAiProvider? provider, string enabled = "true") => Api(api, provider, enabled);
     internal static HttpClient Client(WebApplicationFactory<Program> app, Guid user)
     {

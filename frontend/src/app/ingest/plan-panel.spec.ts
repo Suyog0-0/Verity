@@ -332,6 +332,10 @@ describe('PlanPanel', () => {
     expect(text()).not.toContain('before you approve');
     await show(planned({ plan: plan({ ...a, outcome: 'changed' }, { ...a, key: 'k2', alike: [] }) }));
     expect(text()).not.toContain('only a guess'); // the person decided otherwise, or the facts did tell them apart
+    expect(text()).toContain('90% sure');
+    await show(state({}));
+    await show(planned({ plan: plan({ ...a, confidence: 0 }) })); // nobody asked the model how sure it is
+    expect(text()).not.toContain('% sure');
   });
 
   it('approves the version and fingerprint on screen', async () => {

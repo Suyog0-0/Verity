@@ -7,7 +7,7 @@ using Verity.Api.Infrastructure;
 
 namespace Verity.Api.Tests.Benchmark;
 
-/// <summary>What Verity's own rules get right with the smaller contracts, and what the contracts leave no room for. No model takes part, so nothing here says how good one is.</summary>
+/// <summary>What Verity's own rules get right with the smaller contracts (Columns, Recipe), and what the contracts leave no room for. No model takes part, so nothing here says how good one is.</summary>
 public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -245,7 +245,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
             string Truth(SummaryQuestion q) => c.Reachable(c.Round.Open.FindIndex(o => o.Id == q.Behind[0].Id)) ? c.Round.Truth(q.Behind[0].Id).GetProperty("choice").GetString()! : Columns.Unclear;
             var guess = round.Asked.Keys.Last(q => round.Asked[q].Length > 1);
             // Wrong in meaning: one column for two fields, or a guess between two columns that are the same to the model
-            Add(c.Id, Columns.Prompt, round.Input, round.Form, Text(round, Truth), "c99", Text(round, q => round.Asked[q].Intersect(round.Asked[guess]).FirstOrDefault() ?? Truth(q)),
+            Add(c.Id, "cleaning-columns-1", round.Input, round.Form, Text(round, Truth), "c99", Text(round, q => round.Asked[q].Intersect(round.Asked[guess]).FirstOrDefault() ?? Truth(q)),
                 text => Columns.Read(text, round) is { } picks && picks.All(p => p.Value == Columns.Unclear || Columns.Judge(round.Summary, p.Key, p.Value, round.Asked[p.Key]) == Standing.Supported && picks.Count(o => o.Key.Dataset == p.Key.Dataset && o.Value == p.Value) == 1));
         }
         foreach (var id in new[] { "E1", "E2", "E9", "M1", "M2", "M3", "M4", "M10" })
@@ -253,7 +253,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
             var outline = AskOutline.Of(Person, AskCase.All.Single(c => c.Id == id).Question, new(2026, 12, 24)).Outline!;
             var right = Rule(outline.Parts)!;
             var other = right with { First = right.First == What.SmallestAge ? What.TotalAge : What.SmallestAge };
-            Add(id, Recipe.Prompt, JsonSerializer.Serialize(new { question = outline.Parts }, Contract.Json), ChatProvider.Plain(Contract.Schema<Recipe>()), JsonSerializer.Serialize(right, Contract.Json), "average_everything", JsonSerializer.Serialize(other, Contract.Json),
+            Add(id, "ask-recipe-1", JsonSerializer.Serialize(new { question = outline.Parts }, Contract.Json), ChatProvider.Plain(Contract.Schema<Recipe>()), JsonSerializer.Serialize(right, Contract.Json), "average_everything", JsonSerializer.Serialize(other, Contract.Json),
                 text => Contract.Parse<Recipe>(text)?.Plan(outline) is { } step && Contract.Check(JsonSerializer.Serialize(step, Contract.Json), outline).Problems.Count == 0 && Contract.Strays(step, outline).Count == 0);
         }
         Assert.All(all, c => Assert.Equal("right", Assert.Single(c!["replies"]!.AsArray(), r => r!["fine"]!.GetValue<bool>())!["kind"]!.GetValue<string>()));
@@ -278,20 +278,20 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(list.Where(p => Get(p, "state") == "retired"), p => Assert.True(Get(p, "commit").Length >= 7 && Get(p, "sha256").Length == 64));
         var files = new[] { "backend/Verity.Api/Prompts", "backend/Verity.Api.Tests/Benchmark" }.SelectMany(f => Directory.GetFiles(Path.Combine(root, f), "*.md")).Select(Path.GetFileNameWithoutExtension);
         Assert.Equal(files.Order(), here.Select(p => Get(p, "id")).Order());
-        Assert.Equal(new[] { SuggestionService.PromptVersion, AskPlanner.PromptVersion, ExplanationService.PromptVersion }.Order(), list.Where(p => Get(p, "state") == "active").Select(p => Get(p, "id")).Order());
+        Assert.Equal(new[] { SuggestionService.PromptVersion, Columns.PromptVersion, Recipe.PromptVersion, ExplanationService.PromptVersion }.Order(), list.Where(p => Get(p, "state") == "active").Select(p => Get(p, "id")).Order());
         Assert.All(list.Where(p => Get(p, "state") == "candidate"), p => Assert.Empty(p!["results"]!.AsArray())); // a candidate that a model has seen is no candidate any more
         Assert.Empty(JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(root, "backend/Verity.Api/Prompts/registry.json")))!["approved"]!.AsArray()); // whoever adds one has a real result that met the marks
         // The sections that the later candidates have in common, and nothing of the reply's form that they don't mention
         string[] sections = ["Role", "Task", "What you get", "Terms", "Rules", "Evidence", "Allowed", "Not allowed", "When you are unsure", "Reply", "Examples"];
         foreach (var id in new[] { "cleaning-columns-2", "ask-recipe-2" })
         {
-            var text = System.IO.File.ReadAllText(Path.Combine(Files.Folder(), $"{id}.md"));
+            var text = id[0] == 'c' ? Columns.Prompt : Recipe.Prompt;
             Assert.Equal(sections, text.Split('\n').Where(l => l.StartsWith("# ", StringComparison.Ordinal)).Select(l => l[2..]));
             Assert.All(list.Single(p => Get(p, "id") == id)!["input"]!.AsArray().Select(i => i!.GetValue<string>()).Where(i => i != "dataset"), i => Assert.Contains($"`{i}`", text));
             Assert.DoesNotContain("{{", text);
             Say($"{id}: {text.Length} characters, before {System.IO.File.ReadAllText(Path.Combine(Files.Folder(), $"{id[..^1]}1.md")).Length}");
         }
-        var recipe = System.IO.File.ReadAllText(Path.Combine(Files.Folder(), "ask-recipe-2.md"));
+        var recipe = Recipe.Prompt;
         Assert.All(Enum.GetValues<Shape>(), s => Assert.Contains($"`{DataSummary.Named(s)}`", recipe));
 
         Assert.Equal("c036e93d4265bb4681c575d5801b9ae7f9d693a0b716dfa6679ee82a6a5ef085", Files.Sha256(Path.Combine(Files.Folder(), "columns-holdout.json")));

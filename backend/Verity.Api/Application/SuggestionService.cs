@@ -15,12 +15,16 @@ namespace Verity.Api.Application;
 /// </summary>
 public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
 {
+    /// <summary>For dates, numbers, ids and codes. Questions about columns have their own: <see cref="Columns"/>.</summary>
     public const string PromptVersion = "cleaning-suggestions-4"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
     public static readonly string Prompt = ReadPrompt(PromptVersion);
 
+    /// <summary>Asks about columns as before <see cref="Columns"/> too. ONLY THE TESTS set it. It is still the baseline for GPT-OSS: docs/v3/prompt-comparison.md.</summary>
+    internal bool OldForm { get; init; }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) } };
     private sealed record Saved(string? Status, string? Failure, string? Provider, string? Model, DateTimeOffset? CreatedAt, SuggestionReply? Body);
-    private sealed record Open(Guid RunId, DataSummary? Summary, List<string> Withheld);
+    private sealed record Open(Guid RunId, DataSummary? Summary, Columns.Round? Round, List<string> Withheld);
 
     public async Task<SuggestionsView> GetAsync(Guid user, Guid batchId, CancellationToken ct)
     {
@@ -55,7 +59,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
 
         var id = Guid.NewGuid();
         var started = await db.RunAsync(user, async c => (await c.QueryAsync("select app.start_suggestion($1, $2, $3, $4, $5)", r => r.GetString(0), ct,
-            id, runId, PromptVersion, SuggestionCheck.Version, summary.Fingerprint))[0], ct);
+            id, runId, open.Round is null ? PromptVersion : Columns.PromptVersion, SuggestionCheck.Version, summary.Fingerprint))[0], ct);
         if (started is "ready" or "working") return await GetAsync(user, batchId, ct); // pressed twice, or two tabs: one call is enough
         if (started != "ok") throw started switch
         {
@@ -68,7 +72,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
         var failure = "internal"; // unless something below says otherwise, also when it throws
         try
         {
-            (reply, failure) = await CallAsync(user, batchId, id, summary, ct);
+            (reply, failure) = await CallAsync(user, batchId, id, summary, open.Round, ct);
         }
         finally
         {
@@ -82,8 +86,15 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
     }
 
     /// <summary>The gateway counts every call, and all of them carry the same id.</summary>
-    private async Task<(SuggestionReply? Reply, string Failure)> CallAsync(Guid user, Guid batchId, Guid id, DataSummary summary, CancellationToken ct)
+    private async Task<(SuggestionReply? Reply, string Failure)> CallAsync(Guid user, Guid batchId, Guid id, DataSummary summary, Columns.Round? round, CancellationToken ct)
     {
+        if (round is not null)
+        {
+            SuggestionReply? Made(Dictionary<string, string> said) => Columns.Read(JsonSerializer.Serialize(said), round) is { } picks ? Columns.Reply(round, picks) : null;
+            var chosen = await ai.TalkAsync<Dictionary<string, string>>(user, _ => new(AiPurpose.CleaningPlan, batchId, id, AiInput.Of(round)), AiTalk.Batch, SuggestionCheck.NoStructure,
+                said => Made(said) is { } made ? SuggestionCheck.Problems(made, summary) : [SuggestionCheck.NoStructure], log, ct, correct: false); // one reply, as it was tried
+            return (chosen.Value is { } value ? Made(value) : null, chosen.Failure is { } why ? DataSummary.Named(why) : "");
+        }
         var talked = await ai.TalkAsync<SuggestionReply>(user, problems => new(AiPurpose.CleaningPlan, batchId, id, AiInput.Of(summary, problems)), AiTalk.Batch, SuggestionCheck.NoStructure,
             reply => SuggestionCheck.Problems(reply, summary), log, ct);
         return (talked.Value, talked.Failure is { } f ? DataSummary.Named(f) : "");
@@ -102,7 +113,9 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
         if (json.GetProperty("run").ValueKind == JsonValueKind.Null) return null;
         var questions = json.GetProperty("questions").EnumerateArray().Select(q => new OpenQuestion(q.GetProperty("id").GetGuid(), q.GetProperty("body"))).ToList();
         var summary = DataSummary.Of(questions, json.GetProperty("profile") is { ValueKind: JsonValueKind.Object } p ? p : null, out var withheld);
-        return new Open(json.GetProperty("run").GetGuid(), summary, withheld);
+        var round = summary is null || OldForm ? null : Columns.For(summary);
+        if (round is not null) withheld.AddRange(round.Notes);
+        return new Open(json.GetProperty("run").GetGuid(), round is { Asked.Count: 0 } ? null : summary, round, withheld);
     }, ct);
 
     // ---------- For the person ----------
@@ -121,7 +134,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
             var q = questions[a.Question];
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
-            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence, Shown(a.Evidence, SuggestionCheck.AboutChoice(q, a)), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
+            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence > 0 ? a.Confidence : null, Shown(a.Evidence, SuggestionCheck.AboutChoice(q, a)), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
                 Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])]);
         }
         foreach (var m in reply.Meanings)
@@ -161,7 +174,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
         var bodies = summary.Questions.SelectMany(q => q.Behind).DistinctBy(b => b.Id).ToDictionary(b => b.Id, b => b.Body);
         var items = Items(reply, summary).ToList();
         return new([.. bodies.Keys],
-            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence!.Value, i.Evidence, i.Alike ?? [])))],
+            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence ?? 0, i.Evidence, i.Alike ?? [])))],
             [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
 

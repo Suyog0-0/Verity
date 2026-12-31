@@ -53,7 +53,23 @@ Fixed before anybody asks a model. They are at least as strict as [last time](pr
 
 ## What was built
 
-Nothing yet. This comes after the cases, so that they can't be fitted to it.
+After the cases were frozen, so that they can't be fitted to it. **AI is still off,** and nothing is connected to a provider.
+
+| | Data Preparation | Ask |
+|---|---|---|
+| New | If every open question is about a column, the API uses `cleaning-columns-2` ([`Columns.cs`](../../backend/Verity.Api/Application/Columns.cs)) | The API uses `ask-recipe-2` ([`AskRecipe.cs`](../../backend/Verity.Api/Application/Agent/AskRecipe.cs)) |
+| Kept | `cleaning-suggestions-4` for dates, numbers, ids and values | `ask-agent-4`, as the way back. Only tests can switch to it |
+| Verity settles first | Columns that only one choice fits, or that nothing tells apart. The page says so, and no model is asked | |
+| Checks behind it | The same as before | The same as before |
+| A wrong reply | Refused as a whole. No correction, because the prompt was never tried with one | The same |
+
+- **The API makes the same 12 requests for Ask that GLM answered,** byte for byte. [A test](../../backend/Verity.Api.Tests/NewFormsTests.cs) compares them.
+- **For columns there is one difference.** The API can put questions about two or three files into one request. Every tested request had one file.
+- **The model can't ask back in Ask any more,** or say why the data can't answer. The older form could. Verity still asks when a word has several meanings.
+- **The model isn't asked how sure it is,** so the page shows no percentage for these suggestions.
+- **The [benchmark](benchmark-plan.md) still plays the older prompts.** It has to change to these before a model takes it.
+
+All tests use stand-ins. They show that the parts fit together, and nothing about how good a model is.
 
 ## What this can't show
 

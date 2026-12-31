@@ -148,7 +148,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var good = Api(works);
         Assert.Equal("answered", (await AskAsync(Client(good, user), "claims by region")).Outcome);
         // A reader that nobody can reach: every query fails
-        await using var bad = api.WithWebHostBuilder(b => b.UseAi().UseSetting("VERITY_READER_DB", "Host=127.0.0.1;Port=1;Database=postgres;Username=verity_reader;Password=test-only;Timeout=1").ConfigureTestServices(s => s.AddAi(breaks)));
+        await using var bad = api.WithWebHostBuilder(b => b.UseAi().UseSetting("VERITY_READER_DB", "Host=127.0.0.1;Port=1;Database=postgres;Username=verity_reader;Password=test-only;Timeout=1").ConfigureTestServices(s => { s.UseOldForms(); s.AddAi(breaks); }));
         var answer = await (await Client(bad, user).PostAsJsonAsync("/api/ask/agent", new { question = "claims by region" }, Ct)).Content.ReadAsStringAsync(Ct);
         Assert.DoesNotContain("\"answered\"", answer);
         Assert.Equal(Assert.Single(works.Got), Assert.Single(breaks.Got));
@@ -235,7 +235,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var many = Api(after);
         foreach (var q in new[] { "How many claims are there in each region?", "claims by region", "Which regions have claims above the average?" }) Assert.Equal("answered", (await AskAsync(Client(many, user), q)).Outcome);
         Assert.Equal(alone.Got.Single(), after.Got[^1]);
-        Assert.Equal([typeof(IAiGateway), typeof(Microsoft.Extensions.Logging.ILogger<AskPlanner>), typeof(TimeProvider)], typeof(AskPlanner).GetFields(Every).Where(f => !f.IsStatic).Select(f => f.FieldType).OrderBy(t => t.Name));
+        Assert.Equal([typeof(bool), typeof(IAiGateway), typeof(Microsoft.Extensions.Logging.ILogger<AskPlanner>), typeof(TimeProvider)], typeof(AskPlanner).GetFields(Every).Where(f => !f.IsStatic).Select(f => f.FieldType).OrderBy(t => t.Name));
         Assert.All(typeof(AskPlanner).GetFields(Every).Where(f => f.IsStatic), f => Assert.True(f.IsInitOnly || f.IsLiteral));
         // The record of a call has no place for a question, a list of terms, a plan or a result
         Assert.Equal("id, owner_id, purpose, batch_id, correlation_id, provider, model, prompt_version, created_at, finished_at, outcome, duration_ms, input_tokens, output_tokens",
@@ -266,7 +266,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
         foreach (var (reply, failure, calls) in new (Func<AiPrompt, Task<string>>, string, int)[] { (_ => throw new HttpRequestException("SENTINEL 912345"), "provider_failed", 1), (_ => throw new OperationCanceledException(), "provider_failed", 1), (_ => Task.FromResult("no"), "invalid_response", 2) })
         {
             var tap = new Tap(reply);
-            await using var app = api.WithWebHostBuilder(b => b.UseAi().ConfigureTestServices(s => { s.AddSingleton<IAiProvider>(other); s.AddAi(tap); }));
+            await using var app = api.WithWebHostBuilder(b => b.UseAi().ConfigureTestServices(s => { s.UseOldForms(); s.AddSingleton<IAiProvider>(other); s.AddAi(tap); }));
             var answer = await AskAsync(Client(app, Guid.NewGuid()), "claims by region");
             Assert.Equal(("unavailable", failure, 0, null, calls), (answer.Outcome, answer.Failure, answer.Evidence.Count, answer.Provider, tap.Got.Count));
             Assert.DoesNotContain("SENTINEL", api.Logs.Text);

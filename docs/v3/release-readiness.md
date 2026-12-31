@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Three models were tried with invented cases on 31 December 2026, and [none passed](prompt-comparison.md#what-happened), also not with better prompts. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Three models were tried with invented cases on 31 December 2026, and [none passed](prompt-comparison.md#what-happened), also not with new prompts. Those are [in the code](next-evaluation.md#what-was-built) now, switched off. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only [pilots with invented data](ai-provider-integration-readiness.md#the-first-pilot) and one [comparison](prompt-comparison.md), which have ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -13,7 +13,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 
 | Needed | State | Why |
 |---|---|---|
-| Data Preparation AI passes its real evaluation | **Fail** | 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, and 1 guess that Verity stopped. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
+| Data Preparation AI passes its real evaluation | **Fail** | 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
 | Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used |
 | The second model is evaluated | **Blocked** | GPT-OSS 120B did best at column questions, in 13 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
@@ -31,7 +31,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is a real reply with right answers.** Without one, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is the [next evaluation](next-evaluation.md),** with new cases. It needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -56,16 +56,17 @@ Three kinds of results must never be mixed up:
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
-| **Not tested: any model in the benchmark,** and GPT-OSS beyond one request | Nowhere yet |
+| **Not tested: any model in the benchmark,** any model with the [new cases](next-evaluation.md), and GPT-OSS for Ask | Nowhere yet |
+| Measured, on a few cases, and not passed: old and new prompts with three models | [Comparison](prompt-comparison.md) |
 
 ## What is missing
 
 **Before a real model can be tested in the benchmark**
 
-1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and with six real requests to Gemma. The running API is connected to nothing.
+1. A class for each provider, and a model for each use. [Built](ai-provider-integration-readiness.md#the-adapters), and tested against a stand-in and in the pilots. The running API is connected to nothing.
 2. A second model when the first fails. [Built](ai-provider-integration-readiness.md#who-is-asked), with the same limit.
 3. ~~A larger invented dataset for Ask.~~ Not needed any more, because no result goes to a model.
-4. ~~The benchmark has to run through the real Ask agent.~~ It now uses the agent's own outline, instructions, checks and runner.
+4. ~~The benchmark has to run through the real Ask agent.~~ It uses the agent's own outline, checks and runner. **Its instructions are the older ones,** so it has to change to the [new prompts](next-evaluation.md#what-was-built) first.
 5. A limit for all people together, because a free provider account has one shared quota. [Built](ai-provider-integration-readiness.md#one-allowance-for-everybody), and it fitted with Cloudflare's own count for six requests. That is too few to rely on.
 6. A reply with right answers. The [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) got none. A kept reply then [showed why](ai-provider-integration-readiness.md#k6-once-more), and the instructions were made clearer. With them, the same model [repeated itself until it was cut off](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions). A length limit in the form stopped that, and it then [left every question open](ai-provider-integration-readiness.md#k6-with-the-length-limit). The instructions now say when to answer. No model has seen them yet.
 

@@ -352,6 +352,7 @@ public sealed class ProviderTests(ApiFixture api) : IClassFixture<ApiFixture>
         b.UseSetting("AI_CLEANING_ENABLED", cleaning).UseSetting("AI_ASK_ENABLED", ask).UseSetting("AI_EXPLANATIONS_ENABLED", "true");
         b.ConfigureTestServices(s =>
         {
+            s.UseOldForms();
             foreach (var route in AiRoutes.Candidates(Config(limits), clock ?? TimeProvider.System, at.Cloudflare, at.Groq)) s.AddSingleton(alone ? route with { Second = null } : route);
             s.AddSingleton<IAiGateway>(p => new AiGateway(p.GetRequiredService<IConfiguration>(), p.GetRequiredService<TenantDb>(), p.GetRequiredService<ILogger<AiGateway>>(), p.GetServices<AiRoute>()) { Timeout = TimeSpan.FromSeconds(seconds) }.SayingYes(p.GetServices<AiRoute>()));
         });

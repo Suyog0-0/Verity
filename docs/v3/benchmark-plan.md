@@ -271,6 +271,8 @@ Groq can't combine enforced JSON with tool calls, and tool calls with Gemma on C
 
 **The benchmark uses the parts of the real [Ask agent](architecture.md#ask-agent):** its outline, its [instructions](../../backend/Verity.Api/Prompts/ask-agent-4.md), its [contract](../../backend/Verity.Api/Application/Agent/AskContract.cs) and its runner.
 
+**Since 31 December 2026 these are the older instructions.** The API has [new ones](next-evaluation.md#what-was-built), for Ask and for columns. Before a model takes the benchmark, it has to change to them. That is a new revision, with the owner's yes.
+
 ### Four outcomes
 
 Each time a question is asked, it ends as **exactly one** of these. If several fit, the worst one counts, from the bottom up:

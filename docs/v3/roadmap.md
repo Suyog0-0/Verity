@@ -1,9 +1,9 @@
 # V3 roadmap
 
 > [!IMPORTANT]
-> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. M2 to M5 are built. Three real models have answered invented cases. With better prompts [they do better, and none passes](prompt-comparison.md#what-happened). No AI provider is chosen or connected to the running API, and V2 stays live without AI.
+> **V3 is being built, and nobody can use it yet.** M0 and M1 are done. M2 to M5 are built. Three real models have answered invented cases. With new prompts [two of them did better, and none passes](prompt-comparison.md#what-happened). The new prompts are in the code, switched off. No AI provider is chosen or connected to the running API, and V2 stays live without AI.
 
-[Milestones](#milestones) · [Branches and merging](#branches-and-merging) · [Decisions](#decisions) · [Rules for every milestone](#rules-for-every-milestone)
+[Milestones](#milestones) · [The next step](#the-next-step) · [Branches and merging](#branches-and-merging) · [Decisions](#decisions) · [Rules for every milestone](#rules-for-every-milestone)
 
 ## Milestones
 
@@ -13,13 +13,28 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 |---|---|---|---|
 | **M0** Versions and decisions | Tags, releases, the V3 branch and these pages | V1, V2 and V3 are easy to tell apart on GitHub | **Done** |
 | **M1** Gateway without a provider | The [AI gateway](architecture.md#ai-gateway) with limits, a record and a fake model for tests. No feature uses it yet | [V2's own results](evaluation-baseline.md) are measured, to compare with later | **Done** |
-| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: [14 and 17 of 19 right](prompt-comparison.md#what-happened) with the new prompt, by Gemma and GPT-OSS. Neither passed, and the benchmark hasn't begun |
+| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: with the new prompt a person would see [14 of 19 right from Gemma and 17 from GPT-OSS](prompt-comparison.md#what-happened). Neither passed, and the benchmark hasn't begun |
 | **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | **Built.** It passes, [with invented suggestions](architecture.md#cleaning-agent). No real model yet |
 | **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | **Built.** Verity writes them [without AI](architecture.md#explanations). A model may only reword them, and no real one has |
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | **Built,** [without a provider](architecture.md#ask-agent). A model only plans, and never sees a result. GLM got [8 of 12 right](prompt-comparison.md#what-happened) with the new prompt, and 11 were needed. No number was wrong |
 | **M6** Investigation and release | Extra measurements, all attack tests, the release | The owner approves the release as `v3.0.0` | Begun: a security audit and a rehearsal with invented data. [What is missing](release-readiness.md) |
 
 **Before a provider is chosen,** the candidates take the same tests. The [benchmark plan](benchmark-plan.md) fixes cases and pass marks. The owner approved them on 27 December 2026. Its first stage, a harness with fake replies, [is built](benchmark-simulation.md). No model has taken the benchmark. On 31 December 2026 [neither Gemma nor GLM passed its pilot](ai-provider-integration-readiness.md#both-models-on-31-december-2026). Before that, a [first pilot](ai-provider-integration-readiness.md#result-of-the-first-run) with Gemma stopped after 2 requests. Four more about the same case brought [a valid reply without an answer](ai-provider-integration-readiness.md#k6-with-the-length-limit). They also showed three questions nobody can answer, so the owner approved [revision 2](benchmark-plan.md#questions-without-an-answer) on 30 December 2026. The [problems that were found](benchmark-plan.md#known-problems) are repaired. What an adapter has to do is on the [readiness page](ai-provider-integration-readiness.md).
+
+### The next step
+
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 70 requests at most, with invented data, on the free plans. Its cases and marks are fixed, and no model has seen them.
+
+| Step | State |
+|---|---|
+| Tell Gemma's two scores apart, and say [what the comparison can't show](prompt-comparison.md#what-this-comparison-cant-show) | Done |
+| New cases and marks, frozen before the code changed | Done |
+| The new prompts in the code, with AI off and the old ones kept | [Done](next-evaluation.md#what-was-built) |
+| Freeze the exact requests, then ask each model once | **Waits for a yes** |
+| Move the benchmark to the new prompts, for a model that passes | After that |
+| The benchmark, then M2 and M5 | Another yes |
+
+**There is another way for Ask.** A few fixed rules, without any model, get [15 of the 20 new questions right and none wrong](next-evaluation.md#the-cases). On the 12 before they got 7 right and 2 wrong. If no model is clearly better, Ask can do without one.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 

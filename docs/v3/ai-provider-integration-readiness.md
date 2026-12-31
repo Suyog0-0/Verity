@@ -29,11 +29,11 @@ Passing tests don't make data anonymous, and say nothing about how good a model 
 | Starts | A person presses a button on their own batch | A person presses "Ask AI" on their own question |
 | What is read | Measurements, questions and saved results, only of this batch | The question. No database at all |
 | What is made of it | Sentences that Verity writes | Terms from a closed list |
-| The model returns | Suggested answers, or the same facts in other words | A plan of typed queries |
+| The model returns | Suggested answers, or the same facts in other words | A recipe from a short list, which Verity turns into typed queries |
 | Verity checks | Every id, choice, meaning, word and piece of evidence | Every query, name and conclusion |
-| If it is wrong | One correction, then V2's way without AI | One correction, then no answer |
+| If it is wrong | For columns no correction, otherwise one. Then V2's way without AI | No correction. Then no answer |
 | Then | A person uses a suggestion or doesn't. The [three human decisions](../versions.md#v2-deterministic-platform) follow as in V2 | Verity adds the limits, runs the queries as this person, and writes the answer |
-| Code | [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSummary.cs), [`Explanations.cs`](../../backend/Verity.Api/Application/Explanations.cs) | [`AskOutline.cs`](../../backend/Verity.Api/Application/Agent/AskOutline.cs), [`AskFilters.cs`](../../backend/Verity.Api/Application/Agent/AskFilters.cs), [`AskRunner.cs`](../../backend/Verity.Api/Application/Agent/AskRunner.cs) |
+| Code | [`DataSummary.cs`](../../backend/Verity.Api/Application/DataSummary.cs), [`Columns.cs`](../../backend/Verity.Api/Application/Columns.cs), [`Explanations.cs`](../../backend/Verity.Api/Application/Explanations.cs) | [`AskOutline.cs`](../../backend/Verity.Api/Application/Agent/AskOutline.cs), [`AskFilters.cs`](../../backend/Verity.Api/Application/Agent/AskFilters.cs), [`AskRecipe.cs`](../../backend/Verity.Api/Application/Agent/AskRecipe.cs), [`AskRunner.cs`](../../backend/Verity.Api/Application/Agent/AskRunner.cs) |
 
 More: [architecture](architecture.md) and [what a model may see](privacy.md).
 
@@ -47,7 +47,7 @@ A provider gets three things and nothing else: **instructions**, **input** and t
 
 #### Cleaning suggestions
 
-Prompt [`cleaning-suggestions-4`](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md)
+Prompt [`cleaning-suggestions-4`](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md), for questions about dates, numbers, ids and values. If every open question is about a column, the [next prompt](#columns) is used instead.
 
 | Field | Why it is needed | Can only be | Made from | What it can tell |
 |---|---|---|---|---|
@@ -71,6 +71,17 @@ An invented example, shortened. The file's column is called `Sales territory`, a
 {"questions":[{"id":"q1","dataset":"customers","field":"region","kind":"values","values":["eastern","north west"],"means":["North","South","East","West","Central"]}],"facts":[{"id":"f1","about":["customers.region"],"says":"Verity reads values here as \"eastern\""}]}
 ```
 
+#### Columns
+
+Prompt [`cleaning-columns-2`](../../backend/Verity.Api/Prompts/cleaning-columns-2.md), since 31 December 2026. It holds the same facts as the one above in a shorter layout, and nothing new. There is no correction, so nothing about a reply is ever sent.
+
+| Field | Why it is needed | Can only be | Made from | What it can tell |
+|---|---|---|---|---|
+| `[].dataset` | Which of the three kinds of files | `customers`, `policies`, `claims` | The open question | Which files were uploaded |
+| `[].columns.c3[]` | What each column holds. The name is a place such as `c3` | One of Verity's sentences, without a number of rows | **The file:** its column names and measurements | What a column is about, and if at least half of it fits |
+| `[].questions.q1.field` | Which of Verity's own fields is looked for. The name is `q1`, `q2` … | A field of Verity | The open question | Which field the file writes in an unusual way |
+| `[].questions.q1.choices[]` | Which columns may be chosen | A place such as `c3` | **The file:** which columns fit | Where a column stands |
+
 #### Explanations
 
 Prompt [`explanations-2`](../../backend/Verity.Api/Prompts/explanations-2.md)
@@ -90,7 +101,7 @@ An invented example. The person sees "8 rows in customers (region)". The model g
 
 #### Ask
 
-Prompt [`ask-agent-4`](../../backend/Verity.Api/Prompts/ask-agent-4.md)
+Prompt [`ask-recipe-2`](../../backend/Verity.Api/Prompts/ask-recipe-2.md), since 31 December 2026. It sends only `question`. The last two fields belong to the older prompt [`ask-agent-4`](../../backend/Verity.Api/Prompts/ask-agent-4.md), which only tests can switch to.
 
 | Field | Why it is needed | Can only be | Made from | What it can tell |
 |---|---|---|---|---|
@@ -103,8 +114,8 @@ Invented examples:
 
 | The person asks | What leaves |
 |---|---|
-| Compare claims in 2024 and 2025 | `{"question":[{"kind":"compare","is":"compare"},{"kind":"record","is":"claims"},{"kind":"filter","is":"t1"},{"kind":"link","is":"and"},{"kind":"filter","is":"t2"}],"replies_left":2}` |
-| What is the average premium in the North for women over 70? | `{"question":[{"kind":"measure","is":"average"},{"kind":"field","is":"premium"}],"replies_left":2}`. Region, gender and age aren't even mentioned |
+| Compare claims in 2024 and 2025 | `{"question":[{"kind":"compare","is":"compare"},{"kind":"record","is":"claims"},{"kind":"filter","is":"t1"},{"kind":"link","is":"and"},{"kind":"filter","is":"t2"}]}` |
+| What is the average premium in the North for women over 70? | `{"question":[{"kind":"measure","is":"average"},{"kind":"field","is":"premium"}]}`. Region, gender and age aren't even mentioned |
 | How many rejected claims has Rosalind Fairweather? | Nothing. The question is refused here |
 
 **Every way to a model**
@@ -113,7 +124,7 @@ Invented examples:
 |---|---|---|
 | First request | The fields above | `AuditTests`, `PrivacyTests`, `AskBoundaryTests` |
 | Second model, once | Exactly the first request again | `ProviderTests` |
-| Correction, one at most | The same, and `problems`. Never the wrong reply | `Uploads_that_differ_in_a_few_rows_ask_the_same_thing_twice` |
+| Correction, one at most, and none for columns or Ask | The same, and `problems`. Never the wrong reply | `Uploads_that_differ_in_a_few_rows_ask_the_same_thing_twice` |
 | Asked again by a person | Made anew. Four times for one preparation, 50 for a person and day | `SuggestionTests`, `AiGatewayTests` |
 | When the person leaves, after a rejected key or a refusal | Nothing | `AiGatewayTests` |
 | Saved suggestions, earlier questions, a conversation | Nothing. They are never read for a request | `AskBoundaryTests` |
