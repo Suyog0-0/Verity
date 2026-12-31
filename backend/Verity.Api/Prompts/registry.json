@@ -1,5 +1,14 @@
 {
   "rule": "An entry with a result never changes. A changed prompt gets a new id, a new file and a new entry. An empty list of results means that no model has seen it.",
+  "states": "active: the code uses it, and AI is off. candidate: only tests use it, and no model has seen it. retired: only in Git, at its commit.",
+  "approved": [],
+  "substitution": "No prompt has a gap to fill. It goes to the model as it stands here, and the input goes beside it as one JSON object with exactly the fields under input. So nothing from a file or a question can become an instruction.",
+  "models": [
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/zai-org/glm-4.7-flash",
+    "openai/gpt-oss-120b"
+  ],
+  "about_approved": "The ids that passed the marks for their use with a real model. Empty: none has, so no prompt may be switched on.",
   "prompts": [
     {
       "id": "cleaning-suggestions-1",
@@ -204,6 +213,34 @@
       ],
       "form": "Recipe, version 1",
       "change": "One flat recipe instead of a nested plan. Verity writes the plan",
+      "results": []
+    },
+    {
+      "id": "cleaning-columns-2",
+      "state": "candidate",
+      "file": "backend/Verity.Api.Tests/Benchmark/cleaning-columns-2.md",
+      "sha256": "74a5cc51d790d7f1350e84ed75a793a86ae7bb8b4cad99b2aaf39375330bc89f",
+      "use": "Data Preparation",
+      "input": [
+        "dataset",
+        "columns",
+        "questions"
+      ],
+      "form": "built for each request, version 1",
+      "change": "The same rules under eleven fixed headings, and what counts as evidence, what isn't allowed and what a measurement is said outright",
+      "results": []
+    },
+    {
+      "id": "ask-recipe-2",
+      "state": "candidate",
+      "file": "backend/Verity.Api.Tests/Benchmark/ask-recipe-2.md",
+      "sha256": "4b340dcdfaed01691d85d35bdd11f8abe208128452e2aee7168af8b3d0f99e93",
+      "use": "Ask",
+      "input": [
+        "question"
+      ],
+      "form": "Recipe, version 1",
+      "change": "The same rules under eleven fixed headings, and when to use cannot and what isn't allowed said outright",
       "results": []
     }
   ]

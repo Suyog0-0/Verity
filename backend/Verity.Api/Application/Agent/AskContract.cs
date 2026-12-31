@@ -177,6 +177,18 @@ internal static partial class Contract
         string[] times = ["year", "quarter", "month"], fields = ["premium", "amount", "age"], kinds = ["average", "total", "median", "largest", "smallest"];
         var asked = kinds.Where(k => Has("measure", k)).ToList();
 
+        // Which end of the groups: the wrong one gives a complete answer that says the opposite. "More" and "less" aren't here, because turning both sides around as well is right.
+        var ends = queries.SelectMany(q => q.Earlier).Select(e => e.Result.Split('.')[^1]).Append(step.Conclusion?.Kind switch { ConclusionKind.Top or ConclusionKind.AtTop or ConclusionKind.SameTop => "top", ConclusionKind.Bottom or ConclusionKind.AtBottom => "bottom", _ => "" }).ToList();
+        if (ends.Contains("bottom") && !Has("compare", "lowest") || ends.Contains("top") && Has("compare", "lowest") && !Has("compare", "highest")) return false;
+        // And the kind of answer: a yes or no that nobody asked for, or a comparison that isn't in the question.
+        if (step.Conclusion?.Kind switch
+        {
+            ConclusionKind.IsMore or ConclusionKind.IsLess or ConclusionKind.SameTop => !Has("link", "whether"),
+            ConclusionKind.WhereMore or ConclusionKind.WhereLess => !Has("compare", "more", "less", "above_average", "below_average"),
+            ConclusionKind.Change => !Has("compare", "change", "rise", "fall") && !Has("measure", "percent_change", "difference"),
+            _ => false,
+        }) return false;
+
         var averages = queries.Any(q => q.Metric.Per is not null) || step.Calls.Any(c => c.Calculation?.Kind == CalculationKind.AverageOfGroups);
         var counted = queries.Where(q => q.Metric.Field is null).Select(q => DataSummary.Named(q.Metric.Of)).ToList();
         return measured.All(m => Has("field", m.Field) || m.Field == "amount" && asked.Count > 0 && Has("record", "claims")) // "the average claim"

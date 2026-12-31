@@ -222,6 +222,24 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(items["join_date"].Alike!); // two columns fit, but one has a name that says more
     }
 
+    /// <summary>GPT-OSS gave a fact about c6 as a reason for c5. Beside a right one that passes the check, whose marks are fixed, but nobody is shown it as a reason.</summary>
+    [Fact]
+    public void A_fact_about_one_column_is_never_shown_as_a_reason_for_another()
+    {
+        var round = HeldOutTests.All()["unclear"].Rounds[0];
+        var right = HeldOutTests.Perfect(round.Summary, round, []);
+        var column = round.Summary.Questions.First(q => q.Kind == "column" && right.Answers.Any(a => a.Question == q.Id));
+        var own = SuggestionCheck.AboutChoice(column, right.Answers.Single(a => a.Question == column.Id));
+        var foreign = round.Summary.Facts.First(f => !f.About.Any(own.Contains));
+        var reply = right with { Answers = [.. right.Answers.Select(a => a.Question == column.Id ? a with { Evidence = [foreign.Id, .. a.Evidence] } : a)] };
+        Assert.Empty(SuggestionCheck.Problems(reply, round.Summary));
+        string[] Seen(SuggestionReply r) => SuggestionService.Items(r, round.Summary).Single(i => i.Dataset == column.Dataset && i.Field == column.Field).Evidence;
+        Assert.NotEmpty(Seen(reply));
+        Assert.DoesNotContain(foreign.Shown, Seen(reply));
+        Assert.Equal(Seen(right), Seen(reply));
+        Assert.All(SuggestionService.Proposal(reply, round.Summary).Answers.Where(a => round.Summary.Questions.Single(q => q.Behind.Any(b => b.Id == a.Question)).Id == column.Id), a => Assert.DoesNotContain(foreign.Shown, a.Evidence));
+    }
+
     [Fact]
     public void The_person_reads_the_names_of_their_columns_and_never_c2()
     {

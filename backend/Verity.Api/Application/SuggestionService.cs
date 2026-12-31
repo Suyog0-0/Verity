@@ -109,7 +109,8 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
     public static IEnumerable<SuggestionView> Items(SuggestionReply reply, DataSummary summary)
     {
         var (questions, facts) = (summary.Questions.ToDictionary(q => q.Id), summary.Facts.ToDictionary(f => f.Id));
-        string[] Shown(string[] evidence) => [.. evidence.Distinct().Select(e => facts[e].Shown)];
+        // One right fact is enough to pass the check. The person sees only the right ones, so a fact about another column never looks like a reason.
+        string[] Shown(string[] evidence, string[]? about = null) => [.. evidence.Distinct().Select(e => facts[e]).Where(f => about is null || f.About.Any(about.Contains)).Select(f => f.Shown)];
         // The model knows a column only as c2. The person knows it by its name in the file.
         var columns = summary.Questions.Where(q => q.Kind == "column").SelectMany(q => DataSummary.Choices(q.Behind[0]).Select(c => (Key: (q.Dataset, c.Value), c.Label))).DistinctBy(c => c.Key).ToDictionary(c => c.Key, c => c.Label);
         // shortcut: with very long names the text stays as it was, because the worker refuses a longer one. Shorten the names if that happens.
@@ -120,7 +121,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
             var q = questions[a.Question];
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
-            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
+            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence, Shown(a.Evidence, SuggestionCheck.AboutChoice(q, a)), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
                 Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])]);
         }
         foreach (var m in reply.Meanings)
@@ -136,7 +137,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
                 uses.Add(new(behind.Id, new JsonObject { ["map"] = new JsonObject(found.Select(v => KeyValuePair.Create(v, (JsonNode?)means[v]))) }));
                 used.UnionWith(found);
             }
-            yield return new("meaning", q.Dataset, q.Field, [], [.. means.Select(v => new ValueMeaning(v.Key, v.Value))], DataSummary.Named(m.Operation), Named(q.Dataset, m.Ask), Named(q.Dataset, m.Reason), m.Confidence, Shown(m.Evidence), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
+            yield return new("meaning", q.Dataset, q.Field, [], [.. means.Select(v => new ValueMeaning(v.Key, v.Value))], DataSummary.Named(m.Operation), Named(q.Dataset, m.Ask), Named(q.Dataset, m.Reason), m.Confidence, Shown(m.Evidence, [$"{q.Dataset}.{q.Field}"]), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
         }
         foreach (var u in reply.Unclear)
         {

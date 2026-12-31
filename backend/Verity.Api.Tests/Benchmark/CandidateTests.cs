@@ -162,8 +162,8 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// The numbers say how many different plans about something else today's check lets through, and how many are left with <see cref="Contract.Strays"/>.
     /// </summary>
     [Theory]
-    [InlineData(false, "208210 pass the check, 452 keep to the question, 46 are right")]
-    [InlineData(true, "116301 pass the check, 209 keep to the question, 36 are right")]
+    [InlineData(false, "208210 pass the check, 262 keep to the question, 40 are right")]
+    [InlineData(true, "116301 pass the check, 116 keep to the question, 32 are right")]
     public async Task Every_case_has_a_right_recipe_and_few_wrong_ones_pass(bool unseen, string expected)
     {
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);
@@ -278,6 +278,19 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(files.Order(), here.Select(p => Get(p, "id")).Order());
         Assert.Equal(new[] { SuggestionService.PromptVersion, AskPlanner.PromptVersion, ExplanationService.PromptVersion }.Order(), list.Where(p => Get(p, "state") == "active").Select(p => Get(p, "id")).Order());
         Assert.All(list.Where(p => Get(p, "state") == "candidate"), p => Assert.Empty(p!["results"]!.AsArray())); // a candidate that a model has seen is no candidate any more
+        Assert.Empty(JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(root, "backend/Verity.Api/Prompts/registry.json")))!["approved"]!.AsArray()); // whoever adds one has a real result that met the marks
+        // The sections that the later candidates have in common, and nothing of the reply's form that they don't mention
+        string[] sections = ["Role", "Task", "What you get", "Terms", "Rules", "Evidence", "Allowed", "Not allowed", "When you are unsure", "Reply", "Examples"];
+        foreach (var id in new[] { "cleaning-columns-2", "ask-recipe-2" })
+        {
+            var text = System.IO.File.ReadAllText(Path.Combine(Files.Folder(), $"{id}.md"));
+            Assert.Equal(sections, text.Split('\n').Where(l => l.StartsWith("# ", StringComparison.Ordinal)).Select(l => l[2..]));
+            Assert.All(list.Single(p => Get(p, "id") == id)!["input"]!.AsArray().Select(i => i!.GetValue<string>()).Where(i => i != "dataset"), i => Assert.Contains($"`{i}`", text));
+            Assert.DoesNotContain("{{", text);
+            Say($"{id}: {text.Length} characters, before {System.IO.File.ReadAllText(Path.Combine(Files.Folder(), $"{id[..^1]}1.md")).Length}");
+        }
+        var recipe = System.IO.File.ReadAllText(Path.Combine(Files.Folder(), "ask-recipe-2.md"));
+        Assert.All(Enum.GetValues<Shape>(), s => Assert.Contains($"`{DataSummary.Named(s)}`", recipe));
 
         Assert.Equal("c036e93d4265bb4681c575d5801b9ae7f9d693a0b716dfa6679ee82a6a5ef085", Files.Sha256(Path.Combine(Files.Folder(), "columns-holdout.json")));
         Assert.Equal("186449e6a587f7e667799b40450dcb59e2c3e09eb1d63302239d5fe2e639910b", Files.Sha256(Path.Combine(Files.Folder(), Holdout.File)));

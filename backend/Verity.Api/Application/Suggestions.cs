@@ -64,10 +64,10 @@ public static partial class SuggestionCheck
             else if (a.Choices.Any(c => q.Choices[c] != a.Operation)) problems.Add($"{at}: {WrongOperation}");
             else if (q.Kind == "column")
             {
-                about = [.. Column.Matches(a.Choices[0]).Select(c => $"{q.Dataset}.{c.Value}")];
+                about = AboutChoice(q, a);
                 if (a.Operation is AiOperation.TakeColumn or AiOperation.ConvertUnit && !sources.Add(about[0])) problems.Add($"{at}: {UsedTwice}");
             }
-            else about = [$"{q.Dataset}.{q.Field}"];
+            else about = AboutChoice(q, a);
             Grounds(a.Evidence, about, a.Reason, a.Confidence, at);
         }
         foreach (var (m, at) in reply.Meanings.Select((m, i) => (m, At("meanings", i, m.Question))))
@@ -119,6 +119,9 @@ public static partial class SuggestionCheck
     private static bool NullIn(params object?[][] lists) => lists.Any(l => l.Contains(null));
 
     [GeneratedRegex(@"\A(?:q[0-9]{1,4} in )?(?:answers|meanings|unclear|warnings)\[[0-9]{1,4}\](?:\.(?:ask|reason))?: ")] private static partial Regex Place { get; }
+    /// <summary>What evidence for an answer has to be about: the chosen column, or else the field. A fact about another column says nothing about this one.</summary>
+    public static string[] AboutChoice(SummaryQuestion q, SuggestedAnswer a) => q.Kind == "column" ? [.. Column.Matches(a.Choices[0]).Select(c => $"{q.Dataset}.{c.Value}")] : [$"{q.Dataset}.{q.Field}"];
+
     [GeneratedRegex("c[0-9]+")] private static partial Regex Column { get; }
     // Letters, digits, spaces and the marks of ordinary sentences. No brackets, slashes in pairs, equals signs, semicolons or line breaks, so no link, markup or code.
     [GeneratedRegex(@"^(?!.*//)[\p{L}\p{N} .,:?!'""“”‘’()/%&+_–-]+\z")] private static partial Regex Plain { get; }
