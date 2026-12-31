@@ -222,6 +222,27 @@ public sealed class SuggestionTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(items["join_date"].Alike!); // two columns fit, but one has a name that says more
     }
 
+    [Fact]
+    public void The_person_reads_the_names_of_their_columns_and_never_c2()
+    {
+        var round = HeldOutTests.All()["unclear"].Rounds[0];
+        var right = HeldOutTests.Perfect(round.Summary, round, []);
+        var id = round.Summary.Questions.Single(q => q.Field == "age").Id;
+        var reply = right with
+        {
+            Answers = [.. right.Answers.Where(a => a.Question != id).Select(a => a with { Reason = "c4 fits." })],
+            Unclear = [new(id, "Which holds the age: c2, c3 or c99?", "Both c2 and c3 fit, not abc2.")],
+        };
+        Assert.Empty(SuggestionCheck.Problems(reply, round.Summary));
+        var items = SuggestionService.Items(reply, round.Summary).ToDictionary(i => i.Field);
+        Assert.Equal(("Which holds the age: “Value 1”, “Value 2” or c99?", "Both “Value 1” and “Value 2” fit, not abc2."), (items["age"].Ask, items["age"].Reason));
+        Assert.Equal("“Class” fits.", items["gender"].Reason);
+        Assert.Contains(SuggestionService.Proposal(reply, round.Summary).Notes, n => n.Says == items["age"].Ask); // so does the plan
+        // The worker refuses more than 240 characters, and then the plan shows no suggestion at all.
+        var full = "c2 " + new string('a', 237);
+        Assert.Equal(full, SuggestionService.Items(reply with { Unclear = [new(id, full, "Both fit.")] }, round.Summary).Single(i => i.Field == "age").Ask);
+    }
+
     [Theory]
     [InlineData("""[{"value": "north", "means": "Atlantis"}]""", "a meaning isn't one of those allowed")]
     [InlineData("""[{"value": "Rosalind", "means": "North"}]""", "a value isn't one of those listed")]

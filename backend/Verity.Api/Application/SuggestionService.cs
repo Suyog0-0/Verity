@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Npgsql;
 using NpgsqlTypes;
 using Verity.Api.Domain;
@@ -12,7 +13,7 @@ namespace Verity.Api.Application;
 /// Suggestions for the questions a batch waits with. A person asks for them, the gateway makes the call, and only a checked reply is saved.
 /// They change nothing: an answer is still given by a person, through the same door as in V2 (app.answer_question). Without a provider this does nothing at all.
 /// </summary>
-public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
+public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogger<SuggestionService> log)
 {
     public const string PromptVersion = "cleaning-suggestions-4"; // the name of the file in Prompts. A changed prompt gets a new file and a new name
     public static readonly string Prompt = ReadPrompt(PromptVersion);
@@ -109,12 +110,17 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
     {
         var (questions, facts) = (summary.Questions.ToDictionary(q => q.Id), summary.Facts.ToDictionary(f => f.Id));
         string[] Shown(string[] evidence) => [.. evidence.Distinct().Select(e => facts[e].Shown)];
+        // The model knows a column only as c2. The person knows it by its name in the file.
+        var columns = summary.Questions.Where(q => q.Kind == "column").SelectMany(q => DataSummary.Choices(q.Behind[0]).Select(c => (Key: (q.Dataset, c.Value), c.Label))).DistinctBy(c => c.Key).ToDictionary(c => c.Key, c => c.Label);
+        // shortcut: with very long names the text stays as it was, because the worker refuses a longer one. Shorten the names if that happens.
+        string Named(string dataset, string text) =>
+            ColumnId.Replace(text, m => columns.TryGetValue((dataset, m.Value), out var name) ? $"“{name}”" : m.Value) is { Length: <= SuggestionCheck.MostText } named ? named : text;
         foreach (var a in reply.Answers)
         {
             var q = questions[a.Question];
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
-            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, a.Reason, a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
+            yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence, Shown(a.Evidence), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
                 Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])]);
         }
         foreach (var m in reply.Meanings)
@@ -130,14 +136,17 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
                 uses.Add(new(behind.Id, new JsonObject { ["map"] = new JsonObject(found.Select(v => KeyValuePair.Create(v, (JsonNode?)means[v]))) }));
                 used.UnionWith(found);
             }
-            yield return new("meaning", q.Dataset, q.Field, [], [.. means.Select(v => new ValueMeaning(v.Key, v.Value))], DataSummary.Named(m.Operation), m.Ask, m.Reason, m.Confidence, Shown(m.Evidence), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
+            yield return new("meaning", q.Dataset, q.Field, [], [.. means.Select(v => new ValueMeaning(v.Key, v.Value))], DataSummary.Named(m.Operation), Named(q.Dataset, m.Ask), Named(q.Dataset, m.Reason), m.Confidence, Shown(m.Evidence), [.. uses], [.. means.Keys.Where(v => !used.Contains(v))]);
         }
         foreach (var u in reply.Unclear)
-            yield return new("unclear", questions[u.Question].Dataset, questions[u.Question].Field, [], [], null, u.Ask, u.Reason, null, [], [], []);
+        {
+            var q = questions[u.Question];
+            yield return new("unclear", q.Dataset, q.Field, [], [], null, Named(q.Dataset, u.Ask), Named(q.Dataset, u.Reason), null, [], [], []);
+        }
         foreach (var w in reply.Warnings)
         {
             var about = facts[w.Evidence[0]].About[0].Split('.');
-            yield return new("warning", about[0], Datasets.Find(about[0])!.Columns.Contains(about[1]) ? about[1] : "", [], [], null, null, w.Reason, null, Shown(w.Evidence), [], [], DataSummary.Named(w.Kind));
+            yield return new("warning", about[0], Datasets.Find(about[0])!.Columns.Contains(about[1]) ? about[1] : "", [], [], null, null, Named(about[0], w.Reason), null, Shown(w.Evidence), [], [], DataSummary.Named(w.Kind));
         }
     }
 
@@ -154,6 +163,8 @@ public sealed class SuggestionService(TenantDb db, IAiGateway ai, ILogger<Sugges
             [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence!.Value, i.Evidence, i.Alike ?? [])))],
             [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
+
+    [GeneratedRegex(@"\bc[0-9]+\b")] private static partial Regex ColumnId { get; }
 
     internal static string ReadPrompt(string version)
     {
