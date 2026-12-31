@@ -1,7 +1,7 @@
-"""Made the two sets of messy text files, development.json and holdout.json, on 31 December 2026, before the reader that they test was written.
+"""Made the sets of messy text files on 31 December 2026: development.json and holdout.json before the reader that they test was written, second.json later (see there).
 
-Every right answer comes from the table a file was made of, never from a reader. Both files are frozen: test_text.py holds their
-fingerprints. Never tune the reader on the holdout. Run it again only to see that it still gives the same files: python build.py --check
+Every right answer comes from the table a file was made of, never from a reader. All are frozen: test_text.py holds their
+fingerprints. Never tune the reader on the holdout or on the second set. Run it again only to see that it still gives the same files: python build.py --check
 A row is one of: its values; {"values", "extra"} when the line holds more than the table has columns for; or {"unclear": why} when nobody
 can say from the file which value belongs where. An unclear row has to be set aside. Any other may be set aside, but never read wrong.
 """
@@ -208,8 +208,67 @@ def holdout() -> list[dict]:
     return out
 
 
+def second() -> list[dict]:
+    """Written after the first run on the holdout had found a fault, and before that fault was fixed. "columns": null: no reading of the whole file is right, so it has to be refused."""
+    out = []
+    add = lambda f: out.append(f.done()) or f
+    never = lambda f: out.append({**f.done(), "columns": None, "rows": []})
+    never(File("one space, a firm of two words in every row", 201, "policies", "policy name id type premium joined", "policy_id|holder|customer_id|type|premium|start_date", sep=" "))
+    f = File("a name less than values, semicolons", 202, *BASE, sep=";")
+    f.header = f.header[:3] + f.header[4:]
+    never(f)
+    f = File("a name less than values, bars", 203, *CLAIM, sep="|")
+    f.header = f.header[1:]
+    never(f)
+    f = File("a number for each row under no name", 204, *BASE)
+    f.lines, f.answers, f.names = [f"{i},{x}" for i, x in enumerate(f.lines)], [[str(i), *a] for i, a in enumerate(f.answers)], ["Column 1", *f.header]
+    f.header_line = "," + ",".join(f.header)
+    add(f)
+    f = File("decimal commas between semicolons", 205, *CLAIM, sep=";")
+    for row in range(30):
+        f.says(row, "premium", f.rows[row][3].replace(".", ","))
+    add(f.drop(7, "joined").drop(19, "policy"))
+    f = File("a title that holds the separator", 206, *POLICY, sep=";")
+    f.top = ["Policies; spring", "Office; North"]
+    add(f.drop(12, "type"))
+    f = File("both kinds of line ends", 207, *WIDE, sep="\t")
+    f.drop(5, "gender").drop(17, "id")
+    text = f.done()["text"].split("\n")
+    out.append({**f.done(), "text": "".join(x + ("\r\n" if i % 3 else "\n") for i, x in enumerate(text[:-1]))})
+    f = File("names of the columns in two words, lined up", 208, "claims", "claim policy joined premium status", "Claim no|Policy no|Claim date|Amount|State")
+    add(f.aligned([12, 13, 14, 12, 10], right=("premium",), gap=4))
+    f = File("lined up, with a value missing in some lines", 209, *CLAIM)
+    for row, column in ((2, "policy"), (9, "premium"), (22, "status")):
+        f.rows[row][f.at(column)] = f.answers[row][f.at(column)] = ""
+    add(f.aligned([11, 11, 13, 10, 10]))
+    add(File("other letters", 210, *BASE, sep="|").says(3, "name", "\u0906\u0936\u093e \u0930\u093e\u0908").says(9, "name", "Zo\u00eb M\u00fcller").drop(15, "age").drop(16, "region"))
+    f = File("a remark over three lines", 211, "customers", "id note age gender region joined", "customer_id|remarks|age|gender|region|join_date", sep=";")
+    add(f.says(10, "note", "first call\nsecond call\nthird call"))
+    f = File("a quotation mark in the middle of a value", 212, *NOTE, sep=";")
+    add(f.says(4, "note", 'the 5" pipe broke').says(5, "note", '"yes" she said', unclear="the quotation marks may belong to the value or not").drop(21, "gender"))
+    f = File("bars without a value between them", 213, *CLAIM, sep="|")
+    for row in (1, 2, 3):
+        f.says(row, "joined", "")
+    add(f.drop(20, "premium", "status"))
+    add(File("the names again, and short rows", 214, *CLAIM, sep=",").drop(4, "policy").add(9, "claim_id,policy_id,claim_date,amount,status", "the names of the columns, not a record").drop(20, "premium"))
+    f = File("two spaces or more, a value missing", 215, *BASE, sep="   ")
+    add(f.drop(6, "age").drop(13, "region").drop(25, "joined"))
+    f = File("only text, no names, a short row", 216, "customers", "first city gender region type", "a|b|c|d|e", sep=";")
+    f.named, f.names = False, [f"Column {i}" for i in range(1, 6)]
+    never(f)
+    f = File("a letter, no table", 217, *BASE)
+    f.named, f.lines, f.rows = False, ["Dear Maya,", "thank you for your letter, which we got on Monday.", "We will call you, as you asked, next week.", "Kind regards,", "Rajan"], []
+    never(f)
+    add(File("a sum below the rows and a value too many", 218, *CLAIM, sep="\t").extra(3, "2nd letter").add(29, "Total: 30 claims", "a line with a total, not a record"))
+    f = File("a number and a bracket before some rows", 219, *BASE, sep=";")
+    for row in (6, 7):
+        f.line(row, f"{row}) {f.lines[row]}", [f"{row}) {f.rows[row][0]}", *f.rows[row][1:]])
+    add(f.drop(11, "gender"))
+    return out
+
+
 if __name__ == "__main__":
-    for name, cases in (("development", development()), ("holdout", holdout())):
+    for name, cases in (("development", development()), ("holdout", holdout()), ("second", second())):
         path, text = Path(__file__).with_name(f"{name}.json"), "[\n" + ",\n".join(json.dumps(c, ensure_ascii=False) for c in cases) + "\n]\n"
         if "--check" in sys.argv:
             assert path.read_text(encoding="utf-8") == text, name

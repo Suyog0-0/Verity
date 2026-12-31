@@ -23,7 +23,7 @@ public class TextCheckTests
         return problem is null ? layout : new { problem.Code };
     }
 
-    [Theory, InlineData("development"), InlineData("holdout")]
+    [Theory, InlineData("development"), InlineData("holdout"), InlineData("second")]
     public void Finds_the_same_table_as_before(string set)
     {
         var found = Load($"{set}.json").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!, c => Found(c.GetProperty("text").GetString()!, c.GetProperty("dataset").GetString()!));

@@ -14,7 +14,8 @@ import pytest
 from verity_worker.prepare.jobs import read_job
 
 HERE = Path(__file__).parent / "text"
-FROZEN = {"development": "698f1ad5e32f8fe5fe29bceeb7ce3b60624c09f1eb621a90cdb84e8e3af373df", "holdout": "e642caab6fdc06a66b81f5225e5a817222c2358a493806f46384a9d52702b660"}
+FROZEN = {"development": "698f1ad5e32f8fe5fe29bceeb7ce3b60624c09f1eb621a90cdb84e8e3af373df", "holdout": "e642caab6fdc06a66b81f5225e5a817222c2358a493806f46384a9d52702b660",
+          "second": "19009891a29ed148285666c28c63de746c40dcb573028a8fb6065c43d0d0c2a5"}
 
 
 def judged(case: dict, how: dict) -> Counter:
@@ -49,7 +50,12 @@ def judged(case: dict, how: dict) -> Counter:
 
 def score(name: str) -> dict[str, Counter | str]:
     cases, layouts = json.loads((HERE / f"{name}.json").read_text(encoding="utf-8")), json.loads((HERE / "layouts.json").read_text(encoding="utf-8"))[name]
-    return {c["name"]: judged(c, f[0]) if len(f := layouts[c["name"]].get("formats", [])) == 1 else f"{len(f)} readings" for c in cases}
+    out = {}
+    for c in cases:
+        found = layouts[c["name"]]
+        ways = [judged(c, f) for f in found.get("formats", [])]
+        out[c["name"]] = "refused" if not ways else ways[0] if len(ways) == 1 else "a person chooses, " + ("one is right" if any(w["columns"] and not w["wrong"] and not w["lost"] for w in ways) else "none is right")
+    return out
 
 
 @pytest.mark.parametrize("name", FROZEN)

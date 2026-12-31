@@ -53,6 +53,7 @@ public static partial class TextCheck
         public readonly string[] Cells = cells;
         public readonly bool[] Filled = new bool[width];
         public int Even;
+        public bool Repeats; // one of its cells comes back as a value further down, so it may be a row like the others. The whole line once more is only the names on a new page
 
         public bool Fits(List<string> cells) => cells.Count == Width || cells.Count > Width && cells.Skip(Width).All(string.IsNullOrWhiteSpace);
         public void See(List<string> cells, bool right)
@@ -60,6 +61,8 @@ public static partial class TextCheck
             if (!right || !Fits(cells)) return;
             Even++;
             for (var i = 0; i < Width; i++) Filled[i] |= !string.IsNullOrWhiteSpace(cells[i]);
+            var same = Cells.Where((c, i) => c.Length > 0 && c.Equals(cells[i].Trim(), StringComparison.OrdinalIgnoreCase)).Count();
+            Repeats |= same > 0 && same < Cells.Count(c => c.Length > 0);
         }
     }
 
@@ -99,7 +102,9 @@ public static partial class TextCheck
             return ([], false);
         }
         if (candidates.MaxBy(c => c.Even) is not { } best) return ([], escapes);
-        return ([.. Named(best.Cells, dataset).Where(names => names || best.Index == 0 || widths[best.Index - 1] < 2).Select(names =>
+        // Lines with several values above it: then it is the line with the names only if nothing in it looks like a value. Otherwise the names don't fit the rows, and nobody knows which name is missing.
+        if (widths.Take(best.Index).Any(w => w > 1) && (best.Repeats || best.Cells.Any(CsvCheck.LooksLikeData))) return ([], escapes);
+        return ([.. Named(best.Cells, dataset, best.Repeats).Select(names =>
         {
             var rows = records - best.Index - (names ? 1 : 0);
             var filled = names ? best.Filled : [.. best.Filled.Select((f, i) => f || best.Cells[i].Length > 0)];
@@ -112,10 +117,10 @@ public static partial class TextCheck
     }
 
     /// <summary>Whether the line holds the names of the columns. Both, when some of its values look like data and most don't: then a person decides.</summary>
-    private static bool[] Named(string[] cells, Datasets.Definition dataset)
+    private static bool[] Named(string[] cells, Datasets.Definition dataset, bool repeats = false)
     {
         var data = cells.Count(CsvCheck.LooksLikeData);
-        return data == 0 || !dataset.Columns.Except(cells).Any() ? [true] : 2 * data >= cells.Count(c => c.Length > 0) ? [false] : [true, false];
+        return data == 0 && !repeats || !dataset.Columns.Except(cells).Any() ? [true] : 2 * data >= cells.Count(c => c.Length > 0) ? [false] : [true, false];
     }
 
     /// <summary>The next record. One that isn't right costs its first line only: the next line starts a new one.</summary>
@@ -238,7 +243,13 @@ public static partial class TextCheck
                 }
                 var cells = runs.Select(r => first.Text[Math.Min(r.Start, first.Text.Length)..Math.Min(r.End, first.Text.Length)].Trim()).ToArray();
                 if (runs.Count is < 2 or > CsvCheck.MaxColumns || cells.Contains("")) continue;
+                if (runs.Any(Holds2)) return []; // the lines show two columns under what looks like one name
                 runs[0] = (0, runs[0].End);
+                bool Holds2((int Start, int End) run)
+                {
+                    var values = Enumerable.Range(run.Start, run.End - run.Start).Where(i => filled[i] > most).ToArray();
+                    return values.Zip(values.Skip(1), (a, b) => b - a > 2).Any(x => x);
+                }
                 var uneven = runs.Zip(runs.Skip(1), (a, b) => Enumerable.Range(a.End, b.Start - a.End).Max(i => filled[i])).DefaultIfEmpty(0).Max(); // the least number of lines that reach into a gap
                 return [.. Named(cells, dataset).Select(names => new Way(runs.Count, records + (names ? 0 : 1), uneven, top ? 1 : 0, names, cells, new
                 {
