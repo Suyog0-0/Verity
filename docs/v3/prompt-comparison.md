@@ -76,7 +76,8 @@ One more candidate is ready, frozen before any reply: [`candidate.json`](../../e
 - **Gemma: more careful, not better at finding.** Of the 14 columns that can be known, the model chose 9 with the new prompt and 10 with the old one. The gain is that it stopped guessing, and that Verity could use every reply. It made one new mistake, in H6. [Why 7 and 11 are both right](#why-gemma-has-two-scores).
 - **GPT-OSS: the best result, and not better by the rule.** The model chose 13 of the 14, where the old prompt got 9. But it also guessed once, in H5: it gave one column to two fields. Verity turned both into open questions, so nobody would have seen the guess. The rule counts what the model chose too, and the old prompt had no guess. Counted only after the checks, it would have been better, and would have met the marks with 12 of 14.
 - **GLM: clearly better plans, still too few.** 3 of 4 easy ones and 5 of 8 others. All 4 and 7 were needed. Fixed rules without any model get 7 of these 12, with [two wrong answers](architecture-reassessment.md#what-the-tests-say).
-- **Verity's checks stopped every wrong plan for Ask,** 4 with the old prompt and 2 with the new one. The older check did that. The new one about the [kind of answer](architecture.md#ask-agent) wasn't needed here.
+- **Verity's checks stopped every wrong plan for Ask that could run,** 4 with the old prompt and 2 with the new one. 5 and 2 more weren't valid plans. The older check did that. The new one about the [kind of answer](architecture.md#ask-agent) wasn't needed here.
+- **[Every answer](prompt-comparison-cases.md) is listed,** with what the model chose, what was right, what Verity did with it and what a person would see. A separate program counted them again from the saved replies.
 - **No reply cited evidence about another column.** The new form can't, because the model names none there.
 
 ### Why Gemma has two scores

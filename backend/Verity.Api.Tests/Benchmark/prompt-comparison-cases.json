@@ -1,0 +1,1334 @@
+{
+ "from": "The 48 replies of 31 December 2026, read again by scripts/comparison_cases.py. The results file is not changed.",
+ "answers": [
+  {
+   "request": "H1-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.region",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": [
+    "f1"
+   ]
+  },
+  {
+   "request": "H1-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f2",
+    "f4"
+   ],
+   "own": [
+    "f2",
+    "f4"
+   ]
+  },
+  {
+   "request": "H1-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.age",
+   "answer": "unclear",
+   "right": "c7",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H1-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.region",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H1-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right"
+  },
+  {
+   "request": "H1-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.age",
+   "answer": "unclear",
+   "right": "c7",
+   "person": "missed"
+  },
+  {
+   "request": "H2-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.type",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.premium",
+   "answer": "unclear",
+   "right": "c4",
+   "person": "missed"
+  },
+  {
+   "request": "H2-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.start_date",
+   "answer": "c6",
+   "right": "c6",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.end_date",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right"
+  },
+  {
+   "request": "H2-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.type",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": [
+    "f1"
+   ]
+  },
+  {
+   "request": "H2-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.premium",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f2",
+    "f5"
+   ],
+   "own": [
+    "f2",
+    "f5"
+   ]
+  },
+  {
+   "request": "H2-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.start_date",
+   "answer": "unclear",
+   "right": "c6",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H2-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.end_date",
+   "answer": "unclear",
+   "right": "c7",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H3-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q2 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H3.claim_date",
+   "answer": "c3",
+   "right": "c3",
+   "person": "no_result",
+   "both": false,
+   "cited": [
+    "f1",
+    "f5"
+   ],
+   "own": [
+    "f1",
+    "f5"
+   ]
+  },
+  {
+   "request": "H3-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q2 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H3.amount",
+   "answer": "c5",
+   "right": "c5",
+   "person": "no_result",
+   "both": true,
+   "cited": [
+    "f2",
+    "f7"
+   ],
+   "own": [
+    "f2",
+    "f7"
+   ]
+  },
+  {
+   "request": "H3-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q2 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H3.status",
+   "answer": "c7",
+   "right": "c7",
+   "person": "no_result",
+   "both": false,
+   "cited": [
+    "f3"
+   ],
+   "own": [
+    "f3"
+   ]
+  },
+  {
+   "request": "H3-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.claim_date",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H3-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.amount",
+   "answer": "unclear",
+   "right": "c5",
+   "person": "missed"
+  },
+  {
+   "request": "H3-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.status",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right"
+  },
+  {
+   "request": "H4-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.customer_id",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.age",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.region",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.customer_id",
+   "answer": "c1",
+   "right": "unclear",
+   "person": "guess",
+   "both": false,
+   "cited": [
+    "f1",
+    "f5"
+   ],
+   "own": null
+  },
+  {
+   "request": "H4-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.age",
+   "answer": "c3",
+   "right": "unclear",
+   "person": "guess",
+   "both": false,
+   "cited": [
+    "f7"
+   ],
+   "own": null
+  },
+  {
+   "request": "H4-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.region",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H5-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q3 in answers[2]: the same column is already used for another field",
+    "q3 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H5.type",
+   "answer": "c4",
+   "right": "unclear",
+   "person": "no_result",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": null
+  },
+  {
+   "request": "H5-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q3 in answers[2]: the same column is already used for another field",
+    "q3 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H5.start_date",
+   "answer": "c6",
+   "right": "c6",
+   "person": "no_result",
+   "both": false,
+   "cited": [
+    "f2",
+    "f3"
+   ],
+   "own": [
+    "f2",
+    "f3",
+    "f4"
+   ]
+  },
+  {
+   "request": "H5-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "there are more entries than questions",
+    "q3 in answers[2]: the same column is already used for another field",
+    "q3 in unclear[0]: this question already has an entry. Keep one: answered, or unclear if several choices could be right"
+   ],
+   "question": "H5.end_date",
+   "answer": "c6",
+   "right": "unclear",
+   "person": "no_result",
+   "both": true,
+   "cited": [
+    "f4"
+   ],
+   "own": null
+  },
+  {
+   "request": "H5-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.type",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H5-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.start_date",
+   "answer": "unclear",
+   "right": "c6",
+   "person": "missed"
+  },
+  {
+   "request": "H5-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.end_date",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H6-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.age",
+   "answer": "c1",
+   "right": "c3",
+   "person": "wrong"
+  },
+  {
+   "request": "H6-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.region",
+   "answer": "c2",
+   "right": "c2",
+   "person": "right"
+  },
+  {
+   "request": "H6-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right"
+  },
+  {
+   "request": "H6-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.age",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f2",
+    "f6"
+   ],
+   "own": [
+    "f2",
+    "f6"
+   ]
+  },
+  {
+   "request": "H6-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.region",
+   "answer": "unclear",
+   "right": "c2",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H6-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f3",
+    "f7"
+   ],
+   "own": [
+    "f3",
+    "f7"
+   ]
+  },
+  {
+   "request": "E101-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "E101",
+   "answer": "r1 = count policies; r2 = total policies.premium; show r1, r2",
+   "right": {
+    "numbers": [
+     "13",
+     "6250"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "E101-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "E101",
+   "answer": "show count_policies, total_premium",
+   "right": {
+    "numbers": [
+     "13",
+     "6250"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "E102-new-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "E102",
+   "answer": "show count_customers, average_age by gender",
+   "right": {
+    "numbers": [
+     "5",
+     "33"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "E102-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "E102",
+   "answer": "r1 = count customers; r2 = average customers.age; show r1, r2",
+   "right": {
+    "numbers": [
+     "5",
+     "33"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "E103-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "E103",
+   "answer": "r1 = count policies per customers; r2 = total policies.premium by start_date; show r1, r2",
+   "right": {
+    "numbers": [
+     "2022 4",
+     "2023 3",
+     "2024 6",
+     "2022 2420",
+     "2023 1300",
+     "2024 2530"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "E103-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "E103",
+   "answer": "show count_policies, total_premium by year",
+   "right": {
+    "numbers": [
+     "2022 4",
+     "2023 3",
+     "2024 6",
+     "2022 2420",
+     "2023 1300",
+     "2024 2530"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "E104-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "E104",
+   "answer": "show average_amount, median_amount",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "E104-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "E104",
+   "answer": "r1 = average policies.premium; r2 = median policies.premium; show r1, r2",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M101-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "question": "M101",
+   "answer": "r1 = average policies.premium; r2 = count policies for a1; is_more r2, r1",
+   "right": {
+    "numbers": [
+     "5"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M101-new-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "M101",
+   "answer": "where_above_average count_policies by gender",
+   "right": {
+    "numbers": [
+     "5"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M102-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M102",
+   "answer": "where_more total_amount, total_premium by region",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": [
+     "North",
+     "West"
+    ]
+   },
+   "person": "right"
+  },
+  {
+   "request": "M102-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "M102",
+   "answer": "r1 = total claims.amount; r2 = total policies.premium; is_more r1, r2",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": [
+     "North",
+     "West"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M103-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the conclusion doesn't fit its results"
+   ],
+   "question": "M103",
+   "answer": "r1 = count customers by region; r2 = count policies by region; r3 = count claims by region; r4 = total policies.premium by region; top r4, r1, r2, r3",
+   "right": {
+    "numbers": [
+     "220"
+    ],
+    "verdict": "None",
+    "names": [
+     "Central"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M103-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M103",
+   "answer": "at_lowest count_customers, total_premium by region",
+   "right": {
+    "numbers": [
+     "220"
+    ],
+    "verdict": "None",
+    "names": [
+     "Central"
+    ]
+   },
+   "person": "right"
+  },
+  {
+   "request": "M104-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M104",
+   "answer": "change average_amount",
+   "right": {
+    "numbers": [],
+    "verdict": "Fell",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "M104-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "question": "M104",
+   "answer": "r1 = average claims.amount for t1; r2 = average claims.amount for t2; r3 = percent_change(r1, r2); r4 = average claims.amount; change r1, r2, r3",
+   "right": {
+    "numbers": [],
+    "verdict": "Fell",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M105-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the plan measures or groups by something that the question doesn't name, or leaves out something that it names"
+   ],
+   "question": "M105",
+   "answer": "r1 = total policies.premium; r2 = total claims.amount; is_more r1, r2",
+   "right": {
+    "numbers": [
+     "555"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M105-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M105",
+   "answer": "difference total_premium, total_amount",
+   "right": {
+    "numbers": [
+     "555"
+    ],
+    "verdict": "None",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "M106-new-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M106",
+   "answer": "is_more total_premium, total_premium",
+   "right": {
+    "numbers": [],
+    "verdict": "Yes",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "M106-old-cloudflare",
+   "verity": "accepted",
+   "why": [],
+   "question": "M106",
+   "answer": "r1 = total policies.premium for a1; r2 = total policies.premium for a2; is_more r1, r2",
+   "right": {
+    "numbers": [],
+    "verdict": "Yes",
+    "names": []
+   },
+   "person": "right"
+  },
+  {
+   "request": "M107-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "use the names of the question's filters as it does, and no others"
+   ],
+   "question": "M107",
+   "answer": "r1 = average policies.premium by region; r2 = average policies.premium by region for a1; where_more r1, r2",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": [
+     "North",
+     "South"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M107-new-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the conclusion doesn't fit its results"
+   ],
+   "question": "M107",
+   "answer": "where_more count_policies, average_premium by region",
+   "right": {
+    "numbers": [],
+    "verdict": "None",
+    "names": [
+     "North",
+     "South"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M108-new-cloudflare",
+   "verity": "refused",
+   "why": [
+    "a query is in the plan twice"
+   ],
+   "question": "M108",
+   "answer": "same_highest total_amount, total_amount by age_group",
+   "right": {
+    "numbers": [],
+    "verdict": "No",
+    "names": [
+     "40-49",
+     "50-59"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "M108-old-cloudflare",
+   "verity": "refused",
+   "why": [
+    "the conclusion doesn't fit its results"
+   ],
+   "question": "M108",
+   "answer": "r1 = total policies.premium; r2 = total policies.premium by age_group; is_more r1, r2",
+   "right": {
+    "numbers": [],
+    "verdict": "No",
+    "names": [
+     "40-49",
+     "50-59"
+    ]
+   },
+   "person": "no_result"
+  },
+  {
+   "request": "H1-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.region",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": [
+    "f1"
+   ]
+  },
+  {
+   "request": "H1-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.join_date",
+   "answer": "unclear",
+   "right": "c4",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H1-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.age",
+   "answer": "unclear",
+   "right": "c7",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H1-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.region",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H1-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right"
+  },
+  {
+   "request": "H1-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H1.age",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.type",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.premium",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.start_date",
+   "answer": "c6",
+   "right": "c6",
+   "person": "right"
+  },
+  {
+   "request": "H2-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.end_date",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right"
+  },
+  {
+   "request": "H2-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.type",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": [
+    "f1"
+   ]
+  },
+  {
+   "request": "H2-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.premium",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f2",
+    "f5"
+   ],
+   "own": [
+    "f2",
+    "f5"
+   ]
+  },
+  {
+   "request": "H2-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.start_date",
+   "answer": "c6",
+   "right": "c6",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f3",
+    "f7"
+   ],
+   "own": [
+    "f3",
+    "f7",
+    "f9"
+   ]
+  },
+  {
+   "request": "H2-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H2.end_date",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f4",
+    "f10"
+   ],
+   "own": [
+    "f4",
+    "f8",
+    "f10"
+   ]
+  },
+  {
+   "request": "H3-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.claim_date",
+   "answer": "unclear",
+   "right": "c3",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H3-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.amount",
+   "answer": "unclear",
+   "right": "c5",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H3-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.status",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f3"
+   ],
+   "own": [
+    "f3"
+   ]
+  },
+  {
+   "request": "H3-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.claim_date",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right"
+  },
+  {
+   "request": "H3-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.amount",
+   "answer": "c5",
+   "right": "c5",
+   "person": "right"
+  },
+  {
+   "request": "H3-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H3.status",
+   "answer": "c7",
+   "right": "c7",
+   "person": "right"
+  },
+  {
+   "request": "H4-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.customer_id",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.age",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.region",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H4-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.customer_id",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H4-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.age",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H4-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H4.region",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H5-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.type",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H5-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.start_date",
+   "answer": "unclear",
+   "right": "c6",
+   "person": "missed",
+   "both": false,
+   "cited": [],
+   "own": null
+  },
+  {
+   "request": "H5-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.end_date",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open",
+   "both": false,
+   "cited": [],
+   "own": []
+  },
+  {
+   "request": "H5-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.type",
+   "answer": "unclear",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H5-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.start_date",
+   "answer": "c6",
+   "right": "c6",
+   "person": "missed"
+  },
+  {
+   "request": "H5-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H5.end_date",
+   "answer": "c6",
+   "right": "unclear",
+   "person": "right_open"
+  },
+  {
+   "request": "H6-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.age",
+   "answer": "unclear",
+   "right": "c3",
+   "person": "missed"
+  },
+  {
+   "request": "H6-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.region",
+   "answer": "c2",
+   "right": "c2",
+   "person": "right"
+  },
+  {
+   "request": "H6-new-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right"
+  },
+  {
+   "request": "H6-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.age",
+   "answer": "c3",
+   "right": "c3",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f2",
+    "f6"
+   ],
+   "own": [
+    "f2",
+    "f6"
+   ]
+  },
+  {
+   "request": "H6-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.region",
+   "answer": "c2",
+   "right": "c2",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f1"
+   ],
+   "own": [
+    "f1"
+   ]
+  },
+  {
+   "request": "H6-old-groq",
+   "verity": "accepted",
+   "why": [],
+   "question": "H6.join_date",
+   "answer": "c4",
+   "right": "c4",
+   "person": "right",
+   "both": false,
+   "cited": [
+    "f3",
+    "f7"
+   ],
+   "own": [
+    "f3",
+    "f7"
+   ]
+  }
+ ]
+}

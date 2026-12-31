@@ -51,3 +51,4 @@ jobs:
       - run: npm ci && npx ng test --watch=false && npx ng build
         working-directory: frontend
       - run: ./scripts/secret_scan.sh
+      - run: python3 scripts/comparison_cases.py --check
