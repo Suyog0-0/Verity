@@ -41,7 +41,7 @@ flowchart LR
 | `tidy_id` | Writes `c-00123` as `C00123` | Nothing |
 | `drop_same_after_cleaning` | Keeps one of several rows that are the same once they are cleaned | Nothing. The row it equals is named |
 
-`parse_dates` knows 15 more forms, such as `3/4/2020`, `3 April 2020` and `2020-04-03 14:30`. If a form can be read in two ways, a person decides. `read_numbers` knows more ways to write a currency, and never puts two currencies in one column.
+`parse_dates` knows 13 more forms, such as `3/4/2020`, `3 April 2020` and `2020-04-03 14:30`. If a form can be read in two ways, a person decides. `read_numbers` knows more ways to write a currency, and never puts two currencies in one column.
 
 **A mistake of the old engine is fixed.** It looked for equal rows before cleaning. So one record that was written in two ways, once with `2020-04-03` and once with `3 April 2020`, looked like two different records with the same id, and both were set aside.
 
