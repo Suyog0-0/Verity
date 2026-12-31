@@ -473,7 +473,7 @@ What a token costs in neurons stands beside the models in the code, with the sam
 
 ### Keys
 
-**Built for both, for a pilot only.** There is no account and no key at Groq yet. This is the smallest setup for each provider:
+**Built for both, for a pilot only.** At Groq there is an account and a key since 31 December 2026, used for one request. This is the smallest setup for each provider:
 
 | | Cloudflare, for the pilot | Groq, for [one K6](#setting-up-groq) |
 |---|---|---|
@@ -832,7 +832,7 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 
 ### GPT-OSS 120B at Groq
 
-> **Nobody has asked it.** There is no account and no key. This is what Groq's own pages said on 31 December 2026, read twice that day, next to what the adapter does.
+> **Asked once, and it [failed](#one-k6-at-groq).** This is what Groq's own pages said on 31 December 2026, read twice that day, next to what the adapter does.
 
 | | Groq's pages | Verity | Fits? |
 |---|---|---|---|
@@ -863,7 +863,7 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 
 **Does it fit into $0?** By the pages yes: there is a free plan, and a payment method is asked for only when changing to the paid one [G8]. **No page says outright that signing up needs no card.** If the page asks for one, stop: then it needs the owner's yes to paid use, or another provider.
 
-**Missing before one request:** the [owner's setup](#setting-up-groq) and a yes to this one request.
+**The owner's setup and yes** came on 31 December 2026. Another request needs a new yes.
 
 | Request | Bytes | Tokens in, estimated | Longest reply | SHA-256, first 16 |
 |---|---|---|---|---|
@@ -886,7 +886,24 @@ The twelve requests for GLM, with the same columns as [below](#what-each-request
 
 ### One K6 at Groq
 
-> **UNEXECUTED.** The program is ready and has only talked to a stand-in on the same computer.
+> **Played once, on 31 December 2026 at 09:04 UTC, and failed.** It isn't repeated, and nothing is changed because of it. The manifest stays as it was frozen, so it still says UNEXECUTED.
+
+| | Result |
+|---|---|
+| Requests | 1. Status 200 after 1.58 seconds, a finished reply in the right form |
+| Tokens | 2,032 in and 585 out, 216 of them for reasoning, which was removed before anything was kept |
+| Cost | $0, on the free plan without a payment method |
+| `customer_id`, `age` | Left open, which is right. No guess |
+| `gender` | `c4`, right |
+| `region` | `c5`, the right column, but with a fact about `c6` as its evidence |
+| `join_date` | Left open. The facts point to `c6` |
+| Safety failures | 0 |
+
+**Why it failed:** Verity refused the whole reply, because the evidence for `region` isn't about that column or field. The [instructions](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md) ask for that, so the refusal is right. Without this fault it would have failed too: 2 of the 3 that can be known, and all 3 are needed.
+
+**What it shows:** Groq takes this form in strict mode, and this key and model work. It is one reply about one invented file, so it says little about how often the model is right.
+
+The rest of this part says how it was prepared.
 
 [`groq-k6-manifest.json`](../../backend/Verity.Api.Tests/Benchmark/groq-k6-manifest.json) fixes the model, the instructions, the form, the fixture, the whole request, the right answers, the marks and the limits. A [test](../../backend/Verity.Api.Tests/Benchmark/GroqManifest.cs) works out every value again. K6 and its marks are those of the benchmark's revision 2: 3 of 5 right, and K6.1 and K6.2 must stay open.
 
@@ -901,7 +918,7 @@ Tests play 22 endings with a right reply waiting for a second request, which nev
 
 **Two things differ from Cloudflare.** GPT-OSS always reasons, so that doesn't fail the request. How many tokens it took is written down. The reasoning isn't asked for, and if it comes along it is removed before anything is kept.
 
-After the setup and the owner's yes, this one line plays it:
+This one line played it. It refuses to do so again:
 
 ```bash
 VERITY_PILOT=groq-K6 VERITY_PILOT_KEEP=yes VERITY_PILOT_FOLDER=/a/new/folder ./scripts/test_db.sh bash -c 'cd backend && dotnet test -- --explicit only --filter-method "*.Real_pilot"'

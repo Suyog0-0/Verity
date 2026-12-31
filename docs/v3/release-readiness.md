@@ -15,7 +15,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 |---|---|---|
 | Data Preparation AI passes its real evaluation | **Fail** | Gemma, 31 December 2026: K6 with 2 right answers, 3 were needed, and [one guess](ai-provider-integration-readiness.md#both-models-on-31-december-2026), none was allowed. K1 wasn't sent |
 | Ask AI passes its real evaluation | **Fail** | GLM, 31 December 2026: [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. No wrong answer. The instructions and the form had a gap, which is closed. No model has seen either, and [new cases](ai-provider-integration-readiness.md#new-cases-for-ask) are ready |
-| The second model is evaluated | **Blocked** | There is no Groq account. The program for [one K6](ai-provider-integration-readiness.md#one-k6-at-groq) is ready and unexecuted |
+| The second model is evaluated | **Blocked** | GPT-OSS 120B had [one K6](ai-provider-integration-readiness.md#one-k6-at-groq) on 31 December 2026 and failed. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
 | M6 | **Blocked** | Begun: security audit, and a rehearsal with invented data. The rest needs the rows above and below |
@@ -56,7 +56,7 @@ Three kinds of results must never be mixed up:
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
-| **Not tested: any model in the benchmark,** and GPT-OSS at all | Nowhere yet |
+| **Not tested: any model in the benchmark,** and GPT-OSS beyond one request | Nowhere yet |
 
 ## What is missing
 
@@ -97,7 +97,7 @@ It says nothing about the live data, its size or how long the changes take there
 ## What only the owner can do
 
 1. Decide whether a filtered file summary, and the list of terms of a question in Ask, may go to an outside model. **Still open,** except for the pilot that has ended: [three options and ten decisions](provider-data-boundary-review.md#11-what-only-the-owner-can-decide).
-2. Open the free accounts without a card, accept their terms, and set them to keep no data. Done at Cloudflare, not at Groq: [the steps](ai-provider-integration-readiness.md#setting-up-groq).
+2. Open the free accounts without a card, accept their terms, and set them to keep no data. Done at both. For Groq: [the steps](ai-provider-integration-readiness.md#setting-up-groq).
 3. Make the keys and store them. They never belong in a chat or in Git.
 4. Allow the calls of the [benchmark](benchmark-plan.md#what-needs-a-separate-yes), and read the texts that code can't judge.
 5. Choose or refuse the models after that.
