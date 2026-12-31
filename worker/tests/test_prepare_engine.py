@@ -746,7 +746,7 @@ def test_an_answer_outside_the_question_never_becomes_a_rule(key, decision):
 # ---------- Which column is which ----------
 def source(*names, apart=(), rows=10, **fits) -> dict:
     """What read_job.py reports. `fits` says of how many rows each column looks like something."""
-    return {"rows": rows, "apart": [list(p) for p in apart], "columns": [{"name": n, "filled": rows, "splits": [], "fits": fits.get(f"c{i}", {})} for i, n in enumerate(names, 1)]}
+    return {"rows": rows, "apart": [list(p) for p in apart], "shown": {"notes": {}}, "columns": [{"name": n, "filled": rows, "splits": [], "fits": fits.get(f"c{i}", {})} for i, n in enumerate(names, 1)]}
 
 
 def test_a_name_is_only_suggested_when_its_values_fit_and_never_twice():

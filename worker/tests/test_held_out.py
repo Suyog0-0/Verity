@@ -137,6 +137,8 @@ def test_the_worker_still_asks_exactly_what_was_recorded(tmp_path, name):
                 old = next((o for r in everything.get(name, {"rounds": []})["rounds"] for x in r["questions"] if x["key"] == q["key"] for o in x["body"]["choices"] if o["value"] == c["value"]), c)
                 assert c["suggested"] == old["suggested"] or c["suggested"] and q["answer"] == {"choice": c["value"]}, q["key"]
                 c["suggested"] = old["suggested"]
+        for shape in filter(None, [(asked["profile"] or {}).get("shape")]):
+            shape.pop("shown", None)  # the first rows of a file, for the person who prepares it
         for data in (asked["profile"] or {"datasets": {}})["datasets"].values():
             for column in data["columns"].values():
                 column.pop("placeholders", None)
