@@ -915,20 +915,26 @@ Only the owner does this. **Stop, and change nothing more, if a page asks for a 
 
 1. **Account.** Open <https://console.groq.com>, sign up, and read the [agreement](https://console.groq.com/docs/legal/services-agreement) before accepting it. Use the account for nothing else.
 2. **Plan.** On [Billing](https://console.groq.com/settings/billing) it must say Free, without a payment method. Don't choose "Upgrade".
-3. **Zero retention.** On [Data Controls](https://console.groq.com/settings/data-controls) switch on Zero Data Retention for the whole organization. Load the page again and look if it is still on.
+3. **Zero retention.** On [Data Controls](https://console.groq.com/settings/data-controls) switch on Zero Data Retention for the whole organization. Load the page again and look if it is still on. [It covers](https://console.groq.com/docs/your-data) the texts sent and received, also for faults and abuse. Groq still keeps usage data without those texts, and still has to process each request.
 4. **Limits.** On [Limits](https://console.groq.com/settings/limits) look for `openai/gpt-oss-120b`. It needs at least 1 request and 8,000 tokens a minute. If the page also shows a limit for tokens in or out alone, write both down: K6 needs about 2,300 in and up to 3,000 out.
-5. **Project.** Make one for this test, such as `pilot`, and choose it at the top of the page.
+5. **Project.** Make `verity-pilot` for this test and choose it at the top of the page, because a key belongs to the project chosen there.
 6. **Key.** Make one key on [API Keys](https://console.groq.com/keys). It is shown once. Don't put it into a chat, a file or `.env`.
-7. **Store it.** Type this in a terminal of your own, and paste the key when it asks. So it stands in no command and no history:
+7. **Look for an older entry.** This shows no key:
 
 ```bash
-security add-generic-password -U -s Verity-Groq-Pilot -a verity -w
+security find-generic-password -s Verity-Groq-Pilot >/dev/null 2>&1 && echo "exists" || echo "not found"
 ```
 
-8. **Check it without showing it.** This prints only how long it is, and should be over 40:
+   If it says "exists", stop: decide first whether that key is still needed. If it says "not found", type this in a terminal of your own, and paste the key when it asks. So it stands in no command and no history. It refuses to replace an entry, because it has no `-U`:
 
 ```bash
-security find-generic-password -s Verity-Groq-Pilot -w | tr -d '\n' | wc -c
+security add-generic-password -s Verity-Groq-Pilot -a verity -w
+```
+
+8. **Check it without showing it.** This prints only how long it is: over 40, or 0 if there is no entry:
+
+```bash
+security find-generic-password -s Verity-Groq-Pilot -a verity -w | tr -d '\n' | wc -c
 ```
 
 9. **Say that it is done:** Free without a card, zero retention on, the two limits, and the length. Never the key.
