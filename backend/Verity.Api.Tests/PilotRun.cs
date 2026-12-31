@@ -294,7 +294,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
         }
 
         /// <summary>What a model thought to itself is never kept. Without any, the bytes stay as they came.</summary>
-        private static byte[] WithoutReasoning(byte[] bytes)
+        internal static byte[] WithoutReasoning(byte[] bytes)
         {
             JsonNode? whole = null;
             try { whole = JsonNode.Parse(bytes); } catch (JsonException) { }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using Npgsql;
@@ -26,6 +27,8 @@ public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid Correlatio
 /// <param name="Fault">What the provider's failure was, if it said.</param>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId, AiFault? Fault = null) where T : class;
 
+internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form);
+
 public interface IAiGateway
 {
     /// <summary>This use is switched on and has a model. If not, the feature hides itself instead of failing.</summary>
@@ -51,6 +54,12 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false) } };
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20); // the API ends a request after 30
+
+    /// <summary>
+    /// Other instructions and another form, to compare two prompts by the same rules. ONLY THE TESTS set it (PilotRun.Comparison.cs), and nothing in the API can. The input still has to be cleared,
+    /// and <see cref="AiTrial.Input"/> may only put the same facts in another order.
+    /// </summary>
+    internal AiTrial? Trial { get; init; }
 
     private readonly Dictionary<AiPurpose, AiRoute> _routes = routes.ToDictionary(r => r.Purpose);
 
@@ -83,14 +92,16 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         }
         var (version, instructions) = request.Purpose switch
         {
+            _ when Trial is { } t => (t.Version, t.Instructions),
             AiPurpose.CleaningPlan => (SuggestionService.PromptVersion, SuggestionService.Prompt),
             AiPurpose.Explanation => (ExplanationService.PromptVersion, ExplanationService.Prompt),
             _ => (AskPlanner.PromptVersion, AskPlanner.Prompt),
         };
-        if (instructions.Length + request.Input.Text.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
+        var input = Trial?.Input ?? request.Input.Text;
+        if (instructions.Length + input.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
-        var schema = Contract.Schema<T>();
-        var whole = instructions + request.Input.Text + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
+        var schema = Trial?.Form ?? Contract.Schema<T>();
+        var whole = instructions + input + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
         var id = Guid.NewGuid();
         try
@@ -130,7 +141,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
-            var prompt = new AiPrompt(instructions, request.Input.Text, schema, model.MaxOutput);
+            var prompt = new AiPrompt(instructions, input, schema, model.MaxOutput);
             reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             means = ("worked", null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;

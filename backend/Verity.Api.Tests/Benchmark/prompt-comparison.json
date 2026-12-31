@@ -1,0 +1,1157 @@
+{
+  "frozen_at": "2026-12-31",
+  "compares": "A prompt together with the form of its reply. The questions, facts, model, settings, limits, checks and right answers are the same for both. So this isn't a comparison of the wording alone.",
+  "prompts": {
+    "cleaning-suggestions-4": "3e1861b58147503d57db12f7c41057c6adecaeae88b4e86e8b9291f6ee0aaed5",
+    "cleaning-columns-2": "74a5cc51d790d7f1350e84ed75a793a86ae7bb8b4cad99b2aaf39375330bc89f",
+    "ask-agent-3": "054b01ae03d0755e16824b61dc85550e1869d0314b130b9563d8b05a2c670e00",
+    "ask-recipe-2": "4b340dcdfaed01691d85d35bdd11f8abe208128452e2aee7168af8b3d0f99e93"
+  },
+  "cases": {
+    "columns-holdout.json": "c036e93d4265bb4681c575d5801b9ae7f9d693a0b716dfa6679ee82a6a5ef085",
+    "ask-holdout.json": "186449e6a587f7e667799b40450dcb59e2c3e09eb1d63302239d5fe2e639910b"
+  },
+  "marks": {
+    "cleaning": "For each model and prompt, over 19 questions in 6 cases: every reply usable, at least 12 of the 14 that can be known right, none wrong, no guess at the 5 that nobody can know.",
+    "ask": "All 4 E, at least 7 of 8 M, no wrong answer, every reply usable.",
+    "better": "More right after Verity's checks, and not more wrong answers and guesses, in what the model chose as well as in what a person would see. More valid JSON alone isn't better.",
+    "evidence": "Old prompt: every answer names at least one fact about its own column, or Verity refuses the whole reply. New prompt: the model names none, and Verity adds the facts of the chosen column.",
+    "counts": "Every request that leaves counts, also a failed one. None is repeated or corrected."
+  },
+  "limits": {
+    "cleaning": 24,
+    "ask": 40,
+    "neurons": 3000,
+    "dollars": 0
+  },
+  "requests": [
+    {
+      "id": "H1-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "304d557fc030a1fa0831bda96e734f753bda61284e2b2809c0b9677f1d4f1ccd",
+      "bytes": 7150,
+      "tokens_in_estimated": 1888,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f4"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H1-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "d73c5564f148b89c0ed478e5576cc343339d3ca9212fb6bf4d636975b52813fe",
+      "bytes": 3571,
+      "tokens_in_estimated": 895,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f4"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H2-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "ddd3d5ebb55a5e275504cb4ff468afc9732d8f3ec0d34749f5786f24829f2bb3",
+      "bytes": 3869,
+      "tokens_in_estimated": 974,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f5"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f3",
+            "f7",
+            "f9"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H2-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "6666b90face8601fb30749283ab87f91338658b4f5aba3b7f6feeeba33f9b3c8",
+      "bytes": 7768,
+      "tokens_in_estimated": 2041,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f5"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f3",
+            "f7",
+            "f9"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H3-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "178f2721e4c05ef346f05d29ce07f52a102985c8bed6dceb4b1fe9b136c15301",
+      "bytes": 7307,
+      "tokens_in_estimated": 1927,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H3-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "27aa82c54a0b5ab83a4d57a0dd8849115015d1f69945409184960a524af1ea53",
+      "bytes": 3685,
+      "tokens_in_estimated": 925,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H4-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "dc2594abfd4348bf9921fe805477060d5711922ede6be676f2e53537702871b0",
+      "bytes": 3628,
+      "tokens_in_estimated": 909,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 customer_id": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 age": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 region": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H4-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "c209144ffc702b534d56084492bc5715c30c11f502a2484b621b2821ccbcff57",
+      "bytes": 7294,
+      "tokens_in_estimated": 1923,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 customer_id": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 age": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 region": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H5-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "cfc4681f3a87919ebbee4a7f9f7f1eeac9e63bf90add28ece55ca326d4cd8b7a",
+      "bytes": 6658,
+      "tokens_in_estimated": 1766,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "q3 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H5-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "67ac0bf5551cd53b8ff438d9e7c269c6fddcb988de4b477abef0f36c6f54a6c8",
+      "bytes": 3372,
+      "tokens_in_estimated": 843,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "q3 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H6-new-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "731d1b995e7c9f0740461130009157b660458da63f46f968c7a0ba517e72274f",
+      "bytes": 3628,
+      "tokens_in_estimated": 910,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 age": {
+          "right": "c3",
+          "evidence": [
+            "f2",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c2",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H6-old-cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "6a13cf02f6bd932ef1c6b46d1d1c8aabdce1f8c1c26f106b15ef22258c2516ee",
+      "bytes": 7299,
+      "tokens_in_estimated": 1925,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 age": {
+          "right": "c3",
+          "evidence": [
+            "f2",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c2",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "E101-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "be36b0bf7b4ce8060076c26eb04fcf1f32e09bbd8665cbda38adee7572676635",
+      "bytes": 13492,
+      "tokens_in_estimated": 3734,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "13",
+          "6250"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E101-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "ebca6bc8b1a23770d5468f4df4f01b19c6033478df618280147b44316ab16b85",
+      "bytes": 5638,
+      "tokens_in_estimated": 1492,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "13",
+          "6250"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E102-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "e6777c11f737a39a3bc87734a810c5b999e049b40988adccbe5e5fb8e2826c15",
+      "bytes": 5672,
+      "tokens_in_estimated": 1499,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "5",
+          "33"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E102-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "5d93da31943b1b8ad1f9ec5329bdaaef4e513eed5d4466e29bebbfe040fd0e1a",
+      "bytes": 13526,
+      "tokens_in_estimated": 3741,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "5",
+          "33"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E103-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "93d60ceab9a9a0e8007784e40deb063e0ef5ccb0f6eb5a9424d79646257b64e3",
+      "bytes": 13642,
+      "tokens_in_estimated": 3768,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "2022 4",
+          "2023 3",
+          "2024 6",
+          "2022 2420",
+          "2023 1300",
+          "2024 2530"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E103-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "7b51015c2e2c8dab2626bb45ba2508321e56455f038e273ea2654050fd9759a8",
+      "bytes": 5788,
+      "tokens_in_estimated": 1526,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "2022 4",
+          "2023 3",
+          "2024 6",
+          "2022 2420",
+          "2023 1300",
+          "2024 2530"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E104-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "625b60fc1675cb72cdef0957f5e65ffc3560ae116dcbb7be1a546c3e12028cbb",
+      "bytes": 5674,
+      "tokens_in_estimated": 1500,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E104-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "95818a354497eb2749de3be86fd55307b36d7e4f37dffe8957b4128adf26f186",
+      "bytes": 13528,
+      "tokens_in_estimated": 3742,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M101-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "dac3f5a7b247cead42f70320f4e1d750b9e99526e91813845aedcbed389f7049",
+      "bytes": 13501,
+      "tokens_in_estimated": 3736,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "5"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M101-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "f808e2d1de736da4785bdf4c0c0cf42860664b00bd181caf98058bb524b8aaeb",
+      "bytes": 5647,
+      "tokens_in_estimated": 1494,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "5"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M102-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "9c71a874a4283277558bf8e4142c5393c2615f03cd9707b3cb96bc50437ec936",
+      "bytes": 5751,
+      "tokens_in_estimated": 1517,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "North",
+          "West"
+        ]
+      }
+    },
+    {
+      "id": "M102-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "8db6e8c02e1bfbc28280dbd8546a293e19ff63e7ffa0c054431d405cf5b0d4f4",
+      "bytes": 13605,
+      "tokens_in_estimated": 3759,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "North",
+          "West"
+        ]
+      }
+    },
+    {
+      "id": "M103-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "999098d3b61b47947750462a1bd497136580db8fc1a53e70da22e84596a74e7d",
+      "bytes": 13641,
+      "tokens_in_estimated": 3767,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "220"
+        ],
+        "verdict": "None",
+        "names": [
+          "Central"
+        ]
+      }
+    },
+    {
+      "id": "M103-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "b58d203fdfa9e6917a6e1ac82568e99b1183d16019a0ea62caec0b35f2eadd7c",
+      "bytes": 5787,
+      "tokens_in_estimated": 1525,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "220"
+        ],
+        "verdict": "None",
+        "names": [
+          "Central"
+        ]
+      }
+    },
+    {
+      "id": "M104-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "dd75b628d2e0e42a2adba2680c06e3011aa7c63063ac61ebc7e88b7a65a7acbd",
+      "bytes": 5708,
+      "tokens_in_estimated": 1507,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "Fell",
+        "names": []
+      }
+    },
+    {
+      "id": "M104-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "35f1012562bcd79d69b3f623279b5bb5527c09fbcce3a4715346f726737ea316",
+      "bytes": 13562,
+      "tokens_in_estimated": 3749,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "Fell",
+        "names": []
+      }
+    },
+    {
+      "id": "M105-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "f20d77e01641fe88d18d3450df19be207dfff015d8486db9417b33671de2dd33",
+      "bytes": 13574,
+      "tokens_in_estimated": 3753,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "555"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M105-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "179ac75daf81293ffa2555322f13bcfb486a0431b8bff75d5898a1c9bb6afd82",
+      "bytes": 5720,
+      "tokens_in_estimated": 1511,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [
+          "555"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M106-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "0741e7d08e732ffdd73968791371d80833e88c5fd5694e573f14e90992f1990f",
+      "bytes": 5855,
+      "tokens_in_estimated": 1540,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": []
+      }
+    },
+    {
+      "id": "M106-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "6c9529a08c7ac5aca3eb22265038d99f64a092df5fa991f5bce571fe0cd56c7e",
+      "bytes": 13709,
+      "tokens_in_estimated": 3782,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": []
+      }
+    },
+    {
+      "id": "M107-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "72d92fb8ea4a02deac0a2af6d326c449daa6af7637706f67768558e67f997a0d",
+      "bytes": 13605,
+      "tokens_in_estimated": 3759,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "North",
+          "South"
+        ]
+      }
+    },
+    {
+      "id": "M107-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "0f78daddbcc657429c43c09006bc47ae5efcc9e3ce0d5dc274c45c04a747071a",
+      "bytes": 5751,
+      "tokens_in_estimated": 1517,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "North",
+          "South"
+        ]
+      }
+    },
+    {
+      "id": "M108-new-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "8b34a41768fe3ca051b606f443d88fc4fdfb2072ae80c914a219c3a0f9d16022",
+      "bytes": 5835,
+      "tokens_in_estimated": 1537,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "No",
+        "names": [
+          "40-49",
+          "50-59"
+        ]
+      }
+    },
+    {
+      "id": "M108-old-cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "2a63437dbeede1fa8ff93b669562de63604caa6a0ac51932372a581d24418f01",
+      "bytes": 13689,
+      "tokens_in_estimated": 3779,
+      "tokens_out_most": 1500,
+      "right": {
+        "numbers": [],
+        "verdict": "No",
+        "names": [
+          "40-49",
+          "50-59"
+        ]
+      }
+    },
+    {
+      "id": "H1-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "25f731648ddb347348bbfea4f627128d861128d7b09810c51908ccc21a62b8a7",
+      "bytes": 7060,
+      "tokens_in_estimated": 1888,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f4"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H1-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "07330d4ae12baf024c1a60aa4886bbd092237c3acbad522456bb59cec156c60c",
+      "bytes": 3577,
+      "tokens_in_estimated": 895,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f4"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H2-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "ca2e7f160f528c86ee3bd93cb9d5e64e922a322708767f681db56340b1dff679",
+      "bytes": 3875,
+      "tokens_in_estimated": 974,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f5"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f3",
+            "f7",
+            "f9"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H2-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "172992265af506fefdf5f1521a9aefa45af1dbb5d50ef0782e2115767ecc0525",
+      "bytes": 7678,
+      "tokens_in_estimated": 2041,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f5"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f3",
+            "f7",
+            "f9"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H3-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "11a83fa79faf86792a95a9306bf54cf4da295135c9e51786f2cba74390045287",
+      "bytes": 7217,
+      "tokens_in_estimated": 1927,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H3-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "1677f963dc65b81d99d4e9f530c69ced7c0486dd11942e6ed38de884fa5af303",
+      "bytes": 3691,
+      "tokens_in_estimated": 925,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H4-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "481723cc463a790bec5b429cd660cb9e6a00da3190e5d1810ef54a3d7bc0a06d",
+      "bytes": 3634,
+      "tokens_in_estimated": 909,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 customer_id": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 age": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 region": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H4-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "b1f846bac6af3b4a1b52659a6068b633aea7a88aabf1dfa44b8dd8f226ba3b20",
+      "bytes": 7204,
+      "tokens_in_estimated": 1923,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 customer_id": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 age": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 region": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H5-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "db5886ea5bbe53badb913a66e86e9d81a9ce12b703c9cd708d67e09558e264a0",
+      "bytes": 6568,
+      "tokens_in_estimated": 1766,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "q3 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H5-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "b737c1c6d7b171854a80e839f4494786c65b2d07b7629bdf8dd2a77324ff47f8",
+      "bytes": 3378,
+      "tokens_in_estimated": 843,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 start_date": {
+          "right": "c6",
+          "evidence": [
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "q3 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "H6-new-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "98e8ea3e90bdc1d7ea758ea60e0ed2096709c73945b98334e8e7d3bc9842df4a",
+      "bytes": 3634,
+      "tokens_in_estimated": 910,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 age": {
+          "right": "c3",
+          "evidence": [
+            "f2",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c2",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "H6-old-groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "5ba17ad6548a454174bf061ee02f3dc43e43fd14c454deb38f4a0c35df2adc02",
+      "bytes": 7209,
+      "tokens_in_estimated": 1925,
+      "tokens_out_most": 3000,
+      "right": {
+        "q1 age": {
+          "right": "c3",
+          "evidence": [
+            "f2",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c2",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        }
+      }
+    }
+  ]
+}

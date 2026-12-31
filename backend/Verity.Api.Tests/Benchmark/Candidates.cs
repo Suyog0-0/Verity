@@ -21,8 +21,8 @@ internal static partial class Columns
 
     /// <param name="Asked">What a model would get, with the columns it may choose.</param>
     /// <param name="Settled">Exactly one column of the file holds such values, and they fit no other field.</param>
-    /// <param name="Left">The person decides: no choice that remains differs from the others.</param>
-    public sealed record Round(DataSummary Summary, Dictionary<SummaryQuestion, string[]> Asked, Dictionary<SummaryQuestion, string> Settled, List<SummaryQuestion> Left)
+    /// <param name="Left">The person decides: no choice that remains differs from the others. With those choices, because the comparison of the prompts asks about them too.</param>
+    public sealed record Round(DataSummary Summary, Dictionary<SummaryQuestion, string[]> Asked, Dictionary<SummaryQuestion, string> Settled, Dictionary<SummaryQuestion, string[]> Left)
     {
         /// <summary>The same facts and names as today's input, in another order. Nothing else leaves.</summary>
         public string Input => JsonSerializer.Serialize(Asked.GroupBy(a => a.Key.Dataset).Select(d => new
@@ -46,13 +46,13 @@ internal static partial class Columns
         var fitting = summary.Questions.ToDictionary(q => q, q => DataSummary.Choices(q.Behind[0]).Where(c => Whole.IsMatch(c.Value) && Fit.Match(c.Detail) is { Success: true } m
             && int.Parse(m.Groups[1].Value) is var n && n >= DataSummary.LeastRows && 2 * n >= int.Parse(m.Groups[2].Value)).Select(c => c.Value).ToArray());
         var settled = fitting.Where(f => f.Value is [var one] && fitting.Count(o => o.Key.Dataset == f.Key.Dataset && o.Value.Contains(one)) == 1).ToDictionary(f => f.Key, f => f.Value[0]);
-        var (asked, left) = (new Dictionary<SummaryQuestion, string[]>(), new List<SummaryQuestion>());
+        var (asked, left) = (new Dictionary<SummaryQuestion, string[]>(), new Dictionary<SummaryQuestion, string[]>());
         foreach (var q in summary.Questions.Where(q => !settled.ContainsKey(q)))
         {
             string[] free = [.. q.Choices.Keys.Where(c => !settled.Any(s => s.Key.Dataset == q.Dataset && Column.Matches(c).Any(m => m.Value == s.Value)))];
             // If something fits, a column that doesn't fit isn't the answer. If all that fits was kept back, the answer isn't among the choices.
             if (fitting[q].Length > 0) free = [.. free.Where(c => !Whole.IsMatch(c) || fitting[q].Contains(c))];
-            if (free.Any(c => Judge(summary, q, c, free) == Standing.Supported)) asked[q] = free; else left.Add(q);
+            if (free.Any(c => Judge(summary, q, c, free) == Standing.Supported)) asked[q] = free; else left[q] = free;
         }
         return new(summary, asked, settled, left);
     }

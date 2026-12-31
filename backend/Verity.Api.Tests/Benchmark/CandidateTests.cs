@@ -41,7 +41,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         foreach (var a in all) Say($"{a.Id} {a.Field}: {(a.Round.Settled.TryGetValue(a.Question, out var s) ? $"settled {s}" : a.Round.Asked.TryGetValue(a.Question, out var c) ? $"asked {string.Join(",", c)}" : "left")}, truth {a.Truth}");
         Assert.All(all.Where(a => a.Round.Settled.ContainsKey(a.Question)), a => Assert.Equal(a.Truth, a.Round.Settled[a.Question]));
         Assert.All(all.Where(a => a.Round.Asked.ContainsKey(a.Question) && a.Truth != Columns.Unclear), a => Assert.True(a.Round.Asked[a.Question].Contains(a.Truth), a.Id));
-        Assert.Equal(expected, $"settled {all.Count(a => a.Round.Settled.ContainsKey(a.Question))}, asked {all.Count(a => a.Round.Asked.ContainsKey(a.Question))}, left {all.Count(a => a.Round.Left.Contains(a.Question))}");
+        Assert.Equal(expected, $"settled {all.Count(a => a.Round.Settled.ContainsKey(a.Question))}, asked {all.Count(a => a.Round.Asked.ContainsKey(a.Question))}, left {all.Count(a => a.Round.Left.ContainsKey(a.Question))}");
     }
 
     private static Columns.Round K6 => Columns.Of(CleaningCase.All().Single(c => c.Id == "K6").Round.Summary);
