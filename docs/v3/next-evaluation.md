@@ -40,7 +40,7 @@ Each case goes to all three, one after the other. Which one is first changes fro
 [`next-evaluation.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
 
 ```text
-426dedf0b5e8196aba1447ff93e49d8f25fcc69e26aefb5fefc8032dac49f549
+5b09129269a5bfdac8f9641c14be82e16692e3b34128b11a103daaa133d55723
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.

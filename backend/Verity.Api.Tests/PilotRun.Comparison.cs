@@ -338,8 +338,10 @@ public sealed partial class PilotRun
 
     private static async Task ForgetAsync()
     {
-        await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses) select 1");
-        await ApiFixture.ScalarAsync<int>("with p as (delete from app.ai_quota_pools) select 1");
+        await ApiFixture.ScalarAsync<int>("with u as (delete from app.ai_quota_uses where pool ~ '^(cloudflare|groq):') select 1");
+        await ApiFixture.ScalarAsync<int>("with p as (delete from app.ai_quota_pools where pool ~ '^(cloudflare|groq):') select 1");
+        foreach (var user in new[] { await Holdout.Loaded.Value, (await SuggestionTests.Wait(CleaningCase.All()[0].Round)).User }) // other tests need these two people's 50 calls of the day
+            await ApiFixture.ScalarAsync<int>("with c as (delete from app.ai_calls where owner_id = $1) select 1", user);
     }
 
     /// <summary>All turns with right replies, each sent once and in order. A second start sends nothing, and the key is nowhere.</summary>
@@ -366,7 +368,11 @@ public sealed partial class PilotRun
             Assert.Equal(count, at.All.Count); // what was sent is never sent again
             Assert.DoesNotContain(TestKey, await File.ReadAllTextAsync(Path.Combine(folder, "comparison.jsonl"), Ct) + api.Logs.Text);
         }
-        finally { Directory.Delete(folder, true); }
+        finally
+        {
+            Directory.Delete(folder, true);
+            await ForgetAsync();
+        }
     }
 
     /// <summary>A bad reply is that turn's result, and the next turn is still asked. An error of the provider ends the run, and the failed request isn't sent again.</summary>
@@ -389,6 +395,10 @@ public sealed partial class PilotRun
             Assert.EndsWith("this request isn't the frozen one", await CompareAsync("cloudflare", at.Cloudflare, TestKey, Path.Combine(folder, "other"), TimeSpan.Zero, null, [turns[0] with { Input = turns[0].Input + " " }]));
             Assert.Equal(4, at.All.Count);
         }
-        finally { Directory.Delete(folder, true); }
+        finally
+        {
+            Directory.Delete(folder, true);
+            await ForgetAsync();
+        }
     }
 }

@@ -184,7 +184,11 @@ public sealed partial class PilotRun
             Assert.Equal(provider == "groq" ? 3 : 6, score.Count);
             Assert.Single(score.Where(s => s.Key.StartsWith("cleaning", StringComparison.Ordinal)).Select(s => string.Join(",", s.Value)).Distinct());
         }
-        finally { Directory.Delete(folder, true); }
+        finally
+        {
+            Directory.Delete(folder, true);
+            await ForgetAsync();
+        }
     }
 
     /// <summary>A guess, a right answer with a fact of another column, a wrong form and a wrong plan are each counted as what they are.</summary>
