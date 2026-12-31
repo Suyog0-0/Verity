@@ -58,9 +58,10 @@ internal static partial class Contract
         Choices = "ask with 1 to 4 choices the data can answer", Calls = "use 1 to 5 calls", InOrder = "number the calls r1, r2 and so on, in order", NoTool = "there is no such tool", Arguments = "the arguments don't belong to the tool",
         NoResult = "something names a result that doesn't exist before it, or isn't one number where it must be", NoFit = "a calculation needs numbers of the same kind", BadQuery = "that query can't be answered correctly",
         Again = "a query is in the plan twice", Filters = "use the names of the question's filters as it does, and no others", NotEarlier = "the question has no limit that comes from an earlier result", BadConclusion = "the conclusion doesn't fit its results",
-        NotNamed = "the plan measures or groups by something that the question doesn't name, or leaves out something that it names";
+        NotNamed = "the plan measures or groups by something that the question doesn't name, or leaves out something that it names",
+        NotMeant = "the plan doesn't give the kind of answer that the question asks for, such as a share, a difference or a yes or no, or it compares the wrong way around";
     /// <summary>Everything that <see cref="Check"/> and <see cref="Strays"/> can say. Only these go back to a model, so a reply can't come back as input. All of them follow from the plan alone: nothing has run yet.</summary>
-    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion, NotNamed];
+    public static readonly FrozenSet<string> Known = [NoStructure, Version, OnlyPlan, OnlyRefuse, OnlyAsk, Choices, Calls, InOrder, NoTool, Arguments, NoResult, NoFit, BadQuery, Again, Filters, NotEarlier, BadConclusion, NotNamed, NotMeant];
     /// <summary>The form a reply is asked for in, from the gateway as well as from the benchmark.</summary>
     public static JsonNode Schema<T>()
     {
@@ -164,10 +165,11 @@ internal static partial class Contract
 
     /// <summary>
     /// Whether a plan is about what the question names. A plan can have the right form and still total a premium where the average claim was asked for, and nobody would see that from its form.
-    /// It says no only if the parts settle it: a word such as "highest" can mean several measures, so it settles none.
+    /// It says no only if the parts settle it: a word such as "highest" can mean several measures, so it settles none. <see cref="AskIntent"/> looks at the order of the parts as well: which measure goes with which field, and which side is said to be more.
     /// Not a part of <see cref="Check"/>: the benchmark counts such a plan as a wrong answer of the model, and its marks were fixed before this existed.
     /// </summary>
-    public static IReadOnlyList<string> Strays(Step step, AskOutline outline) => step.Action != StepAction.Plan || Keeps(step, [.. step.Calls.Select(c => c.Query).OfType<QueryArgs>()], outline.Parts) ? [] : [NotNamed];
+    public static IReadOnlyList<string> Strays(Step step, AskOutline outline) => step.Action != StepAction.Plan ? [] : AskIntent.Plain(outline.Parts) is var parts && AskIntent.Of(parts) is var intent && step.Calls.Select(c => c.Query).OfType<QueryArgs>().ToList() is var queries
+        && !(Keeps(step, queries, parts) && intent.Measured(queries)) ? [NotNamed] : intent.Answers(step) ? [] : [NotMeant];
 
     private static bool Keeps(Step step, List<QueryArgs> queries, IReadOnlyList<Part> parts)
     {
@@ -179,7 +181,7 @@ internal static partial class Contract
 
         // Which end of the groups: the wrong one gives a complete answer that says the opposite. "More" and "less" aren't here, because turning both sides around as well is right.
         var ends = queries.SelectMany(q => q.Earlier).Select(e => e.Result.Split('.')[^1]).Append(step.Conclusion?.Kind switch { ConclusionKind.Top or ConclusionKind.AtTop or ConclusionKind.SameTop => "top", ConclusionKind.Bottom or ConclusionKind.AtBottom => "bottom", _ => "" }).ToList();
-        if (ends.Contains("bottom") && !Has("compare", "lowest") || ends.Contains("top") && Has("compare", "lowest") && !Has("compare", "highest")) return false;
+        if (ends.Contains("bottom") && !Has("compare", "lowest") && !Has("measure", "smallest") || ends.Contains("top") && Has("compare", "lowest") && !Has("compare", "highest")) return false;
         // And the kind of answer: a yes or no that nobody asked for, or a comparison that isn't in the question.
         if (step.Conclusion?.Kind switch
         {
@@ -197,7 +199,7 @@ internal static partial class Contract
             && fields.All(f => !Has("field", f) || measured.Any(m => m.Field == f))
             && (asked.Count == 0 || measured.All(m => asked.Contains(m.Kind) || Has("compare", "highest", "lowest", "above_average", "below_average")))
             && asked.All(k => measured.Any(m => m.Kind == k) || k == "average" && averages || k == "total" && measured.Count == 0) // "the total claims" are a count
-            && groups.All(g => Has("group", g) || times.Contains(g) && Has("compare", "change", "rise", "fall")) // "over time"
+            && groups.All(g => Has("group", g) || times.Contains(g) && Has("compare", "change", "rise", "fall") && !Has("filter", "t1")) // "over time", and not two years that are compared
             && parts.Where(p => p.Kind == "group").All(p => groups.Contains(p.Is) || times.Contains(p.Is) && Has("filter", "t1"));
     }
 

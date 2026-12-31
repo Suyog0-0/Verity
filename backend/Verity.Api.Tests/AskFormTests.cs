@@ -84,6 +84,86 @@ public sealed class AskFormTests
         Assert.Empty(Contract.Strays(new(3, StepAction.Refuse, [], null, RefusalKind.NotInData, []), AskAgentTests.Outline("claims by region")));
     }
 
+    /// <summary>Well-formed plans that say something else than was asked. The right one of each question passes, and every other is refused, although it reads the right tables.</summary>
+    [Fact]
+    public void A_plan_that_answers_another_question_is_refused()
+    {
+        static ToolCall Q(string id, MetricKind kind, Entity of, Field? field = null, Field? by = null, string? side = null, Entity? per = null) =>
+            new(id, Contract.RunQuery, new(new(kind, of, field, per), by is { } f ? [new(f, null)] : [], side is null ? [] : [side], [], Order.None), null);
+        static ToolCall Sum(string id, CalculationKind kind, string left, string? right) => new(id, Contract.Calculate, null, new(kind, left, right));
+        static Step End(ConclusionKind kind, string on, params ToolCall[] calls) => new(3, StepAction.Plan, calls, new(kind, on.Split(' ')), null, []);
+        ToolCall Premium(string id, string? side = null, Field? by = null) => Q(id, MetricKind.Total, Entity.Policies, Field.Premium, by, side);
+        ToolCall Amount(string id, string? side = null, Field? by = null) => Q(id, MetricKind.Total, Entity.Claims, Field.Amount, by, side);
+        ToolCall Claims(string id, string? side = null, Field? by = null) => Q(id, MetricKind.Count, Entity.Claims, null, by, side);
+        ToolCall Policies(string id, Field? by = null) => Q(id, MetricKind.Count, Entity.Policies, null, by);
+        (string Question, Step Right, Step[] Wrong)[] cases =
+        [
+            // more and less, greater and smaller
+            ("Is the total claim amount higher than the total premium?", End(ConclusionKind.IsMore, "r1 r2", Amount("r1"), Premium("r2")),
+                [End(ConclusionKind.IsLess, "r1 r2", Amount("r1"), Premium("r2")), End(ConclusionKind.IsMore, "r1 r2", Premium("r1"), Amount("r2")), End(ConclusionKind.Show, "r1 r2", Amount("r1"), Premium("r2"))]),
+            ("Is the total claim amount smaller than the total premium?", End(ConclusionKind.IsLess, "r1 r2", Amount("r1"), Premium("r2")), [End(ConclusionKind.IsMore, "r1 r2", Amount("r1"), Premium("r2")), End(ConclusionKind.IsLess, "r1 r2", Premium("r1"), Amount("r2"))]),
+            ("Which regions have fewer claims than policies?", End(ConclusionKind.WhereLess, "r1 r2", Claims("r1", null, Field.Region), Policies("r2", Field.Region)),
+                [End(ConclusionKind.WhereMore, "r1 r2", Claims("r1", null, Field.Region), Policies("r2", Field.Region)), End(ConclusionKind.Show, "r1", Claims("r1", null, Field.Region))]),
+            ("Which regions have more claims than the average?", End(ConclusionKind.WhereMore, "r1 r2", Claims("r1", null, Field.Region), Sum("r2", CalculationKind.AverageOfGroups, "r1", null)),
+                [End(ConclusionKind.WhereLess, "r1 r2", Claims("r1", null, Field.Region), Sum("r2", CalculationKind.AverageOfGroups, "r1", null))]),
+            // two parts of one measure
+            ("Is the total premium of women higher than the total premium of men?", End(ConclusionKind.IsMore, "r1 r2", Premium("r1", "a1"), Premium("r2", "a2")),
+                [End(ConclusionKind.IsMore, "r1 r2", Premium("r1", "a2"), Premium("r2", "a1")), End(ConclusionKind.IsLess, "r1 r2", Premium("r1", "a1"), Premium("r2", "a2"))]),
+            // before and after, rise and fall
+            ("Did the total claim amount rise or fall between 2023 and 2024?", End(ConclusionKind.Change, "r1 r2", Amount("r1", "t1"), Amount("r2", "t2")), [End(ConclusionKind.Show, "r1 r2", Amount("r1", "t1"), Amount("r2", "t2"))]),
+            ("By how many percent did the total claim amount change from 2023 to 2024?", End(ConclusionKind.Change, "r1 r2 r3", Amount("r1", "t1"), Amount("r2", "t2"), Sum("r3", CalculationKind.PercentChange, "r1", "r2")),
+                [End(ConclusionKind.Change, "r1 r2", Amount("r1", "t1"), Amount("r2", "t2"))]),
+            // count and sum, average and total
+            ("How many claims are there, and what is the average claim amount?", End(ConclusionKind.Show, "r1 r2", Claims("r1"), Q("r2", MetricKind.Average, Entity.Claims, Field.Amount)),
+                [End(ConclusionKind.Show, "r1 r2", Claims("r1"), Amount("r2")), End(ConclusionKind.Show, "r1", Q("r1", MetricKind.Average, Entity.Claims, Field.Amount))]),
+            ("Is the average premium higher than the average claim amount?", End(ConclusionKind.IsMore, "r1 r2", Q("r1", MetricKind.Average, Entity.Policies, Field.Premium), Q("r2", MetricKind.Average, Entity.Claims, Field.Amount)),
+                [End(ConclusionKind.IsMore, "r1 r2", Q("r1", MetricKind.Average, Entity.Policies, Field.Premium), Amount("r2"))]),
+            // the part and the whole
+            ("What is the total claim amount as a share of the total premium?", End(ConclusionKind.Show, "r3", Amount("r1"), Premium("r2"), Sum("r3", CalculationKind.PercentOf, "r1", "r2")),
+                [End(ConclusionKind.Show, "r3", Premium("r1"), Amount("r2"), Sum("r3", CalculationKind.PercentOf, "r1", "r2")), End(ConclusionKind.Show, "r1 r2", Amount("r1"), Premium("r2"))]),
+            // the group of the first measure decides about the second
+            ("Which policy type has the most claims, and what is its total premium?", End(ConclusionKind.AtTop, "r1 r2", Claims("r1", null, Field.Type), Premium("r2", null, Field.Type)),
+                [End(ConclusionKind.AtTop, "r1 r2", Premium("r1", null, Field.Type), Claims("r2", null, Field.Type)), End(ConclusionKind.Show, "r1 r2", Claims("r1", null, Field.Type), Premium("r2", null, Field.Type))]),
+            // steps nobody asked for
+            ("What is the total premium?", End(ConclusionKind.Show, "r1", Premium("r1")), [End(ConclusionKind.Show, "r1 r2", Premium("r1"), Policies("r2")), End(ConclusionKind.Show, "r1 r2", Premium("r1"), Q("r2", MetricKind.Average, Entity.Policies, Field.Premium))]),
+            ("Claims by region", End(ConclusionKind.Show, "r1", Claims("r1", null, Field.Region)), [End(ConclusionKind.Top, "r1", Claims("r1", null, Field.Region))]),
+        ];
+        foreach (var (question, right, wrong) in cases)
+        {
+            var outline = AskAgentTests.Outline(question);
+            string Said(Step plan) => $"{question}: {JsonSerializer.Serialize(plan, Contract.Json)}";
+            foreach (var plan in wrong.Prepend(right)) Assert.True(Contract.Check(JsonSerializer.Serialize(plan, Contract.Json), outline).Problems.Count == 0, Said(plan)); // the form alone can't tell them apart
+            Assert.True(Contract.Strays(right, outline).Count == 0, Said(right));
+            foreach (var plan in wrong) Assert.True(Contract.Strays(plan, outline) is [var why] && Contract.Known.Contains(why), Said(plan));
+        }
+    }
+
+    /// <summary>
+    /// Ask answers these by fixed rules, so the right query is known. Written as a plan, none of them may be refused. Only questions whose limits stay on this computer unnamed are here, because a plan needs the names of the others.
+    /// </summary>
+    [Fact]
+    public void A_right_plan_is_not_refused()
+    {
+        var (today, count, refused) = (new DateOnly(2026, 12, 24), 0, new List<string>());
+        foreach (var question in AskCorpus.All.Select(q => q.Question).Concat(AskPrivacyTests.Harmless).Distinct())
+        {
+            if (AskGate.Sensitive(question) is not null || AskReader.Read(question, today).Query is not { } query || AskOutline.Of(Guid.NewGuid(), question, today).Outline is not { } outline || outline.Filters.Sides.Count > 0) continue;
+            Metric? metric = query.Measure switch
+            {
+                Count c => new(MetricKind.Count, c.Of, null, null),
+                Per p => new(MetricKind.Count, p.What, null, p.Of),
+                Calculation c => new(Enum.Parse<MetricKind>(c.Aggregate.ToString()), Schema.Of(c.Field).Entity, c.Field, null),
+                _ => null,
+            };
+            if (metric is null) continue;
+            count++;
+            var plan = new Step(3, StepAction.Plan, [new("r1", Contract.RunQuery, new(metric, [.. query.By.Select(b => new Dimension(b.Field, b.Grain))], [], [], query.Order), null)], new(ConclusionKind.Show, ["r1"]), null, []);
+            if (Contract.Strays(plan, outline) is [var why]) refused.Add($"{question} | {string.Join(" ", outline.Parts.Select(p => $"{p.Kind}:{p.Is}"))} | {why[..50]}");
+        }
+        Assert.Empty(refused);
+        Assert.True(count > 200, $"{count}");
+    }
+
     /// <summary>The mistakes that the first real evaluation found, written here by hand: the form no longer has a place for them, and the check still refuses each one.</summary>
     [Fact]
     public void The_mistakes_of_the_first_evaluation_have_no_place_in_the_form()

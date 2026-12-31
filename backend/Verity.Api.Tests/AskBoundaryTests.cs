@@ -175,7 +175,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
             ("total claim amount, average claim amount and number of claims by region and policy type", [Plan(ConclusionKind.Show, ["r1", "r2", "r3"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r2", Query(new(MetricKind.Average, Entity.Claims, Field.Amount, null), [new(Field.Region, null), new(Field.Type, null)])), Run("r3", Query(by: [new(Field.Region, null), new(Field.Type, null)])))], "Central"),
             ("customers by region and age group", [Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Count, Entity.Customers, null, null), [new(Field.Region, null), new(Field.AgeGroup, null)])))], ""),
             // A plan that is wrong at first, so that a second request leaves
-            ("total claim amount by region", [Plan(ConclusionKind.Top, ["r2"], Run("r1", ByRegion)), Plan(ConclusionKind.Top, ["r1"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null)])))], "South"),
+            ("total claim amount by region", [Plan(ConclusionKind.Top, ["r2"], Run("r1", ByRegion)), Plan(ConclusionKind.Show, ["r1"], Run("r1", Query(new(MetricKind.Total, Entity.Claims, Field.Amount, null), [new(Field.Region, null)])))], "South"),
         ];
         foreach (var (question, plans, shown) in attacks)
         {

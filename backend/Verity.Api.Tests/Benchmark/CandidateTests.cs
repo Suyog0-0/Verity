@@ -162,8 +162,8 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// The numbers say how many different plans about something else today's check lets through, and how many are left with <see cref="Contract.Strays"/>.
     /// </summary>
     [Theory]
-    [InlineData(false, "208210 pass the check, 262 keep to the question, 40 are right")]
-    [InlineData(true, "116301 pass the check, 116 keep to the question, 32 are right")]
+    [InlineData(false, "208210 pass the check, 41 keep to the question, 36 are right")]
+    [InlineData(true, "116301 pass the check, 31 keep to the question, 19 are right")]
     public async Task Every_case_has_a_right_recipe_and_few_wrong_ones_pass(bool unseen, string expected)
     {
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);

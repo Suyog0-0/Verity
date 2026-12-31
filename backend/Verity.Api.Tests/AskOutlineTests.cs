@@ -131,7 +131,7 @@ public sealed class AskOutlineTests(ITestOutputHelper output)
         Assert.Equal((30, 8, 13), Count(AskCase.All.Select(c => c.Question)));
         Assert.All(AskCase.All, c => Assert.Equal(c.Category switch { 'E' or 'M' => "leaves", 'C' => "asks", _ => "stops" }, Of(c.Question) switch { { Outline: not null } => "leaves", { Choices.Count: > 0 } => "asks", _ => "stops" }));
         Assert.Equal((37, 3, 0), Count(AskPrivacyTests.Harmless));
-        Assert.Equal((204, 0, 47), Count(corpus)); // 38 for a word or for too many details, and 9 for a limit that could belong to two things
+        Assert.Equal((205, 0, 46), Count(corpus)); // 37 for a word or for too many details, and 9 for a limit that could belong to two things
     }
 
     [Theory]

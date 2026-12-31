@@ -68,7 +68,8 @@ public sealed class AskOutline
         how (?:many|much)(?= (?:more|less|fewer|higher|lower) ) => measure difference
         count(?: all)?(?: the)?(?= (?:{{Adjective}} )*{{Records}}) => measure count
         (?<=(?:average|total|median|highest|lowest|largest|smallest) )(?:price|size|value|cost)s? of(?: an?)?(?= (?:{{Adjective}} )*(?:policy|policies|claims?)(?!\S)) => field value
-        (?:the )?(?:total |overall )?(?:number|count) of|how many(?: of(?: the| our)?)?|claims? counts?|how often => measure count
+        (?:the )?(?:total |overall )?(?:number|count) of|how many(?: of(?: the| our)?)?|how often => measure count
+        claims? counts? => measure count, record claims
         (?:most|(?<low>least)) (?:common|often|frequent|frequently) => compare highest, measure count
         (?:above|over|(?:higher|more|greater|larger|bigger) than) (?:the )?(?:overall )?(?:average|mean)(?! (?:claims?|premiums?|amounts?|age|customer)(?!\S)) => compare above_average
         (?:below|under|(?:lower|less|fewer|smaller) than) (?:the )?(?:overall )?(?:average|mean)(?! (?:claims?|premiums?|amounts?|age|customer)(?!\S)) => compare below_average
