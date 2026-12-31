@@ -108,7 +108,7 @@ public static partial class CsvCheck
 
     private static string Quote(char separator) => separator is ',' or ';' ? $" A value that holds a {(separator == ',' ? "comma" : "semicolon")} itself needs quotation marks around it." : "";
 
-    [GeneratedRegex(@"^\W*(?:grand |sub[- ]?)?(?:totals?|sum)(?: [a-z]+)?\s*:?\s*(?:[,;\t|]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\W*(?:grand |sub[- ]?)?(?:totals?|sum)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Total();
     [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex Data();

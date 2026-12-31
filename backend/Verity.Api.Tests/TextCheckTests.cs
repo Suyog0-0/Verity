@@ -46,7 +46,7 @@ public class TextCheckTests
     [InlineData("first;city;sex\nHari;Butwal;male\nMaya;Dharan;female\n", 0)]
     [InlineData("first;city;sex\nHari;Butwal;male\nfirst;city;sex\nMaya;Dharan;female\n", 1)]
     [InlineData("first;city;sex\nHari;Butwal;male\nMaya;Dharan;female\nTotal: 2;;\n", 1)]
-    [InlineData("Our clients\nC00001;34;Butwal;male\nC00002;35;Dharan;female\nC00003;36;Dharan;male\nC00004;37;Butwal;male\nC00005;38;Butwal;male\n", 1)] // a title, and no names
+    [InlineData("Our clients\nC00001;34;Butwal;male\nC00002;35;Dharan;female\nC00003;36;Dharan;male\nC00004;37;Butwal;male\nC00005;38;Butwal;male\nC00006;39;Dharan;male\n", 1)] // a title, and no names
     [InlineData("Client;Age;City\nC00001;34;Butwal;male\nC00002;35;Dharan;female\nC00003;36;Dharan;male\nC00004;37;Butwal;male\nC00005;38;Butwal;male\n", -1)] // a name is missing, and nobody knows which
     public void Asks_or_reads_with_care_when_the_first_line_is_in_doubt(string text, int careful)
     {
