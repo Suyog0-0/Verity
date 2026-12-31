@@ -147,6 +147,32 @@ public sealed class NewFormsTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(("answered", "fake-2", 1, 1, one.Last!.Input), (second.Outcome, second.Model, one.Calls, two.Calls, two.Last!.Input));
     }
 
+    /// <summary>When there is no plan, the person can choose a number that the question names. Each choice is a question that Ask answers by its fixed rules, with the same query, and no model has a part in it.</summary>
+    [Fact]
+    public async Task Without_a_plan_the_person_can_choose_one_of_the_numbers()
+    {
+        var user = await Holdout.Loaded.Value;
+        const string question = "What is the total claim amount for each status, and how many claims are there?";
+        foreach (var (reply, outcome) in new[] { ("no", "unavailable"), (Say(Shape.Show, What.AverageAmount, What.CountClaims, By.Status), "unavailable"), (Say(Shape.Cannot, What.CountClaims), "refused") })
+        {
+            await using var app = Api(new FakeProvider(reply));
+            var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), question);
+            Assert.Equal((outcome, 0, 2), (answer.Outcome, answer.Evidence.Count, answer.Choices.Count));
+            Assert.EndsWith("You can ask for one of its numbers on its own.", answer.Headline);
+        }
+        var (offered, wrong, today) = (0, new List<string>(), new DateOnly(2026, 12, 24));
+        static string Words(string s) => string.Join(" ", s.Split(' ').Order()); // the order of the limits doesn't matter
+        foreach (var asked in Holdout.Next.Concat(Holdout.Asked).Concat(AskCase.All).Select(c => c.Question).Concat(new[] { "ask-meaning.json", "ask-meaning-first.json" }.SelectMany(MeaningTests.Cases).Select(c => c.Question)).Distinct())
+        {
+            if (AskOutline.Of(user, asked, today).Outline is not { } outline) continue;
+            var offers = Recipe.Offers(outline);
+            offered += offers.Count > 0 ? 1 : 0;
+            foreach (var offer in offers.Select(Schema.Write)) if (AskReader.Read(offer, today) is var back && (back.Query is not { } read || Words(Schema.Write(read)) != Words(offer))) wrong.Add($"{asked}: {offer} -> {(back.Query is { } q ? Schema.Write(q) : back.Message)}");
+        }
+        Assert.True(wrong.Count == 0, $"{wrong.Count}: {string.Join("\n", wrong)}");
+        Assert.Equal(127, offered);
+    }
+
     /// <summary>The API makes byte for byte the 12 requests that GLM answered on 31 December 2026. So what was measured is what was built, and nothing got in between.</summary>
     [Fact]
     public async Task Ask_sends_exactly_the_requests_that_were_tried()

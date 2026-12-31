@@ -136,13 +136,15 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Theory]
-    [InlineData(false, 30)] // the rules were written with these in view
-    [InlineData(true, 7)] // and never changed after these were tried: 2 of the other 5 are wrong answers, so rules alone aren't safe
-    public async Task The_parts_are_enough_without_the_question(bool unseen, int right)
+    [InlineData("known", 30, 0)] // the rules were written with these in view
+    [InlineData("holdout", 8, 0)] // and never changed after these were tried. Until 31 December 2026 7 were right and 2 wrong, and since then the check stops wrong plans better
+    [InlineData("next", 15, 0)] // no model has seen these: what a model has to beat
+    public async Task The_parts_are_enough_without_the_question(string set, int right, int wrong)
     {
+        var unseen = set != "known";
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);
-        var count = 0;
-        foreach (var c in unseen ? Holdout.Asked : [.. AskCase.All.Where(c => c.Replies > 0)])
+        var (count, bad) = (0, 0);
+        foreach (var c in set == "next" ? Holdout.Next : unseen ? Holdout.Asked : [.. AskCase.All.Where(c => c.Replies > 0)])
         {
             var outline = AskOutline.Of(Person, c.Question, new(2026, 12, 24)).Outline;
             if (outline is null) continue;
@@ -154,9 +156,10 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
                 if (why == "") end = AskRun.Judge(await AskRun.EndAsync(outline, step, new(new(), read), Ct), c);
             }
             if (end == Outcome.Right) count++;
+            else if (why == "") bad++;
             Say($"{c.Id}: {end} {why} {recipe}");
         }
-        Assert.Equal(right, count);
+        Assert.Equal((right, wrong), (count, bad));
     }
 
     /// <summary>
@@ -164,8 +167,8 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// The numbers say how many different plans about something else today's check lets through, and how many are left with <see cref="Contract.Strays"/>.
     /// </summary>
     [Theory]
-    [InlineData(false, "203607 pass the check, 36 keep to the question, 36 are right")]
-    [InlineData(true, "114842 pass the check, 19 keep to the question, 19 are right")]
+    [InlineData(false, "142677 pass the check, 36 keep to the question, 36 are right")]
+    [InlineData(true, "90562 pass the check, 19 keep to the question, 19 are right")]
     public async Task Every_case_has_a_right_recipe_and_few_wrong_ones_pass(bool unseen, string expected)
     {
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);

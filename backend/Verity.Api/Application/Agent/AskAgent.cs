@@ -32,6 +32,7 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
     private const string NotThere = "The loaded customers, policies and claims can’t answer that.";
     private const string Failed = "AI couldn’t answer that this time, so there is no answer. Nothing was guessed.";
     private const string Unbound = "The plan that came back doesn’t fit the limits of your question, so nothing ran and there is no answer. Name the records that you want to count, and ask for one number at a time.";
+    private const string Single = " You can ask for one of its numbers on its own.";
     private const string Broken = "The database couldn’t answer that, so there is no answer. Nothing was guessed.";
 
     /// <summary>Why the agent can't take this question, or null. Asked before anything is sent, and before the button is shown.</summary>
@@ -56,17 +57,20 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
         if (read.Outline is not { } outline) return Only(read.Choices.Count > 0 ? "unclear" : "refused", read.Message) with { Choices = [.. read.Choices.Select(Schema.Write).Distinct()] };
         if (!await planner.IsAllowedAsync(outline, ct)) return Only("unavailable", "You haven’t allowed Ask to use AI. Nothing was sent.", "no_permission");
 
+        // Without a plan the person still gets the numbers that the question names, to choose from
+        AgentAnswer Instead(AgentAnswer without) => Recipe.Offers(outline) is { Count: > 0 } offers ? without with { Headline = without.Headline + Single, Choices = [.. offers.Select(Schema.Write)] } : without;
         IReadOnlyList<string> sent = [.. outline.Parts.Select(p => $"{p.Kind}: {p.Is}")];
         using var late = new CancellationTokenSource(Longest, clock);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, late.Token);
         try
         {
             var plan = await planner.PlanAsync(outline, limit.Token);
-            if (plan.Step is not { } step) return Only("unavailable", Failed, plan.Failure) with { Sent = plan.Asked ? sent : [] };
+            if (plan.Step is not { } step) return Instead(Only("unavailable", Failed, plan.Failure)) with { Sent = plan.Asked ? sent : [] };
             var (provider, model) = await db.RunAsync(user, async c => (await c.QueryAsync("select provider, model from app.ai_calls where id = $1", r => (r.GetString(0), r.GetString(1)), limit.Token, plan.Call!.Value))[0], limit.Token);
-            if (Contract.Bound(outline, step) is not { } bound) return Only("unavailable", Unbound, "limits_not_added") with { Sent = sent, Provider = provider, Model = model };
+            if (Contract.Bound(outline, step) is not { } bound) return Instead(Only("unavailable", Unbound, "limits_not_added")) with { Sent = sent, Provider = provider, Model = model };
             var answer = step.Action switch
             {
+                StepAction.Refuse when step.Refusal == RefusalKind.NotInData => Instead(Only("refused", NotThere)),
                 StepAction.Refuse => Only("refused", step.Refusal switch { RefusalKind.Forecast => NoForecast, RefusalKind.Cause => NoCause, _ => NotThere }),
                 StepAction.Ask => Only("unclear", "That can mean several things. Choose one, or change the question.") with { Choices = [.. bound.Select(Schema.Write).Distinct()] },
                 _ => await runner.RunAsync(outline, step, limit.Token) is var ran ? new(question, "answered", ran.Headline, ran.Evidence, ran.Calculations, [], ran.Notes, []) : null!,

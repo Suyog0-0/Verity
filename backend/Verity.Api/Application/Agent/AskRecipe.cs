@@ -83,6 +83,21 @@ internal sealed record Recipe(int Version, Shape Shape, What First, What? Second
         Step? Again(Shape shape) => (this with { Shape = shape }).Plan(outline);
     }
 
+    /// <summary>
+    /// The numbers that the question names, each on its own with its limits and its group. When no plan is good enough, the person can choose one of them, and Ask answers it without AI.
+    /// They come from the question and from no model, so they are never shown as its answer.
+    /// </summary>
+    public static IReadOnlyList<AskQuery> Offers(AskOutline outline)
+    {
+        var (parts, groups) = (AskIntent.Plain(outline.Parts), outline.Parts.Where(p => p.Kind == "group").Select(p => p.Is).Distinct().ToList());
+        By? group = groups is [var only] && Enum.TryParse<By>(only.Replace("_", ""), true, out var by) ? by : null;
+        if (groups.Count > 0 && group is null) return [];
+        return [.. AskIntent.Of(parts).Measures.Where(w => w.Needed)
+            .SelectMany(w => Enum.GetValues<What>().Where(what => w.Is(new(Metric(what), [], [], [], Order.None))))
+            .Select(what => new Recipe(1, Shape.Show, what, null, group).Plan(outline)).OfType<Step>()
+            .SelectMany(step => Contract.Bound(outline, step) ?? []).DistinctBy(Schema.Write).Take(4)];
+    }
+
     private static Metric Metric(What what) => what switch
     {
         What.CountCustomers => new(MetricKind.Count, Entity.Customers, null, null),
