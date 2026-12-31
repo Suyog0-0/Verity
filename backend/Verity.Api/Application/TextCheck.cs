@@ -29,7 +29,7 @@ public static partial class TextCheck
     {
         var ways = new List<Way>();
         var clear = false; // a separator runs through the file, so the blanks in it separate nothing, even if that reading can't be used
-        foreach (var separator in new[] { ",", ";", "\t", "|" }) ways.AddRange(Separated(file, dataset, separator, ref clear));
+        foreach (var separator in new[] { ",", ";", "\t", "|", "^", "~" }) ways.AddRange(Separated(file, dataset, separator, ref clear));
         if (ways.Count == 0 && !clear && !Labels(file))
         {
             foreach (var gap in new[] { 2, 1 }) ways.AddRange(Aligned(file, dataset, gap));
@@ -80,7 +80,7 @@ public static partial class TextCheck
     /// <summary>One pass. Each of the first records could be the line with the names: the right one is that which most later records agree with.</summary>
     private static (List<Way> Ways, bool Escapes) Separated(Stream file, Datasets.Definition dataset, string separator, bool escape, ref bool clear)
     {
-        var (candidates, records, escapes) = (new List<Candidate>(), 0, false);
+        var (candidates, above, records, escapes) = (new List<Candidate>(), new List<(int Line, List<string>? Cells)>(), 0, false);
         using var reader = CsvCheck.Text(file);
         var lines = new Lines(reader);
         try
@@ -89,6 +89,7 @@ public static partial class TextCheck
             {
                 if (cells.Any(c => c.Contains('\0'))) return ([], false);
                 foreach (var c in candidates) c.See(cells, right);
+                if (records < MostTop) above.Add((line, right ? cells : null));
                 if (records < MostTop && right)
                 {
                     var named = cells.FindLastIndex(c => !string.IsNullOrWhiteSpace(c)) + 1;
@@ -104,16 +105,17 @@ public static partial class TextCheck
         }
         if (candidates.MaxBy(c => c.Even) is not { } best) return ([], escapes);
         clear |= best.Width > 2 && 2 * best.Even >= records - best.Index - 1 && best.Even > 1;
-        // Lines above it: then it is the line with the names only if nothing in it looks like a value. Otherwise the names don't fit the rows, and nobody knows which name is missing.
-        if (best.Index > 0 && (best.Repeats || best.Cells.Any(CsvCheck.LooksLikeData))) return ([], escapes);
+        // Lines above a record: one that could hold the names doesn't fit the rows then, and nobody knows which name is missing. A title or a torn record is none, and stays as a row that is set aside.
+        if (best.Index > 0 && (best.Repeats || best.Cells.Any(CsvCheck.LooksLikeData))
+            && above.Take(best.Index).Any(a => a.Cells is null || 2 * a.Cells.Count >= best.Width && !a.Cells.Any(CsvCheck.LooksLikeData))) return ([], escapes);
         return ([.. Named(best.Cells, dataset, best.Repeats).Select(names =>
         {
-            var rows = records - best.Index - (names ? 1 : 0);
+            var rows = names ? records - best.Index - 1 : records;
             var filled = names ? best.Filled : [.. best.Filled.Select((f, i) => f || best.Cells[i].Length > 0)];
             var columns = filled.Where((f, i) => f || names && best.Cells[i].Length > 0).Count();
             var uneven = rows - best.Even - (names ? 0 : 1);
-            object format = escape ? new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = best.Line, names, uneven, escape }
-                : new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = best.Line, names, uneven };
+            object format = escape ? new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = names ? best.Line : above[0].Line, names, uneven, escape }
+                : new { kind = "delimited", separator, records = rows, columns, width = best.Width, line = names ? best.Line : above[0].Line, names, uneven };
             return new Way(best.Width, rows, uneven, best.Index, names, best.Cells, format) { Columns = columns };
         }).Where(w => w.Records > 0 && 2 * w.Uneven <= w.Records && w.Records > w.Uneven && w.Columns > 1 && (w.Uneven == 0 || best.Even >= Enough))], escapes);
     }

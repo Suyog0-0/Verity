@@ -65,6 +65,7 @@ public static partial class CsvCheck
                 return problem;
 
             var (rows, uneven, padded, wide) = (0, new List<(int Row, int Values)>(), written > columns, columns);
+            var (named, known, repeats, again) = (header.Count(h => h.Trim().Length > 0), !dataset.Columns.Except(header.Select(h => h.Trim())).Any(), false, false);
             while (parser.ReadRow() is { } fields)
             {
                 rows++;
@@ -72,6 +73,9 @@ public static partial class CsvCheck
                     return new("invalid_csv", "The file contains binary data, so it isn't a CSV text file.");
                 if (wide > 2 && fields.Any(f => f.AsSpan().ContainsAny('\n', '\r') && f.Split('\n', '\r').Any(line => line.Count(c => c == separator) >= wide - 1)))
                     return new("invalid_csv", $"One value in data row {rows} holds whole rows. Check the file for a quotation mark that doesn't belong there.");
+                // A name that comes back as a value of its own column may be a value itself. All of them at once are the names on a new page. That line and a total are no records.
+                var same = header.Zip(fields).Count(p => p.First.Trim().Length > 0 && p.First.Trim().Equals(p.Second.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (same == named || Total().IsMatch(string.Join(separator, fields)) && fields.Any(string.IsNullOrWhiteSpace)) again = true; else if (same > 0 && !known) repeats = true;
                 if (fields.Length == columns) continue;
                 if (fields.Length > columns && fields[columns..].All(string.IsNullOrWhiteSpace)) padded = true;
                 else if (fields.Length > columns && written > columns) return new("unnamed_column", $"Column {columns + 1} has no name, but data row {rows} has a value there.");
@@ -83,6 +87,8 @@ public static partial class CsvCheck
             if (uneven.Count > 1)
                 return new("invalid_csv", $"{uneven.Count} data rows don't have {columns} values, as the header has: {string.Join(", ", uneven.Take(5).Select(u => $"row {u.Row} has {u.Values}"))}{(uneven.Count > 5 ? $", and {uneven.Count - 5} more" : "")}.{Quote(separator)}");
             if (rows == 0) return new("empty_file", "The file has a header but no data rows.");
+            if (repeats) return new("no_header", "The first line may be a record, because some of its values come again below it. Add a line with the names.");
+            if (again) return new("not_a_record", "The names of the columns or a total stand between the records.");
             (records, exact) = (rows, !padded && columns == dataset.Columns.Length && !dataset.Columns.Except(header).Any());
             return null;
         }
@@ -102,6 +108,8 @@ public static partial class CsvCheck
 
     private static string Quote(char separator) => separator is ',' or ';' ? $" A value that holds a {(separator == ',' ? "comma" : "semicolon")} itself needs quotation marks around it." : "";
 
+    [GeneratedRegex(@"^\W*(?:grand |sub[- ]?)?(?:totals?|sum)(?: [a-z]+)?\s*:?\s*(?:[,;\t|]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Total();
     [GeneratedRegex(@"^(?:[-£$€]?[\d.,]+|[A-Z]{1,2}\d{4,}|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex Data();
     public static bool LooksLikeData(string cell) => Data().IsMatch(cell.Trim());

@@ -28,7 +28,7 @@ export const whyExact = (rules: Rule[], dataset: string, column: string) => {
   return used.length ? `${used.map((r) => rewriting(r)!.how).join(', ')}, from your answers (${used.map((r) => `rule ${r.id}`).join(', ')})` : null;
 };
 
-const SEPARATORS: Record<string, string> = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'vertical bars', '  ': 'two spaces or more', ' ': 'spaces' };
+const SEPARATORS: Record<string, string> = { ',': 'commas', ';': 'semicolons', '\t': 'tabs', '|': 'vertical bars', '^': 'the sign ^', '~': 'the sign ~', '  ': 'two spaces or more', ' ': 'spaces' };
 /** How Verity read a file that isn't a CSV with exactly its own columns. */
 export const readAs = ({ formats: [f, ...others] }: Layout) => {
   if (others.length) return `This file can be read in ${others.length + 1} ways. Verity asks which one is right after you finish the batch`;

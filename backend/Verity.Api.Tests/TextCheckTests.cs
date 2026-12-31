@@ -40,6 +40,21 @@ public class TextCheckTests
         Assert.Equal("""{"formats":[{"kind":"delimited","separator":"\t","records":1,"columns":5}]}""",
             Json("customer_id\tage\tgender\tregion\tjoin_date\nC1\t34\tF\tNorth\t2020-01-01\n", encoding: new UnicodeEncoding(bigEndian, true)));
 
+    /// <summary>The first line may be a record although it looks like names, and a line of names or a total may stand between records. Then the careful reader gets the file, and a person is asked where nobody can tell.</summary>
+    [Theory]
+    [InlineData("Asha;Butwal;female\nHari;Butwal;male\nMaya;Dharan;female\n", 2)] // only words, and one of the first line comes again
+    [InlineData("first;city;sex\nHari;Butwal;male\nMaya;Dharan;female\n", 0)]
+    [InlineData("first;city;sex\nHari;Butwal;male\nfirst;city;sex\nMaya;Dharan;female\n", 1)]
+    [InlineData("first;city;sex\nHari;Butwal;male\nMaya;Dharan;female\nTotal: 2;;\n", 1)]
+    [InlineData("Our clients\nC00001;34;Butwal;male\nC00002;35;Dharan;female\nC00003;36;Dharan;male\nC00004;37;Butwal;male\nC00005;38;Butwal;male\n", 1)] // a title, and no names
+    [InlineData("Client;Age;City\nC00001;34;Butwal;male\nC00002;35;Dharan;female\nC00003;36;Dharan;male\nC00004;37;Butwal;male\nC00005;38;Butwal;male\n", -1)] // a name is missing, and nobody knows which
+    public void Asks_or_reads_with_care_when_the_first_line_is_in_doubt(string text, int careful)
+    {
+        var found = Json(text);
+        Assert.Equal(careful < 0, found.Contains("Code"));
+        Assert.Equal(Math.Max(careful, 0), found.Split("\"uneven\"").Length - 1);
+    }
+
     /// <summary>Two stray marks with rows between them: they were read as one value before, and the rows were gone.</summary>
     [Fact]
     public void Whole_rows_never_end_up_in_one_value()
@@ -48,7 +63,7 @@ public class TextCheckTests
         Assert.Contains("\"uneven\":", Json(names + row + "C2,34,F,North,\"2020-01-01\n" + row + row + "\"\n" + row)); // so the careful reader gets it, and sets that row aside
     }
 
-    [Theory, InlineData("development"), InlineData("holdout"), InlineData("second"), InlineData("third"), InlineData("whole")]
+    [Theory, InlineData("development"), InlineData("holdout"), InlineData("second"), InlineData("third"), InlineData("mixed"), InlineData("fresh"), InlineData("whole")]
     public void Finds_the_same_table_as_before(string set)
     {
         var found = Load($"{set}.json").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!, c => Found(c.GetProperty("text").GetString()!, c.GetProperty("dataset").GetString()!));

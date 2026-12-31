@@ -31,7 +31,7 @@ public static class FileCheck
         }
 
         var readings = new List<(CsvCheck.Reading Reading, object Format)>();
-        foreach (var separator in ",;\t|")
+        foreach (var separator in ",;\t|^~")
         {
             file.Position = 0;
             var r = CsvCheck.Run(file, dataset, separator);
@@ -60,7 +60,7 @@ public static class FileCheck
     }
 
     private static readonly CsvCheck.Problem Unknown = new("unknown_format",
-        "Verity can't tell how this file is laid out. It reads text with commas, semicolons, tabs, vertical bars or spaces between the values, columns that are lined up, JSON, and lines like \"Label: value\".");
+        "Verity can't tell how this file is laid out. It reads text with commas, semicolons, tabs, vertical bars, ^, ~ or spaces between the values, columns that are lined up, JSON, and lines like \"Label: value\".");
 
     /// <summary>Files that are often taken for a CSV. Saying what they are helps more than "not UTF-8".</summary>
     private static CsvCheck.Problem? NotText(Stream file)

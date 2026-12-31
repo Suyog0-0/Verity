@@ -17,6 +17,7 @@ ENOUGH = 5  # full rows, before anything is learned from them
 WORDS = re.compile(r"[^\W\d_]+(?:[ .'\u2019-]+[^\W\d_]+)*[.]?")
 LETTER = re.compile(r"[^\W\d_]")
 CODE = re.compile(r"([A-Za-z]{1,4})[ _.-]?([0-9]+)")
+TOTAL = re.compile(r"(?:grand |sub[- ]?)?(?:totals?|sum)\b", re.I)  # Total() in CsvCheck.cs sends a file here because of such a line
 NOTES = ("missing", "together", "extra", "separator", "wrapped", "quotation", "overlap", "unclear")
 
 
@@ -289,6 +290,12 @@ class Mender:
         return self.by_values(out)
 
 
+def no_record(record: Record, names: list[str]) -> bool:
+    """The names once more, as on a new page, or a total. Every value may look right, so only this can tell."""
+    said = [c.value for c in record.cells if c.value]
+    return any(names) and [c.value.casefold() for c in record.cells[:len(names)]] == [n.casefold() for n in names] or len(said) < len(names) and bool(TOTAL.match(" ".join(said)))
+
+
 def numbered(names: list[str]) -> list[str]:
     """A name that comes twice says which one it is, and a column without a name says where it stands. So neither is taken for a column that Verity knows."""
     count, seen = Counter(names), Counter()
@@ -322,7 +329,7 @@ def table(text: str, how: dict, looks: dict) -> dict:
             cells, note = next(iter(ways.values())) if len(ways) == 1 else ([NOTHING] * width, "unclear")
             if any(cells[j].value for j in range(width) if j not in used):
                 cells, note = [NOTHING] * width, "unclear"
-        elif mend.words_between and mend.columns and not mend.fit(cells) or mend.foreign(r) or mend.goes_on(r, records[i - 2] if i > 1 else None, after):
+        elif mend.words_between and mend.columns and not mend.fit(cells) or mend.foreign(r) or no_record(r, named) or mend.goes_on(r, records[i - 2] if i > 1 else None, after):
             cells, note = [NOTHING] * width, "unclear"
         rows.append((r.start, {names[j]: cells[j] for j in used}, note, (r.start, end)))
     return {"names": [names[j] for j in used], "rows": rows, "records": len(records), "full": len(full)}

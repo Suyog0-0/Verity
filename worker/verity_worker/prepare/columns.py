@@ -101,7 +101,7 @@ def offers(dataset: str, column: str, table: dict) -> dict[str, dict]:
     return {value: choice for _, value, choice in sorted(out, key=lambda o: o[0])[:MOST_CHOICES]}
 
 
-SEPARATED = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a vertical bar", "  ": "two spaces or more", " ": "spaces"}
+SEPARATED = {",": "a comma", ";": "a semicolon", "\t": "a tab", "|": "a vertical bar", "^": "the sign ^", "~": "the sign ~", "  ": "two spaces or more", " ": "spaces"}
 
 
 def described(how: dict) -> tuple[str, str]:

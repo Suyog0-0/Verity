@@ -16,7 +16,8 @@ from verity_worker.prepare.jobs import read_job
 HERE = Path(__file__).parent / "text"
 FROZEN = {"development": "698f1ad5e32f8fe5fe29bceeb7ce3b60624c09f1eb621a90cdb84e8e3af373df", "holdout": "e642caab6fdc06a66b81f5225e5a817222c2358a493806f46384a9d52702b660",
           "second": "19009891a29ed148285666c28c63de746c40dcb573028a8fb6065c43d0d0c2a5",
-          "third": "7c80b82ac824370ecde34a911f38b05870949fb5684029f1b13efd0150333238"}
+          "third": "7c80b82ac824370ecde34a911f38b05870949fb5684029f1b13efd0150333238",
+          "mixed": "e3152ac2a1a092a65ac8f08ebde3035d9eec63fee285258e41bdd820310ce533", "fresh": "6779f89899d7195c1f5d1165c0eff25725803bff438de840f23869e950af1b94"}
 
 
 def judged(case: dict, how: dict) -> Counter:
@@ -72,18 +73,18 @@ def test_the_sets_are_the_ones_that_were_frozen(name):
     assert hashlib.sha256((HERE / f"{name}.json").read_bytes()).hexdigest() == FROZEN[name]
 
 
-# What is known not to be right: a text file in which nothing says that the names are missing. A person has to match every column, and sees the first row as names there.
+# Its key says that nobody can read it: only words, and no line with names. Verity asks a person whether the first line holds names, so there is a choice and no right answer.
 KNOWN = {"only text, no names, a short row"}
 
 
 @pytest.mark.parametrize("name", FROZEN)
 def test_no_row_is_wrong_or_lost(name):
     results = score(name)
-    assert not {c: dict(r) for c, r in results.items() if isinstance(r, Counter) and c not in KNOWN and (r["wrong"] or r["lost"] or not r["columns"])}
-    assert "a person chooses, none is right" not in results.values()
-    total = sum((r for c, r in results.items() if isinstance(r, Counter) and c not in KNOWN), Counter())
+    assert not {c: dict(r) for c, r in results.items() if isinstance(r, Counter) and (r["wrong"] or r["lost"] or not r["columns"])}
+    assert {c for c, r in results.items() if r == "a person chooses, none is right"} <= KNOWN
+    total = sum((r for c, r in results.items() if isinstance(r, Counter)), Counter())
     assert total["right"] >= 0.95 * (total["right"] + total["aside"] + total["wrong"]), total
-    assert total["taken"] <= 1  # names or a total between the rows, in a file whose every line fits. The checks of the values catch it later
+    assert not total["taken"]
 
 
 def test_the_reader_finds_what_the_api_found():

@@ -14,7 +14,7 @@ How Verity turns a `.txt` file that somebody made by hand, or that came out of a
 
 | Layout | Example |
 |---|---|
-| Commas, semicolons, tabs, bars, `^`, `~`, `::` | `C00001;34;North` |
+| Commas, semicolons, tabs, bars, `^`, `~` | `C00001;34;North` |
 | Blanks between the values | `C00001   34   North` |
 | Lined up in columns, also with blanks inside a value | `C00001  Anna Lee      North West` |
 | A table drawn with bars and lines | `\| C00001 \| 34 \|` |
