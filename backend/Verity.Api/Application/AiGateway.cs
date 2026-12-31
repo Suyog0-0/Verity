@@ -27,7 +27,7 @@ public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid Correlatio
 /// <param name="Fault">What the provider's failure was, if it said.</param>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId, AiFault? Fault = null) where T : class;
 
-internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form);
+internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form, JsonArray? Turns = null);
 
 public interface IAiGateway
 {
@@ -103,7 +103,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         if (instructions.Length + input.Length > MaxCharacters) return new(null, AiFailure.TooLarge, null);
 
         var schema = Trial?.Form ?? request.Input.Form ?? Contract.Schema<T>();
-        var whole = instructions + input + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
+        var whole = instructions + Trial?.Turns?.ToJsonString() + input + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
         var id = Guid.NewGuid();
         try
@@ -143,7 +143,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
-            var prompt = new AiPrompt(instructions, input, schema, model.MaxOutput);
+            var prompt = new AiPrompt(instructions, input, schema, model.MaxOutput, Trial?.Turns);
             reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             means = ("worked", null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;

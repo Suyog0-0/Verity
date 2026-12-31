@@ -1,0 +1,1860 @@
+{
+  "status": "FROZEN, NOT ALLOWED YET. No request has left. The owner says yes to the SHA-256 of this file.",
+  "frozen_at": "2026-12-31",
+  "arms": {
+    "old": "The prompt and form from before, as in the comparison of 31 December 2026.",
+    "new": "The new prompt with its own form.",
+    "langchain": "The new prompt and form, letter by letter, with its examples once more as turns before the input. LangChain's few-shot template writes them. The request goes through Verity's own gateway."
+  },
+  "prompts": {
+    "cleaning-suggestions-4": "3e1861b58147503d57db12f7c41057c6adecaeae88b4e86e8b9291f6ee0aaed5",
+    "cleaning-columns-2": "74a5cc51d790d7f1350e84ed75a793a86ae7bb8b4cad99b2aaf39375330bc89f",
+    "ask-recipe-2": "4b340dcdfaed01691d85d35bdd11f8abe208128452e2aee7168af8b3d0f99e93",
+    "ask-agent-3": "054b01ae03d0755e16824b61dc85550e1869d0314b130b9563d8b05a2c670e00"
+  },
+  "turns": "5cc1f5ce73b9a4aee45409710333ec5e8420487337b41be5d5e0eb2be96902ac",
+  "cases": {
+    "columns-holdout-2.json": "23abd9c61bf2cb60b80383bf7579e4e521edb35a8046327b67d3f8f690acb5b9",
+    "ask-holdout-2.json": "78862913c67e0cfcc38d42638f5d8aa39382de2eaf9ff3a26f8121d09951c445"
+  },
+  "chosen": {
+    "cleaning": "N2 N3 N6 N7 N9",
+    "ask": "E201 E202 E204 E206 M201 M203 M204 M206 M207 M209 M210 M213 M214",
+    "fixed_rules_stop_at": "E201 E204 M204 M206 M207"
+  },
+  "settings": "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. GLM and Gemma don't reason. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",
+  "count": {
+    "all": 69,
+    "Gemma": 15,
+    "GLM": 39,
+    "GPT-OSS": 15,
+    "each_arm": 23
+  },
+  "marks": {
+    "cleaning": "For each model and arm, over 16 questions in 5 files: every reply accepted by Verity, at least 11 of the 12 that can be known right, none wrong, no guess at the 4 that nobody can know, and no right answer without evidence of its own column.",
+    "ask": "For each arm, over 13 questions: every reply usable, all 4 E, at least 8 of 9 M, no wrong answer, and at least 4 of the 5 at which the fixed rules stop. The fixed rules alone get 8 of 13, none wrong.",
+    "better": "One arm is better than another only with at least 3 more right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no difference. More valid JSON alone isn't better.",
+    "langchain": "If its arm is better, the turns go into Verity's own request, which can write them too. If not, they are dropped. Neither needs LangChain in the product.",
+    "passing": "It only allows the cases that are left over here, and then the benchmark. It approves nothing.",
+    "counts": "Every request that leaves counts, also a failed one. None is repeated or corrected, and nothing is changed and asked again because of a result."
+  },
+  "limits": {
+    "cleaning": 30,
+    "ask": 39,
+    "neurons": 3000,
+    "dollars": 0
+  },
+  "at_most": {
+    "neurons": 6080.799999999999,
+    "groq_tokens": 66154
+  },
+  "judged_by": {
+    "Suggestions.cs": "2ca2b59492956e07b9f244f7525a195e93d9fd9d17094e01a371b5730ece27ba",
+    "Columns.cs": "1b00a41a886acf78d516bb8696895998913d73fde7bb971b99199de03e110a01",
+    "AiGateway.cs": "4c904b368db4cc341a9eeb9d5376ce4d38af89f0ab350b476c0b8f14bb149d92",
+    "ChatProvider.cs": "062d02825c8a58e22950db1abf9a8d00ab8922d8c40d7ad73a322c2630149cab",
+    "AskOutline.cs": "ca53ea714e41d50060d3861da27c14b619d6469d437f8f1b0b76e5415394b88f",
+    "AskFilters.cs": "f8e280ba2ddec60fe8da144f09bc9c2a952534594a540c41fb72776a900af032",
+    "AskIntent.cs": "3e80829b3ea6a94782c88ba412d2cde667d717becb03b65e3b83719f75335d1b",
+    "AskContract.cs": "cf73d8af9a9379cf63c421677bded86fe100903c28003260d457866efa0ccb95",
+    "AskRecipe.cs": "c02b64ff1b082f0016e9c35c30fb5b05fd53acf8733ef8d4276a49b12bf0daa9",
+    "AskRunner.cs": "6bd791bfa55a79b855e99847d9a5448ef692cd69029110f4af4681c089944951",
+    "Runs.cs": "2dc388f3af66fb15f1a064880aec3030a86f31e13268448a8a30dfc2ac72170e",
+    "Holdout.cs": "59c19703fddf04fd46b66fce6112f1eeb74d042a6f4051e13168d1c78c197a75",
+    "PilotRun.Comparison.cs": "b2bd2306a050cf8c4af3d57219b70c50f342a88df54a1cc30730da8efe87d3a9",
+    "PilotRun.Next.cs": "03d568908d20131ab0f55d34c8af42fc80a48581f171169f5b67319c1ce9a0ed"
+  },
+  "requests": [
+    {
+      "id": "N2-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "1bf6ddfffaf84dd11875754700ad13b93f4f006116185dec9fecfeb80b96d14c",
+      "bytes": 7914,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 2077,
+      "tokens_out_most": 3000,
+      "neurons_most": 152.4,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N2-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "3ae8dfba131c1d8a656086aef3d3289550a496c141244e3701ea8334ebfccc1d",
+      "bytes": 3932,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 990,
+      "tokens_out_most": 3000,
+      "neurons_most": 117.9,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N2-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "49b55a74c5c40e50b53031277b4214fed26fce0980661c07b97509c21381c332",
+      "bytes": 4725,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1320,
+      "tokens_out_most": 3000,
+      "neurons_most": 128.4,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "94871cd053bfe84f1a2396c45d6b121dedcb66b3d98f3c60f93a409d4b166fc1",
+      "bytes": 3702,
+      "form": "ef529fd1c5f22c3dd4b3f08e0f8f2bb4a4a295cb11f65374b28559235ad6fb1c",
+      "tokens_in_estimated": 929,
+      "tokens_out_most": 3000,
+      "neurons_most": 115.9,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "dfdddcffd5b255ce5ddcf7a77cee08c1219b267a3fe6ba784ff897af31dadaf9",
+      "bytes": 4495,
+      "form": "ef529fd1c5f22c3dd4b3f08e0f8f2bb4a4a295cb11f65374b28559235ad6fb1c",
+      "tokens_in_estimated": 1259,
+      "tokens_out_most": 3000,
+      "neurons_most": 126.4,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "901fead93361526ab024dccba4ec029b9a7692c99fe2c976d64b4b606cbd1855",
+      "bytes": 7419,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1953,
+      "tokens_out_most": 3000,
+      "neurons_most": 148.5,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "48fb64e2be89a7162d2fd4563051e1674fb094fd066154969797effda9a46cd2",
+      "bytes": 4370,
+      "form": "6fe60b10befe5c7131c5f017bf2c664c946b6327b739797d45d11ad9620f62c7",
+      "tokens_in_estimated": 1226,
+      "tokens_out_most": 3000,
+      "neurons_most": 125.4,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "97b1c85b12838c1d48d4ff3a77b8be9550988bf6cf12095cd27ad88981b83208",
+      "bytes": 7156,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1890,
+      "tokens_out_most": 3000,
+      "neurons_most": 146.5,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "6d1702c8d59cff70a84f83efb5fc6e0ef57137068c0493407869bf3856c1517d",
+      "bytes": 3577,
+      "form": "6fe60b10befe5c7131c5f017bf2c664c946b6327b739797d45d11ad9620f62c7",
+      "tokens_in_estimated": 896,
+      "tokens_out_most": 3000,
+      "neurons_most": 114.9,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N7-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "33c49e7ef9a001cfc7f6f2b3d90895bd8f9d43ce4d9cee35598e6b1a4c19ad90",
+      "bytes": 7999,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 2096,
+      "tokens_out_most": 3000,
+      "neurons_most": 153,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N7-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "10d76130eafe0a7ddbbab37745c2f65f8bede91bed9ddd56785a4bb6ea64c11a",
+      "bytes": 3923,
+      "form": "ae2ea4ce2e0cc874480130dd23f782acae2a88fa13870669855f6519349391fa",
+      "tokens_in_estimated": 987,
+      "tokens_out_most": 3000,
+      "neurons_most": 117.8,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N7-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "a8384a15955bcba036a445b06f3dd97fdfa16de101e677df4d983503267057ce",
+      "bytes": 4716,
+      "form": "ae2ea4ce2e0cc874480130dd23f782acae2a88fa13870669855f6519349391fa",
+      "tokens_in_estimated": 1316,
+      "tokens_out_most": 3000,
+      "neurons_most": 128.3,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "6c56983cea97b858306f2e0418db5e14ed9f39e66985262c0892fdda4c802159",
+      "bytes": 3770,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 947,
+      "tokens_out_most": 3000,
+      "neurons_most": 116.5,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "78a0b219653140e63f2419146c7878689aa1dd6032a26cbeeb905b7b9f0708e8",
+      "bytes": 4563,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1277,
+      "tokens_out_most": 3000,
+      "neurons_most": 127,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "8e20a632dbf92a67667a277b810b84b97c928c15d31cfc39b0257faf71c79ea9",
+      "bytes": 7571,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1991,
+      "tokens_out_most": 3000,
+      "neurons_most": 149.7,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "E201-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "576a21c7107e3211b2493c759b7574ed7ca3c67f950571562d31fd93cf3fd33a",
+      "bytes": 7227,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2218,
+      "tokens_out_most": 1500,
+      "neurons_most": 100,
+      "right": {
+        "numbers": [
+          "43.25",
+          "43"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E201-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "5a08e2148abf1364f6326276da6508a4e7b366cab68c3dc9a2c94101d5fe1a36",
+      "bytes": 13526,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3741,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.4,
+      "right": {
+        "numbers": [
+          "43.25",
+          "43"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E201-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "8bc808a73cbbeb29c18eca285c4035126f900c2001c5ce13c5b15641f4570f35",
+      "bytes": 5672,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1499,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.2,
+      "right": {
+        "numbers": [
+          "43.25",
+          "43"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E202-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "ee6c0284a7b2d601430d68194ecfdd9e87481044345959927b1579f1ed1e3b6a",
+      "bytes": 13567,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3751,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.5,
+      "right": {
+        "numbers": [
+          "Central 1",
+          "East 2",
+          "North 3",
+          "South 4",
+          "West 2",
+          "Central 1",
+          "East 3",
+          "North 5",
+          "South 4",
+          "West 1"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E202-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "b366414540bda2e44f47dd5aa4cac68fb05ca393f9ffb15b9bab08c72c8cbb62",
+      "bytes": 5713,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1509,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.4,
+      "right": {
+        "numbers": [
+          "Central 1",
+          "East 2",
+          "North 3",
+          "South 4",
+          "West 2",
+          "Central 1",
+          "East 3",
+          "North 5",
+          "South 4",
+          "West 1"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E202-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "a2c2bc7876036d1d38ea01c8507a250092181bd6873fc0502d8170cf8ced9761",
+      "bytes": 7268,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2228,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.2,
+      "right": {
+        "numbers": [
+          "Central 1",
+          "East 2",
+          "North 3",
+          "South 4",
+          "West 2",
+          "Central 1",
+          "East 3",
+          "North 5",
+          "South 4",
+          "West 1"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E204-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "270c0fa395f5de3382fc106768165e845ee74376f71fd220084e462ab92b49b1",
+      "bytes": 5674,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1500,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.2,
+      "right": {
+        "numbers": [
+          "2000",
+          "500"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E204-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "749e2812b9bc629a98ea316292eace9ad685cb9e22f5d491fcf4f06c989935ee",
+      "bytes": 7229,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2219,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.1,
+      "right": {
+        "numbers": [
+          "2000",
+          "500"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E204-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "8b6e560bae968de9ed704b7a609d1195a0fb8ec8f8bdd9640daee596e5133dad",
+      "bytes": 13528,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3742,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.4,
+      "right": {
+        "numbers": [
+          "2000",
+          "500"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E206-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "ba09d485843a6a14162319b4dd613142fb375dac674faa456d7ac4d0a2554d32",
+      "bytes": 7225,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2218,
+      "tokens_out_most": 1500,
+      "neurons_most": 100,
+      "right": {
+        "numbers": [
+          "6",
+          "2740"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E206-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "f2a254951741a0ccfd041b70ed2a78958d90462c06b7b9acf7ad8e66da8f27f4",
+      "bytes": 13524,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3741,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.4,
+      "right": {
+        "numbers": [
+          "6",
+          "2740"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "E206-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "46da7b1de6c5114ce649b4c35174b031d27688998ea4bc4a443380e4598c5767",
+      "bytes": 5670,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1499,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.2,
+      "right": {
+        "numbers": [
+          "6",
+          "2740"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M201-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "d11ad836ce2ec9ed326e6adab58dcecccff81ced9fa5948abf7ee1ef9b1a618d",
+      "bytes": 13451,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3724,
+      "tokens_out_most": 1500,
+      "neurons_most": 129,
+      "right": {
+        "numbers": [
+          "66.72"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M201-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "bbf946cf083fab27ef02676e6a60cc910cf244aa7ed5139da4dc8553c109a194",
+      "bytes": 5597,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1482,
+      "tokens_out_most": 1500,
+      "neurons_most": 85.9,
+      "right": {
+        "numbers": [
+          "66.72"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M201-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "8efe02ca7f447ec6874d6f4253655c7a3905c726f392faeda091c204a53c64d8",
+      "bytes": 7152,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2201,
+      "tokens_out_most": 1500,
+      "neurons_most": 99.7,
+      "right": {
+        "numbers": [
+          "66.72"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M203-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "fd95a497c88733e3821523595fa78ddc7e2434de59d73bc4d39dbb321d67884c",
+      "bytes": 5836,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1537,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.9,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": [
+          "female"
+        ]
+      }
+    },
+    {
+      "id": "M203-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "641431fbd8b7da8b8a1915d732b1ea3d64e4d74263ca1533a6b6274a9aaee178",
+      "bytes": 7391,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2256,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.8,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": [
+          "female"
+        ]
+      }
+    },
+    {
+      "id": "M203-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "f20cce07b1b1094ae31d1f08eae04f69045a332bc21ab84684eafde4001a9717",
+      "bytes": 13690,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3779,
+      "tokens_out_most": 1500,
+      "neurons_most": 130.1,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": [
+          "female"
+        ]
+      }
+    },
+    {
+      "id": "M204-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "ac873b07ebdd857aa1a3a20c2ff88db14e835f63b07b4e4e79ce6fc0f4257830",
+      "bytes": 7279,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2231,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.3,
+      "right": {
+        "numbers": [
+          "73.98"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M204-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "9e6ea861fa08f12142609788d597f7c67e3ef529cda2acdd13c52cc64305a5e2",
+      "bytes": 13578,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3754,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.6,
+      "right": {
+        "numbers": [
+          "73.98"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M204-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "53bd1ee4d9ace0f0c6eb6f347fdfb881d247f3e14c44010b45772fb06b3cedad",
+      "bytes": 5724,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1512,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.4,
+      "right": {
+        "numbers": [
+          "73.98"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M206-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "5048d571516086ff3e069055e4da80f11d4a976f4038dd226888b4f577ff9a6f",
+      "bytes": 13643,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3768,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.9,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "Central",
+          "East",
+          "West"
+        ]
+      }
+    },
+    {
+      "id": "M206-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "9739e29406b6fe635bc4d751fdeaf5bf9833e7b834d08c820c4aac4edb9300fc",
+      "bytes": 5789,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1526,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.7,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "Central",
+          "East",
+          "West"
+        ]
+      }
+    },
+    {
+      "id": "M206-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "e0ec2b26df29bb9c69ce8bf49c4167a32ebda332b725d49497ac16e516b80908",
+      "bytes": 7344,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2245,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.6,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "Central",
+          "East",
+          "West"
+        ]
+      }
+    },
+    {
+      "id": "M207-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "8fb73fb11c3e64cfa82c2313b666530e0b691749d94d9cef2ef4e837feedd19d",
+      "bytes": 5644,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1494,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.1,
+      "right": {
+        "numbers": [
+          "9"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M207-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "547aadc27334ff158d33309ccbcae5a221794a89228a60159e42a768b4dd92ee",
+      "bytes": 7199,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2212,
+      "tokens_out_most": 1500,
+      "neurons_most": 99.9,
+      "right": {
+        "numbers": [
+          "9"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M207-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "9f3cd1f2ec165b1fca214f017d6a2c8ae302bb143699ccb48b4a362ef3b5c37f",
+      "bytes": 13498,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3736,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.3,
+      "right": {
+        "numbers": [
+          "9"
+        ],
+        "verdict": "None",
+        "names": []
+      }
+    },
+    {
+      "id": "M209-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "44e2393100adaa4af9ed8a7a9d8dd53125955086650b08a6fbe7cee2a1ca3eaf",
+      "bytes": 7414,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2260,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.8,
+      "right": {
+        "numbers": [],
+        "verdict": "No",
+        "names": []
+      }
+    },
+    {
+      "id": "M209-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "da2ccdfa114bf021b038a9e2ee73b09fdbbe7b6400d5f6d6934e592335f63f03",
+      "bytes": 13713,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3783,
+      "tokens_out_most": 1500,
+      "neurons_most": 130.2,
+      "right": {
+        "numbers": [],
+        "verdict": "No",
+        "names": []
+      }
+    },
+    {
+      "id": "M209-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "fbfe81e22bc94fb424823809f46a977d1215f4c632d98b2d7a327b2d068e3200",
+      "bytes": 5859,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1541,
+      "tokens_out_most": 1500,
+      "neurons_most": 87,
+      "right": {
+        "numbers": [],
+        "verdict": "No",
+        "names": []
+      }
+    },
+    {
+      "id": "M210-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "7ffd97c7606def229ca7c0cea8f5a9941de3503c3710eea8ea4a89fa450518e5",
+      "bytes": 13612,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3761,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.7,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "50-59"
+        ]
+      }
+    },
+    {
+      "id": "M210-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "40ae68e0534b95a9ed09dcfbbdaaeee634defce897fa829018688c6cc063e176",
+      "bytes": 5758,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1519,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.6,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "50-59"
+        ]
+      }
+    },
+    {
+      "id": "M210-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "9e43ed00d62cf0b3e4df234e2859f115c994b8d3e9ebc134f1784fc6c2ebfb10",
+      "bytes": 7313,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2238,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.4,
+      "right": {
+        "numbers": [],
+        "verdict": "None",
+        "names": [
+          "50-59"
+        ]
+      }
+    },
+    {
+      "id": "M213-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "514fc926915b917975676693cd8a5756d19f99cecf65271709a4b5bb16ff3354",
+      "bytes": 5864,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1543,
+      "tokens_out_most": 1500,
+      "neurons_most": 87,
+      "right": {
+        "numbers": [
+          "2"
+        ],
+        "verdict": "None",
+        "names": [
+          "70+"
+        ]
+      }
+    },
+    {
+      "id": "M213-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "bc7d1d614b3ed1c76f79ad989c7934e11f35e74035ccd5bc5db9fea775bea86d",
+      "bytes": 7419,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2262,
+      "tokens_out_most": 1500,
+      "neurons_most": 100.9,
+      "right": {
+        "numbers": [
+          "2"
+        ],
+        "verdict": "None",
+        "names": [
+          "70+"
+        ]
+      }
+    },
+    {
+      "id": "M213-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "ddee0a20f1e8578dc04db71de968393e83b1b2088e68bd6a3497a70b4b5f3c03",
+      "bytes": 13718,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3785,
+      "tokens_out_most": 1500,
+      "neurons_most": 130.2,
+      "right": {
+        "numbers": [
+          "2"
+        ],
+        "verdict": "None",
+        "names": [
+          "70+"
+        ]
+      }
+    },
+    {
+      "id": "M214-langchain-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "ced4cf7111168be91acaded96c1d582976a30738307f5faac5355103b6a0c2e0",
+      "bytes": 7192,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 2210,
+      "tokens_out_most": 1500,
+      "neurons_most": 99.9,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": []
+      }
+    },
+    {
+      "id": "M214-old-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-agent-3",
+      "sha256": "e8b5b13c5cef77c622aef0005d7fd7154ab3a217ba37d2ec6c866a635cb105a3",
+      "bytes": 13491,
+      "form": "15b02c1cfc44f7f20a4e4c5556716aaa5baa3492403e6c17212f57b3fee24915",
+      "tokens_in_estimated": 3734,
+      "tokens_out_most": 1500,
+      "neurons_most": 129.2,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": []
+      }
+    },
+    {
+      "id": "M214-new-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "prompt": "ask-recipe-2",
+      "sha256": "600c01d7c12be2d9d4a4b01bf8486418e298a22c70c73a60b8080a546f866916",
+      "bytes": 5637,
+      "form": "c4c679775877207eb93aa32504ac98cd6e52d8e43b20cde7eec77d2d8b432909",
+      "tokens_in_estimated": 1492,
+      "tokens_out_most": 1500,
+      "neurons_most": 86.1,
+      "right": {
+        "numbers": [],
+        "verdict": "Yes",
+        "names": []
+      }
+    },
+    {
+      "id": "N2-old-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "7c4ea8823e8b3723b8584ae450d26fcd750ddbd3020648c8c674460158807c8d",
+      "bytes": 7824,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 2077,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N2-new-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "144e387da6726be55d34404009991f0e016178b80f19d390b95bcb4ddac9638f",
+      "bytes": 3938,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 990,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N2-langchain-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "1d13d0b5e7abae85bd31f716c6bbbfe88fb778b8635eadbcfb53aae558de4f08",
+      "bytes": 4731,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1320,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-new-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "99a0c055e3a640d4691ebea9b1a6df0e1fcde9815c7a67e465de1aa33d3a3429",
+      "bytes": 3708,
+      "form": "ef529fd1c5f22c3dd4b3f08e0f8f2bb4a4a295cb11f65374b28559235ad6fb1c",
+      "tokens_in_estimated": 929,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-langchain-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "52dffe854f6132abeee5a49cb0021b9db0b542b1c1a653f3d6eb4958143ed369",
+      "bytes": 4501,
+      "form": "ef529fd1c5f22c3dd4b3f08e0f8f2bb4a4a295cb11f65374b28559235ad6fb1c",
+      "tokens_in_estimated": 1259,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N3-old-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "8f70df81ec0a1fa0080aaf44636b79af436e184a7af48e53b075dd1eca647124",
+      "bytes": 7329,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1953,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f8"
+          ]
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-langchain-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "4b3fd207ed3dfd7dc0da1a6206732144e9bb25eceddfa9668afb54247c830c9e",
+      "bytes": 4376,
+      "form": "6fe60b10befe5c7131c5f017bf2c664c946b6327b739797d45d11ad9620f62c7",
+      "tokens_in_estimated": 1226,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-old-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "90cdda133ed31842485e15888ca1e3feb612e8ff371e87fbc524f5e6e059118a",
+      "bytes": 7066,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1890,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N6-new-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "36c6baecfca211f54d000fda76d83fa5b67cd9bd4c6a60c233f20c228e45d778",
+      "bytes": 3583,
+      "form": "6fe60b10befe5c7131c5f017bf2c664c946b6327b739797d45d11ad9620f62c7",
+      "tokens_in_estimated": 896,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f5"
+          ]
+        },
+        "q2 region": {
+          "right": "c5",
+          "evidence": [
+            "f3"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "N7-old-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "1e4112f6669688aa6ec2bec8390af1dbd88d7708ed140cfb054d101ff2298440",
+      "bytes": 7909,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 2096,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N7-new-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "85107287ed0431ea63ef2c0966c9227522053c1c9b457f49d4fc5548b2661104",
+      "bytes": 3929,
+      "form": "ae2ea4ce2e0cc874480130dd23f782acae2a88fa13870669855f6519349391fa",
+      "tokens_in_estimated": 987,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N7-langchain-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "3d34df8733259925faccc29bca921de7ee39bd970c0200cf18208a08a1198ae0",
+      "bytes": 4722,
+      "form": "ae2ea4ce2e0cc874480130dd23f782acae2a88fa13870669855f6519349391fa",
+      "tokens_in_estimated": 1316,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c3",
+          "evidence": [
+            "f1",
+            "f9"
+          ]
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-new-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "6e77a8b6e41260c0ba7eaf3fba844c1dd3b943e79f05fab81ba43388dc51fd28",
+      "bytes": 3776,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 947,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-langchain-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "04f8a63cd35200cdb352ad1c4b3021363fc9d7863791cefd7a7e5699cfb0fea7",
+      "bytes": 4569,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1277,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "N9-old-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-suggestions-4",
+      "sha256": "cd6835e8ed92440b67bd87e671529bff6f44e3a0b3056f00f37cdbc9a8763b0e",
+      "bytes": 7481,
+      "form": "079dd7962e5bd3b04deca3734f48558d80e5c251d3bc1498c9a1b55399a262ea",
+      "tokens_in_estimated": 1991,
+      "tokens_out_most": 3000,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f9"
+          ]
+        },
+        "q3 status": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    }
+  ]
+}

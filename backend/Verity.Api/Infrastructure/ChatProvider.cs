@@ -53,7 +53,7 @@ public abstract class ChatProvider : IAiProvider
         var body = new JsonObject
         {
             ["model"] = Model,
-            ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = prompt.Instructions }, new JsonObject { ["role"] = "user", ["content"] = prompt.Input }),
+            ["messages"] = new JsonArray([new JsonObject { ["role"] = "system", ["content"] = prompt.Instructions }, .. prompt.Turns?.Select(t => t!.DeepClone()) ?? [], new JsonObject { ["role"] = "user", ["content"] = prompt.Input }]),
             ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = Form(Plain(prompt.Schema)) },
             ["max_completion_tokens"] = prompt.MaxOutput,
             ["temperature"] = 0,

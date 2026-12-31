@@ -138,13 +138,12 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Theory]
     [InlineData("known", 30, 0)] // the rules were written with these in view
     [InlineData("holdout", 8, 0)] // and never changed after these were tried. Until 31 December 2026 7 were right and 2 wrong, and since then the check stops wrong plans better
-    [InlineData("next", 15, 0)] // no model has seen these: what a model has to beat
     public async Task The_parts_are_enough_without_the_question(string set, int right, int wrong)
     {
         var unseen = set != "known";
         var read = Tools.From(api.Services.GetRequiredService<AskDb>(), unseen ? await Holdout.Loaded.Value : await AskAccuracyTests.Loaded.Value);
         var (count, bad) = (0, 0);
-        foreach (var c in set == "next" ? Holdout.Next : unseen ? Holdout.Asked : [.. AskCase.All.Where(c => c.Replies > 0)])
+        foreach (var c in unseen ? Holdout.Asked : [.. AskCase.All.Where(c => c.Replies > 0)])
         {
             var outline = AskOutline.Of(Person, c.Question, new(2026, 12, 24)).Outline;
             if (outline is null) continue;

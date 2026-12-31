@@ -22,12 +22,13 @@ namespace Verity.Api.Tests;
 public sealed partial class PilotRun
 {
     private static readonly Guid Someone = new("11111111-1111-4111-8111-111111111111"); // no request names a person
-    private const string Plan = "prompt-comparison.json";
-    /// <summary>The owner's limits of 31 December 2026: 24 requests for cleaning, 40 for Ask, 3,000 neurons.</summary>
-    private const int MostCleaning = 24, MostAsk = 40, MostNeurons = 3000;
+    /// <param name="File">Every request with its fingerprint, frozen before the first one.</param>
+    private sealed record Suite(string File, int MostCleaning, int MostAsk, int MostNeurons);
+    /// <summary>The owner's limits of 31 December 2026: 24 requests for cleaning, 40 for Ask, 3,000 neurons. It was played on that day.</summary>
+    private static readonly Suite Compared = new("prompt-comparison.json", 24, 40, 3000);
 
     /// <param name="Judge">What came of a reply. The keys are the questions, and the case itself for Ask.</param>
-    private sealed record Turn(string Case, string Arm, string Provider, AiPurpose Purpose, string Prompt, AiInput Cleared, string Input, JsonNode Form, JsonNode Right, Func<string, Task<Judged>> Judge)
+    private sealed record Turn(string Case, string Arm, string Provider, AiPurpose Purpose, string Prompt, AiInput Cleared, string Input, JsonNode Form, JsonNode Right, Func<string, Task<Judged>> Judge, JsonArray? Turns = null)
     {
         public string Id => $"{Case}-{Arm}-{Provider}";
         public string Text => PromptText(Prompt);
@@ -74,7 +75,10 @@ public sealed partial class PilotRun
             var check = CleaningRun.Check(text, summary, []);
             if (Contract.Parse<SuggestionReply>(text) is not { } reply) return Task.FromResult(new Judged(false, [.. check.Problems], Nothing(), Nothing()));
             var foreign = reply.Answers.Sum(a => a.Evidence.Count(e => a.Choices is not [var c] || !About(e).Contains($"{f.Dataset}.{c}")));
-            return Task.FromResult(new Judged(true, [.. check.Problems], Marks(q => One(reply, q.Id)), check.Problems.Count > 0 ? Nothing() : Marks(q => One(reply, q.Id)), foreign));
+            return Task.FromResult(new Judged(true, [.. check.Problems], Chosen(), check.Problems.Count > 0 ? Nothing() : Marks(q => One(reply, q.Id)), foreign));
+            // A right column without a fact of its own is a guess that happened to fit
+            Dictionary<string, string> Chosen() => summary.Questions.ToDictionary(q => $"{f.Id}.{q.Field}", q => Mark(One(reply, q.Id), truth[q.Id]) is var mark && mark == "right"
+                && !reply.Answers.Any(a => a.Question == q.Id && a.Evidence.Any(e => About(e).Contains($"{f.Dataset}.{truth[q.Id]}"))) ? "right_unsupported" : mark);
         });
         yield return new(f.Id, "new", provider, AiPurpose.CleaningPlan, "cleaning-columns-2", input, round.Input, round.Form, right.DeepClone(), text =>
         {
@@ -124,12 +128,13 @@ public sealed partial class PilotRun
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    private static JsonNode Frozen => JsonNode.Parse(Files.Read(Plan))!;
+    private static JsonNode Frozen(Suite suite) => JsonNode.Parse(Files.Read(suite.File))!;
 
     /// <summary>Plays the turns of one provider. A folder that was used before goes on where it stopped: what was sent once is never sent again, whatever came of it.</summary>
     /// <returns>Why it stopped, or null if every turn was played.</returns>
-    private async Task<string?> CompareAsync(string provider, Uri address, string key, string folder, TimeSpan between, string? replies, IEnumerable<Turn>? only = null)
+    private async Task<string?> CompareAsync(string provider, Uri address, string key, string folder, TimeSpan between, string? replies, IEnumerable<Turn>? only = null, Suite? suite = null)
     {
+        suite ??= Compared;
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, "comparison.jsonl");
         var before = File.Exists(path) ? File.ReadAllLines(path).Select(l => JsonNode.Parse(l)!).ToList() : [];
@@ -140,12 +145,12 @@ public sealed partial class PilotRun
         var groq = provider == "groq";
         var account = address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
         var kept = replies is null || OperatingSystem.IsWindows() ? null : new PilotReplies(replies, "comparison-" + provider, [key, .. account]);
-        var gate = new Gate(address, groq, sent, before.Where(l => (string?)l["what"] == "reply").Sum(l => (double?)l["neurons"] ?? 0), Write, kept);
+        var gate = new Gate(suite, address, groq, sent, before.Where(l => (string?)l["what"] == "reply").Sum(l => (double?)l["neurons"] ?? 0), Write, kept);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AI_CLEANING_ENABLED"] = "true", ["AI_ASK_ENABLED"] = "true",
-            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = MostNeurons.ToString(CultureInfo.InvariantCulture), ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "60",
-            ["AI_GROQ_POOL"] = "pilot", ["AI_GROQ_TOKENS_PER_DAY"] = "200000", ["AI_GROQ_REQUESTS_PER_MINUTE"] = "60", ["AI_GROQ_REQUESTS_PER_DAY"] = MostCleaning.ToString(CultureInfo.InvariantCulture), ["AI_GROQ_TOKENS_PER_MINUTE"] = "200000", // the wait between two requests keeps to the real minute
+            ["AI_CLOUDFLARE_POOL"] = "pilot", ["AI_CLOUDFLARE_NEURONS_PER_DAY"] = suite.MostNeurons.ToString(CultureInfo.InvariantCulture), ["AI_CLOUDFLARE_REQUESTS_PER_MINUTE"] = "60",
+            ["AI_GROQ_POOL"] = "pilot", ["AI_GROQ_TOKENS_PER_DAY"] = "200000", ["AI_GROQ_REQUESTS_PER_MINUTE"] = "60", ["AI_GROQ_REQUESTS_PER_DAY"] = suite.MostCleaning.ToString(CultureInfo.InvariantCulture), ["AI_GROQ_TOKENS_PER_MINUTE"] = "200000", // the wait between two requests keeps to the real minute
         }).Build();
         Uri closed = new("http://127.0.0.1:1/");
         var routes = AiRoutes.Candidates(config, TimeProvider.System, groq ? closed : address, groq ? address : closed, gate, groq ? null : key, groq ? key : null);
@@ -155,10 +160,10 @@ public sealed partial class PilotRun
             var both = routes.Single(r => r.Purpose == turn.Purpose);
             var route = new AiRoute(turn.Purpose, groq ? both.Second! : both.First); // no second model
             var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route])
-                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form) }.SayingYes([route]);
+                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form, turn.Turns) }.SayingYes([route]);
             var (user, batch) = turn.Purpose == AiPurpose.Ask ? (await Holdout.Loaded.Value, (Guid?)null) : await SuggestionTests.Wait(CleaningCase.All()[0].Round) is var w ? (w.User, w.Batch) : default;
             await gate.ReadyAsync(turn, between);
-            var cleared = turn.Purpose == AiPurpose.Ask ? AiInput.Of(AskOutline.Of(user, Holdout.Asked.Single(c => c.Id == turn.Case).Question, PilotTests.Today).Outline!, 1) : turn.Cleared; // the gateway wants the question of this very person
+            var cleared = turn.Purpose == AiPurpose.Ask ? AiInput.Of(AskOutline.Of(user, Holdout.Asked.Concat(Holdout.Next).Single(c => c.Id == turn.Case).Question, PilotTests.Today).Outline!, 1) : turn.Cleared; // the gateway wants the question of this very person
             var result = await gateway.AskAsync<JsonObject>(user, new(turn.Purpose, batch, Guid.NewGuid(), cleared), Ct);
             if (gate.Text is { } text)
             {
@@ -173,7 +178,7 @@ public sealed partial class PilotRun
     }
 
     /// <summary>Between the adapter and the network. Lets out only a request that is frozen in the plan and hasn't left before, counts it before it leaves, and lets nothing out after a reason to stop.</summary>
-    private sealed class Gate(Uri address, bool groq, HashSet<string> sent, double neurons, Action<object> write, PilotReplies? kept) : DelegatingHandler(ChatProvider.Direct())
+    private sealed class Gate(Suite suite, Uri address, bool groq, HashSet<string> sent, double neurons, Action<object> write, PilotReplies? kept) : DelegatingHandler(ChatProvider.Direct())
     {
         private readonly Stopwatch _since = new();
         private Turn _turn = null!;
@@ -191,11 +196,11 @@ public sealed partial class PilotRun
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var body = await request.Content!.ReadAsStringAsync(ct);
-            var plan = Frozen["requests"]!.AsArray().SingleOrDefault(r => (string)r!["id"]! == _turn.Id);
+            var plan = Frozen(suite)["requests"]!.AsArray().SingleOrDefault(r => (string)r!["id"]! == _turn.Id);
             var ask = _turn.Purpose == AiPurpose.Ask;
             if (plan is null || (string)plan["sha256"]! != Hash(body) || request.Method != HttpMethod.Post || request.RequestUri != new Uri(address, groq ? "chat/completions" : (string)plan["model"]!)) Stop ??= $"{_turn.Id}: this request isn't the frozen one";
-            else if (sent.Count(s => ask == (s[0] is 'E' or 'M')) >= (ask ? MostAsk : MostCleaning)) Stop ??= $"{_turn.Id}: the limit of requests is reached";
-            else if (Neurons > MostNeurons - 200) Stop ??= $"{_turn.Id}: the limit of neurons is near"; // no request can cost 200
+            else if (sent.Count(s => ask == (s[0] is 'E' or 'M')) >= (ask ? suite.MostAsk : suite.MostCleaning)) Stop ??= $"{_turn.Id}: the limit of requests is reached";
+            else if (Neurons > suite.MostNeurons - 200) Stop ??= $"{_turn.Id}: the limit of neurons is near"; // no request can cost 200
             else if (!sent.Add(_turn.Id)) Stop ??= $"{_turn.Id}: it was sent before";
             if (Stop is not null) throw new InvalidOperationException("The comparison has stopped."); // nothing left
 
@@ -246,18 +251,20 @@ public sealed partial class PilotRun
 
     /// <summary>The real one. The owner's yes of 31 December 2026 covers each turn once.</summary>
     [Fact(Explicit = true)]
-    public async Task Real_comparison()
+    public Task Real_comparison() => RealAsync(Compared);
+
+    private async Task RealAsync(Suite suite)
     {
         static string Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException(name + " is missing.");
         Assert.Null(Environment.GetEnvironmentVariable("CI"));
         var (provider, folder) = (Setting("VERITY_COMPARISON"), Setting("VERITY_PILOT_FOLDER"));
         string? stop;
-        if (provider == "groq") stop = await CompareAsync("groq", new("https://api.groq.com/openai/v1/"), await KeyAsync(GroqKeychain, GroqKey()), folder, TimeSpan.FromSeconds(65), PilotReplies.Home);
+        if (provider == "groq") stop = await CompareAsync("groq", new("https://api.groq.com/openai/v1/"), await KeyAsync(GroqKeychain, GroqKey()), folder, TimeSpan.FromSeconds(65), PilotReplies.Home, null, suite);
         else
         {
             var account = Setting("AI_CLOUDFLARE_ACCOUNT");
             Assert.Matches(Account(), account);
-            stop = await CompareAsync("cloudflare", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), await KeyAsync(Keychain, Key()), folder, TimeSpan.FromSeconds(5), PilotReplies.Home);
+            stop = await CompareAsync("cloudflare", new($"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/"), await KeyAsync(Keychain, Key()), folder, TimeSpan.FromSeconds(5), PilotReplies.Home, null, suite);
         }
         TestContext.Current.TestOutputHelper!.WriteLine(stop is null ? "Every turn was played." : "Stopped: " + stop);
     }
@@ -298,7 +305,7 @@ public sealed partial class PilotRun
                 ["evidence"] = "Old prompt: every answer names at least one fact about its own column, or Verity refuses the whole reply. New prompt: the model names none, and Verity adds the facts of the chosen column.",
                 ["counts"] = "Every request that leaves counts, also a failed one. None is repeated or corrected.",
             },
-            ["limits"] = new JsonObject { ["cleaning"] = MostCleaning, ["ask"] = MostAsk, ["neurons"] = MostNeurons, ["dollars"] = 0 },
+            ["limits"] = new JsonObject { ["cleaning"] = Compared.MostCleaning, ["ask"] = Compared.MostAsk, ["neurons"] = Compared.MostNeurons, ["dollars"] = 0 },
             ["requests"] = requests,
         };
         Assert.Equal((24, 24), (turns.Count(t => t.Purpose == AiPurpose.CleaningPlan), turns.Count(t => t.Purpose == AiPurpose.Ask)));
@@ -313,9 +320,9 @@ public sealed partial class PilotRun
             Assert.Equal(old["questions"]!.AsArray().Select(q => $"{q!["id"]} {q["field"]} {string.Join(",", q["choices"]!.AsArray().Select(c => (string)c!["choice"]!))}"),
                 layout["questions"]!.AsObject().Select(q => $"{q.Key} {q.Value!["field"]} {string.Join(",", q.Value["choices"]!.AsArray().Select(c => (string)c!))}"));
         }
-        var path = Path.Combine(Files.Folder(), "Benchmark", Plan);
+        var path = Path.Combine(Files.Folder(), "Benchmark", Compared.File);
         if (Environment.GetEnvironmentVariable("VERITY_FREEZE") == "yes") await File.WriteAllTextAsync(path, now.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n", Ct);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(now.ToJsonString()), Frozen), Plan + " is out of date");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(now.ToJsonString()), Frozen(Compared)), Compared.File + " is out of date");
     }
 
     /// <summary>What somebody who knows the answers would reply.</summary>

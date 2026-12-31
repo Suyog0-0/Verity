@@ -1,10 +1,11 @@
-"""The one framework candidate for a third arm of docs/v3/prompt-comparison.md. FROZEN BEFORE ANY REPLY, and only sent if the new prompts don't help enough.
+"""The LangChain arm of docs/v3/next-evaluation.md. FROZEN BEFORE ANY REPLY.
 
-    cd worker && uv run python ../experiments/v3-frameworks/candidate.py          checks candidate.json
+    cd worker && uv run python ../experiments/v3-frameworks/candidate.py          checks candidate-2.json
     cd worker && uv run python ../experiments/v3-frameworks/candidate.py write    writes it
 
-LangChain's few-shot template turns the examples of the new prompts into turns of a conversation, before the real input. Nothing else of LangChain takes part: no agent, no parser, no second request.
-langchain-core is there already, because LangGraph needs it. The last message, the form, the model and the settings are those of the new prompt in prompt-comparison.json.
+The instructions are those of the new prompt, letter by letter. LangChain's few-shot template shows its examples once more, as turns of a conversation before the real input. That is the only difference.
+Nothing else of LangChain takes part: no agent, no parser, no second request. langchain-core is there already, because LangGraph needs it.
+The first candidate, candidate.json, took the examples out of the instructions and worded two of them differently. No model saw it, and it stays as it was.
 """
 import hashlib, json, os, sys
 from pathlib import Path
@@ -14,7 +15,7 @@ for name in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2"):
 from langchain_core.prompts import ChatPromptTemplate, FewShotChatMessagePromptTemplate
 
 HERE = Path(__file__).parent
-FILE = HERE / "candidate.json"
+FILE = HERE / "candidate-2.json"
 
 
 def parts(text):
@@ -38,8 +39,8 @@ EXAMPLES = {
         (parts("link which, group gender, link with, compare lowest, record policies, link its, measure average, field age"), recipe("at_lowest", "count_policies", "average_age", "gender")),
     ],
     "cleaning-columns-2": [
-        (columns("claims", {"c8": ["The name of c8 is about status"], "c9": ["The name of c9 is about note"]}, {"q1": ("status", ["c8", "c9"])}), '{"q1":"c8"}'),
-        (columns("claims", {"c2": ["The name of c2 is about amount"], "c3": ["The name of c3 is about amount"]}, {"q1": ("amount", ["c2", "c3"])}), '{"q1":"unclear"}'),
+        (columns("claims", {"c8": ["The name of c8 is about state"], "c9": ["The name of c9 is about note"]}, {"q1": ("status", ["c8", "c9"])}), '{"q1":"c8"}'),
+        (columns("claims", {"c2": ["The name of c2 is about sum"], "c3": ["The name of c3 is about sum"]}, {"q1": ("amount", ["c2", "c3"])}), '{"q1":"unclear"}'),
         (columns("policies", {"c5": ["The name of c5 is about colour"]}, {"q1": ("premium", ["c5"])}), '{"q1":"unclear"}'),
     ],
 }
@@ -47,18 +48,17 @@ EXAMPLES = {
 
 def messages(prompt):
     """The conversation up to the real input, which follows as the last message of the person."""
-    text = (HERE / f"../../backend/Verity.Api.Tests/Benchmark/{prompt}.md").read_text()
-    system = text[: text.index("\n# Examples")].strip() + "\n"
+    system = (HERE / f"../../backend/Verity.Api/Prompts/{prompt}.md").read_text()
     shots = FewShotChatMessagePromptTemplate(example_prompt=ChatPromptTemplate.from_messages([("human", "{input}"), ("ai", "{output}")]), examples=[{"input": i, "output": o} for i, o in EXAMPLES[prompt]])
     made = ChatPromptTemplate.from_messages([("system", "{system}"), shots]).format_messages(system=system)
     return [{"role": {"system": "system", "human": "user", "ai": "assistant"}[m.type], "content": m.content} for m in made]
 
 
-now = {"status": "UNEXECUTED: no model has seen it", "requests_at_most": 24, "arms": {p: messages(p) for p in EXAMPLES}}
+now = {"status": "UNEXECUTED: no model has seen it", "arms": {p: messages(p) for p in EXAMPLES}}
 now["sha256"] = {p: hashlib.sha256(json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest() for p, m in now["arms"].items()}
 if sys.argv[1:] == ["write"]:
     FILE.write_text(json.dumps(now, indent=1, ensure_ascii=False) + "\n")
-assert json.loads(FILE.read_text()) == now, "candidate.json is out of date"
+assert json.loads(FILE.read_text()) == now, "candidate-2.json is out of date"
 # The same by hand. If these are equal, the framework adds no information, only a way to write it
 for prompt, made in now["arms"].items():
     assert made[1:] == [m for i, o in EXAMPLES[prompt] for m in ({"role": "user", "content": i}, {"role": "assistant", "content": o})]
