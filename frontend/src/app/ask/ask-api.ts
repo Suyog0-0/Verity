@@ -61,12 +61,12 @@ export class AskApi {
 
   askAi = (question: string) => this.http.post<AgentAnswer>('/api/ask/agent', { question });
 
-  /** The steps as they happen, then the answer. Unsubscribing closes the connection, which also stops the work on the server. */
-  ask = (question: string): Observable<AskEvent> =>
+  /** The steps as they happen, then the answer. `after` is how Verity read the question before, for a follow-up such as "and by gender?". Unsubscribing closes the connection, which also stops the work on the server. */
+  ask = (question: string, after?: string): Observable<AskEvent> =>
     defer(() => {
       let seen = 0;
       // HttpClient rather than EventSource, which can neither POST nor send the token.
-      return this.http.post('/api/ask/stream', { question }, { observe: 'events', reportProgress: true, responseType: 'text' }).pipe(
+      return this.http.post('/api/ask/stream', { question, after }, { observe: 'events', reportProgress: true, responseType: 'text' }).pipe(
         catchError((e: HttpErrorResponse) => {
           throw new HttpErrorResponse({ status: e.status, url: e.url ?? undefined, error: json(e.error) }); // refused before it began: the reason is still text
         }),

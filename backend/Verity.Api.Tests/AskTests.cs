@@ -36,6 +36,19 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
     private async Task<HttpResponseMessage> Ask(Guid user, string question = "What is the average claim amount by age group?") =>
         await api.ClientFor(user).PostAsJsonAsync("/api/ask", new { question }, Ct);
 
+    [Fact]
+    public async Task A_follow_up_changes_the_question_before_it_and_says_what_was_asked()
+    {
+        var client = api.ClientFor(await UserWithData(60));
+        async Task<HttpResponseMessage> Next(string question, string? after) => await client.PostAsJsonAsync("/api/ask", new { question, after }, Ct);
+
+        var answer = await Answer(await Next("and for motor policies?", "Number of claims by region"));
+        Assert.Equal(("Number of claims with policy type motor by region", true), (answer.Question, answer.Answered));
+        Assert.Equal(120.0, answer.Rows.Sum(r => ((JsonElement)r[1]!).GetDouble()));
+        Assert.False((await Answer(await Next("and for motor policies?", null))).Answered);
+        await Refused(400, "question_refused", await Next("and by gender?", "Claims of C00001")); // the question before is checked like any other
+    }
+
     private static async Task<AskAnswer> Answer(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

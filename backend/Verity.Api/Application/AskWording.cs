@@ -19,8 +19,32 @@ public static class AskWording
     private const string Holding = @"(?<!(?<!\S)(?:have|has|had|having|with|holds?|holding|owns?|owning) (?:.* )?)"; // not after "customers who have ..."
     private const string Decades = "teens twenties thirties forties fifties sixties seventies eighties";
 
+    private const string Chat = "(?:hey|hi|hello|so|ok|okay|well|and|now|please|roughly|approximately|(?:do you have )?any idea|do you (?:happen to )?know|i wonder|just|,)";
+
     private static readonly (Regex Words, MatchEvaluator Instead)[] Rules =
     [
+        // ---------- Everyday talk ----------
+        To($"^{Chat}(?: {Chat})*(?= \\S+ \\S)", ""),
+        To("gimme", "give me"),
+        To("(?:pls|plz|thx|cheers)$", ""),
+        To("(?<=how many |number of )(?:folks|insureds|insured (?:people|persons|customers))", "customers"),
+        To($"(?<={Customers}|{Women}|{Men}) (?:are|were) (?:insured )?with us", "customers"),
+        To($"(?<d>{Dimension})'s got", "${d} has"),
+        To($"(?:have we|we have|we've|do we have) got", "do we have"),
+        To($"(?:can|could|would) you (?=(?:break|split|show|give|tell|list|compare|count)(?!\\S))", ""),
+        To($"(?:break|split) (?:the |our |all )?(?<r>{Records}) down by", "${r} by"),
+        To("did we (?:turn down|reject|refuse|decline|deny)", "were rejected"),
+        To("did we approve", "were approved"),
+        To("how much money(?= did we )", "how much"),
+        To($"what (?:do|does|did) (?:an? )?(?:{Customers}|we|you) pay on average for (?:an? )?(?<t>{Types})(?: insurance)?(?: (?:policy|policies))?", "average premium for ${t} policies"),
+        To($"take the (?<d>{Dimension}) with the (?<m>most|fewest) (?<r>{Records})(?: ,)?(?= (?:and )?what is its)", "which ${d} has the ${m} ${r} , and"),
+        To($"the number and the (?<a>total|average|median) amount of claims", "the number of claims and the ${a} claim amount"),
+        // ---------- Words of insurers ----------
+        To("contracts?", "policies"),
+        To("claims? severity", "claim amount"),
+        To("claims? frequency per", "claims per"),
+        To("(?<a>total|average|median) (?:sum|amount|value) claimed", "${a} claim amount"),
+
         // ---------- Other words for the same thing ----------
         To($"(?:policyholder|policy holder|member|customer|client|claimant)s?(?= {Category}(?!\\S))", "customer"),
         To($"(?:(?<t>{Types})(?: insurance)? )?(?:policyholders?|policy holders?)(?<w> with|(?<=how many \\S+(?: \\S+)?) have)?", m => $"customers with a {(m.Groups["t"].Success ? m.Groups["t"].Value + " " : "")}policy{(m.Groups["w"].Success ? " and with" : "")}"),
@@ -154,12 +178,12 @@ public static class AskWording
     public static (Why Why, string Reason)? Reason(string word) => Unclear.Where(u => u.Words.IsMatch(word)).Select(u => ((Why, string)?)(u.Why, u.Reason)).FirstOrDefault();
 
     // ---------- Slips in writing ----------
-    private static readonly string[] Vocabulary = "customers customer policies policy claims claim premium premiums region regions gender average total number amount status health rejected approved pending central north south women quarter month percentage highest lowest".Split(' ');
+    private static readonly string[] Vocabulary = "customers customer policies policy claims claim premium premiums region regions gender average median total number amount amounts status type types health motor rejected approved pending central north south women quarter month monthly percentage share highest lowest largest smallest which increase increased decrease decreased difference compare between change changed started joined".Split(' ');
 
     /// <summary>The one word from Ask's own vocabulary that this is a slip away from: a letter missing, added, wrong or in the wrong place. It is only ever offered, never assumed.</summary>
     public static string? Meant(string word)
     {
-        if (word.Length < 5 || AskGate.Knows(word)) return null;
+        if (word.Length < 4 || AskGate.Knows(word)) return null;
         var near = Vocabulary.Where(v => v[0] == word[0] && Slip(word, v)).ToList();
         return near.Count == 1 ? near[0] : null;
     }

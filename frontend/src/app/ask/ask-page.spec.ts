@@ -38,14 +38,24 @@ describe('AskPage', () => {
   it('asks an example, shows the answer, its table and query, then a follow-up', async () => {
     const { api, page, press, text } = await show(async () => answer());
     await press('average claim amount by age group');
-    expect(api).toHaveBeenCalledWith('What is the average claim amount by age group?');
+    expect(api).toHaveBeenCalledWith('What is the average claim amount by age group?', undefined);
     expect(page.querySelector('h2')!.textContent).toContain('highest for North, at 1,200');
     expect([...page.querySelectorAll('td')].map((c) => c.textContent)).toEqual(['2025', '1,200', '2024', '–']);
     expect(page.querySelector('details')!.open).toBe(false);
     expect(text()).toContain('No AI model was used.');
     expect(text()).not.toContain('Try one of these');
     await press('How many are paid?');
-    expect(api).toHaveBeenLastCalledWith('How many are paid?');
+    expect(api).toHaveBeenLastCalledWith('How many are paid?', undefined);
+  });
+
+  it('sends how the last answer was read, so that a follow-up can go on from it, also after a question without an answer', async () => {
+    const read = (read: string) => ({ read, calculation: [], how: '', limits: [] });
+    const results = [answer({ detail: read('Number of claims by region') }), answer({ answered: false, followUps: ['By gender?'] }), answer()];
+    const { api, press } = await show(async () => results.shift()!);
+    await press('average claim amount by age group');
+    await press('How many are paid?');
+    await press('By gender?');
+    expect(api.mock.calls.map((call) => (call as unknown[])[1])).toEqual([undefined, 'Number of claims by region', 'Number of claims by region']);
   });
 
   it('marks the key numbers, but not a digit that is part of a name', async () => {
@@ -80,7 +90,7 @@ describe('AskPage', () => {
     box.dispatchEvent(new Event('input'));
     await enter();
     await enter();
-    expect(api.mock.calls).toEqual([['How many claims?']]);
+    expect(api.mock.calls).toEqual([['How many claims?', undefined]]);
     expect(page.querySelector('[role=status]')!.textContent).toContain('Working out the answer');
     finish(answer());
     await settle();
@@ -120,7 +130,7 @@ describe('AskPage', () => {
     expect(page.querySelector('[role=status]')!.textContent).toContain('2 choices follow');
     expect([...page.querySelectorAll('li button')].map((b) => b.textContent!.trim())).toEqual(choices);
     await press(choices[1]);
-    expect(api).toHaveBeenLastCalledWith(choices[1]);
+    expect(api).toHaveBeenLastCalledWith(choices[1], undefined);
     expect(document.activeElement).toBe(page.querySelector('textarea')); // the chosen button is gone
     expect(text()).not.toContain('Choose a meaning');
   });
@@ -309,6 +319,6 @@ describe('AskPage', () => {
     await press('Ask AI');
     expect(page.querySelector('app-ask-agent')!.textContent).not.toContain('What the numbers are');
     await press('Number of claims by region');
-    expect(ask).toHaveBeenLastCalledWith('Number of claims by region');
+    expect(ask).toHaveBeenLastCalledWith('Number of claims by region', undefined);
   });
 });

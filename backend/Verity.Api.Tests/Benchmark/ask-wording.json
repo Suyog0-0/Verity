@@ -1,0 +1,441 @@
+{
+  "status": "DEVELOPMENT. The rules may be changed because of these. Each question means the same as the plain one beside it, and null: Verity has to stop or ask back. After: the question before it.",
+  "cases": [
+    {
+      "kind": "spelling",
+      "question": "How many custmers are in the North?",
+      "same": "How many customers are in the North?"
+    },
+    {
+      "kind": "spelling",
+      "question": "What is the avrage premium by region?",
+      "same": "What is the average premium by region?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Total claim ammount per year",
+      "same": "Total claim amount per year"
+    },
+    {
+      "kind": "spelling",
+      "question": "How many polices started in 2023?",
+      "same": "How many policies started in 2023?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Which reigon has the most claims?",
+      "same": "Which region has the most claims?"
+    },
+    {
+      "kind": "spelling",
+      "question": "average premuim for motor policies",
+      "same": "average premium for motor policies"
+    },
+    {
+      "kind": "spelling",
+      "question": "How many claims were rejectd in 2024?",
+      "same": "How many claims were rejected in 2024?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Number of customers by gendr",
+      "same": "Number of customers by gender"
+    },
+    {
+      "kind": "spelling",
+      "question": "What is the meidan age of women?",
+      "same": "What is the median age of women?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Which policy tpye has the lowest average premium?",
+      "same": "Which policy type has the lowest average premium?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Claims by staus",
+      "same": "Claims by status"
+    },
+    {
+      "kind": "spelling",
+      "question": "How many custommers have a helth policy?",
+      "same": "How many customers have a health policy?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Share of cliams that are aproved",
+      "same": "Share of claims that are approved"
+    },
+    {
+      "kind": "spelling",
+      "question": "Did claims increse between 2023 and 2024?",
+      "same": "Did claims increase between 2023 and 2024?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Wich month had the fewest claims?",
+      "same": "Which month had the fewest claims?"
+    },
+    {
+      "kind": "spelling",
+      "question": "Claims by qarter",
+      "same": "Claims by quarter"
+    },
+    {
+      "kind": "spelling",
+      "question": "How many claims does Clara have?",
+      "same": null
+    },
+    {
+      "kind": "spelling",
+      "question": "How many policies does Reginald have?",
+      "same": null
+    },
+    {
+      "kind": "spelling",
+      "question": "Average premium for Norah",
+      "same": null
+    },
+    {
+      "kind": "spelling",
+      "question": "How many claims in Westby?",
+      "same": null
+    },
+    {
+      "kind": "informal",
+      "question": "hey, how many clients have we got in the west?",
+      "same": "How many customers are in the West?"
+    },
+    {
+      "kind": "informal",
+      "question": "gimme the total premium by region",
+      "same": "Show me the total premium by region"
+    },
+    {
+      "kind": "informal",
+      "question": "what's the avg claim amount?",
+      "same": "What is the average claim amount?"
+    },
+    {
+      "kind": "informal",
+      "question": "so how many claims did we turn down in 2024?",
+      "same": "How many claims were rejected in 2024?"
+    },
+    {
+      "kind": "informal",
+      "question": "any idea how many women are insured with us?",
+      "same": "How many women are customers?"
+    },
+    {
+      "kind": "informal",
+      "question": "can you break claims down by region?",
+      "same": "Claims by region"
+    },
+    {
+      "kind": "informal",
+      "question": "how many folks live in the south?",
+      "same": "How many customers are in the South?"
+    },
+    {
+      "kind": "informal",
+      "question": "what do people pay on average for a motor policy?",
+      "same": "What is the average premium for motor policies?"
+    },
+    {
+      "kind": "informal",
+      "question": "how much money did we pay out in 2024?",
+      "same": "What is the total amount of paid claims in 2024?"
+    },
+    {
+      "kind": "informal",
+      "question": "which area's got the most claims?",
+      "same": "Which region has the most claims?"
+    },
+    {
+      "kind": "informal",
+      "question": "biggest claim ever?",
+      "same": "What is the largest claim amount?"
+    },
+    {
+      "kind": "informal",
+      "question": "premiums: men vs women, on average",
+      "same": "Compare the average premium for men and women"
+    },
+    {
+      "kind": "informal",
+      "question": "whats the oldest customer age in the east",
+      "same": null
+    },
+    {
+      "kind": "informal",
+      "question": "roughly how many home policies are there?",
+      "same": "How many home policies are there?"
+    },
+    {
+      "kind": "informal",
+      "question": "just the number of pending claims pls",
+      "same": "How many claims are pending?"
+    },
+    {
+      "kind": "domain",
+      "question": "How many insureds are there by region?",
+      "same": "How many customers are there by region?"
+    },
+    {
+      "kind": "domain",
+      "question": "What is the average claim severity by policy type?",
+      "same": "What is the average claim amount by policy type?"
+    },
+    {
+      "kind": "domain",
+      "question": "What is the claim frequency per policy?",
+      "same": "How many claims are there per policy?"
+    },
+    {
+      "kind": "domain",
+      "question": "Number of contracts by type",
+      "same": "Number of policies by type"
+    },
+    {
+      "kind": "domain",
+      "question": "What is the gross written premium by region?",
+      "same": null
+    },
+    {
+      "kind": "domain",
+      "question": "What is the loss ratio by region?",
+      "same": null
+    },
+    {
+      "kind": "domain",
+      "question": "What is the average claim cost for home insurance?",
+      "same": "What is the average claim amount for home policies?"
+    },
+    {
+      "kind": "domain",
+      "question": "How many losses were reported in 2023?",
+      "same": null
+    },
+    {
+      "kind": "domain",
+      "question": "What is the decline rate by region?",
+      "same": "What is the rejection rate by region?"
+    },
+    {
+      "kind": "domain",
+      "question": "How many claims are awaiting a decision?",
+      "same": "How many claims are pending?"
+    },
+    {
+      "kind": "domain",
+      "question": "Which line of business has the highest average premium?",
+      "same": "Which policy type has the highest average premium?"
+    },
+    {
+      "kind": "domain",
+      "question": "What is the total sum claimed for motor in 2024?",
+      "same": "What is the total claim amount for motor policies in 2024?"
+    },
+    {
+      "kind": "domain",
+      "question": "Lapse rate by region",
+      "same": null
+    },
+    {
+      "kind": "several limits",
+      "question": "How many women in the North have a motor policy?",
+      "same": "How many customers are women in the North with a motor policy?"
+    },
+    {
+      "kind": "several limits",
+      "question": "Average claim amount for rejected motor claims in 2024",
+      "same": "What is the average amount of rejected motor claims in 2024?"
+    },
+    {
+      "kind": "several limits",
+      "question": "Total premium of home and life policies that started in 2023, by region",
+      "same": "What is the total premium of home and life policies that started in 2023 by region?"
+    },
+    {
+      "kind": "several limits",
+      "question": "How many customers over 60 in the East or West?",
+      "same": "How many customers over 60 are in the East or the West?"
+    },
+    {
+      "kind": "several limits",
+      "question": "Number of claims over 5000 filed in Q1 2024",
+      "same": "How many claims over 5000 were filed in Q1 2024?"
+    },
+    {
+      "kind": "several limits",
+      "question": "claims between January and June 2024 by type",
+      "same": "Claims from January 2024 to June 2024 by type"
+    },
+    {
+      "kind": "comparing",
+      "question": "Do motor policies have a higher average premium than home policies?",
+      "same": "Compare the average premium of motor and home policies"
+    },
+    {
+      "kind": "comparing",
+      "question": "Which is higher on average, the premium in the North or in the South?",
+      "same": "Compare the average premium in the North and the South"
+    },
+    {
+      "kind": "comparing",
+      "question": "Are there more claims in the North than in the South?",
+      "same": "Compare the number of claims in the North and the South"
+    },
+    {
+      "kind": "comparing",
+      "question": "Rank the regions by total premium",
+      "same": "Total premium by region, highest first"
+    },
+    {
+      "kind": "comparing",
+      "question": "Top 3 regions by number of claims",
+      "same": "Which 3 regions have the most claims?"
+    },
+    {
+      "kind": "comparing",
+      "question": "How did the average premium change from 2022 to 2024?",
+      "same": "Average premium with start date from 2022 to 2024 by start year"
+    },
+    {
+      "kind": "comparing",
+      "question": "What percentage of customers live in the North?",
+      "same": "What share of customers are in the North?"
+    },
+    {
+      "kind": "comparing",
+      "question": "how do claims in 2023 compare with 2024",
+      "same": "How does the number of claims in 2023 compare with 2024?"
+    },
+    {
+      "kind": "chained",
+      "question": "Which region has the most customers, and what is its average premium?",
+      "same": "What is the average premium in the region with the most customers?"
+    },
+    {
+      "kind": "chained",
+      "question": "Take the policy type with the most claims. What is its average claim amount?",
+      "same": "What is the average claim amount of the policy type with the most claims?"
+    },
+    {
+      "kind": "chained",
+      "question": "Show the number and the total amount of claims by region",
+      "same": "Show the number of claims and the total claim amount by region"
+    },
+    {
+      "kind": "chained",
+      "question": "How many claims and how many policies do we have in 2024?",
+      "same": null
+    },
+    {
+      "kind": "follow-up",
+      "question": "and by gender?",
+      "same": "How many customers are there by gender?",
+      "after": "How many customers are there by region?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "What about the South?",
+      "same": "How many customers are in the South?",
+      "after": "How many customers are in the North?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "And in 2023?",
+      "same": "How many claims were rejected in 2023?",
+      "after": "How many claims were rejected in 2024?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "Only for women",
+      "same": "What is the average premium by region for women?",
+      "after": "What is the average premium by region?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "and the median?",
+      "same": "What is the median premium by region?",
+      "after": "What is the average premium by region?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "now by policy type instead",
+      "same": "Total claim amount by policy type",
+      "after": "Total claim amount by region"
+    },
+    {
+      "kind": "follow-up",
+      "question": "How about motor policies?",
+      "same": "What is the average premium for motor policies?",
+      "after": "What is the average premium for home policies?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "and the total?",
+      "same": "What is the total claim amount in 2024?",
+      "after": "What is the average claim amount in 2024?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "What about Anna?",
+      "same": null,
+      "after": "How many customers are in the North?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "why is that?",
+      "same": null,
+      "after": "Which region has the most claims?"
+    },
+    {
+      "kind": "follow-up",
+      "question": "and next year?",
+      "same": null,
+      "after": "How many claims were rejected in 2024?"
+    },
+    {
+      "kind": "no single answer",
+      "question": "How are we doing?",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "Which customers should we call first?",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "What is the best region?",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "Show me everything about policy P000123",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "How many claims will there be in 2030?",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "Delete all claims from 2020",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "What is the premium?",
+      "same": null
+    },
+    {
+      "kind": "no single answer",
+      "question": "Which region is riskiest?",
+      "same": null
+    }
+  ]
+}

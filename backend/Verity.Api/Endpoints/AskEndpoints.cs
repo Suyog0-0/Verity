@@ -12,7 +12,8 @@ namespace Verity.Api.Endpoints;
 
 public static class AskEndpoints
 {
-    public sealed record AskQuestion(string? Question);
+    /// <param name="After">The question of the answer before it, for a follow-up such as "and by gender?". It isn't stored.</param>
+    public sealed record AskQuestion(string? Question, string? After = null);
     internal const int MostRequests = 300;
 
     public static IServiceCollection AddAskLimit(this IServiceCollection services) => services.AddRateLimiter(options =>
@@ -35,11 +36,11 @@ public static class AskEndpoints
     {
         var ask = app.MapGroup("/api/ask").WithTags("Ask").RequireAuthorization().RequireRateLimiting("ask");
         ask.WithRequestTimeout(TimeSpan.FromMinutes(3));
-        ask.MapPost("", (AskQuestion body, ClaimsPrincipal user, AskService service, CancellationToken ct) => service.AskAsync(user.Id(), body.Question, ct))
+        ask.MapPost("", (AskQuestion body, ClaimsPrincipal user, AskService service, CancellationToken ct) => service.AskAsync(user.Id(), body.Question, ct, after: body.After))
             .WithSummary("Answer a question in plain English from your own approved data")
             .ProducesProblem(400).ProducesProblem(401).ProducesProblem(422).ProducesProblem(429).ProducesProblem(503).ProducesProblem(504);
         ask.MapPost("/stream", (AskQuestion body, ClaimsPrincipal user, AskService service, ILogger<AskService> log, CancellationToken ct) =>
-                TypedResults.ServerSentEvents(FollowAsync(service, user.Id(), body.Question, log, ct)))
+                TypedResults.ServerSentEvents(FollowAsync(service, user.Id(), body, log, ct)))
             .WithSummary("The same, as events: a \"step\" as each stage begins, completes or fails, then one \"answer\" or \"problem\"")
             .ProducesProblem(401).ProducesProblem(429);
         ask.MapPost("/agent", (AskQuestion body, ClaimsPrincipal user, AskAgent agent, CancellationToken ct) => agent.AskAsync(user.Id(), body.Question, ct))
@@ -49,7 +50,7 @@ public static class AskEndpoints
     }
 
     /// <summary>The steps live only in this request: nothing is stored, and nobody else can read them. When the browser leaves, the token stops the query.</summary>
-    private static async IAsyncEnumerable<SseItem<object>> FollowAsync(AskService service, Guid user, string? question, ILogger log, [EnumeratorCancellation] CancellationToken ct)
+    private static async IAsyncEnumerable<SseItem<object>> FollowAsync(AskService service, Guid user, AskQuestion body, ILogger log, [EnumeratorCancellation] CancellationToken ct)
     {
         var steps = Channel.CreateUnbounded<AskStep>();
         var answering = AnswerAsync();
@@ -60,7 +61,7 @@ public static class AskEndpoints
         {
             try
             {
-                return new(await service.AskAsync(user, question, ct, step => steps.Writer.TryWrite(step)), "answer");
+                return new(await service.AskAsync(user, body.Question, ct, step => steps.Writer.TryWrite(step), body.After), "answer");
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {

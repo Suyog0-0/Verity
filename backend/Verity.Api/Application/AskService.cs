@@ -35,11 +35,12 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
     public const int MaxQuestion = 500;
     private const int MaxBars = 20;
 
-    public async Task<AskAnswer> AskAsync(Guid user, string? question, CancellationToken ct, Action<AskStep>? tell = null)
+    public async Task<AskAnswer> AskAsync(Guid user, string? question, CancellationToken ct, Action<AskStep>? tell = null, string? after = null)
     {
         question = question?.Trim() ?? "";
         if (question.Length is < 3 or > MaxQuestion) throw ApiException.Invalid("invalid_question", $"Write a question of 3 to {MaxQuestion} characters.");
-        if (AskGate.Sensitive(question) is { } sensitive)
+        after = after?.Trim() is { Length: > 0 and <= MaxQuestion } before ? before : null;
+        if ((AskGate.Sensitive(question) ?? (after is null ? null : AskGate.Sensitive(after))) is { } sensitive)
         {
             log.LogInformation("Ask question refused: it may hold an id, a contact detail or an exact day"); // never the question, nor which part of it
             throw ApiException.Invalid("question_refused", sensitive);
@@ -48,7 +49,7 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, late.Token);
         try
         {
-            return await AnswerAsync(user, question, tell, limit.Token);
+            return await AnswerAsync(user, question, after, tell, limit.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -56,7 +57,7 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
         }
     }
 
-    private async Task<AskAnswer> AnswerAsync(Guid user, string question, Action<AskStep>? tell, CancellationToken ct)
+    private async Task<AskAnswer> AnswerAsync(Guid user, string question, string? after, Action<AskStep>? tell, CancellationToken ct)
     {
         var stage = "";
         // The stages follow each other, so the end of one is the start of the next.
@@ -68,12 +69,14 @@ public sealed partial class AskService(AskDb db, TimeProvider clock, ILogger<Ask
         }
         Begin("read");
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var reading = AskReader.Read(question, today);
+        var changed = AskFollowUp.Read(question, after, today);
+        var reading = changed ?? AskReader.Read(question, today);
+        if (changed?.Query is { } whole) question = Schema.Write(whole); // so the answer says what was asked, and the next follow-up can build on it
         if (reading.Query is not { } query)
         {
             Begin("");
             return new(question, false, reading.Unclear, reading.Message, "", [], null, [], [], false, null, [.. reading.Choices.Select(q => reading.Unclear ? Schema.Write(q) : AskExplain.Ask(q))], reading.Why.ToString().ToLowerInvariant(),
-                MayAskAi: planner?.IsAvailable == true && AskAgent.Refusal(user, question, today) is null);
+                MayAskAi: changed is null && planner?.IsAvailable == true && AskAgent.Refusal(user, question, today) is null);
         }
         try
         {

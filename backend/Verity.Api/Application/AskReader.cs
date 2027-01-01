@@ -632,6 +632,7 @@ public sealed class AskReader
         {
             why = "Over what steps of time?";
             steps = [Grain.Year, Grain.Quarter, Grain.Month];
+            dates.RemoveAll(d => d is null && dates.Count > 1); // being active is no day, so it can't be counted in steps
             if (dates is [null]) dates = [stated.Count == 1 ? stated[0] : deepest switch { Entity.Claims => Field.ClaimDate, Entity.Policies => Field.StartDate, _ => Field.JoinDate }];
         }
         if (dates.Count > 1) why = "A policy starts, ends, and is active in between. Which do you mean?";
@@ -699,8 +700,14 @@ public sealed class AskReader
         // A word that AskWording wrote itself says nothing to the person; one of their own may.
         if (_words.SelectMany(w => w.Split(' ')).Where(w => places.Count == 0 || w == word).Select(AskWording.Reason).FirstOrDefault(r => r is not null) is var (why, reason)) return new(null, reason, Examples, Why: why);
         var where = places.Count == 0 ? "part" : $"word {places[Math.Min(nth, places.Count - 1)] + 1}";
-        if (places.Count > 0 && AskWording.Meant(word) is { } meant && Read(string.Join(' ', _words.Select(w => Holds(w) ? w.Replace(word, meant) : w)), _today) is { Query: { } query })
-            return new(null, $"Verity doesn’t know {where}, but it looks like “{meant}”. Is this what you mean?", [query], true);
+        var slips = _words.SelectMany(w => w.Split(' ')).Distinct().Select(w => (Word: w, Meant: AskWording.Meant(w))).Where(s => s.Meant is not null).ToList();
+        if (slips.Count > 0)
+        {
+            var meant = string.Join(" and ", slips.Select(s => $"“{s.Meant}”"));
+            if (Read(string.Join(' ', _words.Select(w => string.Join(' ', w.Split(' ').Select(one => slips.FirstOrDefault(s => s.Word == one).Meant ?? one)))), _today) is { Query: { } query })
+                return new(null, slips.Count == 1 ? $"Verity doesn’t know {where}, but it looks like {meant}. Is this what you mean?" : $"Verity doesn’t know some of the words, but they look like {meant}. Is this what you mean?", [query], true);
+            if (slips.Exists(s => s.Word == word)) return new(null, $"Verity doesn’t know {where}. If you mean “{AskWording.Meant(word)}”, change it and ask again.", Examples, Why: Why.Word);
+        }
         return new(null, $"Verity doesn’t understand {where} of that question{(places.Count > 0 && AskGate.Knows(word) ? $" (“{word}”)" : "")}, so it didn’t guess. It can count customers, policies and claims, and work out averages, totals and shares.", Examples, Why: Why.Word);
     }
 

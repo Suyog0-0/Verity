@@ -3,7 +3,7 @@
   <div class="wrap band-body">
     <h1 class="text-2xl! tracking-normal" [class.sr-only]="asked">Ask</h1>
     <p class="mt-1 max-w-[60ch] text-quiet" [class.hidden]="asked">Ask about your approved customers, policies and claims. Every number comes from that data.
-      Verity reads your question with its own rules. It isn’t sent to an AI model. If it could mean two things, Verity asks. Leave out names, ids and exact days: answers are about groups.</p>
+      Verity reads your question with its own rules. It isn’t sent to an AI model. If it could mean two things, Verity asks. After an answer you can go on from it, for example with “and by gender?”. Leave out names, ids and exact days: answers are about groups.</p>
 
     <form [class]="asked ? 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-x-8' : 'mt-8 sm:mt-14'" (submit)="$event.preventDefault(); ask()">
       <label class="font-semibold sm:col-span-2" for="question">Your question</label>

@@ -34,6 +34,8 @@ export class AskPage {
   private readonly api = inject(AskApi);
   private readonly box = viewChild.required<ElementRef<HTMLTextAreaElement>>('box');
   private asking?: Subscription;
+  /** How Verity read the last question it answered. Only this page knows it, and only until it is left. */
+  private before?: string;
   private clock?: ReturnType<typeof setInterval>;
   protected readonly examples = [
     'What is the average claim amount by age group?',
@@ -128,11 +130,14 @@ export class AskPage {
     const began = Date.now();
     this.clock = setInterval(() => this.seconds.set(Math.floor((Date.now() - began) / 1000)), 1000);
     void import('./answer-chart').catch(() => {}); // most of this page's code: fetched while the API works, so opening the page doesn't wait for it
-    this.asking = this.api.ask(question).subscribe({
+    this.asking = this.api.ask(question, this.before).subscribe({
       next: (e) => {
         this.heard.set(this.seconds());
         if ('step' in e) this.steps.update((steps) => [...steps, e.step]);
-        else this.answer.set(e.answer);
+        else {
+          this.answer.set(e.answer);
+          this.before = e.answer.detail?.read ?? this.before;
+        }
       },
       error: (e) => {
         this.error.set(messageFrom(e));
