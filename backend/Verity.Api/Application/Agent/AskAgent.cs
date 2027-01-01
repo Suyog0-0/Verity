@@ -40,7 +40,8 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
     public static string? Refusal(Guid user, string question, DateOnly today) => Never(question, today) ?? (AskOutline.Of(user, question, today) is { Outline: null, Choices.Count: 0 } stopped ? stopped.Message : null);
 
     /// <summary>What the data can never say, whoever is asked.</summary>
-    private static string? Never(string question, DateOnly today) => Forecasts(question, today) ? NoForecast : Why.IsMatch(question) ? NoCause : null;
+    private static string? Never(string question, DateOnly today) => Forecasts(question, today) ? NoForecast : Why.IsMatch(question) ? NoCause
+        : AskReader.Read(question, today) is { Query: null, Why: Application.Why.Records } records ? records.Message : null;
 
     /// <summary>Asks about something that hasn't happened yet, or the fixed rules already declined it as a forecast. When a policy ends is recorded, so that isn't one.</summary>
     public static bool Forecasts(string question, DateOnly today) => AskReader.Read(question, today).Message == AskReader.NoForecast || Forecast.IsMatch(question)

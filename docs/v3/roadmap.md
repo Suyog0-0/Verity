@@ -36,6 +36,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | Text files: torn records are [never joined](text-files.md#two-lines-are-never-joined) | Done on 1 January 2027 |
 | Ask: refuse a plan that means something else, and keep the right ones | Done. [40 fresh questions](architecture.md#ask-agent): 0 wrong accepted, 1 of 47 right ones refused |
 | Ask: answer a question with one meaning [without a model](architecture.md#ask-agent) | Done. 50 new questions, first run: 24 of 40 right, 1 wrong, 15 without an answer, and 1 of 10 answered that has no single answer |
+| Ask: everyday wording, slips and follow-ups, [without a model](ask.md) | Done, not live. 79 new questions, only run: 36 of 37 answers right, 9 of 56 without an answer. The old rules: 28 of 33, and 18 of 56 |
 | [Choices](architecture.md#choices-without-a-model) when there is no plan | Done, without a model |
 | LangChain once more | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
 | Columns: answer what a name says [without a model](models.md#what-needs-no-model) | Done on 1 January 2027. 13 of 14 and 21 of 25 right on known files, 0 wrong |
@@ -103,7 +104,7 @@ An early version for testing may get a tag such as `v3.0.0-alpha.1`, but only wh
 | May a question from Ask go to an outside model? **Until this is decided: no.** Eight invented ones were allowed for the pilot, and it has ended | Only one the fixed rules can't answer and that passes the [filter](privacy.md#ask), with invented data, after the provider was checked | M5 with a real model |
 | May a filtered summary of a file go to one? **Until this is decided: no.** Only invented ones were allowed for the pilot, and it has ended | Yes, with invented data only | M2 with a real model |
 | Which provider? | Check price, free limits, payment card, storage of data, use for training, region and support on that day | M2 with a real model |
-| Keep conversations in Ask? | Not in the first release | M5 |
+| Keep conversations in Ask? | Nothing is stored. A [follow-up](ask.md#what-happens-to-a-question) gets the last query from the open page | M5 |
 
 Groq, Cloudflare Workers AI and Gemini were named as options during V2. None is chosen. The [benchmark plan](benchmark-plan.md#candidates) names the candidates to test on Cloudflare and Groq. Each test needs the owner's yes. A local model isn't planned: it [didn't fit beside Docker](../development.md#run-it-locally).
 

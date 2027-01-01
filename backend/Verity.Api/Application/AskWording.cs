@@ -19,7 +19,7 @@ public static class AskWording
     private const string Holding = @"(?<!(?<!\S)(?:have|has|had|having|with|holds?|holding|owns?|owning) (?:.* )?)"; // not after "customers who have ..."
     private const string Decades = "teens twenties thirties forties fifties sixties seventies eighties";
 
-    private const string Chat = "(?:hey|hi|hello|so|ok|okay|well|and|now|please|roughly|approximately|(?:do you have )?any idea|do you (?:happen to )?know|i wonder|just|,)";
+    private const string Chat = "(?:hey|hi|hello|so|ok|okay|well|and|now|please|roughly|approximately|(?:do you have )?any idea|do you (?:happen to )?know|i wonder|quick (?:1|question)|just|,)";
 
     private static readonly (Regex Words, MatchEvaluator Instead)[] Rules =
     [
@@ -28,19 +28,21 @@ public static class AskWording
         To("gimme", "give me"),
         To("(?:pls|plz|thx|cheers)$", ""),
         To("(?<=how many |number of )(?:folks|insureds|insured (?:people|persons|customers))", "customers"),
-        To($"(?<={Customers}|{Women}|{Men}) (?:are|were) (?:insured )?with us", "customers"),
+        To($"(?<=(?:{Customers}|{Women}|{Men}) )(?:are|were) (?:insured )?with us", ""),
         To($"(?<d>{Dimension})'s got", "${d} has"),
         To($"(?:have we|we have|we've|do we have) got", "do we have"),
         To($"(?:can|could|would) you (?=(?:break|split|show|give|tell|list|compare|count)(?!\\S))", ""),
         To($"(?:break|split) (?:the |our |all )?(?<r>{Records}) down by", "${r} by"),
         To("did we (?:turn down|reject|refuse|decline|deny)", "were rejected"),
         To("did we approve", "were approved"),
+        To($"(?<=how many (?:{Customers}|{Women}|{Men}) )(?:do|did) we (?:cover|insure)", ""),
         To("how much money(?= did we )", "how much"),
         To($"what (?:do|does|did) (?:an? )?(?:{Customers}|we|you) pay on average for (?:an? )?(?<t>{Types})(?: insurance)?(?: (?:policy|policies))?", "average premium for ${t} policies"),
-        To($"take the (?<d>{Dimension}) with the (?<m>most|fewest) (?<r>{Records})(?: ,)?(?= (?:and )?what is its)", "which ${d} has the ${m} ${r} , and"),
-        To($"the number and the (?<a>total|average|median) amount of claims", "the number of claims and the ${a} claim amount"),
+        To($"(?:take|look at) the (?<d>{Dimension}) with the (?<m>most|fewest) (?<r>{Records})(?: ,)?(?= (?:and )?what is its)", "which ${d} has the ${m} ${r} , and"),
+        To("(?:the )?number and (?:the )?(?<a>total|average|median) amount of claims", "the number of claims and the ${a} claim amount"),
         // ---------- Words of insurers ----------
         To("contracts?", "policies"),
+        To($"(?<=(?:with|have|has|by) (?:an? )?)(?<t>{Types}) cover", "${t} policies"),
         To("claims? severity", "claim amount"),
         To("claims? frequency per", "claims per"),
         To("(?<a>total|average|median) (?:sum|amount|value) claimed", "${a} claim amount"),

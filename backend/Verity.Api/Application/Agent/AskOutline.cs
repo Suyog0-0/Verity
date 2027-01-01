@@ -65,7 +65,7 @@ public sealed partial class AskOutline
         # what a dearer or cheaper group to insure is, has two meanings: its premiums or its claims
         (?:(?:more|less|most|least) expensive|cheapest) to insure => ?, field premium
         # measures
-        by how (?:many|much) percent|percent(?:age)? change|change in percent => measure percent_change
+        by (?:how (?:many|much) percent|what percent(?:age)?)|percent(?:age)? change|change in percent => measure percent_change
         how (?:many|much)(?= (?:more|less|fewer|higher|lower|bigger|larger|greater|smaller) ) => measure difference
         by how much(?= (?:did|do|does|has|have|is|was) ) =>
         count(?: all)?(?: the)?(?= (?:{{Adjective}} )*{{Records}}) => measure count

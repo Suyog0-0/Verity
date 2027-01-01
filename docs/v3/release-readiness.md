@@ -29,6 +29,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Supabase's rules for passwords and a second factor are known | **Blocked** | Only the owner can see them |
 | The website's parts for AI were used with a real model | **Blocked** | Only stand-ins until now |
 | No text file puts a value into a wrong column without a word | Pass | On [invented files](text-files.md#how-well-it-works). No real file was tried |
+| Ask reads everyday questions and follow-ups without a wrong number | Pass | On [79 invented questions](ask.md#how-well-it-works), and one got an answer that should have got none. No real user has asked any |
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 

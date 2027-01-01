@@ -29,6 +29,26 @@ public sealed class WordingTests
             : (null, choices);
     }
 
+    [Fact]
+    public void A_follow_up_changes_one_part_and_keeps_the_rest()
+    {
+        var today = new DateOnly(2027, 1, 1);
+        string[] parts = ["and by gender?", "by year too", "only for women", "what about 2024?", "and since 2023?", "and the total?", "the median", "and for motor policies?", "and the North and South?", "only the paid ones", "for people over 60", "by policy type instead"];
+        var (read, kept) = (0, 0);
+        foreach (var last in AskCorpus.All.Select(q => AskReader.Read(q.Question, today).Query).OfType<AskQuery>().DistinctBy(Schema.Write))
+            foreach (var reading in parts.Select(p => AskFollowUp.Read(p, Schema.Write(last), today)).OfType<Reading>())
+                foreach (var next in reading.Query is { } one ? [one] : reading.Message.Contains("as a new one") ? [] : reading.Choices)
+                {
+                    read++;
+                    var changed = new[] { next.Measure != last.Measure && Schema.Write(next with { By = [], Where = [] }) != Schema.Write(last with { By = [], Where = [] }), !next.By.SequenceEqual(last.By), !next.Where.Select(Schema.Phrase).SequenceEqual(last.Where.Select(Schema.Phrase)) }.Count(c => c);
+                    Assert.True(changed <= 1, $"{Schema.Write(last)} => {Schema.Write(next)}");
+                    Assert.NotNull(AskReader.Valid(next));
+                    if (AskReader.Read(Schema.Write(next), today).Query is not null) kept++; // so the next follow-up can go on from it
+                }
+        Assert.True(read > 1000, $"{read}");
+        Assert.Equal(read, kept);
+    }
+
     /// <summary>So that a set can be checked before its questions are ever read.</summary>
     [Theory]
     [InlineData("ask-wording.json")]
@@ -41,6 +61,7 @@ public sealed class WordingTests
         });
 
     [Theory]
+    [InlineData("ask-wording-fresh.json", "chained, WRONG 1; chained, missed 1; chained, right 2; chained, rightly no answer 1; comparing, WRONG 2; comparing, missed 1; comparing, right 4; domain, WRONG 2; domain, missed 1; domain, right 4; domain, rightly no answer 5; follow-up, offered 1; follow-up, right 8; follow-up, rightly no answer 5; informal, WRONG 2; informal, right 11; informal, rightly no answer 1; no single answer, rightly no answer 8; several limits, missed 1; several limits, right 5; spelling, offered 10; spelling, rightly no answer 3")] // now, not its one run: docs/v3/ask.md. Each WRONG shows the same numbers or more, in another form
     [InlineData("ask-wording.json", "chained, right 3; chained, rightly no answer 1; comparing, offered 1; comparing, right 7; domain, right 9; domain, rightly no answer 4; follow-up, offered 1; follow-up, right 7; follow-up, rightly no answer 3; informal, right 14; informal, rightly no answer 1; no single answer, rightly no answer 8; several limits, right 6; spelling, missed 1; spelling, offered 15; spelling, rightly no answer 4")]
     public void A_question_means_the_same_as_the_plain_one(string file, string expected)
     {

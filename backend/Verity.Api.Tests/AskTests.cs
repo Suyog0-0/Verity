@@ -45,7 +45,7 @@ public class AskTests(ApiFixture api) : IClassFixture<ApiFixture>
         var answer = await Answer(await Next("and for motor policies?", "Number of claims by region"));
         Assert.Equal(("Number of claims with policy type motor by region", true), (answer.Question, answer.Answered));
         Assert.Equal(120.0, answer.Rows.Sum(r => ((JsonElement)r[1]!).GetDouble()));
-        Assert.False((await Answer(await Next("and for motor policies?", null))).Answered);
+        Assert.False((await Answer(await Next("and by gender?", null))).Answered);
         await Refused(400, "question_refused", await Next("and by gender?", "Claims of C00001")); // the question before is checked like any other
     }
 

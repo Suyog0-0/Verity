@@ -65,7 +65,7 @@ public sealed class MeaningTests
             log.Add($"{(right is null ? "no single answer" : "one answer")}, {what}: {question} {(what == "right" ? "" : stop)} {(what == "WRONG" ? Recipe.Meaning(found![0]) : "")}");
         }
         System.IO.File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "ask-meaning-third.json.txt"), log);
-        Assert.Equal("no single answer, WRONG 1; no single answer, several 2; no single answer, stopped 7; one answer, right 34; one answer, several 2; one answer, stopped 4", string.Join("; ", log.GroupBy(l => l.Split(':')[0]).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}")));
+        Assert.Equal("no single answer, WRONG 1; no single answer, several 1; no single answer, stopped 8; one answer, right 34; one answer, several 2; one answer, stopped 4", string.Join("; ", log.GroupBy(l => l.Split(':')[0]).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}")));
     }
 
     /// <summary>What is wrong is written beside the tests, in a text file with the name of the set.</summary>
