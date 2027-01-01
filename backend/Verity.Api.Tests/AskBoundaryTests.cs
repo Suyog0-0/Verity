@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -217,7 +218,7 @@ public sealed class AskBoundaryTests(ApiFixture api) : IClassFixture<ApiFixture>
             await using var app = Api(tap);
             var raw = await (await Client(app, Guid.NewGuid()).PostAsJsonAsync("/api/ask/agent", new { question = "claims by region" }, Ct)).Content.ReadAsStringAsync(Ct);
             Assert.Contains("\"unavailable\"", raw);
-            Assert.DoesNotMatch("SENTINEL|4,?711|C70001", raw + string.Join("", tap.Got.Select(g => JsonElement.Parse(g).GetProperty("Input").GetString())) + api.Logs.Text);
+            Assert.DoesNotMatch("SENTINEL|4,?711|C70001", raw + string.Join("", tap.Got.Select(g => JsonElement.Parse(g).GetProperty("Input").GetString())) + Regex.Replace(api.Logs.Text, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "id")); // a random id can hold 4711
             Assert.Equal(AskPlanner.MostReplies, tap.Got.Count);
         }
         Assert.Equal("answered", (await AskAsync(Client(Api(new Tap(_ => Task.FromResult(good))), user), "claims by region")).Outcome);

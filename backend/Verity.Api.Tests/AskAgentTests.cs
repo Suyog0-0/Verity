@@ -272,8 +272,8 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         Assert.Equal(TimeSpan.FromSeconds(30), AskAgent.Longest);
         AskAgent Agent(TimeProvider clock) => new(new(new Silent(), clock, NullLogger<AskPlanner>.Instance), api.Services.GetRequiredService<AskRunner>(), api.Services.GetRequiredService<TenantDb>(), clock, NullLogger<AskAgent>.Instance);
-        Assert.Equal(("unavailable", "out_of_time"), await Agent(new Impatient()).AskAsync(Guid.NewGuid(), "Tell me about claims", Ct) is var a ? (a.Outcome, a.Failure) : default);
+        Assert.Equal(("unavailable", "out_of_time"), await Agent(new Impatient()).AskAsync(Guid.NewGuid(), "What are the claim amounts by region?", Ct) is var a ? (a.Outcome, a.Failure) : default);
         using var gone = new CancellationTokenSource(20);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Agent(TimeProvider.System).AskAsync(Guid.NewGuid(), "Tell me about claims", gone.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Agent(TimeProvider.System).AskAsync(Guid.NewGuid(), "What are the claim amounts by region?", gone.Token));
     }
 }
