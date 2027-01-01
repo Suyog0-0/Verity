@@ -20,7 +20,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         public static File[] All { get; } = Of("columns-holdout.json");
         public static File[] Next { get; } = Of("columns-holdout-2.json");
         /// <summary>What the rules about names leave open.</summary>
-        public static File[] Hard { get; } = Of("columns-holdout-3.json");
+        public static File[] Hard { get; } = Of("columns-holdout-4.json");
         internal static File[] Of(string name) => JsonNode.Parse(Files.Read(name))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
         /// <summary>The questions as the worker writes them: every column is a choice, with how many rows look like the field.</summary>
         public DataSummary Summary => DataSummary.Of([.. Truth.Keys.Select((needed, i) => new OpenQuestion(new Guid(i + 1, 0, 0, new byte[8]), JsonSerializer.SerializeToElement(new
@@ -48,11 +48,38 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(expected, $"settled {all.Count(a => a.Round.Settled.ContainsKey(a.Question))}, asked {all.Count(a => a.Round.Asked.ContainsKey(a.Question))}, left {all.Count(a => a.Round.Left.ContainsKey(a.Question))}");
     }
 
+    /// <summary>
+    /// A looser rule than Verity's, and no part of the product: take the only choice whose name mentions the field. It is what a model has to beat here.
+    /// A guess means that one name fits a question that nobody is said to know, so the question is wrong: that was P4 before its correction.
+    /// </summary>
+    [Theory]
+    [InlineData("columns-holdout-3.json", "right 19, missed 6, wrong 0, open 7, guess 1")]
+    [InlineData("columns-holdout-4.json", "right 19, missed 6, wrong 0, open 8, guess 0")]
+    public void A_simple_rule_gets_most_of_them(string file, string expected)
+    {
+        var says = new Dictionary<string, string[]> { ["join_date"] = ["joined"], ["start_date"] = ["start"], ["end_date"] = ["end"], ["claim_date"] = ["claim", "date"] };
+        var ends = new List<string>();
+        foreach (var f in File.Of(file))
+        {
+            var round = Columns.Of(f.Summary);
+            foreach (var (q, offered) in round.Asked)
+            {
+                bool Mentions(string c) => round.Summary.Facts.Where(x => x.About.Contains($"{f.Dataset}.{c}") && x.Says.StartsWith("The name of", StringComparison.Ordinal))
+                    .Select(x => x.Says[(x.Says.IndexOf(" about ", StringComparison.Ordinal) + 7)..].Split(", ")).Any(t => (says.GetValueOrDefault(q.Field) ?? [q.Field]).All(t.Contains));
+                var (pick, truth) = (offered.Where(Mentions).ToArray() is [var one] ? one : Columns.Unclear, f.Truth[q.Field]);
+                ends.Add(pick == truth ? truth == Columns.Unclear ? "open" : "right" : truth == Columns.Unclear ? "guess" : pick == Columns.Unclear ? "missed" : "wrong");
+                if (ends[^1] is not ("right" or "open")) Say($"{f.Id} {q.Field}: {ends[^1]}, {pick} for {truth}");
+            }
+        }
+        Assert.Equal(expected, string.Join(", ", new[] { "right", "missed", "wrong", "open", "guess" }.Select(e => $"{e} {ends.Count(x => x == e)}")));
+    }
+
     /// <summary>What a name says in Verity's own words needs no model either. This is the least that one has to beat, so the files are those of the comparison of 31 December 2026 and of the plan after it.</summary>
     [Theory]
     [InlineData("columns-holdout.json", "right 13, wrong 0, asked 2, left 4")]
     [InlineData("columns-holdout-2.json", "right 21, wrong 0, asked 12, left 0")]
     [InlineData("columns-holdout-3.json", "right 0, wrong 0, asked 33, left 0")]
+    [InlineData("columns-holdout-4.json", "right 0, wrong 0, asked 33, left 0")]
     public void A_name_that_says_the_field_needs_no_model(string file, string expected)
     {
         var (right, wrong, asked, left) = (0, 0, 0, 0);

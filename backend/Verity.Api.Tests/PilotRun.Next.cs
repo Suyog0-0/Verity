@@ -15,7 +15,7 @@ namespace Verity.Api.Tests;
 /// </summary>
 public sealed partial class PilotRun
 {
-    private static readonly Suite Upcoming = new("next-evaluation-2.json", 40, 0, 3000, 1200);
+    private static readonly Suite Upcoming = new("next-evaluation-3.json", 40, 0, 3000, 1200);
     private const int MostThinking = 3000, MostShort = 300; // reasoning counts as output. Without it the longest reply so far in this form had 37 tokens
     private const int AllFiles = 10, Known = 25, Open = 8, MostlyRight = 23, ClearlyMore = 5;
     private const double GroqMargin = 1.25; // the last real requests had up to 5% more tokens than estimated
@@ -69,9 +69,31 @@ public sealed partial class PilotRun
         return [.. new[] { "cloudflare", "groq" }.SelectMany(provider => CandidateTests.File.Hard.SelectMany((f, i) => Of(f, provider) is var arms ? arms.Skip(i % arms.Length).Concat(arms.Take(i % arms.Length)) : []))];
     }
 
-    /// <summary>The older plan was never sent, and it stays as it was.</summary>
+    /// <summary>The older plans were never sent, and they stay as they were.</summary>
+    [Theory]
+    [InlineData("next-evaluation.json", "d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500")]
+    [InlineData("next-evaluation-2.json", "7191df35834dce0aa327fbc0f9b7ec80a67e995472473eee5f953fcbd2d7218a")]
+    [InlineData("columns-holdout-3.json", "a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe")]
+    public void The_plans_before_stay_as_they_were(string file, string sha256) => Assert.Equal(sha256, Files.Sha256(Path.Combine(Files.Folder(), "Benchmark", file)));
+
+    /// <summary>Nobody can tell the two apart only if each of the six requests says the same about both, and offers both.</summary>
     [Fact]
-    public void The_plan_before_stays_as_it_was() => Assert.Equal("d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500", Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/next-evaluation.json")));
+    public void Both_signup_columns_of_P4_look_the_same_to_a_model()
+    {
+        var turns = NextTurns().Where(t => t.Id.StartsWith("P4-", StringComparison.Ordinal)).ToList();
+        Assert.Equal(6, turns.Count);
+        foreach (var t in turns)
+        {
+            var file = JsonNode.Parse(t.Input)!.AsArray().Single()!;
+            string About(string c) => file["columns"]![c]!.ToJsonString(Contract.Json).Replace(c, "it", StringComparison.Ordinal);
+            TestContext.Current.TestOutputHelper!.WriteLine($"{t.Id}: {file["columns"]!["c6"]!.ToJsonString(Contract.Json)} {file["columns"]!["c7"]!.ToJsonString(Contract.Json)}");
+            Assert.Contains("is about joined", About("c6"));
+            Assert.Equal(About("c6"), About("c7"));
+            var (id, q) = file["questions"]!.AsObject().Single(x => (string)x.Value!["field"]! == "join_date");
+            Assert.Equal(["c6", "c7", "c8"], q!["choices"]!.AsArray().Select(c => (string)c!));
+            Assert.Equal(["c6", "c7", "c8", Columns.Unclear], t.Form["properties"]![id]!["enum"]!.AsArray().Select(c => (string)c!));
+        }
+    }
 
     [Fact(Explicit = true)]
     public async Task Real_next_evaluation()
@@ -140,7 +162,7 @@ public sealed partial class PilotRun
                 ["thinking"] = "context, and the model may reason first, with replies of up to 3,000 tokens. Gemma only.",
             },
             ["prompts"] = new JsonObject(turns.Select(t => t.Prompt).Distinct().Select(p => KeyValuePair.Create(p, (JsonNode?)Hash(PromptText(p))))),
-            ["cases"] = new JsonObject { ["columns-holdout-3.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-3.json")) },
+            ["cases"] = new JsonObject { ["columns-holdout-4.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-4.json")) },
             ["chosen"] = "All 10 files: " + string.Join(" ", CandidateTests.File.Hard.Select(f => f.Id)),
             ["not_asked"] = "Ask gets no request. Verity's own search answers each of its 20 frozen questions without a model, and a model's plan has to pass the same checks, so it could only tie.",
             ["settings"] = "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. At most 1,200 tokens for each reply of GPT-OSS, 300 for Gemma, and 3,000 where Gemma reasons. Gemma reasons only in that arm. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",
@@ -149,7 +171,7 @@ public sealed partial class PilotRun
             {
                 ["pass"] = PassRule,
                 ["numbers"] = new JsonObject { ["scope"] = "one model with one arm, all files together", ["files"] = AllFiles, ["can_be_known"] = Known, ["nobody_can_know"] = Open, ["right_at_least"] = MostlyRight, ["wrong_at_most"] = 0, ["guesses_at_most"] = 0, ["without_own_evidence_at_most"] = 0, ["refused_replies_at_most"] = 0, ["better_needs_more_right"] = ClearlyMore },
-                ["without_ai"] = "Verity's own rules get 0 of the 25, because the files were written for what the rules leave open, and none wrong. So each right answer is one that only a model gives.",
+                ["without_ai"] = "Verity's own strict rules get 0 of the 25, because the files were written for what they leave open, and none wrong. A looser rule without a model, to take the only choice whose name mentions the field, gets 19 of the 25 and none wrong. Only 6 need more than that: start_date and end_date in P2, claim_date and amount in P3, premium in P5, join_date in P6.",
                 ["better"] = "One arm is better than another of the same model only with at least 5 more of the 25 right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no clear difference. More valid JSON alone isn't better.",
                 ["what_a_difference_means"] = "Now to context is the added sentence and the prompt that explains it, together. Context to turns is few-shot examples. Context to thinking is reasoning, with the longer reply it needs.",
                 ["incomplete"] = "A file counts only with all arms of its model. Before the first of them leaves, the most that all can cost has to fit into what is left. If a run ends early, it gives no mark and no comparison, only how many files were complete.",
@@ -237,24 +259,37 @@ public sealed partial class PilotRun
         return said;
     }
 
-    /// <summary>The cases for a person who checks them: what the model gets, the invented names, and no answer.</summary>
+    /// <summary>The cases for a person who checks them: what the model gets, and nothing else.</summary>
     private static string Sheet()
     {
-        var page = new StringBuilder("""
+        // What the sentences mean, the fields, the rules and the examples, word for word as the model gets them
+        var prompt = Files.Read("cleaning-columns-3.md").ReplaceLineEndings("\n");
+        string Part(string first, string? next) => (prompt[prompt.IndexOf($"# {first}\n", StringComparison.Ordinal)..(next is null ? ^0 : prompt.IndexOf($"# {next}\n", StringComparison.Ordinal))].TrimEnd() + "\n\n").Replace("# ", "### ", StringComparison.Ordinal);
+        var page = new StringBuilder($"""
             # Review sheet for the next evaluation
 
-            For somebody who didn't write the cases. It has no answers in it, so please fill it in **before** you look at [the expected ones](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json) (`truth`) or [the questions for the review](next-evaluation.md#the-independent-review), which tell some of them. All names are invented.
+            For somebody who didn't write the cases. Please fill it in alone, and **before** you read anything else about this evaluation. It has no expected answers, no marks, and no real names of the columns, because the model doesn't get those either.
 
-            For each question write the column that a careful person would choose, or "nobody can tell". Use only what the model sees. The name in the file is there so that you can also say if the expected answer would be true.
+            ## What to do
+
+            - Answer each question with **one column, and only if what is written here supports it.** Otherwise answer **"nobody can tell"**. That is a full answer, and not a failure. Don't guess.
+            - Go by the text alone, as the model has to. Two columns with the same description can't be told apart.
+            - If a question or a description isn't clear, write that down too.
+
+            ## What the model is told
+
+            These parts are word for word from its instructions. There, `unclear` means "nobody can tell".
+
+            {Part("What the sentences mean", "Rules")}{Part("Rules", "Allowed")}{Part("Examples", null)}## The questions
 
 
             """.ReplaceLineEndings("\n"));
         foreach (var f in CandidateTests.File.Hard)
         {
             var asked = JsonNode.Parse(WithNames(Same(f).Round.Input))!.AsArray().Single()!;
-            page.Append($"## {f.Id}: {f.Dataset}\n\n| Column | Name in the file, which the model doesn't see | What the model sees |\n|---|---|---|\n");
+            page.Append($"### {f.Id}: {f.Dataset}\n\n| Column | What the model is told about it |\n|---|---|\n");
             foreach (var (column, facts) in asked["columns"]!.AsObject().OrderBy(c => int.Parse(c.Key[1..], System.Globalization.CultureInfo.InvariantCulture)))
-                page.Append($"| {column} | {f.Columns[int.Parse(column[1..], System.Globalization.CultureInfo.InvariantCulture) - 1][0].GetString()} | {string.Join(". ", facts!.AsArray().Select(x => (string)x!))} |\n");
+                page.Append($"| {column} | {string.Join(". ", facts!.AsArray().Select(x => (string)x!))} |\n");
             page.Append("\n| Which column is | Choices | Your answer |\n|---|---|---|\n");
             foreach (var (_, q) in asked["questions"]!.AsObject()) page.Append($"| `{q!["field"]}` | {string.Join(", ", q["choices"]!.AsArray().Select(c => (string)c!))} | |\n");
             page.Append('\n');

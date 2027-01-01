@@ -27,7 +27,7 @@ Nothing needs a key or an account.
 
 | File | What it is |
 |---|---|
-| `candidate-2.json` | **An arm of the [plan before the next evaluation](../../docs/v3/next-evaluation.md#the-plan-before), never sent.** The new prompts letter by letter, with their examples once more as turns of a conversation. No model has seen it |
+| `candidate-2.json` | **An arm of the [plan before the next evaluation](../../docs/v3/next-evaluation.md#the-plans-before), never sent.** The new prompts letter by letter, with their examples once more as turns of a conversation. No model has seen it |
 | `candidate.py` | Makes and checks it with LangChain's few-shot template. It needs nothing but the worker's own Python |
 | `request.py` | Shows what LangChain's own provider class would send and what it hands over. [What came out](../../docs/v3/architecture-reassessment.md#langchain-once-more) |
 | `candidate.json` | The first candidate, for the [comparison](../../docs/v3/prompt-comparison.md) of 31 December 2026. It was never sent, and stays as it was |

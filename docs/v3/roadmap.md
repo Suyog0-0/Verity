@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,908 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,910 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
@@ -41,9 +41,9 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | LangChain once more | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
 | Columns: answer what a name says [without a model](models.md#what-needs-no-model) | Done on 1 January 2027. 13 of 14 and 21 of 25 right on known files, 0 wrong |
 | Find out [why Gemma missed](models.md#why-gemma-missed), and what settings, forms and training could bring | Done, without asking a model |
-| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plan-before) was never sent |
+| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plans-before) was never sent |
 | The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
-| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Open.** The sheet is ready, a person is missing |
+| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Begun.** A person answered all 33 questions, 21 as expected. That found [a fault in P4](case-review.md), now corrected. None of the 8 questions that nobody can know is confirmed |
 | Ask Gemma and GPT-OSS once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | New cases, best from somebody else, for a model that passes | After that |

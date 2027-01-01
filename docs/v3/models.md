@@ -27,6 +27,8 @@ A model sees only Verity's own sentences, made from a closed list of words. So p
 
 For comparison on H1 to H6: Gemma got 9 with 1 wrong, and GPT-OSS got 13 with 1 guess. **The rules were written by somebody who knew H and N,** so this isn't a test of unseen files for them. They are in [`Columns.cs`](../../backend/Verity.Api/Application/Columns.cs), a page names the column and says why, and the person still decides.
 
+**P1 to P10 aren't all work for a model either.** A [looser rule](next-evaluation.md#what-a-right-answer-shows), which isn't in the product, gets 19 of their 25 right and none wrong.
+
 **What is left for a model** is small: names with several topics, or names that Verity doesn't know. Those names are withheld for privacy, so a model can't read them either. **Whether single unknown words may leave is the owner's decision.** It would be the one change that gives a model something that rules can't have.
 
 ## Settings

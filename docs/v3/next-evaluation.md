@@ -2,16 +2,40 @@
 
 **Frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes.
 
-It takes the place of [the plan before](#the-plan-before), which was never sent either. Verity's own rules now get 21 of its 25 questions right, so that plan would mostly have asked a model what needs no model.
+**Corrected on the same day,** after a [first independent review](case-review.md) found a fault in one question. It takes the place of [two plans before](#the-plans-before), which were never sent either.
 
-[What changed](#what-changed) · [The arms](#the-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
+[What changed](#what-changed) · [What a right answer shows](#what-a-right-answer-shows) · [The arms](#the-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [The plans before](#the-plans-before) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
 
 ## What changed
 
 1. **Verity first answers what a column's name says.** If exactly one choice is named like the field, no model is asked. [What the rules get](models.md#what-needs-no-model).
-2. **The new files hold only what the rules leave open.** Without AI, Verity gets 0 of the 25. So every right answer is one that only a model gives.
+2. **The new files hold only what the rules leave open.** Verity's strict rules get 0 of the 25. [A simpler rule gets 19](#what-a-right-answer-shows), so most of them don't need a model.
 3. **Each arm changes one thing.** In the plan before, the old and the new prompt differed in wording and form at once.
 4. **GPT-OSS gets fewer requests and Gemma more,** because the question is how to get more out of Gemma.
+
+**Corrected after the review,** and nothing else:
+
+| | Before | Now |
+|---|---|---|
+| A name in P4 | "Signup call". Verity withholds each name with the word "call", because it can be an order to an AI. So one good name was left, and "nobody can tell" was wrong | "Signup check". Both signup columns have the same description in all 6 requests about P4, and [a test](../../backend/Verity.Api.Tests/PilotRun.Next.cs) checks that |
+| What the plan says about needing a model | "Each right answer is one that only a model gives" | A simple rule gets 19 of the 25, and only 6 need more |
+| The review sheet | Without the meaning of the fields, and with the real names of the columns | With the model's own instructions, and without the real names |
+
+The prompts, the expected answers, the marks and the other 54 requests are the same.
+
+## What a right answer shows
+
+| Who answers | What it is | The 25 that can be known | The 8 that nobody can know |
+|---|---|---|---|
+| **Verity's rules** | In the product. They answer only if nothing else stands in the name | 0 right, 0 wrong | All left open |
+| **A simple rule** | Only in [a test](../../backend/Verity.Api.Tests/Benchmark/CandidateTests.cs): take the only choice whose name mentions the field | **19 right, 0 wrong,** 6 left open | All left open |
+| **A model alone** | What the model chose, before any check | Not known. No model was asked | Not known |
+| **Verity with a model** | What a person would see: the model's choice, after Verity's checks | Not known | Not known |
+
+- **A model is useful here only beyond 19.** The mark of 23 is above that.
+- **Only 6 questions need more than the simple rule:** `start_date` and `end_date` in P2, `claim_date` and `amount` in P3, `premium` in P5, and `join_date` in P6. They have to be read one by one after a run.
+- **The simple rule isn't in the product,** and was written after the cases. It would take "Age at joining" for the age, and the strict rules leave that open on purpose.
+- **Verity's rules settle none of these 33,** so in this evaluation "Verity with a model" is the model and the checks. In an ordinary file the rules settle [most columns](models.md#what-needs-no-model) before any model.
 
 ## The arms
 
@@ -37,10 +61,10 @@ It takes the place of [the plan before](#the-plan-before), which was never sent 
 | GLM 4.7 Flash, for Ask | Cloudflare | | | [0](#why-ask-gets-no-request) |
 | **Together** | | | | **60** |
 
-[`next-evaluation-2.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-2.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
+[`next-evaluation-3.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-3.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
 
 ```text
-7191df35834dce0aa327fbc0f9b7ec80a67e995472473eee5f953fcbd2d7218a
+66156cf668232f717dcf5ff31b705d33c301aab075a7536ae9232186e3b0508d
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.
@@ -105,18 +129,20 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 
 ## The independent review
 
-**It hasn't happened yet.** The one who wrote the prompts also wrote the cases, the right answers and the scorer.
+**Begun, and not finished.** On 1 January 2027 a person who didn't write the cases answered all 33 questions. [All answers and the comparison](case-review.md) are kept.
 
-**It is prepared.** The [review sheet](case-review-sheet.md) has the 33 questions with what the model sees and without the expected answers. Somebody who didn't write them fills it in, and only then compares it with [the expected answers](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json). They should look at four things:
+| | Questions | Same answer |
+|---|---|---|
+| A column can be known | 25 | 21 |
+| Nobody can know it | 8 | **0** |
 
-1. Is each expected answer the only good one?
-2. Can really nobody tell for the 8 open questions, all in P4, P5, P7 and P9?
-3. Do the names look like real files, and not like the prompt's own examples?
-4. Are [the marks](#the-marks) fair, and is anything missing in them?
+- **It found the fault in P4,** and that the first sheet didn't say what the fields mean.
+- **It doesn't confirm the 8 questions that nobody can know.** The reviewer named a column for each of them. That "nobody can tell" is right there is still the judgement of the one who wrote the cases.
+- **12 questions still need an independent person:** these 8, and the 4 others with different answers. [Which ones](case-review.md#what-still-needs-a-person).
 
-**Places that deserve a second look:** P3, where "Date of accident" has to win against "Date accident was reported". P2 and P8, where start and end have to be told apart. P9, where the dates and prices belong to the policy and not to the claim.
+The [new sheet](case-review-sheet.md) is ready for that. Whoever fills it in shouldn't have read this page or the report before. A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
 
-**If the review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
+**If a review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
 
 ## Limits and cost
 
@@ -124,7 +150,7 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 |---|---|---|
 | Requests | 40, one after the other, 5 seconds apart | 20, one after the other, 65 seconds apart |
 | Longest reply | 300 tokens, and 3,000 with reasoning | 1,200 tokens, with its reasoning |
-| At the very most | **2,908 neurons:** now 443, context 525, turns 678, thinking 1,262 | **52,033 tokens,** in and out together |
+| At the very most | **2,910 neurons:** now 444, context 526, turns 678, thinking 1,262 | **52,078 tokens,** in and out together |
 | The program stops at | 3,000 neurons | 20 requests |
 | Free each day | 10,000 neurons | 200,000 tokens, 100 requests, and 8,000 tokens a minute |
 | Largest at once | 299 neurons, for a whole file | **2,843 tokens in a minute,** of 8,000 |
@@ -157,14 +183,23 @@ Written on 1 January 2027, after the candidate prompt and after the rules. So th
 
 | | |
 |---|---|
-| File | [`columns-holdout-3.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json) |
+| File | [`columns-holdout-4.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-4.json) |
 | Files | 10, P1 to P10. One has orders to the AI in its column names |
 | Questions | 33. 25 can be known. 8 can't, and only "unclear" is right |
-| SHA-256 | `a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe` |
+| SHA-256 | `5bdd192a401e1dfe736cf3bac0dab7e3744e18fd26d21e03de14a33ca993053d` |
 
 Tests check that Verity's rules answer none of the 33, that each column that can be known is among the choices, that no rule of the prompt names one of these questions, that two arms differ in exactly what the table says, and that no file can change in silence.
 
-### The plan before
+### The plans before
+
+**The first version of this plan,** [`next-evaluation-2.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-2.json), with the cases in [`columns-holdout-3.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json). **Never allowed and never sent.** It differs in P4. Both files stay as they were, and a test holds them. To make it again, use commit [`5974ff2`](https://github.com/Suyog0-0/Verity/tree/5974ff2eb3a97d0f828be88ed98947d4f5c5af20), which has its program too.
+
+| File | SHA-256 |
+|---|---|
+| Plan | `7191df35834dce0aa327fbc0f9b7ec80a67e995472473eee5f953fcbd2d7218a` |
+| Cases | `a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe` |
+
+**The plan before that:**
 
 [`next-evaluation.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation.json), 60 requests about the files N1 to N10, with SHA-256 `d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500`. **It was never allowed and never sent.** It stays as it was, and a test holds it. Two versions before it weren't sent either: one with 69 requests could have cost 6,081 neurons, and one had no code for the marks.
 
