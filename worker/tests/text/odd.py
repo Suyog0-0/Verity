@@ -1,6 +1,7 @@
-"""Tables as programs print them: lined up to the left, right or middle, drawn with signs, indented, with page headings: python odd.py development|fresh <file>
+"""Tables as programs print them: lined up to the left, right or middle, drawn with signs, indented, with page headings: python odd.py development|fresh|last <file>
 
-As in mixed.py, the two worlds share no names, words or seeds. The reader may be changed because of `development`. `fresh` was frozen before its only
+As in mixed.py, the worlds share no seeds and hardly any names or words. The reader may be changed because of `development`. `fresh` was frozen before its first run,
+which found two files with a name cut in two. The reader was changed for that, so `fresh` proves nothing any more. `last` was frozen after that change, before its only
 run that counts. The right answer comes from the table that a file was made of, never from a reader.
 """
 import json
@@ -32,6 +33,11 @@ WORLDS = {
         ("customers", {"Member": lambda r, i: f"C{i:05d}", "Full name": pick("Lena Ward", "Omar Haddad", "Ruth Novak", "Bo Silva", "Ines Okafor"), "M/F": pick("F", "M"), "Yrs": number(1, 104), "Zone": pick("north", "south", "central"), "Since": date}),
         ("policies", {"Contract ref": lambda r, i: f"P{i:06d}", "Member": lambda r, i: f"C{r.randint(1, 99999):05d}", "Kind": pick("travel", "motor", "health", "pet"), "Yearly": number(8, 30000, True), "From": date}),
     ], ["NIGHTLY EXTRACT", "as of 31 January 2025", "Harbour Road branch"], ["Totals", "*** end of report ***"], "cont. overleaf"),
+    "last": (512000, [
+        ("policies", {"Agreement": lambda r, i: f"P{i:06d}", "Insured person": pick("Tom Berg", "Alexandra Lind", "Wu Chen", "Mary-Ann Stone", "Ali Reza Khan"), "Line": pick("fire", "marine", "crop", "household"), "Due per year": number(15, 120000, True), "First day": date, "Last day": date}),
+        ("claims", {"Loss no.": lambda r, i: f"CL{i:06d}", "Agreement": lambda r, i: f"P{r.randint(1, 999999):06d}", "Reported on": date, "Sum": number(1, 999999), "Outcome": pick("accepted", "denied", "in review", "closed")}),
+        ("customers", {"Person ID": lambda r, i: f"C{i:05d}", "Years": number(0, 101), "Gender": pick("woman", "man", "other"), "Home town": pick("Oslo", "Port Louis", "Graz", "San Jose", "Nairobi"), "With us since": date}),
+    ], ["Quarter 3 overview", "Department of Records, 14 March 2024", "Internal use only"], ["Number of lines:", "Grand total", "-- end --"], "please turn over"),
 }
 BORDERS = {"ascii": "|-+", "thin": "\u2502\u2500\u253c", "thick": "\u2503\u2501\u254b", "double": "\u2551\u2550\u256c"}
 
