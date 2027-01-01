@@ -274,6 +274,8 @@ Templates stay out. The instructions are fixed text and the input is a separate 
 
 ## Recommendation
 
+**Looked at again on 1 January 2027, with the same result.** The newer work makes a framework less useful, not more: Ask [needs no model](ask.md#does-ask-need-a-model) for what was tested, and Data Preparation sends one request for a whole file and allows no second try. There are no steps to direct.
+
 **Keep Verity's gateway, and go on with the smaller contracts.** Add no framework.
 
 | Option | |

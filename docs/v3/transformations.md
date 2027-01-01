@@ -75,6 +75,24 @@ If no step can read a value, its row is set aside. The plan then names the colum
 
 **Columns with unfamiliar names.** For an id or a category, Verity suggests a column by its values alone, but only if no other column fits and it fits no other field. For dates and numbers it never does: any date could be a birthday. The suggestion reads "Looks likely", isn't selected, and a person decides.
 
+## What was looked at again
+
+On 1 January 2027 the engine was read once more for gaps. **No step was added,** because no real file has shown that one is missing.
+
+| Question | Today |
+|---|---|
+| Put steps together | Yes, in ten fixed stages. Nothing was found that needs another order |
+| Versions | Each step has one, and a plan with an outdated one doesn't run |
+| What must be true before | The plan is checked for steps, columns, values and order |
+| What must be true after | A separate checker works every change out again, and Great Expectations checks the approved result |
+| Undo | Not needed. The original file never changes, and a new plan starts from it |
+| See it before it runs | The plan shows an example before and after, and how many values or rows it touches at most |
+| One step fails | The whole run stops and nothing is kept. There is no half-cleaned result |
+| Who did what | Every changed value and every row set aside names its step and its original line |
+| A new step without a new table | Yes. Steps are in `operations.json`, and plans are stored as JSON |
+
+**The first candidate is dates such as `1st May 2018`.** They are clear, and a small change would read them. The plans of real files will show how often they occur, under the values nobody could read.
+
 ## A new step
 
 1. Add it to `operations.json`. A test fails if anything is missing.
