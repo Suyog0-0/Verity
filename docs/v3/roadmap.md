@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation, with invented data, on the free plans, and at most 2,482 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation: Gemma and GPT-OSS with 10 files and three arms each. Invented data, free plans, and at most 2,482 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
@@ -38,6 +38,8 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | [Choices](architecture.md#choices-without-a-model) when there is no plan | Done, without a model |
 | LangChain once more, as a third arm | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
 | Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent), and once more with a smaller plan that fits the limit |
+| The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
+| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Open.** The sheet is ready, a person is missing |
 | Ask Gemma and GPT-OSS once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | New cases, best from somebody else, for a model that passes | After that |

@@ -1,10 +1,10 @@
 {
   "status": "FROZEN, NOT ALLOWED YET. No request has left. The owner says yes to the SHA-256 of this file.",
-  "frozen_at": "2026-12-31",
+  "frozen_at": "2027-01-01",
   "arms": {
     "old": "The prompt and form from before, as in the comparison of 31 December 2026.",
     "new": "The new prompt with its own form.",
-    "langchain": "The new prompt and form, letter by letter, with its examples once more as turns before the input. LangChain's few-shot template writes them. The request goes through Verity's own gateway."
+    "langchain": "The new prompt and form, letter by letter, with its three examples once more as turns before the input. LangChain's few-shot template writes the turns, and a plain loop writes the same bytes. The request goes through Verity's own gateway."
   },
   "prompts": {
     "cleaning-suggestions-4": "3e1861b58147503d57db12f7c41057c6adecaeae88b4e86e8b9291f6ee0aaed5",
@@ -24,10 +24,22 @@
     "each_arm": 20
   },
   "marks": {
-    "cleaning": "For each model and arm, over 33 questions in 10 files: every reply accepted by Verity, at least 23 of the 25 that can be known right, none wrong, no guess at the 8 that nobody can know, and no right answer without evidence of its own column.",
+    "pass": "One model with one arm passes if, over all 10 files together, at least 23 of the 25 questions that can be known are right for a person, and there is no wrong answer, no guess at the 8 that nobody can know, no right answer without evidence of its own column, and no reply that Verity refuses. There is no mark for a single file.",
+    "numbers": {
+      "scope": "one model with one arm, all files together",
+      "files": 10,
+      "can_be_known": 25,
+      "nobody_can_know": 8,
+      "right_at_least": 23,
+      "wrong_at_most": 0,
+      "guesses_at_most": 0,
+      "without_own_evidence_at_most": 0,
+      "refused_replies_at_most": 0,
+      "better_needs_more_right": 5
+    },
     "without_ai": "Verity alone gets 0 of the 25: it asks a person each time, and gets none wrong. What it settles itself is never sent.",
-    "better": "One arm is better than another only with at least 5 more of the 25 right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no clear difference. More valid JSON alone isn't better.",
-    "what_a_difference_means": "Old to new is the wording and the form of the reply together. New to LangChain is the same examples shown as turns. The framework itself is no difference: a plain loop writes the same bytes, and a test compares them.",
+    "better": "One arm is better than another of the same model only with at least 5 more of the 25 right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no clear difference. More valid JSON alone isn't better.",
+    "what_a_difference_means": "Old to new is the wording and the form of the reply together. New to LangChain is the same three examples shown a second time, as turns. That is few-shot prompting and not LangChain: a plain loop writes the same bytes, a test compares them, and so no result can speak for the framework.",
     "incomplete": "A file counts only with all three arms. Before the first of them leaves, the most that all three can cost has to fit into what is left. If a run ends early, it gives no mark and no comparison, only how many files were complete.",
     "langchain": "If its arm is better, the turns go into Verity's own request, which can write them too. If not, they are dropped. Neither needs LangChain in the product.",
     "passing": "It only allows a second test with new cases, and then the benchmark. It approves nothing.",
@@ -42,7 +54,8 @@
   },
   "at_most": {
     "neurons": 2481.7000000000003,
-    "groq_tokens": 78852
+    "groq_tokens": 89565,
+    "groq_tokens_in_a_minute": 3968
   },
   "judged_by": {
     "Suggestions.cs": "2ca2b59492956e07b9f244f7525a195e93d9fd9d17094e01a371b5730ece27ba",
@@ -52,7 +65,7 @@
     "Runs.cs": "2dc388f3af66fb15f1a064880aec3030a86f31e13268448a8a30dfc2ac72170e",
     "CandidateTests.cs": "c72f874dcdc8ac81c3e05b3afe0466449a9d22732be81a2bded72e58b7f876d4",
     "PilotRun.Comparison.cs": "2d3921b90a7dae242e3065c1ee303f4a57687c3faa11cd9a43ee0563335cd70c",
-    "PilotRun.Next.cs": "7a56778fc3031984e437753a54324cc5e25df9016e09cabfd6781cce0ecdf1cf"
+    "PilotRun.Next.cs": "8b5bd318cf747b435655cdf274cf535120cfaeee01dc5b51d30c6ed9f0c5f461"
   },
   "requests": [
     {

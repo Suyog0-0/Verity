@@ -1,8 +1,8 @@
 # The next evaluation
 
-**Revised and frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes. It replaces the plan of 31 December 2026 with 69 requests, which was never sent: that one could have cost 6,081 neurons, and 3,000 are allowed.
+**Final version, frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes. Two earlier versions were never sent: one with 69 requests could have cost 6,081 neurons, and 3,000 are allowed. The other had the same 60 requests, byte for byte, but [no code for the marks](#the-marks).
 
-[Three arms](#three-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
+[Three arms](#three-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
 
 ## Three arms
 
@@ -12,9 +12,10 @@ Each file goes to all three, one after the other. Which one is first changes fro
 |---|---|---|
 | **A. Old native prompt** | `cleaning-suggestions-4` with its own form | |
 | **B. New native prompt** | `cleaning-columns-2` with its own form. It is in the code, switched off | What the new **wording and form** bring, both together |
-| **C. New prompt, examples with LangChain** | B, letter by letter, with its three examples once more as turns of a conversation. [LangChain writes them](architecture-reassessment.md#langchain-once-more) | What **examples as turns** bring |
+| **C. New prompt, examples also as turns** | B, letter by letter, with its three examples a second time, as turns of a conversation. [LangChain writes them](architecture-reassessment.md#langchain-once-more) | What **more few-shot examples** bring |
 
-- **The framework itself brings nothing to the model.** A plain loop writes the same turns, byte for byte, and [a test](../../worker/tests/test_example_turns.py) compares them. So if C is better, the examples are the reason, and Verity can send them without LangChain.
+- **No result of this test can speak for or against LangChain.** A plain loop writes the same turns, byte for byte, and [a test](../../worker/tests/test_example_turns.py) compares them. A model can't see who wrote a request. So if C is better, the reason is few-shot prompting, and Verity can do that without LangChain.
+- **What LangChain could still bring is less work for developers.** This test doesn't measure that. What was [found so far](architecture-reassessment.md#langchain-once-more) speaks against it: one line of code saved, 38 packages more, and weaker checks.
 - **The same for all three:** gateway, model, questions, facts, temperature, length limit, right answers and Verity's checks.
 - **One thing isn't the same: the form of the reply.** The old prompt describes its own form, and with another one it would be a prompt that nobody ever tried. A fixed translator turns each form into the same suggestion, and the same checks decide. So A to B is never "only the wording".
 - **Without AI** is the fourth to compare with. Verity alone gets 0 of the 25 questions that can be known: it asks the person each time. It gets none wrong.
@@ -33,7 +34,7 @@ Each file goes to all three, one after the other. Which one is first changes fro
 [`next-evaluation.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
 
 ```text
-416eff40c245a5e8bcf077bd9431343f6b317376f609adb75b2f025accccbe6b
+d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.
@@ -67,17 +68,21 @@ Each file goes to all three, one after the other. Which one is first changes fro
 
 ## The marks
 
-Fixed before anybody asks a model.
+Fixed before anybody asks a model. **One model with one arm passes if, over all 10 files together, at least 23 of the 25 questions that can be known are right for a person, and there is no wrong answer, no guess at the 8 that nobody can know, no right answer without evidence of its own column, and no reply that Verity refuses. There is no mark for a single file.**
 
-| | For each model and arm |
+`Outcomes` in [`PilotRun.Next.cs`](../../backend/Verity.Api.Tests/PilotRun.Next.cs) applies exactly this and writes it down after a run. A test holds the sentence above, the frozen file and the code to the same numbers. Before 1 January 2027 the code only counted, and a person would have had to compare.
+
+| | For one model with one arm, all 10 files together |
 |---|---|
 | Usable replies | All 10 |
-| Right | At least 23 of the 25 that can be known |
+| Right for a person | At least 23 of the 25 that can be known. The other two may only be left open |
 | Wrong | None |
 | Guesses at the 8 that nobody can know | None |
 | Right without evidence of its own column | None |
 
-**One arm is better than another only with at least 5 more of the 25 right for a person,** and not more wrong or guessed, by the model or after the checks. Less is "no clear difference". Why 5: if two arms were equally good and differed in 5 questions, all 5 would fall to the same named arm about 3 times in 100. There are four such comparisons, and questions of one file belong together, so even 5 is a hint and not proof.
+**So there are six results, never one in common:** two models with three arms each. The two that may be missing can be in one file or in two. Nobody rounds, and nothing is averaged.
+
+**One arm is better than another of the same model only with at least 5 more of the 25 right for a person,** and not more wrong or guessed, by the model or after the checks. Less is "no clear difference". Why 5: if two arms were equally good and differed in 5 questions, all 5 would fall to the same named arm about 3 times in 100. There are four such comparisons, and questions of one file belong together, so even 5 is a hint and not proof.
 
 **What is counted,** for each arm and model:
 
@@ -106,12 +111,14 @@ Fixed before anybody asks a model.
 |---|---|---|
 | Requests | 30, one after the other, 5 seconds apart | 30, one after the other, 65 seconds apart |
 | Longest reply | 1,200 tokens | 1,200 tokens |
-| At the very most | **2,482 neurons:** A 1,019, B 679, C 784 | **about 78,900 tokens:** 42,900 in, estimated, and 36,000 out |
+| At the very most | **2,482 neurons:** A 1,019, B 679, C 784 | **89,565 tokens:** 53,565 in, and 36,000 out |
 | The program stops at | 3,000 neurons | 30 requests |
 | Free each day | 10,000 neurons | 200,000 tokens, 100 requests, and 8,000 tokens a minute |
-| Largest request with its reply | 260 neurons for a whole file | about 3,400 tokens |
+| Largest at once | 260 neurons, for a whole file | **3,968 tokens in a minute,** of 8,000 |
 | Cost | $0 | $0 |
 
+- **How the numbers are made.** For Cloudflare, each byte counts as a token, which is more than can happen. For Groq that would be far too much, so the estimate gets 25% on top. In the last test the real number was at most 5% above the estimate.
+- **Groq counts for the whole account.** One request every 65 seconds means never two in the same minute. 30 of 100 requests a day are used. The 12 of 31 December would still fit beside them.
 - **Expected: far less.** The last 36 requests to Cloudflare took 443 neurons in all.
 - **It stops by itself** at the first error, at a request that isn't in the list, or if a reply can't be measured. What was sent isn't sent again.
 - About 40 minutes, most of it waiting.
@@ -128,7 +135,25 @@ On 1 January 2027, by reading only. Nothing was changed and no model was asked.
 | Used this month | **Not read again** | Nothing |
 | What happens to the content | [Not kept and not used for training](https://developers.cloudflare.com/workers-ai/platform/data-usage/), says Cloudflare | Zero Data Retention is on, for everything |
 
-**Before the first request,** the plan, the payment method and the use of the day have to be read in both accounts again.
+**Before the first request,** the plan, the payment method and the use of the day have to be read in both accounts. **If Cloudflare shows more than 7,500 neurons used that day, nothing is sent.** The allowance starts again every day at 00:00 UTC, so only the day of the run counts.
+
+## The independent review
+
+**It hasn't happened yet.** No person from outside was available on 1 January 2027, so the limitation stays: the one who wrote the prompts also wrote the cases, the right answers and the scorer.
+
+**It is prepared.** The [review sheet](case-review-sheet.md) has the 33 questions with what the model sees and without the expected answers. Somebody who didn't write them fills it in, and only then compares it with [the expected answers](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-2.json). They should look at four things:
+
+1. Is each expected answer the only good one?
+2. Can really nobody tell for the 8 open questions, all in N4, N5, N7 and N9?
+3. Do the names look like real files, and not like the prompt's own examples?
+4. Are [the marks](#the-marks) fair, and is anything missing in them?
+
+**The author read all 33 once more on that day and changed nothing.** That isn't an independent check. Two places deserve a second look:
+
+- **N5, type of insurance.** The column is called "Sector". Verity tells the model that it is about a region, so "nobody can tell" is right for what the model sees. A person who sees the name could think otherwise.
+- **N2 and N8, start and end.** They need a comparison of two columns, because Verity's own words for "Valid until" name start and end.
+
+**If the review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
 
 ## The cases
 
