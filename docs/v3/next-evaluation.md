@@ -131,8 +131,8 @@ On 1 January 2027, by reading only. Nothing was changed and no model was asked.
 |---|---|---|
 | Model | There, under the same id, with the [same price](https://developers.cloudflare.com/workers-ai/platform/pricing/) as in the code: 9,091 neurons for a million tokens in, 27,273 out | There, and not among the [models that end](https://console.groq.com/docs/deprecations) |
 | Free limits | 10,000 neurons a day | The same as before for this account |
-| Plan | **Not read again.** The page asked for a new sign-in. On 31 December: free, and no payment method | Free |
-| Used this month | **Not read again** | Nothing |
+| Plan | Free, and no payment method | Free |
+| Used | 0 of 10,000 neurons that day | Nothing in January |
 | What happens to the content | [Not kept and not used for training](https://developers.cloudflare.com/workers-ai/platform/data-usage/), says Cloudflare | Zero Data Retention is on, for everything |
 
 **Before the first request,** the plan, the payment method and the use of the day have to be read in both accounts. **If Cloudflare shows more than 7,500 neurons used that day, nothing is sent.** The allowance starts again every day at 00:00 UTC, so only the day of the run counts.
