@@ -114,10 +114,14 @@ public static partial class CsvCheck
     private static partial Regex Data();
     public static bool LooksLikeData(string cell) => Data().IsMatch(cell.Trim());
 
+    /// <summary>"age=34" in every place: the name stands beside each value, so the first line isn't one with names.</summary>
+    public static bool Pairs(string[] cells) => cells.Length > 1 && cells.All(c => c.IndexOf('=') > 0);
+
     /// <summary>The names of the columns, whichever format they came from.</summary>
     public static Problem? CheckNames(string[] header, Datasets.Definition dataset)
     {
         header = [.. header.Select(h => h.Trim())];
+        if (Pairs(header)) return new("no_header", "Each value stands behind its name, such as age=34. Verity can't read that yet. Put the names into the first line, and only the values below.");
         var duplicates = dataset.Columns.Where(c => header.Count(h => h == c) > 1).ToArray();
         if (duplicates.Length > 0)
             return new("duplicate_column", $"These columns appear more than once: {string.Join(", ", duplicates)}.");

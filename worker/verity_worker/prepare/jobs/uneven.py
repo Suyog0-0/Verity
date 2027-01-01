@@ -10,7 +10,7 @@ from collections import Counter
 from typing import NamedTuple
 
 LINE = re.compile(r"([^\r\n]*)(\r\n|\r|\n|$)")
-DRAWN = re.compile(r"[\s|+:=_*-]*[-=_*]{3}[\s|+:=_*-]*")  # a line that only draws the table
+DRAWN = re.compile(r"[\s|+:=_*\u2500-\u257f-]*[-=_*\u2500\u2501\u2550]{3}[\s|+:=_*\u2500-\u257f-]*")  # a line that only draws the table
 MOST_LINES, MOST_TEXT = 20, 20_000  # of one value over several lines. The same limits as in TextCheck.cs, or the two would count other records
 OTHERS = ",;\t|"
 ENOUGH = 5  # full rows, before anything is learned from them
@@ -270,10 +270,18 @@ class Mender:
         begins = CODE.fullmatch(b.cells[0].value)
         return self.columns is not None and self.how["kind"] != "aligned" and len(a.cells) + len(b.cells) in (self.width, self.width + 1) and not (begins and begins[1].upper() in self.columns[0].letters)
 
+    def rest(self, record: Record) -> bool:
+        """A line of a lined up table with nothing in the first column and half of the others at most, and only one value or one that doesn't fit: the rest of the row above."""
+        said = [(c.value, column) for c, column in zip(record.cells, self.columns) if c.value]
+        first = self.text[record.start:min(record.start + self.how["starts"][1], record.end)]
+        return self.width > 2 and 2 * len(said) <= self.width and not first.strip() and (len(said) < 2 or not all(column.takes(value) and shape(value, column.looks) in column.usual for value, column in said))
+
     def goes_on(self, record: Record, before: Record | None, after: Record | None) -> bool:
         """A line with one value beside this row may be the rest of its last value, or the beginning of its first."""
+        if self.how["kind"] == "aligned":
+            return self.columns is not None and (self.rest(record) or after is not None and self.rest(after))
         lone = lambda r: r is not None and not r.fits and len(r.cells) == 1 and not self.ways(r)  # a whole row with another separator isn't a rest
-        return self.columns is not None and self.how["kind"] != "aligned" and (lone(after) and self.columns[-1].holds_words() or lone(before) and self.columns[0].holds_words())
+        return self.columns is not None and (lone(after) and self.columns[-1].holds_words() or lone(before) and self.columns[0].holds_words())
 
 
 def no_record(record: Record, names: list[str]) -> bool:

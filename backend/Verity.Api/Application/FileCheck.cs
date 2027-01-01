@@ -94,7 +94,7 @@ public static class FileCheck
         HashSet<string> block = [], since = [];
         int number = 0, blocks = 0, starts = 0;
         CsvCheck.Problem? blockProblem = null, startProblem = null;
-        var same = true;
+        var (same, bare) = (true, true); // bare: every line has several colons, and no blank after one. Then they stand between values
         using var reader = CsvCheck.Text(file);
         try
         {
@@ -109,6 +109,7 @@ public static class FileCheck
                     block.Clear();
                     continue;
                 }
+                bare &= text.Count(c => c == ':') > 1 && !text.Contains(": ");
                 var colon = text.IndexOf(':');
                 var name = colon < 0 ? "" : text[..colon].Trim();
                 if (name.Length == 0)
@@ -130,6 +131,7 @@ public static class FileCheck
         {
             return (new("invalid_encoding", "The file isn't UTF-8 text. Save it as UTF-8 and try again."), [], []);
         }
+        if (bare && number > 2) return (new("invalid_labels", "Every line has several colons, so they aren't the ends of labels."), [], [.. names]);
         if (blockProblem is not null && startProblem is not null) return (blockProblem, [], [.. names]);
         return (null, [.. new[] { ("blank", blocks, blockProblem), ("label", starts, startProblem) }.Where(w => w.Item3 is null).Take(same ? 1 : 2).Select(w => (w.Item1, w.Item2))], [.. names]);
     }
