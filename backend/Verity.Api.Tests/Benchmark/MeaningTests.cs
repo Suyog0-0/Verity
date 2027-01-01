@@ -47,6 +47,26 @@ public sealed class MeaningTests
         Assert.Equal((111, 0), (one, none));
     }
 
+    private sealed record Question([property: System.Text.Json.Serialization.JsonPropertyName("question")] string Text, Recipe? Right);
+
+    /// <summary>The whole way without a model, as a person meets it: the one meaning, or none. What came of each question is written beside the tests.</summary>
+    [Fact]
+    public void Unseen_questions_get_the_right_meaning_or_none()
+    {
+        var log = new List<string>();
+        foreach (var (question, right) in JsonNode.Parse(Files.Read("ask-meaning-third.json"))!["cases"].Deserialize<Question[]>(Contract.Json)!)
+        {
+            var today = new DateOnly(2027, 1, 1);
+            var (stop, outline) = (AskAgent.Refusal(Guid.NewGuid(), question, today), AskOutline.Of(Guid.NewGuid(), question, today).Outline);
+            var found = stop is null && outline is not null ? Recipe.Meanings(outline) : null;
+            var wanted = right is null || outline is null ? [] : new[] { right, right.Turned() }.OfType<Recipe>().Select(r => r.Plan(outline)).OfType<Step>().Select(Recipe.Meaning);
+            var what = found is not [var only] ? found is null or [] ? "stopped" : "several" : wanted.Contains(Recipe.Meaning(only)) ? "right" : "WRONG";
+            log.Add($"{(right is null ? "no single answer" : "one answer")}, {what}: {question} {(what == "right" ? "" : stop)} {(what == "WRONG" ? Recipe.Meaning(found![0]) : "")}");
+        }
+        System.IO.File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "ask-meaning-third.json.txt"), log);
+        Assert.Equal("not run yet", string.Join("; ", log.GroupBy(l => l.Split(':')[0]).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}")));
+    }
+
     /// <summary>What is wrong is written beside the tests, in a text file with the name of the set.</summary>
     [Theory]
     [InlineData("ask-meaning.json", "809175 plans, 45 right, 0 of them refused, 0 wrong ones accepted, 0 questions without an outline")]
