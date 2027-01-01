@@ -111,7 +111,7 @@ One more candidate is ready, frozen before any reply: [`candidate.json`](../../e
 - **That a model is needed.** Fixed rules without one got 7 of the 12 questions for Ask, with 2 wrong answers. GLM got 8, with none. Since 1 January 2027 Verity's [own search](next-evaluation.md#why-ask-gets-no-request) gets all 12, which were known by then.
 - **The same work as in the product.** 3 of the 19 column questions are ones that Verity now leaves to the person without asking a model. They were asked here so that both sides got the same.
 
-These cases are known now, so they can't be used as a test again. The [next evaluation](next-evaluation.md) has new ones: 10 files for Gemma and GPT-OSS, 60 requests, and none for Ask. Its mark is [23 of 25 over all files together](next-evaluation.md#the-marks). The marks on this page, such as 12 of 14, stay as they were.
+These cases are known now, so they can't be used as a test again. The [next evaluation](next-evaluation.md) has new ones: 10 files and 60 requests for Gemma and GPT-OSS, and none for Ask. Its mark is [23 of 25 over all files together](next-evaluation.md#the-marks). The marks on this page, such as 12 of 14, stay as they were.
 
 ### Each column question
 
@@ -164,7 +164,7 @@ What the model chose. If a person would have seen something else, that comes aft
 
 1. **Go on with the new prompts, not with the old ones.** For Gemma and GLM the rule says so. For GPT-OSS the old one stays the baseline until a new test says otherwise.
 2. **The new prompts are in the code since, and nothing is switched on.** No provider is connected, and no model was asked again. [What was built](next-evaluation.md#what-was-built). `approved` in the [list of prompts](../../backend/Verity.Api/Prompts/registry.json) stays empty.
-3. **No framework.** That test was only for the case that the new prompts don't help. They did, so the 24 extra requests weren't sent, and the candidate stays unseen. The [next evaluation](next-evaluation.md#three-arms) has a third arm, with the new prompt's examples a second time as turns. LangChain writes them, but a plain loop writes the same bytes. So that arm tests more few-shot examples and not the framework.
+3. **No framework.** That test was only for the case that the new prompts don't help. They did, so the 24 extra requests weren't sent, and the candidate stays unseen. The [next evaluation](next-evaluation.md#the-arms) has an arm with examples as turns, written by a plain loop. LangChain would write the same bytes.
 4. **No prompt is changed because of these cases.** They are known now. A better wording needs a new version and new cases, written before anybody asks a model.
 
 **What it doesn't show:** how reliable any of this is. Each case was asked once, there are few, and the author of the prompts wrote them. One other answer could change a line of the table. [More about that](#what-this-comparison-cant-show). The [benchmark](benchmark-plan.md) asks far more, several times over.

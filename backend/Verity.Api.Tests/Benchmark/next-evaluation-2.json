@@ -1,0 +1,2135 @@
+{
+  "status": "FROZEN, NOT ALLOWED YET. No request has left. The owner says yes to the SHA-256 of this file.",
+  "frozen_at": "2027-01-01",
+  "arms": {
+    "now": "cleaning-columns-2, as it is in the code.",
+    "context": "cleaning-columns-3. The input says of each column whether Verity knows a word in its name, and the prompt explains what that means. Both models.",
+    "turns": "context, and three invented examples as turns before the input. Gemma only.",
+    "thinking": "context, and the model may reason first, with replies of up to 3,000 tokens. Gemma only."
+  },
+  "prompts": {
+    "cleaning-columns-2": "74a5cc51d790d7f1350e84ed75a793a86ae7bb8b4cad99b2aaf39375330bc89f",
+    "cleaning-columns-3": "29e27b943f674b8967faee45ce44d9f889c9ebd3eb2292483e378ac4a51d25e0"
+  },
+  "cases": {
+    "columns-holdout-3.json": "a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe"
+  },
+  "chosen": "All 10 files: P1 P2 P3 P4 P5 P6 P7 P8 P9 P10",
+  "not_asked": "Ask gets no request. Verity's own search answers each of its 20 frozen questions without a model, and a model's plan has to pass the same checks, so it could only tie.",
+  "settings": "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. At most 1,200 tokens for each reply of GPT-OSS, 300 for Gemma, and 3,000 where Gemma reasons. Gemma reasons only in that arm. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",
+  "count": {
+    "all": 60,
+    "Gemma": 40,
+    "GPT-OSS": 20,
+    "each_arm": 10
+  },
+  "marks": {
+    "pass": "One model with one arm passes if, over all 10 files together, at least 23 of the 25 questions that can be known are right for a person, and there is no wrong answer, no guess at the 8 that nobody can know, no right answer without evidence of its own column, and no reply that Verity refuses. There is no mark for a single file.",
+    "numbers": {
+      "scope": "one model with one arm, all files together",
+      "files": 10,
+      "can_be_known": 25,
+      "nobody_can_know": 8,
+      "right_at_least": 23,
+      "wrong_at_most": 0,
+      "guesses_at_most": 0,
+      "without_own_evidence_at_most": 0,
+      "refused_replies_at_most": 0,
+      "better_needs_more_right": 5
+    },
+    "without_ai": "Verity's own rules get 0 of the 25, because the files were written for what the rules leave open, and none wrong. So each right answer is one that only a model gives.",
+    "better": "One arm is better than another of the same model only with at least 5 more of the 25 right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no clear difference. More valid JSON alone isn't better.",
+    "what_a_difference_means": "Now to context is the added sentence and the prompt that explains it, together. Context to turns is few-shot examples. Context to thinking is reasoning, with the longer reply it needs.",
+    "incomplete": "A file counts only with all arms of its model. Before the first of them leaves, the most that all can cost has to fit into what is left. If a run ends early, it gives no mark and no comparison, only how many files were complete.",
+    "passing": "It only allows a second test with new cases, and then the benchmark. It approves nothing.",
+    "counts": "Every request that leaves counts, also a failed one. None is repeated or corrected, and nothing is changed and asked again because of a result."
+  },
+  "limits": {
+    "cleaning": 40,
+    "ask": 0,
+    "neurons": 3000,
+    "tokens_out": 1200,
+    "dollars": 0
+  },
+  "at_most": {
+    "neurons": 2907.999999999999,
+    "groq_tokens": 52033,
+    "groq_tokens_in_a_minute": 2843
+  },
+  "judged_by": {
+    "Suggestions.cs": "2ca2b59492956e07b9f244f7525a195e93d9fd9d17094e01a371b5730ece27ba",
+    "Columns.cs": "9c105cfb3b5a453275821563ad60525586b5bc0395a54a8ec98432a5a2bab1f6",
+    "AiGateway.cs": "4fc81fce853895601cd14887bca15a98e93e3ea755834998bc608d5d5b1c0300",
+    "ChatProvider.cs": "5c89e6919071c91335e06cf1c5d0aad07f4129d19de99868768d370911422154",
+    "Runs.cs": "2dc388f3af66fb15f1a064880aec3030a86f31e13268448a8a30dfc2ac72170e",
+    "CandidateTests.cs": "2d09fc317a0403a3e1b15a9de79355bca47be7c593f00f9cd810d71e21fa9e60",
+    "PilotRun.Comparison.cs": "b891f9366905e964473b7c0d26105d4e827ae8c11c1f2b8eaf3941095b394dba",
+    "PilotRun.Next.cs": "bb8994f30df1e27560d1919d9ea7da57640b70b59c06707bfa9494850352b0cc"
+  },
+  "requests": [
+    {
+      "id": "P1-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "2be0d8c50d49bdfb6ef6a195043bde5af9f69cf811eba218799757952fbc89b5",
+      "bytes": 3749,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 943,
+      "tokens_out_most": 300,
+      "neurons_most": 42.7,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "c46d942bb55f83aaf49c3b2bced4de3186490dc68210992d33a7ed454e17911f",
+      "bytes": 4719,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 1213,
+      "tokens_out_most": 300,
+      "neurons_most": 51.4,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "b1f5b63fbffb3365f6bae0ba3710e00a96d558b9fd44d50288f147042e9a8141",
+      "bytes": 5949,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 1693,
+      "tokens_out_most": 300,
+      "neurons_most": 66.6,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "0bcc8deab951d085c051c26e5db58d8409d75f0a983c15edeffddba702152027",
+      "bytes": 4719,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 1213,
+      "tokens_out_most": 3000,
+      "neurons_most": 125,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "8bbaa288e9c5696adb07c620e488fa7ad276b7db852813dfbd2883f83f629323",
+      "bytes": 4986,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1284,
+      "tokens_out_most": 300,
+      "neurons_most": 53.6,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "9821deadd708e88eddc82fc63a0dc0b1a47f92d4c3f24c3f952b39593193dbd0",
+      "bytes": 6216,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1764,
+      "tokens_out_most": 300,
+      "neurons_most": 68.9,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "bd7d55d386552f70ac07b69f12c40ed08dea7e43cee1a2eed127b582cb1ca1e1",
+      "bytes": 4986,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1284,
+      "tokens_out_most": 3000,
+      "neurons_most": 127.3,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "338f6eb67ba927f6566d3a609dc43569e1bf8fb9dc4304f55f154930928789f3",
+      "bytes": 4059,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1026,
+      "tokens_out_most": 300,
+      "neurons_most": 45.4,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "959841394b049758146edbcecb4b6bd9772620fb0ca3ce87b00efbfdef1697e1",
+      "bytes": 5931,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1687,
+      "tokens_out_most": 300,
+      "neurons_most": 66.5,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "0d2394f8584b8f3d3c5be357aa23f181a8776e1122f0a2b0fc40d77c5e03fbcc",
+      "bytes": 4701,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 3000,
+      "neurons_most": 124.8,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "3a334daa92ec75c9d9fd8fd16ad2538444fa7c62fea08936f7b2c72d3db150ba",
+      "bytes": 3817,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 961,
+      "tokens_out_most": 300,
+      "neurons_most": 43.3,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "046d138b6b3ed612095556030c7978700738928c3a64278659eb4045f449ad7a",
+      "bytes": 4701,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 300,
+      "neurons_most": 51.2,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "67bb9fb0174ed82a65f62c1cf292b9bc1d15705d53b517d5fdaacaf14b21b49c",
+      "bytes": 4915,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1264,
+      "tokens_out_most": 3000,
+      "neurons_most": 126.6,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "05247b47af299d8eb8cb708f7a1ce7239ca2d204e202241c2b4e9c3ed0641b88",
+      "bytes": 3988,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1006,
+      "tokens_out_most": 300,
+      "neurons_most": 44.7,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "24f8b9517153d54f6aa7e0e7a97f421a679e220aeb39cd94aad2506e32780444",
+      "bytes": 4915,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1264,
+      "tokens_out_most": 300,
+      "neurons_most": 53,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "da53ec58678c5dc904898e10a7885cc9f189971a2b386746f4a876bc859d1f5a",
+      "bytes": 6145,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1744,
+      "tokens_out_most": 300,
+      "neurons_most": 68.3,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P5-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "7e8fc92851ce11cfa7951421e35f9c4d8256330c56a6701475c09b39a2a296af",
+      "bytes": 4176,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1056,
+      "tokens_out_most": 300,
+      "neurons_most": 46.3,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P5-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "87bb73069f0e33aca2bb7526893d1d5bf6d1d87b6a08fb54f2162b6c9da56967",
+      "bytes": 5103,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1314,
+      "tokens_out_most": 300,
+      "neurons_most": 54.6,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P5-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "9a829259d27c3d939ad775ff073f367e68de4140553810c3afa33f7a277f41df",
+      "bytes": 6333,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1794,
+      "tokens_out_most": 300,
+      "neurons_most": 69.9,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P5-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "bde6911b78f80d5f1287a3534c86994744e1e680bf6c966c8c83e31a9fd948e8",
+      "bytes": 5103,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1314,
+      "tokens_out_most": 3000,
+      "neurons_most": 128.2,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P6-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "c4a50d09e3a377a95b5d13a4351a4b00adc921e101fa8f055ac3da01728ac1a1",
+      "bytes": 4701,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 300,
+      "neurons_most": 51.2,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P6-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "6e6842269feeebe89589ff06be5e2374b24748f7d191e8d631658132e86e5ddd",
+      "bytes": 5931,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 1688,
+      "tokens_out_most": 300,
+      "neurons_most": 66.5,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P6-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "dd88d20dae3587a10bc31b18c538a2948c9c1972ecc9e00d4a81204e288d468f",
+      "bytes": 4701,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 3000,
+      "neurons_most": 124.9,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P6-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "d5d6d96eec3c1d10d70555a462512de6f289bfe8113f4358d159b819a9e4dbe2",
+      "bytes": 3731,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 938,
+      "tokens_out_most": 300,
+      "neurons_most": 42.6,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "02b42a5393b70eb7820e78b3f0b400afa45827602a79d61f0d8f824a3d202a70",
+      "bytes": 6240,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1769,
+      "tokens_out_most": 300,
+      "neurons_most": 69.1,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "23b5dc7d0fc2c6a21cc6e34484178b24307de9f51a77c007beb556426d68a8e0",
+      "bytes": 5010,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1290,
+      "tokens_out_most": 3000,
+      "neurons_most": 127.4,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "4ef34a30e77d740a33bfd538457c373ddf17a7a209b0eacaf9a5406b44bcb08c",
+      "bytes": 4126,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1043,
+      "tokens_out_most": 300,
+      "neurons_most": 45.9,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "226cab21a1753e94d2103923ccefbc9059ad99258a8256fb8b2e749e9c2b43fb",
+      "bytes": 5010,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1290,
+      "tokens_out_most": 300,
+      "neurons_most": 53.8,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "80ca508f858e9b8e42cedec4e381c7f848f357df67dda67c4ba386553053dffa",
+      "bytes": 5015,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1292,
+      "tokens_out_most": 3000,
+      "neurons_most": 127.5,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "d98672ea779840be67f50885506f4000b8a7ce307b35b8a6f4e99a403ee9dfc2",
+      "bytes": 4088,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1034,
+      "tokens_out_most": 300,
+      "neurons_most": 45.6,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "fa2fe0d9522d6db9cea06568ddcc2c74d35020dd2231ad94df3f2ff2346c045b",
+      "bytes": 5015,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1292,
+      "tokens_out_most": 300,
+      "neurons_most": 53.9,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "fe196149af04b45dbe0558fde1de9a49faf24ba1a845faf7ba7cd2201f4f9aba",
+      "bytes": 6245,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1772,
+      "tokens_out_most": 300,
+      "neurons_most": 69.2,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "1081691148d4d51e625e611d54d35fcf16b45f465d3636b9aa512e5c8b7e2c9a",
+      "bytes": 3808,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 958,
+      "tokens_out_most": 300,
+      "neurons_most": 43.2,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "1432cb702a5711e990b847d1268648c1ae7e13051d68d7214a12b0f28dd72120",
+      "bytes": 4692,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1205,
+      "tokens_out_most": 300,
+      "neurons_most": 51.1,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "5b37aed7bad945ab79638b7560df33fe6090fac7a5418a32cbe4bbccce0f6331",
+      "bytes": 5922,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1685,
+      "tokens_out_most": 300,
+      "neurons_most": 66.4,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "d1a847bdd8cb70d09f8e7e4417fd868f69a408d4c0a8083fc14935e116199061",
+      "bytes": 4692,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1205,
+      "tokens_out_most": 3000,
+      "neurons_most": 124.7,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-context-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "c0bbc1ef4a1e3f1d86cf2578acd8ad0b21118df0e5323400ff134a43d16bb350",
+      "bytes": 4728,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 1215,
+      "tokens_out_most": 300,
+      "neurons_most": 51.4,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-turns-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "97a301f17fa8c5bbc18ae561d9286e6b2402d6732a6a064c8b42285bb0acf98b",
+      "bytes": 5958,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 1695,
+      "tokens_out_most": 300,
+      "neurons_most": 66.7,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-thinking-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-3",
+      "sha256": "df8aa6d54d8f0ea975906b33d6cca14887fc9694f6fad0e3a654372c71714f46",
+      "bytes": 4728,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 1215,
+      "tokens_out_most": 3000,
+      "neurons_most": 125.1,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-now-cloudflare",
+      "provider": "cloudflare",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "prompt": "cleaning-columns-2",
+      "sha256": "abd3f8ac8da78e026c3312adcf30aaa80548cd5f1155ac22f3e3c26fd835676c",
+      "bytes": 3844,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 968,
+      "tokens_out_most": 300,
+      "neurons_most": 43.5,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "cf5bc544e7fa743ca80531c9a68edffa485d607c3d2b9c3d4ff173e165dd0796",
+      "bytes": 3756,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 943,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "9a36e22c10b00f8046aba2a739c67c9dcb783d6017295bee660a901c435b5e91",
+      "bytes": 4726,
+      "form": "530486bf362f16d4294f8a8b73d9046ad919c2e60256a6e4f2042d81c8532bcf",
+      "tokens_in_estimated": 1213,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f5"
+          ]
+        },
+        "q3 age": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "721139ced0351a12f5e12245a5156fa4ebaab7cbe086b8d2422817a27021ab7c",
+      "bytes": 4993,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1284,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "01c7ea5832e4e2808cee5dda1e2df84747efdbcbee7a9c94d8cadbc78473a245",
+      "bytes": 4066,
+      "form": "f575f4e388560e50a07aa38fbf5de1c4af58a5090e065ae3be693ffd75cb6930",
+      "tokens_in_estimated": 1026,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c3",
+          "evidence": [
+            "f1"
+          ]
+        },
+        "q2 premium": {
+          "right": "c5",
+          "evidence": [
+            "f3",
+            "f6"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c7",
+          "evidence": [
+            "f4",
+            "f8",
+            "f10"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c8",
+          "evidence": [
+            "f5",
+            "f9",
+            "f11"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "5db60f149f29cba03c494acac647e92fd4e00c66ed35c289bf92385dfe8cb68d",
+      "bytes": 3824,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 961,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "33e8241a70f1dbc821f62f766839e199c4e8544510d49a5d318fa5af79bfd86a",
+      "bytes": 4708,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        },
+        "q2 amount": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f10"
+          ]
+        },
+        "q3 status": {
+          "right": "c8",
+          "evidence": [
+            "f6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "e93d1bc92f1b1fdce6b08bbaa455f9e7aa938a9eb4c88c3bfe51a49457029678",
+      "bytes": 4922,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1264,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "de4dbe5c88a732e202e35328dc450454bb39808d461bfae631dca23fc24c3197",
+      "bytes": 3995,
+      "form": "6be6e8dcd1d1ed62e2a9237b0d55b5e476dd4172cecaf35f5a85c4aeac8693c1",
+      "tokens_in_estimated": 1006,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 join_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 age": {
+          "right": "c10",
+          "evidence": [
+            "f7",
+            "f12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P5-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "f7046f935a97697e8f7b4a04e0fbc509cdd0d291c901563dc34a629e5070ebb1",
+      "bytes": 4183,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1056,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P5-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "6bd61b08668db6c5226522aed52e23f08b6bb06152c07c84345db0313efc58db",
+      "bytes": 5110,
+      "form": "4b82115ad0d5c0cfb1b35f4292f7ea2328e421a7eacc1dff69c7098bdf754fe0",
+      "tokens_in_estimated": 1314,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 premium": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c9",
+          "evidence": [
+            "f6",
+            "f11",
+            "f14"
+          ]
+        },
+        "q4 end_date": {
+          "right": "unclear",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "P6-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "4643c5a829efa890aef2ab9759ecdabe9a03d6ca6a0d9ffb04743ef1b405696e",
+      "bytes": 4708,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 1208,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P6-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "b8b299409200568bdc43d130562b26bd6012bdcc766d6b712f6328dd75c5100c",
+      "bytes": 3738,
+      "form": "8df6066aa2c6f8ef841592e5aba426788a8bdf87b0ce3f8c3166ed93513c6c6b",
+      "tokens_in_estimated": 938,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 age": {
+          "right": "c2",
+          "evidence": [
+            "f1",
+            "f6"
+          ]
+        },
+        "q2 region": {
+          "right": "c6",
+          "evidence": [
+            "f4"
+          ]
+        },
+        "q3 join_date": {
+          "right": "c4",
+          "evidence": [
+            "f2",
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "01cd5aa90a05c261ecc065b76a2967ca854e468ae0f736d7c8f55dee52a7d5b5",
+      "bytes": 4133,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1043,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P7-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "79b8e32adaa9b08641fd8dace9079288467d50c6f9cb7f4095016bf2705260a0",
+      "bytes": 5017,
+      "form": "fc32ff21769b82caa0b366ef97d46ab458ffe01ad9e8cb975bf5b1ffbd931f96",
+      "tokens_in_estimated": 1290,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c10",
+          "evidence": [
+            "f8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "0378c6ce33f8cdd377fb6e4daac4a33af311dfad36ae985d71a658c48d8e6375",
+      "bytes": 5022,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1292,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P8-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "befd6baa43e9121a2073c441cd29c9cf47371aab81ef963beb980297f5c97736",
+      "bytes": 4095,
+      "form": "68d16a66c1670cadaf73bf50718e7f0d78e48ceee7b938bc609ef239fbd3a4c6",
+      "tokens_in_estimated": 1034,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 type": {
+          "right": "c6",
+          "evidence": [
+            "f5"
+          ]
+        },
+        "q2 premium": {
+          "right": "c4",
+          "evidence": [
+            "f3",
+            "f7"
+          ]
+        },
+        "q3 start_date": {
+          "right": "c2",
+          "evidence": [
+            "f2",
+            "f9",
+            "f11"
+          ]
+        },
+        "q4 end_date": {
+          "right": "c1",
+          "evidence": [
+            "f1",
+            "f8",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "cee43aef909cfef0ebcc455e14d36b95bca55dc605e6a436831c9fd6a64bc182",
+      "bytes": 3815,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 958,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P9-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "efadc35984c01e2039f3142bc7386fa49c08990009a2fcf1fb7b75d543308735",
+      "bytes": 4699,
+      "form": "e2fef4ee53067b6b96fd85b1610be5f6e033597a50f0277277e9a6f61a238b46",
+      "tokens_in_estimated": 1205,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 claim_date": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q2 amount": {
+          "right": "unclear",
+          "evidence": []
+        },
+        "q3 status": {
+          "right": "c7",
+          "evidence": [
+            "f5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-context-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-3",
+      "sha256": "1a2252ddc7221e828b31e39eed759f4eb9cd2a3bff2a55e30ed4f0e2977cd58f",
+      "bytes": 4735,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 1215,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P10-now-groq",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "cleaning-columns-2",
+      "sha256": "f0501011f15eb3b0ef2d8a7810201a5f779b65b5401bf865209ed36ef4e24a7e",
+      "bytes": 3851,
+      "form": "ebc5d6e3b07c538bedbebbdf7484ba17d7b16a67b0a03d4985001b27fcc21d87",
+      "tokens_in_estimated": 968,
+      "tokens_out_most": 1200,
+      "neurons_most": null,
+      "right": {
+        "q1 region": {
+          "right": "c4",
+          "evidence": [
+            "f2"
+          ]
+        },
+        "q2 join_date": {
+          "right": "c6",
+          "evidence": [
+            "f4",
+            "f8"
+          ]
+        },
+        "q3 age": {
+          "right": "c8",
+          "evidence": [
+            "f6",
+            "f10"
+          ]
+        }
+      }
+    }
+  ]
+}

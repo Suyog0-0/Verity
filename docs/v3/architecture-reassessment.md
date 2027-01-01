@@ -178,7 +178,7 @@ With the form as a Python class it does check fields and names. A field written 
 - **If it does better, the turns are the reason, not the framework.** Verity's request can hold them too, and does so in this test.
 - **What it costs in the product:** a Python service beside the .NET API, or nothing if only the turns are taken over. `langchain-core` and `langchain-openai` bring about 38 packages and 52 MB.
 - **What it would save:** nothing so far. The loop that writes the same turns is one line, and the check, the limits and the record have to stay in Verity.
-- **Recommendation: keep the native way,** and LangChain only as a tool of the experiment. The arm is in the [next evaluation](next-evaluation.md#three-arms) because the owner asked for the comparison, and because the turns could help.
+- **Recommendation: keep the native way,** and LangChain only as a tool of the experiment. The [next evaluation](next-evaluation.md#the-arms) tries such turns, written by a plain loop.
 
 ## The smaller contracts
 

@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation: Gemma and GPT-OSS with 10 files and three arms each. Invented data, free plans, and at most 2,482 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,908 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
@@ -36,8 +36,10 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | Ask: refuse a plan that means something else, and keep the right ones | Done. [40 fresh questions](architecture.md#ask-agent): 0 wrong accepted, 1 of 47 right ones refused |
 | Ask: answer a question with one meaning [without a model](architecture.md#ask-agent) | Done. 50 new questions, first run: 24 of 40 right, 1 wrong, 15 without an answer, and 1 of 10 answered that has no single answer |
 | [Choices](architecture.md#choices-without-a-model) when there is no plan | Done, without a model |
-| LangChain once more, as a third arm | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
-| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent), and once more with a smaller plan that fits the limit |
+| LangChain once more | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
+| Columns: answer what a name says [without a model](models.md#what-needs-no-model) | Done on 1 January 2027. 13 of 14 and 21 of 25 right on known files, 0 wrong |
+| Find out [why Gemma missed](models.md#why-gemma-missed), and what settings, forms and training could bring | Done, without asking a model |
+| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plan-before) was never sent |
 | The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
 | An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Open.** The sheet is ready, a person is missing |
 | Ask Gemma and GPT-OSS once | **Waits for a yes** |

@@ -27,7 +27,7 @@ public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid Correlatio
 /// <param name="Fault">What the provider's failure was, if it said.</param>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId, AiFault? Fault = null) where T : class;
 
-internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form, JsonArray? Turns = null, int? MaxOutput = null);
+internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form, JsonArray? Turns = null, int? MaxOutput = null, bool Think = false);
 
 public interface IAiGateway
 {
@@ -143,7 +143,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
-            var prompt = new AiPrompt(instructions, input, schema, most, Trial?.Turns);
+            var prompt = new AiPrompt(instructions, input, schema, most, Trial?.Turns, Trial?.Think ?? false);
             reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             means = ("worked", null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;

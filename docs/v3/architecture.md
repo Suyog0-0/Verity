@@ -151,7 +151,7 @@ Then a second check reads the finished text, and the gateway refuses anything th
 | All about columns | [`cleaning-columns-2`](../../backend/Verity.Api/Prompts/cleaning-columns-2.md) | For each question a column or "unclear", and nothing else |
 | About dates, numbers, ids or values | [`cleaning-suggestions-4`](../../backend/Verity.Api/Prompts/cleaning-suggestions-4.md) | The longer form with reasons, evidence and confidence |
 
-For columns, Verity first settles what only one choice fits, and leaves open what nothing can tell apart. The page names these columns. If nothing is left, no model is asked. Verity adds the evidence itself, and there is no correction.
+For columns, Verity first settles what only one choice fits or is [named like](models.md#what-needs-no-model), and leaves open what nothing can tell apart. The page names these columns. If nothing is left, no model is asked. Verity adds the evidence itself, and there is no correction.
 
 Both prompts say that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 

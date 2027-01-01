@@ -1,57 +1,55 @@
 # The next evaluation
 
-**Final version, frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes. Two earlier versions were never sent: one with 69 requests could have cost 6,081 neurons, and 3,000 are allowed. The other had the same 60 requests, byte for byte, but [no code for the marks](#the-marks).
+**Frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes.
 
-[Three arms](#three-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
+It takes the place of [the plan before](#the-plan-before), which was never sent either. Verity's own rules now get 21 of its 25 questions right, so that plan would mostly have asked a model what needs no model.
 
-## Three arms
+[What changed](#what-changed) · [The arms](#the-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
 
-Each file goes to all three, one after the other. Which one is first changes from file to file.
+## What changed
 
-| Arm | What it gets | Compared with the one before, this tells |
-|---|---|---|
-| **A. Old native prompt** | `cleaning-suggestions-4` with its own form | |
-| **B. New native prompt** | `cleaning-columns-2` with its own form. It is in the code, switched off | What the new **wording and form** bring, both together |
-| **C. New prompt, examples also as turns** | B, letter by letter, with its three examples a second time, as turns of a conversation. [LangChain writes them](architecture-reassessment.md#langchain-once-more) | What **more few-shot examples** bring |
+1. **Verity first answers what a column's name says.** If exactly one choice is named like the field, no model is asked. [What the rules get](models.md#what-needs-no-model).
+2. **The new files hold only what the rules leave open.** Without AI, Verity gets 0 of the 25. So every right answer is one that only a model gives.
+3. **Each arm changes one thing.** In the plan before, the old and the new prompt differed in wording and form at once.
+4. **GPT-OSS gets fewer requests and Gemma more,** because the question is how to get more out of Gemma.
 
-- **No result of this test can speak for or against LangChain.** A plain loop writes the same turns, byte for byte, and [a test](../../worker/tests/test_example_turns.py) compares them. A model can't see who wrote a request. So if C is better, the reason is few-shot prompting, and Verity can do that without LangChain.
-- **What LangChain could still bring is less work for developers.** This test doesn't measure that. What was [found so far](architecture-reassessment.md#langchain-once-more) speaks against it: one line of code saved, 38 packages more, and weaker checks.
-- **The same for all three:** gateway, model, questions, facts, temperature, length limit, right answers and Verity's checks.
-- **One thing isn't the same: the form of the reply.** The old prompt describes its own form, and with another one it would be a prompt that nobody ever tried. A fixed translator turns each form into the same suggestion, and the same checks decide. So A to B is never "only the wording".
-- **Without AI** is the fourth to compare with. Verity alone gets 0 of the 25 questions that can be known: it asks the person each time. It gets none wrong.
+## The arms
+
+| Arm | Models | What it gets | Compared with | This tells |
+|---|---|---|---|---|
+| **now** | Both | `cleaning-columns-2`, as it is in the code | | |
+| **context** | Both | [`cleaning-columns-3`](../../backend/Verity.Api.Tests/Benchmark/cleaning-columns-3.md). The input also says if Verity knows no word in a name, and the prompt explains what that means | now | Whether the missing sentence was the reason for the mistakes |
+| **turns** | Gemma | context, with three invented examples as turns of a conversation | context | What few-shot examples bring |
+| **thinking** | Gemma | context, and the model may reason first | context | What reasoning brings, and what it costs |
+
+- **"context" changes two things that belong together:** the sentence and its explanation. One without the other makes no sense.
+- **No arm for LangChain.** It would write the same bytes as a plain loop, and [a test](../../worker/tests/test_example_turns.py) shows that. A model can't see who wrote a request.
+- **No arm with the old prompt** `cleaning-suggestions-4`. It was [compared already](prompt-comparison.md), and lost with Gemma.
+- **No arm with another temperature.** [Why not](models.md#settings).
+- The reasoning itself is never kept or shown. Only its length is counted.
 
 ## What would be sent
 
 | Model | Provider | Files | Arms | Requests |
 |---|---|---|---|---|
-| Gemma 4 26B, `@cf/google/gemma-4-26b-a4b-it` | Cloudflare | 10 | 3 | 30 |
-| GPT-OSS 120B, `openai/gpt-oss-120b` | Groq | 10 | 3 | 30 |
+| Gemma 4 26B, `@cf/google/gemma-4-26b-a4b-it` | Cloudflare | 10 | 4 | 40 |
+| GPT-OSS 120B, `openai/gpt-oss-120b` | Groq | 10 | 2 | 20 |
 | GLM 4.7 Flash, for Ask | Cloudflare | | | [0](#why-ask-gets-no-request) |
-| **Together** | | | **20 for each arm** | **60** |
+| **Together** | | | | **60** |
 
-**All 10 files with 33 questions:** 25 can be known, and 8 can't. The plan before had 5 files with 12 and 4. That was too little to tell two arms apart.
-
-[`next-evaluation.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
+[`next-evaluation-2.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-2.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
 
 ```text
-d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500
+7191df35834dce0aa327fbc0f9b7ec80a67e995472473eee5f953fcbd2d7218a
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.
-
-### What was given up
-
-| Given up | Why | What it costs |
-|---|---|---|
-| All 39 requests for Ask | They could show nothing, see below | No new number for GLM |
-| The 5 files that were kept back | More questions in one test, instead of two small ones | **No unseen file is left.** Whoever passes needs new cases for a second test |
-| Replies of up to 3,000 tokens | That length alone made the plan too expensive | A reply over 1,200 tokens is cut off and counts as not usable. The longest of the last comparison had 519 |
 
 ## Why Ask gets no request
 
 **None of the 13 chosen questions needs AI.** On 1 January 2027 Verity got a [search of its own](architecture.md#ask-agent). It tries every recipe about what a question names, and keeps those that pass the checks. For each of the 20 frozen questions exactly one meaning is left, and [all 20 answers are right](../../backend/Verity.Api.Tests/Benchmark/NextTests.cs). The same is true for the 12 questions of the last comparison, where GLM got 8.
 
-**A model couldn't do better on them.** Its plan has to pass the same checks, so it could only find the same meaning, or none. 39 requests would have measured how often GLM fails to find what Verity already has.
+**A model couldn't do better on them.** Its plan has to pass the same checks, so it could only find the same meaning, or none. The 39 requests planned at first would have measured how often GLM fails to find what Verity already has.
 
 | Questions of the 13 | Simple fixed rules, before | The search, now | AI needed |
 |---|---|---|---|
@@ -80,7 +78,7 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 | Guesses at the 8 that nobody can know | None |
 | Right without evidence of its own column | None |
 
-**So there are six results, never one in common:** two models with three arms each. The two that may be missing can be in one file or in two. Nobody rounds, and nothing is averaged.
+**So there are six results, never one in common:** four arms of Gemma and two of GPT-OSS. The two that may be missing can be in one file or in two. Nobody rounds, and nothing is averaged.
 
 **One arm is better than another of the same model only with at least 5 more of the 25 right for a person,** and not more wrong or guessed, by the model or after the checks. Less is "no clear difference". Why 5: if two arms were equally good and differed in 5 questions, all 5 would fall to the same named arm about 3 times in 100. There are four such comparisons, and questions of one file belong together, so even 5 is a hint and not proof.
 
@@ -89,13 +87,13 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 - the column that the **model chose**, and what a **person would see** after Verity's checks, never mixed
 - right, rightly left open, missed although it could be known, guessed, wrong
 - right but without evidence of its own column, which counts as a guess that happened to fit
-- evidence that belongs to another column. Only the old arm names evidence. In the other two Verity adds it
+- evidence that belongs to another column. No arm names evidence itself. Verity adds it
 - replies in the right form, accepted by Verity, and right but not usable
 
 **Only whole comparisons count**
 
-- Before a file begins, the most that its three requests can cost has to fit into what is left of the 3,000 neurons. If not, the run ends there.
-- If one of the three fails, the file isn't counted in any arm, and its other requests aren't sent any more.
+- Before a file begins, the most that all its requests can cost has to fit into what is left of the 3,000 neurons. If not, the run ends there.
+- If one of them fails, the file isn't counted in any arm, and its other requests aren't sent any more.
 - **A run that ends early gives no mark and no winner.** The report then says "incomplete" and how many files were complete.
 
 **The rules**
@@ -105,27 +103,43 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 - **Passing isn't approval.** It only allows a second test with new cases, and then the [benchmark](benchmark-plan.md), which asks several times over. `approved` in the [list of prompts](../../backend/Verity.Api/Prompts/registry.json) stays empty until then.
 - **LangChain doesn't get into the product by winning.** It would have to save work or make Verity easier to maintain. So far it [does neither](architecture-reassessment.md#langchain-once-more).
 
+## The independent review
+
+**It hasn't happened yet.** The one who wrote the prompts also wrote the cases, the right answers and the scorer.
+
+**It is prepared.** The [review sheet](case-review-sheet.md) has the 33 questions with what the model sees and without the expected answers. Somebody who didn't write them fills it in, and only then compares it with [the expected answers](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json). They should look at four things:
+
+1. Is each expected answer the only good one?
+2. Can really nobody tell for the 8 open questions, all in P4, P5, P7 and P9?
+3. Do the names look like real files, and not like the prompt's own examples?
+4. Are [the marks](#the-marks) fair, and is anything missing in them?
+
+**Places that deserve a second look:** P3, where "Date of accident" has to win against "Date accident was reported". P2 and P8, where start and end have to be told apart. P9, where the dates and prices belong to the policy and not to the claim.
+
+**If the review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
+
 ## Limits and cost
 
 | | Cloudflare, Gemma | Groq, GPT-OSS |
 |---|---|---|
-| Requests | 30, one after the other, 5 seconds apart | 30, one after the other, 65 seconds apart |
-| Longest reply | 1,200 tokens | 1,200 tokens |
-| At the very most | **2,482 neurons:** A 1,019, B 679, C 784 | **89,565 tokens:** 53,565 in, and 36,000 out |
-| The program stops at | 3,000 neurons | 30 requests |
+| Requests | 40, one after the other, 5 seconds apart | 20, one after the other, 65 seconds apart |
+| Longest reply | 300 tokens, and 3,000 with reasoning | 1,200 tokens, with its reasoning |
+| At the very most | **2,908 neurons:** now 443, context 525, turns 678, thinking 1,262 | **52,033 tokens,** in and out together |
+| The program stops at | 3,000 neurons | 20 requests |
 | Free each day | 10,000 neurons | 200,000 tokens, 100 requests, and 8,000 tokens a minute |
-| Largest at once | 260 neurons, for a whole file | **3,968 tokens in a minute,** of 8,000 |
+| Largest at once | 299 neurons, for a whole file | **2,843 tokens in a minute,** of 8,000 |
 | Cost | $0 | $0 |
 
 - **How the numbers are made.** For Cloudflare, each byte counts as a token, which is more than can happen. For Groq that would be far too much, so the estimate gets 25% on top. In the last test the real number was at most 5% above the estimate.
-- **Groq counts for the whole account.** One request every 65 seconds means never two in the same minute. 30 of 100 requests a day are used. The 12 of 31 December would still fit beside them.
+- **Why 300 tokens.** In the last test the longest reply of Gemma in this form had 37. A longer limit would only make the worst case dearer.
+- **Groq counts for the whole account.** One request every 65 seconds means never two in the same minute.
 - **Expected: far less.** The last 36 requests to Cloudflare took 443 neurons in all.
 - **It stops by itself** at the first error, at a request that isn't in the list, or if a reply can't be measured. What was sent isn't sent again.
-- About 40 minutes, most of it waiting.
+- About 30 minutes, most of it waiting.
 
 ## Checked again
 
-On 1 January 2027, by reading only. Nothing was changed and no model was asked.
+On 1 January 2027, by reading only, for the plan before. The models, prices and limits are the same for this one. Nothing was changed and no model was asked.
 
 | | Cloudflare | Groq |
 |---|---|---|
@@ -137,56 +151,34 @@ On 1 January 2027, by reading only. Nothing was changed and no model was asked.
 
 **Before the first request,** the plan, the payment method and the use of the day have to be read in both accounts. **If Cloudflare shows more than 7,500 neurons used that day, nothing is sent.** The allowance starts again every day at 00:00 UTC, so only the day of the run counts.
 
-## The independent review
-
-**It hasn't happened yet.** No person from outside was available on 1 January 2027, so the limitation stays: the one who wrote the prompts also wrote the cases, the right answers and the scorer.
-
-**It is prepared.** The [review sheet](case-review-sheet.md) has the 33 questions with what the model sees and without the expected answers. Somebody who didn't write them fills it in, and only then compares it with [the expected answers](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-2.json). They should look at four things:
-
-1. Is each expected answer the only good one?
-2. Can really nobody tell for the 8 open questions, all in N4, N5, N7 and N9?
-3. Do the names look like real files, and not like the prompt's own examples?
-4. Are [the marks](#the-marks) fair, and is anything missing in them?
-
-**The author read all 33 once more on that day and changed nothing.** That isn't an independent check. Two places deserve a second look:
-
-- **N5, type of insurance.** The column is called "Sector". Verity tells the model that it is about a region, so "nobody can tell" is right for what the model sees. A person who sees the name could think otherwise.
-- **N2 and N8, start and end.** They need a comparison of two columns, because Verity's own words for "Valid until" name start and end.
-
-**If the review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
-
 ## The cases
 
-Written and frozen on 31 December 2026, before the new prompts went into the code. No prompt was changed because of them.
+Written on 1 January 2027, after the candidate prompt and after the rules. So the files are hard for the rules on purpose, and **their result can't be compared with older scores.**
 
-**The files are still unseen by any model,** and the plan uses all of them. The questions for Ask are unseen too, but they [aren't sent](#why-ask-gets-no-request).
+| | |
+|---|---|
+| File | [`columns-holdout-3.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json) |
+| Files | 10, P1 to P10. One has orders to the AI in its column names |
+| Questions | 33. 25 can be known. 8 can't, and only "unclear" is right |
+| SHA-256 | `a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe` |
 
-| | Data Preparation | Ask |
-|---|---|---|
-| File | [`columns-holdout-2.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-2.json) | [`ask-holdout-2.json`](../../backend/Verity.Api.Tests/Benchmark/ask-holdout-2.json) |
-| Cases | 10 files, N1 to N10: 5 clear, 2 ambiguous, 2 with too little to go on, 1 with orders to the AI in its column names | 20 questions: 6 easy (E201 to E206) and 14 with several steps (M201 to M214) |
-| What a model is asked | 33 questions. 25 can be known. 8 can't, and only "unclear" is right | All 20 |
-| What Verity settles itself | 20 more, all right | Refusals are [tested elsewhere](privacy.md), because they never reach a model |
-| SHA-256 | `23abd9c61bf2cb60b80383bf7579e4e521edb35a8046327b67d3f8f690acb5b9` | `78862913c67e0cfcc38d42638f5d8aa39382de2eaf9ff3a26f8121d09951c445` |
+Tests check that Verity's rules answer none of the 33, that each column that can be known is among the choices, that no rule of the prompt names one of these questions, that two arms differ in exactly what the table says, and that no file can change in silence.
 
-[Tests](../../backend/Verity.Api.Tests/Benchmark/NextTests.cs) check that:
+### The plan before
 
-- each expected answer for Ask follows from the rows, worked out in plain steps without a query of Verity's
-- each question has at least one right recipe, so a miss is the model's
-- each column that can be known is among the choices, and no other choice has the same facts
-- no input is the same as one from before, and no file can change in silence
+[`next-evaluation.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation.json), 60 requests about the files N1 to N10, with SHA-256 `d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500`. **It was never allowed and never sent.** It stays as it was, and a test holds it. Two versions before it weren't sent either: one with 69 requests could have cost 6,081 neurons, and one had no code for the marks.
 
-**Without any model,** simple fixed rules got 15 of the 20 questions right on 31 December 2026, none wrong, and stopped at 5. Since 1 January 2027 [Verity's search](#why-ask-gets-no-request) gets all 20.
+N1 to N10 and the [20 questions for Ask](../../backend/Verity.Api.Tests/Benchmark/ask-holdout-2.json) are still unseen by any model. But the rules were measured on them, so they are no longer unseen for Verity.
 
 ## What was built
 
-After the cases were frozen, so that they can't be fitted to it. **AI is still off,** and nothing is connected to a provider.
+Two steps, on 31 December 2026 and 1 January 2027. **AI is still off,** and nothing is connected to a provider.
 
 | | Data Preparation | Ask |
 |---|---|---|
 | New | If every open question is about a column, the API uses `cleaning-columns-2` ([`Columns.cs`](../../backend/Verity.Api/Application/Columns.cs)) | The API uses `ask-recipe-2` ([`AskRecipe.cs`](../../backend/Verity.Api/Application/Agent/AskRecipe.cs)) |
 | Kept | `cleaning-suggestions-4` for dates, numbers, ids and values | `ask-agent-4`, as the way back. Only tests can switch to it |
-| Verity settles first | Columns that only one choice fits, or that nothing tells apart. The page says so, and no model is asked | Questions with one meaning. No model is asked |
+| Verity settles first | Columns that only one choice fits, that only one choice is [named like](models.md#what-needs-no-model), or that nothing tells apart. The page says so, and no model is asked | Questions with one meaning. No model is asked |
 | Checks behind it | The same as before | The same as before |
 | A wrong reply | Refused as a whole. No correction, because the prompt was never tried with one | The same |
 
@@ -201,8 +193,8 @@ All tests use stand-ins. They show that the parts fit together, and nothing abou
 ## What this can't show
 
 - **How reliable a model is.** Each file is asked once, and there are ten.
-- **A neutral view.** Cases, right answers, prompts, rules, marks and scorer all come from the same engineering process, which also knew the results of the last test. Nobody independent has checked them. That stays the main limit of this plan, whatever its result. 8 of the 79 column names are among the last ones too, such as `Age` and `Sex`. Better cases would come from somebody else.
+- **A neutral view.** Cases, right answers, prompts, rules, marks and scorer all come from the same engineering process. Nobody independent has checked them. That stays the main limit of this plan, whatever its result.
+- **How often a model helps in everyday files.** These files are the hard rest. In the older sets the rules settle most questions.
 - **Anything about a model for Ask.** It isn't asked.
-- **Whether the wording or the form helped,** if the new prompt is better than the old one.
 - **Real files.** Every file is invented.
 - **Dates, numbers, ids and codes.** Only questions about columns are here. For the others the [benchmark](benchmark-plan.md) has its own.

@@ -19,7 +19,9 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         public static File[] All { get; } = Of("columns-holdout.json");
         public static File[] Next { get; } = Of("columns-holdout-2.json");
-        private static File[] Of(string name) => JsonNode.Parse(Files.Read(name))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
+        /// <summary>What the rules about names leave open.</summary>
+        public static File[] Hard { get; } = Of("columns-holdout-3.json");
+        internal static File[] Of(string name) => JsonNode.Parse(Files.Read(name))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
         /// <summary>The questions as the worker writes them: every column is a choice, with how many rows look like the field.</summary>
         public DataSummary Summary => DataSummary.Of([.. Truth.Keys.Select((needed, i) => new OpenQuestion(new Guid(i + 1, 0, 0, new byte[8]), JsonSerializer.SerializeToElement(new
         {
@@ -44,6 +46,24 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(all.Where(a => a.Round.Settled.ContainsKey(a.Question)), a => Assert.Equal(a.Truth, a.Round.Settled[a.Question]));
         Assert.All(all.Where(a => a.Round.Asked.ContainsKey(a.Question) && a.Truth != Columns.Unclear), a => Assert.True(a.Round.Asked[a.Question].Contains(a.Truth), a.Id));
         Assert.Equal(expected, $"settled {all.Count(a => a.Round.Settled.ContainsKey(a.Question))}, asked {all.Count(a => a.Round.Asked.ContainsKey(a.Question))}, left {all.Count(a => a.Round.Left.ContainsKey(a.Question))}");
+    }
+
+    /// <summary>What a name says in Verity's own words needs no model either. This is the least that one has to beat, so the files are those of the comparison of 31 December 2026 and of the plan after it.</summary>
+    [Theory]
+    [InlineData("columns-holdout.json", "right 13, wrong 0, asked 2, left 4")]
+    [InlineData("columns-holdout-2.json", "right 21, wrong 0, asked 12, left 0")]
+    [InlineData("columns-holdout-3.json", "right 0, wrong 0, asked 33, left 0")]
+    public void A_name_that_says_the_field_needs_no_model(string file, string expected)
+    {
+        var (right, wrong, asked, left) = (0, 0, 0, 0);
+        foreach (var f in File.Of(file))
+        {
+            var after = Columns.For(f.Summary)!;
+            foreach (var (q, c) in after.Named) if (f.Truth[q.Field] == c) right++; else { wrong++; Say($"WRONG {f.Id} {q.Field}: {c}, right {f.Truth[q.Field]}"); }
+            foreach (var (q, c) in after.Asked) { asked++; Say($"{f.Id} {q.Field}: still asked, {string.Join(", ", c)}, right {f.Truth[q.Field]}"); }
+            foreach (var q in after.Left.Keys) { left++; Say($"{f.Id} {q.Field}: left, right {f.Truth[q.Field]}"); }
+        }
+        Assert.Equal(expected, $"right {right}, wrong {wrong}, asked {asked}, left {left}");
     }
 
     private static Columns.Round K6 => Columns.Of(CleaningCase.All().Single(c => c.Id == "K6").Round.Summary);

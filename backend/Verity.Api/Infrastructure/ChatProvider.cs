@@ -59,7 +59,7 @@ public abstract class ChatProvider : IAiProvider
             ["temperature"] = 0,
             ["stream"] = false,
         };
-        AddSettings(body);
+        AddSettings(body, prompt);
 
         HttpStatusCode status;
         TimeSpan? retryAfter;
@@ -113,7 +113,7 @@ public abstract class ChatProvider : IAiProvider
 
     // ---------- What differs ----------
     private protected abstract JsonObject Form(JsonNode schema);
-    private protected virtual void AddSettings(JsonObject body) { }
+    private protected virtual void AddSettings(JsonObject body, AiPrompt prompt) { }
     private protected virtual AiFault Limited(string? code) => AiFault.RateLimited;
 
     /// <summary>The same form in the plainest words, because a strict mode knows only some of JSON Schema: no references, a type for every list of names, and no null where Verity's checks refuse it. Free text gets its longest length, which a provider may ignore.</summary>
@@ -149,7 +149,7 @@ public sealed partial class CloudflareProvider(string model, Uri address, HttpMe
     [GeneratedRegex(@"\Ahttps://api\.cloudflare\.com/client/v4/accounts/[0-9a-f]{32}/ai/run/\z")] private static partial Regex Real();
 
     private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["schema"] = schema };
-    private protected override void AddSettings(JsonObject body) => body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = false }; // both models reason unless told not to
+    private protected override void AddSettings(JsonObject body, AiPrompt prompt) => body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = prompt.Think }; // both models reason unless told not to
     private protected override AiFault Limited(string? code) => code switch { "3036" => AiFault.UsedUp, "3040" => AiFault.Busy, _ => AiFault.RateLimited };
 }
 
@@ -166,5 +166,5 @@ public sealed partial class GroqProvider(string model, Uri address, HttpMessageH
     [GeneratedRegex(@",""maxLength"":\d+")] private static partial Regex Longest();
 
     private protected override JsonObject Form(JsonNode schema) => new() { ["name"] = "reply", ["strict"] = true, ["schema"] = JsonNode.Parse(Longest().Replace(schema.ToJsonString(), "")) };
-    private protected override void AddSettings(JsonObject body) => (body["reasoning_effort"], body["include_reasoning"]) = ("low", false); // it always reasons, and nobody here may read or keep that
+    private protected override void AddSettings(JsonObject body, AiPrompt prompt) => (body["reasoning_effort"], body["include_reasoning"]) = ("low", false); // it always reasons, and nobody here may read or keep that
 }

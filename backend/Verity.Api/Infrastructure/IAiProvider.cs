@@ -18,7 +18,8 @@ public interface IAiProvider
 /// <summary>What a provider receives. The schema describes the only JSON that will be accepted.</summary>
 /// <param name="MaxOutput">The longest reply, in tokens, reasoning included.</param>
 /// <param name="Turns">Invented examples as earlier messages of the conversation, before the input. Only a comparison of prompts has them.</param>
-public sealed record AiPrompt(string Instructions, string Input, JsonNode Schema, int MaxOutput, JsonArray? Turns = null);
+/// <param name="Think">The model may reason first, where the provider has a switch for it. Only a comparison of settings says yes.</param>
+public sealed record AiPrompt(string Instructions, string Input, JsonNode Schema, int MaxOutput, JsonArray? Turns = null, bool Think = false);
 
 /// <summary>What a model answered, not checked yet. Empty: there was a reply, but none that can be used. Tokens are null when the provider doesn't say.</summary>
 public sealed record AiReply(string Json, int? InputTokens = null, int? OutputTokens = null);

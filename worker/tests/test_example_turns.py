@@ -1,4 +1,4 @@
-"""What LangChain writes for the third arm of docs/v3/next-evaluation.md is what a plain loop writes, byte for byte. So a difference between the arms is never the framework's."""
+"""Examples as turns, as in docs/v3/next-evaluation.md: what LangChain writes is what a plain loop writes, byte for byte. So a difference is never the framework's."""
 import subprocess
 import sys
 from pathlib import Path

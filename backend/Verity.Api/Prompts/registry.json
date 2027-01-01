@@ -280,6 +280,21 @@
           "result": "8 of 12 plans usable, 8 right, 0 wrong answers"
         }
       ]
+    },
+    {
+      "id": "cleaning-columns-3",
+      "state": "candidate",
+      "file": "backend/Verity.Api.Tests/Benchmark/cleaning-columns-3.md",
+      "sha256": "29e27b943f674b8967faee45ce44d9f889c9ebd3eb2292483e378ac4a51d25e0",
+      "use": "Data Preparation",
+      "input": [
+        "dataset",
+        "columns",
+        "questions"
+      ],
+      "form": "built for each request, version 1",
+      "change": "Says what it means if Verity knows no word in a name, and compares names before values. Four of Gemma's five mistakes with version 2 had such a column as the rival",
+      "results": []
     }
   ]
 }

@@ -29,7 +29,7 @@ public sealed partial class PilotRun
     private static readonly Suite Compared = new("prompt-comparison.json", 24, 40, 3000);
 
     /// <param name="Judge">What came of a reply. The keys are the questions, and the case itself for Ask.</param>
-    private sealed record Turn(string Case, string Arm, string Provider, AiPurpose Purpose, string Prompt, AiInput Cleared, string Input, JsonNode Form, JsonNode Right, Func<string, Task<Judged>> Judge, JsonArray? Turns = null)
+    private sealed record Turn(string Case, string Arm, string Provider, AiPurpose Purpose, string Prompt, AiInput Cleared, string Input, JsonNode Form, JsonNode Right, Func<string, Task<Judged>> Judge, JsonArray? Turns = null, int? MostOut = null, bool Think = false)
     {
         public string Id => $"{Case}-{Arm}-{Provider}";
         public string Text => PromptText(Prompt);
@@ -170,7 +170,7 @@ public sealed partial class PilotRun
             var both = routes.Single(r => r.Purpose == turn.Purpose);
             var route = new AiRoute(turn.Purpose, groq ? both.Second! : both.First); // no second model
             var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route])
-                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form, turn.Turns, suite.MostOut) }.SayingYes([route]);
+                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form, turn.Turns, turn.MostOut ?? suite.MostOut, turn.Think) }.SayingYes([route]);
             var (user, batch) = turn.Purpose == AiPurpose.Ask ? (await Holdout.Loaded.Value, (Guid?)null) : await SuggestionTests.Wait(CleaningCase.All()[0].Round) is var w ? (w.User, w.Batch) : default;
             await gate.ReadyAsync(turn, between);
             var cleared = turn.Purpose == AiPurpose.Ask ? AiInput.Of(AskOutline.Of(user, Holdout.Asked.Concat(Holdout.Next).Single(c => c.Id == turn.Case).Question, PilotTests.Today).Outline!, 1) : turn.Cleared; // the gateway wants the question of this very person
@@ -341,7 +341,7 @@ public sealed partial class PilotRun
     {
         if (t.Purpose == AiPurpose.Ask) return t.Arm == "old" ? Holdout.All.Plans[t.Case][0].GetRawText() : JsonSerializer.Serialize(CandidateTests.Rule(AskOutline.Of(Someone, Holdout.Asked.Single(c => c.Id == t.Case).Question, PilotTests.Today).Outline!.Parts), Contract.Json);
         var picks = t.Right.AsObject().ToDictionary(r => r.Key.Split(' ')[0], r => r.Value!);
-        if (t.Arm == "new") return JsonSerializer.Serialize(picks.ToDictionary(p => p.Key, p => (string)p.Value["right"]!));
+        if (t.Arm != "old") return JsonSerializer.Serialize(picks.ToDictionary(p => p.Key, p => (string)p.Value["right"]!));
         var (known, open) = (picks.Where(p => (string)p.Value["right"]! != Columns.Unclear), picks.Where(p => (string)p.Value["right"]! == Columns.Unclear));
         return JsonSerializer.Serialize(new SuggestionReply(SuggestionCheck.Version, [.. known.Select(p => new SuggestedAnswer(p.Key, [(string)p.Value["right"]!], AiOperation.TakeColumn, [.. p.Value["evidence"]!.AsArray().Select(e => (string)e!)], "The facts fit this column best.", 0.9))],
             [], [.. open.Select(p => new UnclearQuestion(p.Key, "Which column is it?", "Two columns fit equally well."))], []), Contract.Json);
