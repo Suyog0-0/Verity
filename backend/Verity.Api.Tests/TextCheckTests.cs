@@ -55,6 +55,27 @@ public class TextCheckTests
         Assert.Equal(Math.Max(careful, 0), found.Split("\"uneven\"").Length - 1);
     }
 
+    /// <summary>The borders of the reader, as docs/v3/text-files.md names them. Each of these is refused, and none is read by guessing.</summary>
+    [Theory]
+    [InlineData("glued names")]
+    [InlineData("blanks and no names")]
+    [InlineData("too many lined-up columns")]
+    [InlineData("windows-1252")]
+    [InlineData("a letter")]
+    public void Refuses_what_it_cannot_read(string what)
+    {
+        string Rows(Func<int, string> row) => string.Concat(Enumerable.Range(1, 30).Select(i => row(i) + "\n"));
+        var text = what switch
+        {
+            "glued names" => "customeridagecity\n" + Rows(i => $"C{i:00000}{20 + i}Butwal"),
+            "blanks and no names" => Rows(i => $"C{i:00000} {7 * i} {(i % 3 == 0 ? "Butwal" : i % 3 == 1 ? "New Road Pokhara" : "Dharan Ward")} {(i % 2 == 0 ? "male" : "female")}"),
+            "too many lined-up columns" => Rows(i => string.Concat(Enumerable.Range(0, 31).Select(c => $"{10 + i * c % 89} "))),
+            "windows-1252" => "customer_id,age,gender,region,join_date\n" + Rows(i => $"C{i:00000},34,F,Zürich,2020-01-01"),
+            _ => "Dear team,\n\nplease find the claims of last month below.\nThe one from Butwal is still open, as you know.\n\nRegards\n",
+        };
+        Assert.Contains("Code", Json(text, encoding: what == "windows-1252" ? Encoding.Latin1 : null));
+    }
+
     /// <summary>Two stray marks with rows between them: they were read as one value before, and the rows were gone.</summary>
     [Fact]
     public void Whole_rows_never_end_up_in_one_value()

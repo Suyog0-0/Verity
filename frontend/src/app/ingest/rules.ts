@@ -38,7 +38,7 @@ export const readAs = ({ formats: [f, ...others] }: Layout) => {
 /** What was odd about a row, as uneven.py says it, and whether its values could be read. */
 export const NOTES: Record<string, string> = {
   missing: 'Too few values. The empty cell is marked, and nothing was moved or filled in', together: 'One value had a separator in it', extra: 'Too many values. What was left over is kept in the original text, not in a column',
-  separator: 'Another separator than the rest of the file', wrapped: 'One record over two lines', quotation: 'A stray quotation mark', overlap: 'A value was longer than its column',
+  separator: 'Another separator than the rest of the file', quotation: 'A stray quotation mark', overlap: 'A value was longer than its column',
   unclear: 'Not read, because the values could belong to the columns in more than one way. These rows are set aside with their whole text',
 };
 /** The endings a file's name may have. What is in the file decides how it is read. */

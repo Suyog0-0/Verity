@@ -5,6 +5,8 @@ Run it as a program to see every case: python tests/test_text.py development
 """
 import hashlib
 import json
+import random
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -26,7 +28,8 @@ def judged(case: dict, how: dict) -> Counter:
     names, rows, _, _ = read_job.reading(text, how)
     out = Counter(columns=names == case["columns"])
     at = rest = 0  # rest: lines of a record over several lines that is set aside line by line
-    for start, record, note, span in rows:
+    bare = lambda *pieces: re.sub(r"[\s,;|^~]", "", "".join(pieces))
+    for i, (start, record, note, span) in enumerate(rows):
         if rest and note == "unclear":
             rest -= 1
             continue
@@ -39,13 +42,16 @@ def judged(case: dict, how: dict) -> Counter:
             continue
         if note == "unclear":  # one or more records, or a part of one: the lines are what counts
             left = len(text[slice(*span)].split("\n"))
+            want = case["rows"][at]
+            if isinstance(want, list) and i + 1 < len(rows) and rows[i + 1][2] == "unclear" and bare(text[slice(*span)], text[slice(*rows[i + 1][3])]) == bare(*want):
+                left, rest = 1, 1  # one record over two lines, and both are set aside
             while left > 0 and at < len(case["rows"]):
                 want = case["rows"][at]
                 values = want.get("values") if isinstance(want, dict) else want
                 out["refused" if values is None else "aside"] += 1
                 left -= 1 + "".join(values or []).count("\n")
                 at += 1
-            rest = -left
+            rest = max(rest, -left)
             continue
         want = case["rows"][at]
         values = want.get("values") if isinstance(want, dict) else want
@@ -113,7 +119,28 @@ def test_two_torn_records_never_become_one():
     how = {"kind": "delimited", "separator": ";", "width": 4, "line": 1, "names": True, "uneven": 2}
     notes = lambda *two: [r[2] for r in read_job.reading("\n".join(["Client;Age;Sex;Town", *rows, *two, "C00099;50;male;Butwal"]), how)[1][40:]]
     assert notes("C00050;44", "male;Butwal") == ["unclear", "unclear", None]
-    assert notes("C00050;44;", "male;Butwal") == ["wrapped", None]  # the separator shows that the row goes on
+    assert notes("C00050;44;", "male;Butwal") == ["unclear", "unclear", None]  # a row cut off at its separator looks the same as one that goes on
+    rows = [f"C{i:05d};roof damage after storm number {i};{('Butwal', 'Pokhara')[i % 2]}" for i in range(40)]
+    how |= {"width": 3}
+    assert notes("C00050;water in the kit", "ken wall;Butwal")[:2] == ["unclear", "unclear"]  # and so does a text in two pieces
+
+
+@pytest.mark.parametrize("note_at", [None, 2, 3])
+def test_no_row_holds_values_of_two_torn_neighbours(note_at):
+    """1,000 pairs torn at random places. Before 1 January 2027, 27% of them became one record if a column held free text."""
+    r, words = random.Random(5), "roof water damage after storm kitchen wall car window broken by stone while parked near school".split()
+
+    def row(i, age, town):
+        out = [f"C{i:05d}", str(age), r.choice(["male", "female"]), town, str(r.randint(1000, 90000))]
+        return ";".join(out if note_at is None else [*out[:note_at], " ".join(r.sample(words, 5)), *out[note_at:]])
+    full = [row(i, r.randint(18, 80), r.choice(["Butwal", "Pokhara"])) for i in range(30)]
+    names = ["id", "age", "sex", "town", "premium"] if note_at is None else ["id", "age", "sex", "town", "premium", "note"]
+    how = {"kind": "delimited", "separator": ";", "width": len(names), "line": 1, "names": True, "uneven": 2}
+    for _ in range(1000):
+        a, b = row(40, 33, "Butwal"), row(41, 44, "Pokhara")
+        a, b = a[:r.randint(8, len(a) - 1)], b[r.randint(1, len(b) - 1):]
+        rows = read_job.reading("\n".join([";".join(names), *full, a, b, row(50, 50, "Butwal")]), how)[1][30:-1]
+        assert len(rows) == 2, (a, b)  # each line stays a row of its own
 
 
 def test_a_value_that_could_be_two_is_never_chosen():

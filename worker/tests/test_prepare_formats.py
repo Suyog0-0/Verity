@@ -58,15 +58,15 @@ def test_damaged_text_files_go_the_whole_way_and_nothing_is_lost(tmp_path):
     assert report["checks"]["failed"] == 0
     clean, aside, source = ({n: table(d.out / f"{n}.{kind}.csv") for n in files} for kind in ("clean", "set_aside", "source"))
     assert {n: (len(clean[n]), sorted(r["reason"] for r in aside[n])) for n in files} == {
-        "customers": (26, ["missing", "unread"]), "policies": (11, ["missing"]), "claims": (11, ["parent_set_aside"])}
-    [unread] = [r for r in aside["customers"] if r["reason"] == "unread"]
-    assert (unread["proposed"], unread["customer_id"]) == ("nobody knows who this was", "")  # its whole text is kept beside it
+        "customers": (25, ["missing", "unread", "unread", "unread"]), "policies": (11, ["missing"]), "claims": (11, ["parent_set_aside"])}
+    unread = [r for r in aside["customers"] if r["reason"] == "unread"]
+    assert [(r["proposed"], r["customer_id"]) for r in unread] == [("nobody knows who this was", ""), ("C00026;45;male;", ""), ("West;2020-01-15", "")]  # the whole text is kept beside it. The last two may be one record, or halves of two
     noted = {n: {r["raw"]: r["note"] for r in source[n] if r.get("note")} for n in files}
-    assert noted == {"customers": {"C00021;43;male;West;2020-01-13;moved in May": "extra", "C00023;44;female;2020-01-14": "missing", "nobody knows who this was": "unclear", "C00026;45;male;\nWest;2020-01-15": "wrapped"},
+    assert noted == {"customers": {"C00021;43;male;West;2020-01-13;moved in May": "extra", "C00023;44;female;2020-01-14": "missing", "nobody knows who this was": "unclear", "C00026;45;male;": "unclear", "West;2020-01-15": "unclear"},
                      "policies": {}, "claims": {"CL000008,P000008,2021-02-08,18.25,paid": "separator", 'CL000012|P000012|2021-02-12|22.25|"paid': "quotation"}}
-    assert {"C00021": "43", "C00026": "45"}.items() <= {r["customer_id"]: r["age"] for r in clean["customers"]}.items()
+    assert {"C00021": "43"}.items() <= {r["customer_id"]: r["age"] for r in clean["customers"]}.items()
     facts = json.loads((d.out / "plan.json").read_text())["facts"]
-    assert facts["rows"]["customers"] == 28 and facts["reading"]["customers"]["notes"] == {"extra": 1, "missing": 1, "unclear": 1, "wrapped": 1}
+    assert facts["rows"]["customers"] == 29 and facts["reading"]["customers"]["notes"] == {"extra": 1, "missing": 1, "unclear": 3}
 
 
 def test_a_person_sees_what_each_way_of_reading_gives(tmp_path):

@@ -18,7 +18,7 @@ WORDS = re.compile(r"[^\W\d_]+(?:[ .'\u2019-]+[^\W\d_]+)*[.]?")
 LETTER = re.compile(r"[^\W\d_]")
 CODE = re.compile(r"([A-Za-z]{1,4})[ _.-]?([0-9]+)")
 TOTAL = re.compile(r"(?:grand |sub[- ]?)?(?:totals?|sum)\b", re.I)  # Total() in CsvCheck.cs sends a file here because of such a line
-NOTES = ("missing", "together", "extra", "separator", "wrapped", "quotation", "overlap", "unclear")
+NOTES = ("missing", "together", "extra", "separator", "quotation", "overlap", "unclear")
 
 
 class Cell(NamedTuple):
@@ -275,18 +275,6 @@ class Mender:
         lone = lambda r: r is not None and not r.fits and len(r.cells) == 1 and not self.ways(r)  # a whole row with another separator isn't a rest
         return self.columns is not None and self.how["kind"] != "aligned" and (lone(after) and self.columns[-1].holds_words() or lone(before) and self.columns[0].holds_words())
 
-    def wrapped(self, a: Record, b: Record) -> dict[tuple, tuple]:
-        """Two halves that are one record: a value, or the row between two values, went on in the next line. A separator at the break or a value in two pieces has to show it: two torn records can fit together as well."""
-        if not self.columns[0].strict or not b.cells[0].value[:1].isalnum() or a.cells[-1].value.count('"') % 2:
-            return {}
-        out, i = [], len(a.cells) - 1
-        if i + len(b.cells) == self.width:
-            cut, others = a.cells[-1].value, [*a.cells[:-1], NOTHING, *b.cells[1:]]  # after "a;b;" the next line holds the whole value
-            whole = self.one(a.cells[-1], b.cells[0]) if cut else b.cells[0]
-            if (self.columns[i].takes_together(whole.value) and not {cut, b.cells[0].value} <= set(self.columns[i].seen) if cut else self.columns[i].takes(whole.value)) and all(self.columns[j].takes(c.value) for j, c in enumerate(others) if j != i):
-                out.append(((*a.cells[:-1], whole, *b.cells[1:]), "wrapped"))
-        return self.by_values(out)
-
 
 def no_record(record: Record, names: list[str]) -> bool:
     """The names once more, as on a new page, or a total. Every value may look right, so only this can tell."""
@@ -305,7 +293,7 @@ def numbered(names: list[str]) -> list[str]:
 
 
 def table(text: str, how: dict, looks: dict) -> dict:
-    """names, rows [(start, {name: cell}, note, (start, end))], and how many records there were before two lines became one."""
+    """names, rows [(start, {name: cell}, note, (start, end))], and how many records there were."""
     header, records = (aligned if how["kind"] == "aligned" else separated)(text, how)
     width, full = how["width"], [r for r in records if r.fits]
     named = [c.value for c in header[:width]] + [""] * (width - len(header))
@@ -317,11 +305,7 @@ def table(text: str, how: dict, looks: dict) -> dict:
         end, i = r.end, i + 1
         if not r.fits:
             if after and not after.fits and not text[r.end:after.start].strip() and mend.halves(r, after):
-                ways = mend.wrapped(r, after)
-                if len(ways) == 1:
-                    end, i = after.end, i + 1
-                else:
-                    ways, torn = {}, i
+                ways, torn = {}, i  # one record over two lines and the halves of two look the same, so both lines are set aside
             else:
                 ways = mend.ways(r) if torn != i - 1 else {}
             cells, note = next(iter(ways.values())) if len(ways) == 1 else ([NOTHING] * width, "unclear")
