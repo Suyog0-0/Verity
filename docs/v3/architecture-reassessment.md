@@ -173,11 +173,12 @@ With the form as a Python class it does check fields and names. A field written 
 
 **Hidden requests:** with its default settings it sent 3 requests when the provider was busy. `max_retries=0` stops that.
 
-**So one thing is left to test:** the examples as turns of a conversation, which LangChain's few-shot template writes. [`candidate-2.json`](../../experiments/v3-frameworks/candidate-2.json) has the new prompt letter by letter, and its examples once more as 4 pairs of turns for Ask and 3 for columns. A test shows that nothing else differs. The request goes through Verity's gateway, limits and checks, with no LangChain in the API.
+**So one thing is left to test:** the examples as turns of a conversation, which LangChain's few-shot template writes. [`candidate-2.json`](../../experiments/v3-frameworks/candidate-2.json) has the new prompt letter by letter, and its examples once more as 4 pairs of turns for Ask and 3 for columns. [A test](../../worker/tests/test_example_turns.py) shows that a plain loop writes the same turns, and another that nothing else differs. The request goes through Verity's gateway, limits and checks, with no LangChain in the API.
 
 - **If it does better, the turns are the reason, not the framework.** Verity's request can hold them too, and does so in this test.
 - **What it costs in the product:** a Python service beside the .NET API, or nothing if only the turns are taken over. `langchain-core` and `langchain-openai` bring about 38 packages and 52 MB.
-- **Recommendation: keep the native way.** The arm is in the [next evaluation](next-evaluation.md) because the owner asked for the comparison, and because the turns could help.
+- **What it would save:** nothing so far. The loop that writes the same turns is one line, and the check, the limits and the record have to stay in Verity.
+- **Recommendation: keep the native way,** and LangChain only as a tool of the experiment. The arm is in the [next evaluation](next-evaluation.md#three-arms) because the owner asked for the comparison, and because the turns could help.
 
 ## The smaller contracts
 

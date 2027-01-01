@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 69 requests, with invented data, on the free plans. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation, with invented data, on the free plans, and at most 2,482 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
@@ -31,16 +31,19 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | New cases and marks, frozen before the code changed | Done |
 | The new prompts in the code, with AI off and the old ones kept | [Done](next-evaluation.md#what-was-built) |
 | [Every answer of the last comparison](prompt-comparison-cases.md) told apart: right, guessed, usable or not | Done, and a test keeps the pages in step |
-| Text files: no row in a wrong column, also with only words and no names | Done. [120 fresh files](text-files.md#how-well-it-works): 0 wrong, 0 lost |
+| Text files: no row in a wrong column, also with only words and no names | Done for the [layouts it knows](text-files.md#limits), not for messy files in general. [120 fresh files](text-files.md#how-well-it-works): 0 wrong, 0 lost |
+| Text files: torn records are [never joined](text-files.md#two-lines-are-never-joined) | Done on 1 January 2027 |
 | Ask: refuse a plan that means something else, and keep the right ones | Done. [40 fresh questions](architecture.md#ask-agent): 0 wrong accepted, 1 of 47 right ones refused |
+| Ask: answer a question with one meaning [without a model](architecture.md#ask-agent) | Done. 50 new questions, first run: 24 of 40 right, 1 wrong, 15 without an answer, and 1 of 10 answered that has no single answer |
 | [Choices](architecture.md#choices-without-a-model) when there is no plan | Done, without a model |
 | LangChain once more, as a third arm | [Built and tried without a model](architecture-reassessment.md#langchain-once-more) |
-| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent) |
-| Ask each model once | **Waits for a yes** |
+| Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent), and once more with a smaller plan that fits the limit |
+| Ask Gemma and GPT-OSS once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
+| New cases, best from somebody else, for a model that passes | After that |
 | The benchmark, then M2 and M5 | Another yes |
 
-**There is another way for Ask.** A few fixed rules, without any model, get [15 of the 20 new questions right and none wrong](next-evaluation.md#the-cases). On the 12 before they get 8 right and none wrong. If no model is clearly better, Ask can do without one.
+**Ask may not need a model.** Verity's own search gets [all 20 frozen questions right](next-evaluation.md#why-ask-gets-no-request), and the 12 before them. A model could only choose between several meanings, and the person can do that too. Whether Ask goes on without one is the owner's decision, and so is whether people get this search while AI is off. M5 stays open until then.
 
 M1 comes first because everything else needs it. M2 comes before M5 because a summary of a file reveals less than a question someone types.
 

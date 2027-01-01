@@ -14,7 +14,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Needed | State | Why |
 |---|---|---|
 | Data Preparation AI passes its real evaluation | **Fail** | 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
-| Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used |
+| Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. Since 1 January 2027 Verity answers those 12 and 20 more [without a model](next-evaluation.md#why-ask-gets-no-request). That isn't a pass for a model |
 | The second model is evaluated | **Blocked** | GPT-OSS 120B did best at column questions, in 13 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
@@ -32,7 +32,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is the [next evaluation](next-evaluation.md),** with new cases. Its 69 requests are frozen, and it needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests are frozen, and it needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -58,6 +58,7 @@ Three kinds of results must never be mixed up:
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
 | **Not tested: any model in the benchmark,** any model with the [new cases](next-evaluation.md), and GPT-OSS for Ask | Nowhere yet |
+| Not independent: cases, prompts, rules and scorer come from the same engineering process | [Limits](next-evaluation.md#what-this-cant-show) |
 | Measured, on a few cases, and not passed: old and new prompts with three models | [Comparison](prompt-comparison.md) |
 
 ## What is missing

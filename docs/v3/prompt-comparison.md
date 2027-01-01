@@ -108,7 +108,7 @@ One more candidate is ready, frozen before any reply: [`candidate.json`](../../e
 - **A neutral view.** The same author wrote the prompts, the rules and the cases.
 - **Anything about `ask-agent-4`.** The old side for Ask was `ask-agent-3`. No model has seen its successor, which was the prompt in the code.
 - **GPT-OSS for Ask,** or any model for dates, numbers, ids and codes. Only questions about columns were asked.
-- **That a model is needed.** Fixed rules without one got 7 of the 12 questions for Ask, with 2 wrong answers. GLM got 8, with none.
+- **That a model is needed.** Fixed rules without one got 7 of the 12 questions for Ask, with 2 wrong answers. GLM got 8, with none. Since 1 January 2027 Verity's [own search](next-evaluation.md#why-ask-gets-no-request) gets all 12, which were known by then.
 - **The same work as in the product.** 3 of the 19 column questions are ones that Verity now leaves to the person without asking a model. They were asked here so that both sides got the same.
 
 These cases are known now, so they can't be used as a test again. The [next evaluation](next-evaluation.md) has new ones.

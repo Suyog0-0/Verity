@@ -6,7 +6,7 @@ How Verity turns a `.txt` file that somebody made by hand, or that came out of a
 
 1. Verity tries every way that a file can be read, and measures each. One way that fits is used. If several fit, a person sees each as a small table and chooses. If none fits, the file is refused.
 2. A row that is too short or too long no longer stops the file. Verity puts it right only if exactly one way makes sense. Otherwise the row is **set aside, whole, with its original text**.
-3. On a fresh set of 120 files that the reader had never seen, **4,248 of 4,501 rows were read right, none wrong and none lost.** The other 253 were set aside or refused. Three older sets got 130 rows wrong at their first try, and those faults are fixed. The [numbers](#how-well-it-works) show both.
+3. On a fresh set of 120 files that the reader had never seen, **4,248 of 4,501 rows were read right at the first run, none wrong and none lost.** Today it is 4,237, because Verity no longer [joins two lines](#two-lines-are-never-joined). The other 264 were set aside or refused. Three older sets got 130 rows wrong at their first try, and those faults are fixed. The [numbers](#how-well-it-works) show both.
 
 [What it can read](#what-it-can-read) · [How a layout is found](#how-a-layout-is-found) · [Uneven rows](#uneven-rows) · [What you see](#what-you-see) · [How it is checked](#how-it-is-checked) · [How well it works](#how-well-it-works) · [Limits](#limits)
 
@@ -47,7 +47,7 @@ The API finds the layout at upload. The worker reads the file again with its own
 | Two values that ran together, such as `34North` | Splits them, if both columns say so | `together` |
 | Too many values, and it is clear which belong | Keeps the row. The rest stays in the original text | `extra` |
 | Another separator than in the other rows | Reads that row with its own | `separator` |
-| One record on two lines, and a separator at the break or a value in two pieces shows it | Joins them | `wrapped` |
+| One record on two lines, or the halves of two torn ones | [Never joins them](#two-lines-are-never-joined). Sets both lines aside, whole | `unclear` |
 | A quotation mark that isn't closed | Ends the value where the columns say so | `quotation` |
 | A value that is longer than its column | Moves the border for that row | `overlap` |
 | **More than one way makes sense, or none** | **Sets the row aside, whole** | `unclear` |
@@ -90,9 +90,24 @@ For 20 files a person has to say first whether the first line holds names. Their
 
 ### Large files
 
-A file of 202,001 rows then showed a fault that no small file had: **two torn records were joined into one, without a word.** One had lost its end, and the next its beginning. The reader now joins two lines only if the file shows that they belong together. It gives the same result for the fresh set as before.
+A file of 202,001 rows then showed a fault that no small file had: **two torn records were joined into one, without a word.** One had lost its end, and the next its beginning. For a day the reader joined two lines only if the file seemed to show that they belong together. That wasn't enough either, so it [doesn't join any more](#two-lines-are-never-joined).
 
 After that, 11 other large files with about 807,000 rows had 0 wrong and 0 lost. They come from the development words, so they are no unseen test.
+
+### Two lines are never joined
+
+**One record over two lines and the halves of two torn records can look exactly the same.** `C00050;44;` and then `male;Butwal` is either one person, or the end of one and the beginning of another. Nothing in the file tells.
+
+On 1 January 2027 a program tore 4,000 pairs of neighbours at random places and looked at what the reader made of them:
+
+| The file has | Joined into one record before | Now |
+|---|---|---|
+| No column with free text | 21 of 4,000 | **0** |
+| A column with free text, such as a note | **about 1,130 of 4,000** | **0** |
+
+A joined pair is a record that never existed, with the values of two people. So both lines are set aside now, with their text, and a person sees them.
+
+**The price:** 31 rows in all sets that were joined rightly before are set aside now. In the fresh set it is 11, so 4,237 rows are read right, and 91 are set aside although one reading was right. Still none is wrong and none is lost. The table above stays as it was at the first run.
 
 ### The older sets
 
@@ -112,10 +127,13 @@ Today all of them have 0 wrong, 0 accepted though unclear and 0 lost. **That isn
 
 ## Limits
 
+**Verity doesn't read messy text files in general.** It reads the layouts in the [list above](#what-it-can-read), with damage like that in the tests. Everything else is refused, asked about or set aside. What is below was tried, and [tests](../../worker/tests/test_text.py) hold the borders.
+
 | Not solved | What happens |
 |---|---|
 | A file with only words and no names, in which nothing of the first line comes again | **The first record is taken for the names.** Nothing in the file says otherwise. The preview shows it before anything is cleaned, so look at it |
-| Two torn records with a separator exactly at the break | Could still be joined into one. The row is marked `wrapped`, and the plan shows it beside its original text |
+| A record that goes on in the next line | Both lines are [set aside](#two-lines-are-never-joined). Only a value in quotation marks may go on in the next line |
+| A list, a letter, or several records beside each other | Not a table. Refused, or asked about |
 | A line that was cut off inside its last value | Can't be seen. The shorter value is taken |
 | Names that are glued together, such as `customeridage` | Refused |
 | Blanks between values and no line with names | Refused |

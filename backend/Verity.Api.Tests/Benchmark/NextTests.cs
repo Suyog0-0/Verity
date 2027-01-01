@@ -135,6 +135,19 @@ public sealed class NextTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(without);
     }
 
+    /// <summary>Verity's own search answers all 32 frozen questions right, with the numbers that were worked out by hand. So none of them needs a model, and no request goes out for them.</summary>
+    [Fact]
+    public async Task The_search_answers_every_frozen_question_right()
+    {
+        var read = Tools.From(api.Services.GetRequiredService<AskDb>(), await Holdout.Loaded.Value);
+        foreach (var c in Holdout.Next.Concat(Holdout.Asked))
+        {
+            var outline = Outline(c.Question);
+            var step = Assert.Single(Recipe.Meanings(outline));
+            Assert.True(AskRun.Judge(await AskRun.EndAsync(outline, step, new(new(), read), Ct), c) == Outcome.Right, c.Question);
+        }
+    }
+
     /// <summary>What a few fixed rules get without any model, counted once and never tuned on these cases. A model that isn't better than this brings nothing.</summary>
     [Fact]
     public async Task Fixed_rules_are_the_least_to_beat()
@@ -159,6 +172,7 @@ public sealed class NextTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         Assert.Equal("23abd9c61bf2cb60b80383bf7579e4e521edb35a8046327b67d3f8f690acb5b9", Files.Sha256(Path.Combine(Files.Folder(), "columns-holdout-2.json")));
         Assert.Equal("78862913c67e0cfcc38d42638f5d8aa39382de2eaf9ff3a26f8121d09951c445", Files.Sha256(Path.Combine(Files.Folder(), Holdout.NextFile)));
+        Assert.Equal("a8a8ea77fbcbc914552aa1cdc3b32c6e069ac9d7c88ad3b403b240d5b243f960", Files.Sha256(Path.Combine(Files.Folder(), "ask-meaning-third.json")));
         Assert.Contains(Files.Sha256(Path.Combine(Files.Folder(), "next-evaluation.json")), File.ReadAllText(Path.Combine(Files.Folder(), "../../../docs/v3/next-evaluation.md"))); // what the owner would allow
     }
 

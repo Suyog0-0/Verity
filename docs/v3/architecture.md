@@ -247,7 +247,10 @@ flowchart TB
     B -->|yes| O{"Can Verity take it apart<br/>into fixed terms?"}
     O -->|"no"| N["Says why. Nothing is sent"]
     O -->|"several meanings"| C["Offers meanings. Nothing is sent"]
-    O -->|yes| P["AskPlanner"]
+    O -->|yes| F{"How many meanings does<br/>Verity's own search find?"}
+    F -->|"one"| X
+    F -->|"none"| H["Offers the numbers it names.<br/>Nothing is sent"]
+    F -->|"several"| P["AskPlanner"]
     P <-->|"fixed terms out, a plan back"| M["AI provider<br/>not chosen"]
     P -->|"checked plan"| X["AskRunner"]
     X <--> DB[("This person's data,<br/>read-only login")]
@@ -255,6 +258,16 @@ flowchart TB
 ```
 
 **Built, and switched off.** There is no provider, so the button isn't on the page, and Ask works as in V2. Everything below was tested with fake replies. How good a real model would plan hasn't been measured.
+
+**Most questions never reach a model.** Verity tries every [recipe](../../backend/Verity.Api/Application/Agent/AskRecipe.cs) about what the question names, and keeps those that pass the same checks that a model's plan has to pass. That takes about a hundredth of a second.
+
+| Meanings that pass | What happens |
+|---|---|
+| One | It is the answer. No model is asked, and no permission is needed |
+| None | No model's plan could pass either. The person can [choose a number](#choices-without-a-model) |
+| Several, as in "What are the claim amounts by region?" | A model may choose, if the person allowed it |
+
+So a model can only choose between meanings that Verity found itself. Whether that is worth a model is [open](next-evaluation.md#why-ask-gets-no-request). The button still needs AI to be on, so today nothing of this is visible to anybody.
 
 **Four parts, and one direction.** Results come after the last call to a model, and nothing leads back.
 
@@ -312,12 +325,25 @@ What the parts don't settle isn't refused.
 | The same 40, after the causes were fixed | 840,828 | 0 of 49 | 0 | 2 |
 | **40 others, unseen, only run** | 821,991 | **1 of 47** | **0** | **4** |
 
-- **The last line is the one that counts.** Nothing was changed after it, although it showed one fault: "Do customers in the North have a higher average age than customers in the South?" gets no answer.
+- **The last line is the one that counts** for this check. On that day nothing was changed after it, although it showed one fault: "Do customers in the North have a higher average age than customers in the South?" gets no answer. That was fixed on 1 January 2027, so now it is 0 of 48 refused and 3 not sent.
 - **"Not sent" is a safe stop,** but a question without an answer. Two are about a change "from 2022 to 2023", one has the word "open", and one gets two meanings to choose from.
 - "Right" means the same as the question, not only the same number by chance. A plan and its mirror image, such as "A is more than B" and "B is less than A", both count as right.
 - The same person wrote the questions, the right recipes and the check. The sets are in [`MeaningTests`](../../backend/Verity.Api.Tests/Benchmark/MeaningTests.cs).
 
 On the 30 questions of the [benchmark](benchmark-plan.md) that need a plan, 36 plans pass now and all 36 give the right answer. It was 36 of 41. On the 12 of the last comparison it is 19 of 19, and was 19 of 31.
+
+**The whole way without a model, on 1 January 2027.** 50 new questions were frozen and committed before their only run. 40 have one answer. 10 don't, such as "Which region is the most profitable?"
+
+| | One answer: right | Wrong | Several meanings | Stopped | No single answer: answered anyway |
+|---|---|---|---|---|---|
+| **First run, unseen** | **24 of 40** | **1** | 6 | 9 | **1 of 10** |
+| After six causes were fixed | 34 of 40 | 0 | 2 | 4 | 1 of 10 |
+
+- **24 of 40 is the honest number.** The second line shows repairs, and nothing about new questions.
+- **The wrong one** showed two totals for "How much bigger is …" and left out the difference.
+- **The one answered anyway** is "What is the typical claim amount?" Verity shows the average and the median, both with their names.
+- **Some stops are right.** "How did the number of policies change from 2022 to 2023?" could mean started, ended or in force. Verity now says that it needs to know which date.
+- The set is [`ask-meaning-third.json`](../../backend/Verity.Api.Tests/Benchmark/ask-meaning-third.json). The same author wrote questions, answers and rules.
 
 ### Choices without a model
 
@@ -326,7 +352,7 @@ The model can't ask back any more, because a list of queries from a model was th
 | When | What the person can choose |
 |---|---|
 | A word has several meanings | One of the meanings. Nothing is sent |
-| The model's plan is refused, no model answers, or it says that the data can't answer | Up to 4 numbers that the question names, each with its limits and its group. Ask answers the chosen one by its fixed rules |
+| Nothing that the question could mean passes the checks, the model's plan is refused, no model answers, or it says that the data can't answer | Up to 4 numbers that the question names, each with its limits and its group. Ask answers the chosen one by its fixed rules |
 
 These come from the question's own parts and never from a model, and the page doesn't show them as the answer. **What is lost:** a model could suggest a reading that isn't in the words of the question. Verity can't.
 
