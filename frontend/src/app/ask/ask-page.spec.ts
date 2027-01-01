@@ -289,6 +289,13 @@ describe('AskPage', () => {
     }
   });
 
+  it('doesn’t call an answer of the fixed rules one of an AI', async () => {
+    const { press, text } = await agent(() => of(given({ sent: [], provider: null })));
+    await press('Ask AI');
+    for (const part of ['rose by 10.9%', 'No AI was asked, and nothing was sent.', 'Verity’s fixed rules chose these queries']) expect(text()).toContain(part);
+    expect(text()).not.toContain('An AI chose');
+  });
+
   it('has no button for an AI when the API doesn’t offer one', async () => {
     const { text } = await agent(() => of(given()), false);
     expect(text()).not.toContain('Ask AI');

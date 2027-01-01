@@ -41,6 +41,7 @@ public sealed partial class AskOutline
     private const string Narrow = Not + "It gives too many details at once, which can point to one person. Leave some of them out.";
     private const string TwoValues = Not + "It names two different values without saying how they belong together. Write “North and South”, for example.";
     private const string Unsure = Not + "Verity can’t tell for sure what each of its limits belongs to, such as a region, an age or a year. Ask for one number at a time, with the limits at the end.";
+    private const string WhichDate = Not + "Verity can’t tell which date you mean. Say it, for example “policies that started in 2024” or “customers who joined in 2024”.";
     private const string Vague = "That can mean several things. Choose one, or change the question.";
 
     // ---------- What a question can hold ----------
@@ -73,6 +74,8 @@ public sealed partial class AskOutline
         (?:most|(?<low>least)) (?:common|often|frequent|frequently) => compare highest, measure count
         (?:above|over|(?:higher|more|greater|larger|bigger) than) (?:the )?(?:overall )?(?:average|mean)(?! (?:claims?|premiums?|amounts?|age|customer)(?!\S)) => compare above_average
         (?:below|under|(?:lower|less|fewer|smaller) than) (?:the )?(?:overall )?(?:average|mean)(?! (?:claims?|premiums?|amounts?|age|customer)(?!\S)) => compare below_average
+        older than (?:the )?(?:average|mean)(?: age| customer)? => field age, compare above_average
+        younger than (?:the )?(?:average|mean)(?: age| customer)? => field age, compare below_average
         (?:{{High}})(?= (?:and (?:the )?(?:{{Low}}) )?(?:{{Adjective}} )*claim(?! {{After}}(?!\S))(?!\S)) => measure largest, field amount
         (?:{{Low}})(?= (?:and (?:the )?(?:{{High}}) )?(?:{{Adjective}} )*claim(?! {{After}}(?!\S))(?!\S)) => measure smallest, field amount
         (?:on )?(?:average|avg|mean) => measure average
@@ -188,7 +191,9 @@ public sealed partial class AskOutline
         // The older check looks at the question as it was written. It is a second layer now, for what would leave, and still refuses what it always did.
         if (AskContext.Problem(question) is { } problem) return new(null, problem);
         if (parts.Count > MostParts) return new(null, Narrow);
-        return AskFilters.Of(parts, today) is { } filters ? new(new(user, filters)) : new(null, Unsure);
+        if (AskFilters.Of(parts, today) is { } filters) return new(new(user, filters));
+        var year = parts.FindIndex(p => p.Kind == "period"); // "policies in 2024": started, ended or in force. With a date in front of it, would the question be clear?
+        return new(null, year >= 0 && AskFilters.Of([.. parts[..year], new("field", "start_date"), .. parts[year..]], today) is not null ? WhichDate : Unsure);
     }
 
     /// <summary>Reads what stands at one place, and says how long it was. 0: no rule knows it.</summary>

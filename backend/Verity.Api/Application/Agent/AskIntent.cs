@@ -99,7 +99,7 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
                 }
                 else if (kinds.Count > 0) settled = false; // "the average claims": their number or their amount
                 else if (before is { Kind: "field" or "filter" } or { Kind: "link", Is: "of" or "all" or "by" or "its" }) around.Add(new(MetricKind.Count, of, null, i));
-                else found.Add(new(MetricKind.Count, of, null, i, before is { Kind: "compare" } or { Kind: "link", Is: "than" }));
+                else found.Add(new(MetricKind.Count, of, null, i, before is { Kind: "compare" } or { Kind: "link", Is: "than" } && !parts.Take(i).Contains(part))); // "customers in the North … than customers in the South" are the same ones
                 kinds.Clear();
             }
         }

@@ -32,6 +32,7 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
     private const string NotThere = "The loaded customers, policies and claims can’t answer that.";
     private const string Failed = "AI couldn’t answer that this time, so there is no answer. Nothing was guessed.";
     private const string Unbound = "The plan that came back doesn’t fit the limits of your question, so nothing ran and there is no answer. Name the records that you want to count, and ask for one number at a time.";
+    private const string NoMeaning = "Verity can’t work out one answer to that. Ask for one thing at a time.";
     private const string Single = " You can ask for one of its numbers on its own.";
     private const string Broken = "The database couldn’t answer that, so there is no answer. Nothing was guessed.";
 
@@ -55,8 +56,6 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
         if (Never(question, today) is { } never) return Only("refused", never);
         var read = AskOutline.Of(user, question, today);
         if (read.Outline is not { } outline) return Only(read.Choices.Count > 0 ? "unclear" : "refused", read.Message) with { Choices = [.. read.Choices.Select(Schema.Write).Distinct()] };
-        if (!await planner.IsAllowedAsync(outline, ct)) return Only("unavailable", "You haven’t allowed Ask to use AI. Nothing was sent.", "no_permission");
-
         // Without a plan the person still gets the numbers that the question names, to choose from
         AgentAnswer Instead(AgentAnswer without) => Recipe.Offers(outline) is { Count: > 0 } offers ? without with { Headline = without.Headline + Single, Choices = [.. offers.Select(Schema.Write)] } : without;
         IReadOnlyList<string> sent = [.. outline.Parts.Select(p => $"{p.Kind}: {p.Is}")];
@@ -64,6 +63,12 @@ public sealed partial class AskAgent(AskPlanner planner, AskRunner runner, Tenan
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, late.Token);
         try
         {
+            // A question with one meaning needs no model, and one without any would only get a plan that is refused
+            var meanings = planner.OldForm ? null : Recipe.Meanings(outline);
+            if (meanings is [var only]) return await runner.RunAsync(outline, only, limit.Token) is var found ? new(question, "answered", found.Headline, found.Evidence, found.Calculations, [], found.Notes, []) : null!;
+            if (meanings is []) return Instead(Only("refused", NoMeaning));
+            if (!await planner.IsAllowedAsync(outline, limit.Token)) return Only("unavailable", "You haven’t allowed Ask to use AI. Nothing was sent.", "no_permission");
+
             var plan = await planner.PlanAsync(outline, limit.Token);
             if (plan.Step is not { } step) return Instead(Only("unavailable", Failed, plan.Failure)) with { Sent = plan.Asked ? sent : [] };
             var (provider, model) = await db.RunAsync(user, async c => (await c.QueryAsync("select provider, model from app.ai_calls where id = $1", r => (r.GetString(0), r.GetString(1)), limit.Token, plan.Call!.Value))[0], limit.Token);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Verity.Api.Application.Agent;
@@ -82,6 +83,39 @@ internal sealed record Recipe(int Version, Shape Shape, What First, What? Second
         }
         Step? Again(Shape shape) => (this with { Shape = shape }).Plan(outline);
     }
+
+    /// <summary>
+    /// Every meaning that the question can have: all recipes about its measures and its group, tried one by one, and kept if the plan passes the checks that a model's plan has to pass. So a model could never add one.
+    /// One: that is the answer, and no model is needed. None: no model's plan would pass either. Several: somebody has to choose.
+    /// </summary>
+    public static IReadOnlyList<Step> Meanings(AskOutline outline)
+    {
+        var intent = AskIntent.Of(AskIntent.Plain(outline.Parts));
+        var measures = Enum.GetValues<What>().Select(what => (What: what, At: intent.Measures.FirstOrDefault(w => w.Is(new(Metric(what), [], [], [], Order.None)))?.At))
+            .Where(m => !intent.Settled || m.At is not null).OrderBy(m => m.At ?? int.MaxValue).Select(m => m.What).ToList(); // in the order of the question, which is also the order of the answer
+        By?[] groups = [null, .. Enum.GetValues<By>().Where(b => outline.Parts.Any(p => p.Kind == "group" && p.Is == DataSummary.Named(b))).Select(b => (By?)b)];
+        var (found, seen) = (new List<Step>(), new HashSet<string>());
+        foreach (var shape in Enum.GetValues<Shape>()) foreach (var first in measures) foreach (var second in measures.Select(m => (What?)m).Prepend(null)) foreach (var group in groups)
+        {
+            var recipe = new Recipe(1, shape, first, second, group);
+            if (recipe.Plan(outline) is not { Action: StepAction.Plan } step || !seen.Add(Meaning(step))) continue;
+            if (Contract.Check(JsonSerializer.Serialize(step, Contract.Json), outline).Problems.Count > 0 || Contract.Strays(step, outline).Count > 0 || Contract.Bound(outline, step) is null) continue;
+            found.Add(step);
+            if (recipe.Turned()?.Plan(outline) is { } turned) seen.Add(Meaning(turned)); // says the same
+        }
+        return found;
+    }
+
+    /// <summary>A plan without the order of its groups, which changes nothing that it says.</summary>
+    internal static string Meaning(Step step) => JsonSerializer.Serialize(step with { Calls = [.. step.Calls.Select(c => c.Query is null ? c : c with { Query = c.Query with { Order = Order.None } })] }, Contract.Json);
+
+    /// <summary>"A is more than B" is "B is less than A", and two numbers can be shown in any order. Null: it can't be turned around.</summary>
+    internal Recipe? Turned() => Second is not { } second ? null : Shape switch
+    {
+        Shape.Show or Shape.Difference or Shape.SameHighest => Shape,
+        Shape.IsMore => Shape.IsLess, Shape.IsLess => Shape.IsMore, Shape.WhereMore => Shape.WhereLess, Shape.WhereLess => Shape.WhereMore,
+        _ => (Shape?)null,
+    } is { } shape ? this with { Shape = shape, First = second, Second = First } : null;
 
     /// <summary>
     /// The numbers that the question names, each on its own with its limits and its group. When no plan is good enough, the person can choose one of them, and Ask answers it without AI.

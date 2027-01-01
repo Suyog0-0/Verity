@@ -43,7 +43,7 @@ const TITLES = { answered: 'Answer', unclear: 'Which do you mean?', refused: 'No
         }
         @if (a.outcome === 'answered') {
           <h3 class="mt-8 text-base font-semibold">What the numbers are</h3>
-          <p class="mt-1 max-w-[65ch] text-muted">{{ test() ? 'A test program' : 'An AI' }} chose these queries, and Verity counted the numbers in your data. Check that the queries ask what you mean.</p>
+          <p class="mt-1 max-w-[65ch] text-muted">{{ !a.sent.length ? 'Verity’s fixed rules' : test() ? 'A test program' : 'An AI' }} chose these queries, and Verity counted the numbers in your data. Check that the queries ask what you mean.</p>
           <ul class="mt-3 border-t border-line">
             @for (e of a.evidence; track e.id) {
               <li class="border-b border-line py-4"><p class="wrap-anywhere"><span class="mr-2 font-semibold">[{{ e.id }}]</span>{{ e.result.question }}</p>

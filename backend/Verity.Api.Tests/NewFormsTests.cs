@@ -101,15 +101,35 @@ public sealed class NewFormsTests(ApiFixture api) : IClassFixture<ApiFixture>
     // ---------- Ask ----------
     private static string Say(Shape shape, What first, What? second = null, By? group = null) => JsonSerializer.Serialize(new Recipe(1, shape, first, second, group), Contract.Json);
 
+    private const string Several = "What are the claim amounts by status?"; // total, average, median, largest or smallest: the question doesn't say, so a model may choose
+
+    /// <summary>The fixed rules find the one meaning, so no model is asked, and no permission is needed. Nothing is recorded as a call either.</summary>
+    [Fact]
+    public async Task A_question_with_one_meaning_is_answered_without_a_model()
+    {
+        var user = await Holdout.Loaded.Value;
+        var fake = new FakeProvider("no");
+        await using var app = Api(fake);
+        await using var scope = app.Services.CreateAsyncScope();
+        var ask = scope.ServiceProvider.GetRequiredService<AskAgent>();
+        foreach (var c in Holdout.Asked.Concat(Holdout.Next))
+        {
+            var answer = await ask.AskAsync(user, c.Question, Ct);
+            Assert.True(answer is { Outcome: "answered", Sent.Count: 0, Provider: null, Failure: null }, $"{c.Question}: {answer.Outcome}");
+            if (c.Id == "E203") Assert.All(new[] { "3295", "1680", "470", "250" }, n => Assert.Contains(n, JsonSerializer.Serialize(answer.Evidence))); // worked out by hand
+        }
+        var none = await ask.AskAsync(user, "What is the total premium by type and region?", Ct); // two groups at once: no recipe says that, so no model could
+        Assert.Equal(("refused", 0, 0), (none.Outcome, none.Sent.Count, fake.Calls));
+    }
+
     [Fact]
     public async Task A_recipe_becomes_an_answer_with_numbers_from_the_database()
     {
         var user = await Holdout.Loaded.Value;
-        var c = Holdout.Next.Single(n => n.Id == "E203"); // any answer worked out by hand
-        var fake = new FakeProvider(Say(Shape.Show, What.TotalAmount, What.CountClaims, By.Status));
+        var fake = new FakeProvider(Say(Shape.Show, What.TotalAmount, null, By.Status));
         await using var app = Api(fake);
-        var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), c.Question);
-        Assert.Equal(("answered", 1, Recipe.Prompt, 2), (answer.Outcome, fake.Calls, fake.Last!.Instructions, answer.Evidence.Count));
+        var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), Several);
+        Assert.Equal(("answered", 1, Recipe.Prompt, 1), (answer.Outcome, fake.Calls, fake.Last!.Instructions, answer.Evidence.Count));
         var shown = JsonSerializer.Serialize(answer.Evidence);
         Assert.All(new[] { "3295", "1680", "470", "250" }, n => Assert.Contains(n, shown));
         Assert.Equal(["question"], JsonNode.Parse(fake.Last.Input)!.AsObject().Select(p => p.Key));
@@ -122,7 +142,7 @@ public sealed class NewFormsTests(ApiFixture api) : IClassFixture<ApiFixture>
         var page = await File.ReadAllTextAsync(Path.Combine(Files.Folder(), "../../docs/v3/architecture.md"), Ct);
         var fake = new FakeProvider(Say(Shape.WhereAboveAverage, What.CountClaims, null, By.Region));
         await using var app = Api(fake);
-        Assert.Equal("answered", (await AskAgentTests.AskAsync(AskAgentTests.Client(app, await Holdout.Loaded.Value), "Which regions have claims above the average?")).Outcome);
+        Assert.NotNull((await app.Services.GetRequiredService<AskPlanner>().PlanAsync(AskOutline.Of(await Holdout.Loaded.Value, "Which regions have claims above the average?", PilotTests.Today).Outline!, Ct)).Step);
         Assert.Contains(Say(Shape.WhereAboveAverage, What.CountClaims, null, By.Region), page);
         Assert.Contains(fake.Last!.Input, page.Replace("\n ", ""));
     }
@@ -131,19 +151,18 @@ public sealed class NewFormsTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task A_recipe_about_something_else_never_runs_and_is_not_corrected()
     {
         var user = await Holdout.Loaded.Value;
-        const string question = "What is the total claim amount for each status, and how many claims are there?";
-        foreach (var (bad, outcome) in new[] { ("{}", "unavailable"), ("no", "unavailable"), (Say(Shape.Show, What.TotalAmount, What.CountClaims, By.Gender), "unavailable"), (Say(Shape.Show, What.AverageAmount, What.CountClaims, By.Status), "unavailable"),
-            (Say(Shape.Change, What.TotalAmount), "unavailable"), (Say(Shape.Show, What.TotalAmount, What.CountClaims, By.Status).Replace("\"version\"", "\"sql\":\"select 1\",\"version\""), "unavailable"),
+        foreach (var (bad, outcome) in new[] { ("{}", "unavailable"), ("no", "unavailable"), (Say(Shape.Show, What.TotalAmount, null, By.Gender), "unavailable"), (Say(Shape.Show, What.CountClaims, null, By.Status), "unavailable"),
+            (Say(Shape.Change, What.TotalAmount), "unavailable"), (Say(Shape.Show, What.TotalAmount, null, By.Status).Replace("\"version\"", "\"sql\":\"select 1\",\"version\""), "unavailable"),
             (Holdout.All.Plans["E101"][0].GetRawText(), "unavailable"), (Say(Shape.Cannot, What.CountClaims), "refused") })
         {
             var fake = new FakeProvider(bad);
             await using var app = Api(fake);
-            var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), question);
+            var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), Several);
             Assert.True((outcome, 0, 1) == (answer.Outcome, answer.Evidence.Count, fake.Calls), $"{bad}: {answer.Outcome}, {fake.Calls}");
         }
-        var (one, two) = (new FakeProvider("{}"), new FakeProvider(Say(Shape.Show, What.TotalAmount, What.CountClaims, By.Status)) { Model = "fake-2" });
+        var (one, two) = (new FakeProvider("{}"), new FakeProvider(Say(Shape.Show, What.TotalAmount, null, By.Status)) { Model = "fake-2" });
         await using var both = Api(one, two);
-        var second = await AskAgentTests.AskAsync(AskAgentTests.Client(both, user), question);
+        var second = await AskAgentTests.AskAsync(AskAgentTests.Client(both, user), Several);
         Assert.Equal(("answered", "fake-2", 1, 1, one.Last!.Input), (second.Outcome, second.Model, one.Calls, two.Calls, two.Last!.Input));
     }
 
@@ -152,12 +171,11 @@ public sealed class NewFormsTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Without_a_plan_the_person_can_choose_one_of_the_numbers()
     {
         var user = await Holdout.Loaded.Value;
-        const string question = "What is the total claim amount for each status, and how many claims are there?";
-        foreach (var (reply, outcome) in new[] { ("no", "unavailable"), (Say(Shape.Show, What.AverageAmount, What.CountClaims, By.Status), "unavailable"), (Say(Shape.Cannot, What.CountClaims), "refused") })
+        foreach (var (reply, outcome) in new[] { ("no", "unavailable"), (Say(Shape.Show, What.CountClaims, null, By.Status), "unavailable"), (Say(Shape.Cannot, What.CountClaims), "refused") })
         {
             await using var app = Api(new FakeProvider(reply));
-            var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), question);
-            Assert.Equal((outcome, 0, 2), (answer.Outcome, answer.Evidence.Count, answer.Choices.Count));
+            var answer = await AskAgentTests.AskAsync(AskAgentTests.Client(app, user), Several);
+            Assert.Equal((outcome, 0, 4), (answer.Outcome, answer.Evidence.Count, answer.Choices.Count));
             Assert.EndsWith("You can ask for one of its numbers on its own.", answer.Headline);
         }
         var (offered, wrong, today) = (0, new List<string>(), new DateOnly(2026, 12, 24));

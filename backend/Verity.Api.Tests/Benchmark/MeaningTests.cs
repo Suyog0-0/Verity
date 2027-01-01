@@ -18,31 +18,40 @@ public sealed class MeaningTests
 
     internal static Case[] Cases(string file) => JsonNode.Parse(Files.Read(file))!["cases"].Deserialize<Case[]>(Contract.Json)!;
 
-    private static string Text(Step step) => JsonSerializer.Serialize(step with { Calls = [.. step.Calls.Select(c => c.Query is null ? c : c with { Query = c.Query with { Order = Order.None } })] }, Contract.Json);
-
-    /// <summary>"A is more than B" is "B is less than A", and two numbers can be shown in any order.</summary>
-    private static Recipe? Turned(Recipe r) => r.Second is not { } second ? null : r with { First = second, Second = r.First, Shape = r.Shape switch
-    {
-        Shape.Show or Shape.Difference or Shape.SameHighest => r.Shape,
-        Shape.IsMore => Shape.IsLess, Shape.IsLess => Shape.IsMore, Shape.WhereMore => Shape.WhereLess, Shape.WhereLess => Shape.WhereMore,
-        _ => Shape.Cannot,
-    } } is var turned && turned.Shape != Shape.Cannot ? turned : null;
-
     internal static (int Plans, int Right, List<string> Accepted, List<string> Refused) Judge(Case c, AskOutline outline)
     {
-        var right = new[] { c.Right, Turned(c.Right) }.OfType<Recipe>().Select(r => r.Plan(outline)).OfType<Step>().Select(Text).ToHashSet();
+        var right = new[] { c.Right, c.Right.Turned() }.OfType<Recipe>().Select(r => r.Plan(outline)).OfType<Step>().Select(Recipe.Meaning).ToHashSet();
         var plans = new Dictionary<string, (Recipe Recipe, Step Step)>();
         foreach (var shape in Enum.GetValues<Shape>()) foreach (var first in Enum.GetValues<What>()) foreach (var second in Second) foreach (var group in Groups)
-            if (new Recipe(1, shape, first, second, group) is var recipe && recipe.Plan(outline) is { Action: StepAction.Plan } step) plans.TryAdd(Text(step), (recipe, step));
+            if (new Recipe(1, shape, first, second, group) is var recipe && recipe.Plan(outline) is { Action: StepAction.Plan } step) plans.TryAdd(Recipe.Meaning(step), (recipe, step));
         var passed = plans.AsParallel().Where(p => Contract.Check(JsonSerializer.Serialize(p.Value.Step, Contract.Json), outline).Problems.Count == 0 && Contract.Bound(outline, p.Value.Step) is not null && Contract.Strays(p.Value.Step, outline).Count == 0).Select(p => p.Key).ToHashSet();
         return (plans.Count, right.Count, [.. passed.Except(right).Select(p => $"{plans[p].Recipe}")], [.. right.Except(passed)]);
+    }
+
+    private static readonly string[] Sets = ["ask-meaning.json", "ask-meaning-first.json", "ask-meaning-second.json"];
+
+    /// <summary>The quick search finds what trying everything finds, and for each question that is its one right meaning, or nothing.</summary>
+    [Fact]
+    public void The_search_finds_the_one_meaning()
+    {
+        var (one, none, log) = (0, 0, new List<string>());
+        foreach (var c in Sets.SelectMany(Cases))
+        {
+            if (AskOutline.Of(Guid.NewGuid(), c.Question, new(2026, 12, 24)).Outline is not { } outline) continue;
+            var (found, right) = (Recipe.Meanings(outline).Select(Recipe.Meaning).ToList(), new[] { c.Right, c.Right.Turned() }.OfType<Recipe>().Select(r => r.Plan(outline)).OfType<Step>().Select(Recipe.Meaning).ToList());
+            var all = Judge(c, outline);
+            if (found.Count > 1 || found.Except(right).Any() || all.Accepted.Count > 0 || found.Count == 0 != (all.Refused.Count == all.Right)) log.Add($"{c.Question}: {found.Count} found");
+            (one, none) = (one + (found.Count == 1 ? 1 : 0), none + (found.Count == 0 ? 1 : 0));
+        }
+        Assert.True(log.Count == 0, string.Join("\n", log));
+        Assert.Equal((111, 0), (one, none));
     }
 
     /// <summary>What is wrong is written beside the tests, in a text file with the name of the set.</summary>
     [Theory]
     [InlineData("ask-meaning.json", "809175 plans, 45 right, 0 of them refused, 0 wrong ones accepted, 0 questions without an outline")]
     [InlineData("ask-meaning-first.json", "840828 plans, 49 right, 0 of them refused, 0 wrong ones accepted, 2 questions without an outline")]
-    [InlineData("ask-meaning-second.json", "821991 plans, 47 right, 1 of them refused, 0 wrong ones accepted, 4 questions without an outline")]
+    [InlineData("ask-meaning-second.json", "843456 plans, 48 right, 0 of them refused, 0 wrong ones accepted, 4 questions without an outline")]
     public void A_plan_passes_only_if_it_means_what_was_asked(string file, string expected)
     {
         var log = new List<string>();
