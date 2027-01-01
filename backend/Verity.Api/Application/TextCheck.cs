@@ -37,8 +37,8 @@ public static partial class TextCheck
             (int[] Filled, List<Line> Tops, int Lines) seen = ([], [], 0);
             if (ways.Count == 0)
             {
-                var (wide, narrow) = (Aligned(file, dataset, 2, ref seen), Aligned(file, dataset, 1, ref seen));
-                ways.AddRange(narrow.Count > 0 && wide.Any(w => w.Columns < narrow[0].Columns) ? narrow : [.. wide, .. narrow]); // no name has a blank then, so the narrow one is no guess
+                ways.AddRange(Aligned(file, dataset, 2, ref seen));
+                ways.AddRange(Aligned(file, dataset, 1, ref seen));
             }
             var most = ways.Select(w => w.Columns).DefaultIfEmpty().Max();
             clear |= ways.Any(w => w.Uneven == 0 && w.Columns > 2); // every line is lined up, so single blanks are parts of names and values
@@ -46,7 +46,7 @@ public static partial class TextCheck
                 if (!clear) ways.AddRange(Separated(file, dataset, separator, ref clear).Where(w => 5 * w.Uneven <= w.Records // any sentence has spaces
                     && !seen.Tops.Exists(l => (l.Number < w.Line && separator != " " || l.Number == w.Line && w.Names) && Mistaken(separator, l.Text, seen.Filled, seen.Lines))
                     && w.Columns >= most)); // where the columns are lined up, fewer of them means that two were taken for one
-            ways = [.. ways.DistinctBy(w => (w.Columns, w.Names))];
+            ways = [.. ways.DistinctBy(w => (w.Columns, w.Names, string.Join('\n', w.Header)))];
         }
         if (ways.Any(w => w.First == 0)) ways.RemoveAll(w => w.First > 0); // lines above the table only if there is no reading without them
         return [.. ways.Where(w => !CsvCheck.Pairs(w.Header) && !Beside(w.Header) && CsvCheck.CheckNames(w.Names ? Numbered(w.Header) : Numbered(new string[w.Width]), dataset) is null).Select(w => w.Format)];
@@ -255,7 +255,7 @@ public static partial class TextCheck
         seen = ([.. all], tops, lines);
         // Mostly the rows hold a number or a date and the names don't. Then the names are the last line before the rows, and a title above them can't be taken for them.
         var data = tops.ConvertAll(l => l.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(CsvCheck.LooksLikeData));
-        var start = Math.Max(data.IndexOf(true), 0);
+        var start = Math.Max(Enumerable.Range(0, data.Count).FirstOrDefault(i => data[i] && data.ElementAtOrDefault(i + 1), data.IndexOf(true)), 0); // a title can hold a date too
         var sure = data.Skip(start).Count(d => d) is var n && n > 1 && 5 * n >= 4 * (data.Count - start);
         (int Line, List<(int Start, int End)> Runs, string[] Cells, int[] Filled) best = (0, [], [], []);
         for (var k = 0; k < Math.Min(MostTop, tops.Count) && lines - k > 3; k++)
@@ -265,10 +265,11 @@ public static partial class TextCheck
                 if ((!sure || k == Math.Max(start - 1, 0)) && (Runs(tops[k].Text, all, most, gap, Strip.Sure) ?? Runs(tops[k].Text, all, most, gap)) is { } runs && runs.Count > best.Runs.Count)
                     best = (k, runs, Cells(tops[k].Text, runs), [.. all]);
         }
-        List<Way> ways = [.. Lined(best)];
+        var ways = Lined(best);
         // One blank below one another in every line, and nothing that says whether two columns meet there: both readings, and a person chooses.
-        if (gap == 2 && ways.Count > 0 && new[] { 0, (lines - best.Line) / 10 }.Select(most => Runs(tops[best.Line].Text, best.Filled, most, gap, Strip.Any)).FirstOrDefault(r => r?.Count > best.Runs.Count) is { } more)
-            ways.AddRange(Lined((best.Line, more, Cells(tops[best.Line].Text, more), [.. best.Filled])));
+        if (gap == 2 && ways.Count > 0)
+            ways.AddRange(new[] { 0, (lines - best.Line) / 10 }.Select(most => Runs(tops[best.Line].Text, best.Filled, most, gap, Strip.Any)).Where(r => r?.Count > best.Runs.Count)
+                .Select(r => Lined((best.Line, r!, Cells(tops[best.Line].Text, r!), best.Filled))).FirstOrDefault(w => w.Count > 0) ?? []);
         return ways;
 
         List<Way> Lined((int Line, List<(int Start, int End)> Runs, string[] Cells, int[] Filled) way)
@@ -309,20 +310,25 @@ public static partial class TextCheck
             var (start, end) = runs[k];
             if (filled[start..end].Any(f => f > most)) continue;
             var (left, right) = (k > 0 && start > 1 && !char.IsWhiteSpace(names[start - 2]), k + 1 < runs.Count && end + 1 < names.Length && !char.IsWhiteSpace(names[end + 1]));
+            if (left && right) right = filled[runs[k - 1].End - 1] > most || filled[runs[k + 1].Start] <= most; // the one before, if its first word is wider than the values already
             if (left == right) continue;
             runs[left ? k - 1 : k] = left ? (runs[k - 1].Start, end) : (start, runs[k + 1].End);
             runs.RemoveAt(left ? k : k + 1);
         }
         return Cells(names, runs).Contains("") ? null : runs;
 
-        // One blank in every line and in the names. Two columns meet there for sure if the names are further apart, or if nearly every line has a value
-        // before it, of different lengths, and all of them end there (numbers at the right) or are filled up with blanks until there (words at the left).
+        // One blank in every line. Two columns meet there for sure if the names are further apart, or if the values before it have different lengths and all
+        // end there (numbers at the right) or are filled up with blanks until there (words at the left). In "Ruth Novak" and "Bo Silva" the shorter word pulls
+        // the next one into the gap, so then it is one column.
         bool Border((int Start, int End) before, int at)
         {
             if (strip == Strip.None || gap != 2 || at <= before.End || at >= names.Length || string.IsNullOrWhiteSpace(names[before.Start..before.End])) return false;
             bool Full(int i) => filled[i] > most && 5 * filled[i] >= 4 * filled.Max();
             var (first, last) = (filled[before.Start], filled[before.End - 1]);
-            return strip == Strip.Any || char.IsWhiteSpace(names[before.End - 1]) || first < last && Full(before.End - 1) || last < first && Full(before.Start) && Full(at);
+            var next = at;
+            while (next < names.Length && char.IsWhiteSpace(names[next]) && filled[next] > most) next++;
+            return strip == Strip.Any || char.IsWhiteSpace(names[before.End - 1]) || next > at && next < names.Length && !char.IsWhiteSpace(names[next])
+                || Math.Abs(first - last) > 2 * filled[before.End] && (first < last && Full(before.End - 1) || last < first && Full(before.Start) && Full(at));
         }
 
         // How wide the blank is below the names, where even the names have one. A name can reach further than the values below it.
