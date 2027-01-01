@@ -115,6 +115,19 @@ The first unseen set found a fault in the new reader too. Two files had "Full na
 
 **The 2 that were accepted though unclear:** "please turn over" stood below a row, and both pieces looked like values of their columns. It became a row of its own, and the row above it lost its rest. Such lines are set aside now. That was changed after the run, so the table stays as it is.
 
+**The second set again, with the corrected reader,** on 1 January 2027, commit `168755a`. It is a check of the fix and no longer an unseen test, because the fix was made after seeing this set:
+
+| | Read without a question, 106 files | With the right choice, 6 files | Together |
+|---|---|---|---|
+| Rows read right | 3,794 | 301 | 4,095 |
+| **Rows read wrong** | **0** | **0** | **0** |
+| **Rows lost** | **0** | **0** | **0** |
+| **Accepted though unclear** | **0** | **0** | **0** |
+| Set aside, and nobody could read them for sure | 53 | 5 | 58 |
+| Set aside, although one reading was right | 3 | 0 | 3 |
+
+The other 436 rows are in the 8 refused files. A second count, written apart from the one in the tests, gave the same numbers. With the reader from before the fix it found the 2 lines. This run compared the finding of the layout and the reading of the rows. It didn't go through an upload, Spark or the sandbox.
+
 After the last change, 2,400 more files of the same program had 0 wrong, 0 lost and 0 accepted though unclear. 125 of them asked a person, and 101 were refused. Their words were known, so they are no unseen test.
 
 **The price:** 4 files of the older sets are read with more care. 3 that were a choice or read before are refused, and 1 became a choice.
