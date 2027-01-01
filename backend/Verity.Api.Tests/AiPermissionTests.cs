@@ -130,7 +130,7 @@ public sealed class AiPermissionTests(ApiFixture api) : IClassFixture<ApiFixture
     {
         var fake = Fake();
         await using var app = With(fake);
-        var answer = await (await Client(app, Guid.NewGuid()).PostAsJsonAsync("/api/ask/agent", new { question = "Compare the average premium of motor and home policies" }, Ct)).Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+        var answer = await (await Client(app, Guid.NewGuid()).PostAsJsonAsync("/api/ask/agent", new { question = "What are the claim amounts by region?" }, Ct)).Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
         Assert.Equal(("unavailable", "no_permission", 0), (answer.GetProperty("outcome").GetString(), answer.GetProperty("failure").GetString(), answer.GetProperty("sent").GetArrayLength()));
         Assert.Equal(0, fake.Calls);
     }

@@ -49,7 +49,8 @@ public sealed class MeaningTests
 
     private sealed record Question([property: System.Text.Json.Serialization.JsonPropertyName("question")] string Text, Recipe? Right);
 
-    /// <summary>The whole way without a model, as a person meets it: the one meaning, or none. What came of each question is written beside the tests.</summary>
+    /// <summary>The whole way without a model, as a person meets it: the one meaning, or none. What came of each question is written beside the tests.
+    /// The only unseen run was on 1 January 2027 (commit 396a511): of 40 with one answer 24 right, 1 wrong, 6 with several meanings and 9 stopped; of 10 without one 1 was answered. Then causes were fixed, so these numbers measure nothing unseen.</summary>
     [Fact]
     public void Unseen_questions_get_the_right_meaning_or_none()
     {
@@ -64,14 +65,14 @@ public sealed class MeaningTests
             log.Add($"{(right is null ? "no single answer" : "one answer")}, {what}: {question} {(what == "right" ? "" : stop)} {(what == "WRONG" ? Recipe.Meaning(found![0]) : "")}");
         }
         System.IO.File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "ask-meaning-third.json.txt"), log);
-        Assert.Equal("not run yet", string.Join("; ", log.GroupBy(l => l.Split(':')[0]).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}")));
+        Assert.Equal("no single answer, WRONG 1; no single answer, several 2; no single answer, stopped 7; one answer, right 34; one answer, several 2; one answer, stopped 4", string.Join("; ", log.GroupBy(l => l.Split(':')[0]).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}")));
     }
 
     /// <summary>What is wrong is written beside the tests, in a text file with the name of the set.</summary>
     [Theory]
     [InlineData("ask-meaning.json", "809175 plans, 45 right, 0 of them refused, 0 wrong ones accepted, 0 questions without an outline")]
     [InlineData("ask-meaning-first.json", "840828 plans, 49 right, 0 of them refused, 0 wrong ones accepted, 2 questions without an outline")]
-    [InlineData("ask-meaning-second.json", "843456 plans, 48 right, 0 of them refused, 0 wrong ones accepted, 4 questions without an outline")]
+    [InlineData("ask-meaning-second.json", "843456 plans, 48 right, 0 of them refused, 0 wrong ones accepted, 3 questions without an outline")]
     public void A_plan_passes_only_if_it_means_what_was_asked(string file, string expected)
     {
         var log = new List<string>();

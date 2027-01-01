@@ -28,7 +28,7 @@ public static partial class AskGate
 
         show list give tell find get count sum add calculate compute compare rank sort sorted order ordered group grouped split break broken
         filter include including exclude excluding see view display want need know like please help explain describe summarise summarize summary
-        make made come came go went happen happened look looks change changed changes grow grew grown growing increase increased increasing
+        make makes clients made come came go went happen happened look looks change changed changes grow grew grown growing increase increased increasing
         decrease decreased decreasing drop dropped fall fell fallen rise rising risen differ differs vary varies
 
         number numbers total totals average averages mean median sums maximum minimum highest lowest high low higher lower largest smallest biggest

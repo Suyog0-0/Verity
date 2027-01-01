@@ -141,7 +141,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var app = Api(Fake(Regions));
         var answer = await AskAsync(Client(app, Guid.NewGuid()), "Tell me about claims in the North");
         Assert.Equal("Number of claims with region North: 0.", answer.Headline);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PostAsJsonAsync("/api/ask/agent", new { question = "Tell me about claims" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PostAsJsonAsync("/api/ask/agent", new { question = "What are the claim amounts by region?" }, Ct)).StatusCode);
     }
 
     // ---------- When it may be asked at all ----------

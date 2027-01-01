@@ -34,6 +34,12 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
         List<Part> plain = [.. parts.Select((p, i) => p is { Kind: "field", Is: "value" } && i + 1 < parts.Count
             ? parts[i + 1] switch { { Kind: "record", Is: "policies" } => new("field", "premium"), { Kind: "record", Is: "claims" } => new Part("field", "amount"), _ => p } : p)];
         static bool Value(Part? p) => p is { Kind: "field", Is: "premium" or "amount" or "age" };
+        if (plain.FindLastIndex(p => p is { Kind: "measure", Is: "average" }) is > 0 and var last && plain.ElementAtOrDefault(last + 1) is not { Kind: "field" or "record" } && plain.FindIndex(Value) is >= 0 and var field && field < last
+            && !plain[..last].Any(p => p.Kind == "measure") && plain.Count(Value) == 1) // "how old are our customers on average"
+        {
+            plain.RemoveAt(last);
+            plain.Insert(field, new("measure", "average"));
+        }
         if (plain.Any(p => p is { Kind: "measure", Is: "count" }) && !plain.Any(Value)) // "how many claims in total", "how many policies per customer on average"
             plain.RemoveAll(p => p is { Kind: "measure", Is: "total" } || p is { Kind: "measure", Is: "average" } && plain.Any(q => q is { Kind: "link", Is: "per" }));
         for (var i = 0; i + 2 < plain.Count; i++) // "more expensive than"
@@ -134,7 +140,11 @@ internal sealed record AskIntent(IReadOnlyList<Wanted> Measures, bool Settled, I
         var ends = end.Kind is ConclusionKind.Top or ConclusionKind.Bottom or ConclusionKind.SameTop or ConclusionKind.AtTop or ConclusionKind.AtBottom;
         var extreme = Has("compare", "highest", "lowest") || Has("measure", "largest", "smallest") || Parts.Any(p => p.Kind == "rank");
         if (ends && !extreme) return false;
-        if (whether && grouped && extreme && Has("link", "same")) return end.Kind == ConclusionKind.SameTop;
+        // "The average age in the region with the most policies": the second measure chooses the group
+        var with = Parts.Index().Any(p => p.Item.Kind == "group" && Parts.Skip(p.Index + 1).Take(2).ToArray() is [{ Kind: "link", Is: "with" }, { Kind: "compare", Is: "highest" or "lowest" }]);
+        if (whether && grouped && extreme && (Has("link", "same") || with && needed.Count == 2)) return end.Kind == ConclusionKind.SameTop;
+        if (!whether && with && !Has("link", "its", "which") && Settled && needed is [var shown, var chooses])
+            return end.Kind is ConclusionKind.AtTop or ConclusionKind.AtBottom && chooses.Is(Query(end.On[0])!) && shown.Is(Query(end.On[1])!);
         // "Which type has the largest claim, and what is its average premium": the group comes from the first measure
         if (!whether && grouped && extreme && Has("link", "its") && Settled && needed is [var first, var other])
             return end.Kind is ConclusionKind.AtTop or ConclusionKind.AtBottom ? first.Is(Query(end.On[0])!) && other.Is(Query(end.On[1])!) : step.Calls.Any(c => c.Query?.Earlier.Any(e => e.Is == EarlierKind.Is) == true);

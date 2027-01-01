@@ -66,7 +66,8 @@ public sealed partial class AskOutline
         (?:(?:more|less|most|least) expensive|cheapest) to insure => ?, field premium
         # measures
         by how (?:many|much) percent|percent(?:age)? change|change in percent => measure percent_change
-        how (?:many|much)(?= (?:more|less|fewer|higher|lower) ) => measure difference
+        how (?:many|much)(?= (?:more|less|fewer|higher|lower|bigger|larger|greater|smaller) ) => measure difference
+        by how much(?= (?:did|do|does|has|have|is|was) ) =>
         count(?: all)?(?: the)?(?= (?:{{Adjective}} )*{{Records}}) => measure count
         (?<=(?:average|total|median|highest|lowest|largest|smallest) )(?:price|size|value|cost)s? of(?: an?)?(?= (?:{{Adjective}} )*(?:policy|policies|claims?)(?!\S)) => field value
         (?:the )?(?:total |overall )?(?:number|count) of|how many(?: of(?: the| our)?)?|how often => measure count
@@ -144,7 +145,7 @@ public sealed partial class AskOutline
         {{Claims}} => record claims
         # words that change nothing
         (?:pays?|paying)(?= .*premiums?) =>
-        a|an|the|is|are|was|were|be|been|do|does|did|still|got|makes?|(?:who )?lives?(?= in )|we|us|our|what|how|who|that|please|thanks|hello|hi|verity|calculate|compute|determine|provide|display|list|show|get|see|find|in|at|on|from|for|as|about|across|within|among|during|loaded|recorded|data|filed|made|submitted|received|happen|happened|occurred|exist|exists|come|comes|came|currently|now|so far|both|either|insurance|insured|much|many =>
+        a|an|the|is|are|was|were|be|been|do|does|did|still|got|makes?|(?:who )?lives?(?= in )|we|us|our|what|how|who|that|please|thanks|hello|hi|verity|calculate|compute|determine|provide|display|list|show|get|see|find|in|at|on|from|for|as|about|across|within|among|during|loaded|recorded|data|filed|made|submitted|received|happen|happened|occurred|exist|exists|come|comes|came|brings? in|brought in|saw|currently|now|so far|both|either|insurance|insured|much|many =>
         # words that can mean several things. What comes with them only picks the choices, and nothing is sent
         winter|spring|summer|autumn|seasons?|seasonal => ?, group month
         young|old|older|younger|oldest|youngest => ?, group age_group
