@@ -23,7 +23,8 @@ public sealed partial class PilotRun
 {
     private static readonly Guid Someone = new("11111111-1111-4111-8111-111111111111"); // no request names a person
     /// <param name="File">Every request with its fingerprint, frozen before the first one.</param>
-    private sealed record Suite(string File, int MostCleaning, int MostAsk, int MostNeurons);
+    /// <param name="MostOut">The longest reply, for a suite whose cases are played and counted only with all their arms.</param>
+    private sealed record Suite(string File, int MostCleaning, int MostAsk, int MostNeurons, int? MostOut = null);
     /// <summary>The owner's limits of 31 December 2026: 24 requests for cleaning, 40 for Ask, 3,000 neurons. It was played on that day.</summary>
     private static readonly Suite Compared = new("prompt-comparison.json", 24, 40, 3000);
 
@@ -154,13 +155,22 @@ public sealed partial class PilotRun
         }).Build();
         Uri closed = new("http://127.0.0.1:1/");
         var routes = AiRoutes.Candidates(config, TimeProvider.System, groq ? closed : address, groq ? address : closed, gate, groq ? null : key, groq ? key : null);
-        foreach (var turn in only ?? Turns().Where(t => t.Provider == provider))
+        var (turns, judged) = ((only ?? Turns().Where(t => t.Provider == provider)).ToList(), before.Where(l => (string?)l["what"] == "judged").Select(l => (string)l["id"]!).ToHashSet());
+        foreach (var turn in turns)
         {
             if (sent.Contains(turn.Id)) continue;
+            if (suite.MostOut is not null)
+            {
+                // All arms of a case, or none: half a comparison says nothing
+                var group = turns.Where(t => t.Case == turn.Case).ToList();
+                if (group.Any(t => sent.Contains(t.Id) && !judged.Contains(t.Id))) continue;
+                var most = Frozen(suite)["requests"]!.AsArray().Where(r => group.Any(t => t.Id == (string)r!["id"]! && !sent.Contains(t.Id))).Sum(r => (double?)r!["neurons_most"] ?? 0);
+                if (gate.Neurons + most > suite.MostNeurons) { gate.Stop = $"{turn.Case}: its comparison doesn't fit into what is left of the limit"; break; }
+            }
             var both = routes.Single(r => r.Purpose == turn.Purpose);
             var route = new AiRoute(turn.Purpose, groq ? both.Second! : both.First); // no second model
             var gateway = new AiGateway(config, api.Services.GetRequiredService<TenantDb>(), api.Services.GetRequiredService<ILogger<AiGateway>>(), [route])
-                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form, turn.Turns) }.SayingYes([route]);
+                { Timeout = TimeSpan.FromSeconds(120), Trial = new(turn.Prompt, turn.Text, turn.Input, turn.Form, turn.Turns, suite.MostOut) }.SayingYes([route]);
             var (user, batch) = turn.Purpose == AiPurpose.Ask ? (await Holdout.Loaded.Value, (Guid?)null) : await SuggestionTests.Wait(CleaningCase.All()[0].Round) is var w ? (w.User, w.Batch) : default;
             await gate.ReadyAsync(turn, between);
             var cleared = turn.Purpose == AiPurpose.Ask ? AiInput.Of(AskOutline.Of(user, Holdout.Asked.Concat(Holdout.Next).Single(c => c.Id == turn.Case).Question, PilotTests.Today).Outline!, 1) : turn.Cleared; // the gateway wants the question of this very person
@@ -168,6 +178,7 @@ public sealed partial class PilotRun
             if (gate.Text is { } text)
             {
                 var v = await turn.Judge(text);
+                judged.Add(turn.Id);
                 Write(new { what = "judged", id = turn.Id, v.Structured, v.Problems, v.Chosen, v.Product, v.ForeignEvidence, v.Said });
             }
             else gate.Stop ??= $"{turn.Id}: no text ({result.Failure}, {result.Fault})";
@@ -200,7 +211,7 @@ public sealed partial class PilotRun
             var ask = _turn.Purpose == AiPurpose.Ask;
             if (plan is null || (string)plan["sha256"]! != Hash(body) || request.Method != HttpMethod.Post || request.RequestUri != new Uri(address, groq ? "chat/completions" : (string)plan["model"]!)) Stop ??= $"{_turn.Id}: this request isn't the frozen one";
             else if (sent.Count(s => ask == (s[0] is 'E' or 'M')) >= (ask ? suite.MostAsk : suite.MostCleaning)) Stop ??= $"{_turn.Id}: the limit of requests is reached";
-            else if (Neurons > suite.MostNeurons - 200) Stop ??= $"{_turn.Id}: the limit of neurons is near"; // no request can cost 200
+            else if (suite.MostOut is null && Neurons > suite.MostNeurons - 200) Stop ??= $"{_turn.Id}: the limit of neurons is near"; // no request can cost 200
             else if (!sent.Add(_turn.Id)) Stop ??= $"{_turn.Id}: it was sent before";
             if (Stop is not null) throw new InvalidOperationException("The comparison has stopped."); // nothing left
 

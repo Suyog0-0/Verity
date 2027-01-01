@@ -141,7 +141,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
         await using var app = Api(Fake(Regions));
         var answer = await AskAsync(Client(app, Guid.NewGuid()), "Tell me about claims in the North");
         Assert.Equal("Number of claims with region North: 0.", answer.Headline);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PostAsJsonAsync("/api/ask/agent", new { question = "What are the claim amounts by region?" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PostAsJsonAsync("/api/ask/agent", new { question = "Tell me about claims" }, Ct)).StatusCode);
     }
 
     // ---------- When it may be asked at all ----------
@@ -260,7 +260,7 @@ public class AskAgentTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task An_unexpected_error_is_logged_with_its_place_and_without_its_text()
     {
         await using var app = api.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IAiGateway>(new Broken())));
-        var answer = await Client(app, await PersonAsync()).PostAsJsonAsync("/api/ask/agent", new { question = "Tell me about claims" }, Ct);
+        var answer = await Client(app, await PersonAsync()).PostAsJsonAsync("/api/ask/agent", new { question = "What are the claim amounts by region?" }, Ct);
         Assert.Equal(HttpStatusCode.InternalServerError, answer.StatusCode);
         Assert.DoesNotContain("Rosalind", await answer.Content.ReadAsStringAsync(Ct) + api.Logs.Text);
         Assert.Contains("A request failed: InvalidOperationException, FormatException", api.Logs.Text);

@@ -27,7 +27,7 @@ public sealed record AiRequest(AiPurpose Purpose, Guid? BatchId, Guid Correlatio
 /// <param name="Fault">What the provider's failure was, if it said.</param>
 public sealed record AiResult<T>(T? Value, AiFailure? Failure, Guid? CallId, AiFault? Fault = null) where T : class;
 
-internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form, JsonArray? Turns = null);
+internal sealed record AiTrial(string Version, string Instructions, string Input, JsonNode Form, JsonArray? Turns = null, int? MaxOutput = null);
 
 public interface IAiGateway
 {
@@ -105,7 +105,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         var schema = Trial?.Form ?? request.Input.Form ?? Contract.Schema<T>();
         var whole = instructions + Trial?.Turns?.ToJsonString() + input + ChatProvider.Plain(schema).ToJsonString(); // the form as it is sent, which is longer
 
-        var id = Guid.NewGuid();
+        var (id, most) = (Guid.NewGuid(), Trial?.MaxOutput ?? model.MaxOutput);
         try
         {
             // The record and the room at the provider in one transaction: both, or neither.
@@ -113,7 +113,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
             {
                 var started = (await c.QueryAsync("select app.start_ai_call($1, $2, $3::uuid, $4, $5, $6, $7)", r => r.GetString(0), ct,
                     id, JsonNamingPolicy.SnakeCaseLower.ConvertName(request.Purpose.ToString()), request.BatchId, request.CorrelationId, model.Provider.Name, model.Provider.Model, version))[0];
-                if (started == "ok") started = await model.Quota.ReserveAsync(c, id, AiModel.Tokens(whole.Length) + model.MaxOutput, model.Units(AiModel.Most(whole), model.MaxOutput), ct);
+                if (started == "ok") started = await model.Quota.ReserveAsync(c, id, AiModel.Tokens(whole.Length) + most, model.Units(AiModel.Most(whole), most), ct);
                 return started == "ok" ? started : throw new NotStarted(started);
             }, ct);
         }
@@ -143,7 +143,7 @@ public sealed class AiGateway(IConfiguration config, TenantDb db, ILogger<AiGate
         limit.CancelAfter(request.Left is { } left && left < Timeout ? left > TimeSpan.Zero ? left : TimeSpan.Zero : Timeout);
         try
         {
-            var prompt = new AiPrompt(instructions, input, schema, model.MaxOutput, Trial?.Turns);
+            var prompt = new AiPrompt(instructions, input, schema, most, Trial?.Turns);
             reply = await model.Provider.CompleteAsync(prompt, limit.Token).WaitAsync(limit.Token); // WaitAsync: also when a provider ignores the token
             means = ("worked", null);
             value = reply.Json.Length <= MaxCharacters ? JsonSerializer.Deserialize<T>(reply.Json, Json) : null;

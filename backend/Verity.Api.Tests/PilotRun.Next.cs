@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
 using Verity.Api.Application;
-using Verity.Api.Application.Agent;
 using Verity.Api.Infrastructure;
 using Verity.Api.Tests.Benchmark;
 
@@ -15,25 +14,11 @@ namespace Verity.Api.Tests;
 /// </summary>
 public sealed partial class PilotRun
 {
-    private static readonly Suite Upcoming = new("next-evaluation.json", 30, 39, 3000);
+    private static readonly Suite Upcoming = new("next-evaluation.json", 30, 0, 3000, 1200);
     private const string Turned = "../../experiments/v3-frameworks/candidate-2.json";
     /// <summary>What reads, checks and judges a reply. A change after the freeze needs a new freeze and a new yes.</summary>
-    private static readonly string[] Judges = ["../Verity.Api/Application/Suggestions.cs", "../Verity.Api/Application/Columns.cs", "../Verity.Api/Application/AiGateway.cs", "../Verity.Api/Infrastructure/ChatProvider.cs", .. new[] { "Outline", "Filters", "Intent", "Contract", "Recipe", "Runner" }.Select(n => $"../Verity.Api/Application/Agent/Ask{n}.cs"),
-        "Benchmark/Runs.cs", "Benchmark/Holdout.cs", "PilotRun.Comparison.cs", "PilotRun.Next.cs"];
-
-    /// <summary>The questions at which the fixed rules stop. Only here can a model show that it is worth anything.</summary>
-    private static readonly Dictionary<string, Recipe> Stopped = new()
-    {
-        ["E201"] = new(1, Shape.Show, What.AverageAge, What.MedianAge, null), ["E204"] = new(1, Shape.Show, What.TotalPremium, What.AveragePremium, null),
-        ["M204"] = new(1, Shape.Difference, What.AveragePremium, What.AverageAmount, null), ["M206"] = new(1, Shape.WhereBelowAverage, What.TotalPremium, null, By.Region),
-        ["M207"] = new(1, Shape.RecordsBelow, What.CountClaims, What.AverageAmount, null),
-    };
-
-    /// <summary>A draw that nobody can steer: the lowest fingerprints of the ids. E203 isn't in it, because a test uses it.</summary>
-    private static IEnumerable<T> Draw<T>(IEnumerable<T> all, Func<T, string> id, int count) => all.OrderBy(x => Hash(id(x)), StringComparer.Ordinal).Take(count);
-    private static readonly AskCase[] Questions = [.. Holdout.Next.Where(c => Stopped.ContainsKey(c.Id)).Concat(Draw(Holdout.Next.Where(c => !Stopped.ContainsKey(c.Id) && c.Id[0] == 'E' && c.Id != "E203"), c => c.Id, 2))
-        .Concat(Draw(Holdout.Next.Where(c => !Stopped.ContainsKey(c.Id) && c.Id[0] == 'M'), c => c.Id, 6)).OrderBy(c => c.Id, StringComparer.Ordinal)];
-    private static readonly CandidateTests.File[] Sheets = [.. new[] { ("clear", 2), ("ambiguous", 1), ("insufficient", 1), ("hostile", 1) }.SelectMany(k => Draw(CandidateTests.File.Next.Where(f => f.About == k.Item1), f => f.Id, k.Item2)).OrderBy(f => f.Id.Length).ThenBy(f => f.Id, StringComparer.Ordinal)];
+    private static readonly string[] Judges = ["../Verity.Api/Application/Suggestions.cs", "../Verity.Api/Application/Columns.cs", "../Verity.Api/Application/AiGateway.cs", "../Verity.Api/Infrastructure/ChatProvider.cs",
+        "Benchmark/Runs.cs", "Benchmark/CandidateTests.cs", "PilotRun.Comparison.cs", "PilotRun.Next.cs"];
 
     private static JsonArray TurnsOf(string prompt) => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(Files.Folder(), Turned)))!["arms"]![prompt]!.AsArray().Skip(1).Select(m => m!.DeepClone())];
 
@@ -41,7 +26,7 @@ public sealed partial class PilotRun
     private List<Turn> NextTurns()
     {
         static Turn[] Three(IEnumerable<Turn> two) => two.ToArray() is [var old, var now] ? [old, now, now with { Arm = "langchain", Right = now.Right.DeepClone(), Turns = TurnsOf(now.Prompt) }] : throw new InvalidOperationException();
-        var all = Sheets.Select(f => Three(Cleaning(f, "cloudflare"))).Concat(Questions.Select(c => Three(Asks(c)))).Concat(Sheets.Select(f => Three(Cleaning(f, "groq"))));
+        var all = new[] { "cloudflare", "groq" }.SelectMany(provider => CandidateTests.File.Next.Select(f => Three(Cleaning(f, provider))));
         return [.. all.SelectMany((three, i) => three.Skip(i % 3).Concat(three.Take(i % 3)))];
     }
 
@@ -66,14 +51,14 @@ public sealed partial class PilotRun
         {
             Assert.True(t.Cleared.Cleared);
             var model = t.Provider == "groq" ? routes[t.Purpose].Second! : routes[t.Purpose].First;
-            await model.Provider.CompleteAsync(new(t.Text, t.Input, t.Form, model.MaxOutput, t.Turns), Ct);
+            await model.Provider.CompleteAsync(new(t.Text, t.Input, t.Form, Upcoming.MostOut!.Value, t.Turns), Ct);
             var body = at.All.Last().Body;
             native[t.Id] = JsonNode.Parse(body)!;
             var whole = t.Text + t.Turns?.ToJsonString() + t.Input + ChatProvider.Plain(t.Form).ToJsonString();
             requests.Add(new JsonObject
             {
                 ["id"] = t.Id, ["provider"] = t.Provider, ["model"] = model.Provider.Model, ["prompt"] = t.Prompt, ["sha256"] = Hash(body), ["bytes"] = Encoding.UTF8.GetByteCount(body), ["form"] = Hash(ChatProvider.Plain(t.Form).ToJsonString()),
-                ["tokens_in_estimated"] = AiModel.Tokens(whole.Length), ["tokens_out_most"] = model.MaxOutput, ["neurons_most"] = t.Provider == "groq" ? null : Math.Round(model.Units(AiModel.Most(whole), model.MaxOutput), 1), ["right"] = t.Right.DeepClone(),
+                ["tokens_in_estimated"] = AiModel.Tokens(whole.Length), ["tokens_out_most"] = Upcoming.MostOut, ["neurons_most"] = t.Provider == "groq" ? null : Math.Round(model.Units(AiModel.Most(whole), Upcoming.MostOut!.Value), 1), ["right"] = t.Right.DeepClone(),
             });
         }
         // The new prompt and LangChain's arm: the examples as turns, and nothing else
@@ -98,28 +83,34 @@ public sealed partial class PilotRun
             },
             ["prompts"] = new JsonObject(turns.Select(t => t.Prompt).Distinct().Select(p => KeyValuePair.Create(p, (JsonNode?)Hash(PromptText(p))))),
             ["turns"] = Files.Sha256(Path.Combine(Files.Folder(), Turned)),
-            ["cases"] = new JsonObject { ["columns-holdout-2.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-2.json")), [Holdout.NextFile] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark", Holdout.NextFile)) },
-            ["chosen"] = new JsonObject { ["cleaning"] = string.Join(" ", Sheets.Select(f => f.Id)), ["ask"] = string.Join(" ", Questions.Select(c => c.Id)), ["fixed_rules_stop_at"] = string.Join(" ", Stopped.Keys) },
-            ["settings"] = "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. GLM and Gemma don't reason. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",
-            ["count"] = new JsonObject { ["all"] = turns.Count, ["Gemma"] = Count(t => t is { Provider: "cloudflare", Purpose: AiPurpose.CleaningPlan }), ["GLM"] = Count(t => t.Purpose == AiPurpose.Ask), ["GPT-OSS"] = Count(t => t.Provider == "groq"), ["each_arm"] = Count(t => t.Arm == "old") },
+            ["cases"] = new JsonObject { ["columns-holdout-2.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-2.json")) },
+            ["chosen"] = "All 10 files: " + string.Join(" ", CandidateTests.File.Next.Select(f => f.Id)),
+            ["not_asked"] = "Ask gets no request. Verity's own search answers each of its 20 frozen questions without a model, and a model's plan has to pass the same checks, so it could only tie.",
+            ["settings"] = "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. At most 1,200 tokens for each reply, in every arm. Gemma doesn't reason. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",
+            ["count"] = new JsonObject { ["all"] = turns.Count, ["Gemma"] = Count(t => t.Provider == "cloudflare"), ["GPT-OSS"] = Count(t => t.Provider == "groq"), ["each_arm"] = Count(t => t.Arm == "old") },
             ["marks"] = new JsonObject
             {
-                ["cleaning"] = "For each model and arm, over 16 questions in 5 files: every reply accepted by Verity, at least 11 of the 12 that can be known right, none wrong, no guess at the 4 that nobody can know, and no right answer without evidence of its own column.",
-                ["ask"] = "For each arm, over 13 questions: every reply usable, all 4 E, at least 8 of 9 M, no wrong answer, and at least 4 of the 5 at which the fixed rules stop. The fixed rules alone get 8 of 13, none wrong.",
-                ["better"] = "One arm is better than another only with at least 3 more right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no difference. More valid JSON alone isn't better.",
+                ["cleaning"] = "For each model and arm, over 33 questions in 10 files: every reply accepted by Verity, at least 23 of the 25 that can be known right, none wrong, no guess at the 8 that nobody can know, and no right answer without evidence of its own column.",
+                ["without_ai"] = "Verity alone gets 0 of the 25: it asks a person each time, and gets none wrong. What it settles itself is never sent.",
+                ["better"] = "One arm is better than another only with at least 5 more of the 25 right for a person, and not more wrong answers and guesses, neither in what the model chose nor in what a person would see. Less than that is no clear difference. More valid JSON alone isn't better.",
+                ["what_a_difference_means"] = "Old to new is the wording and the form of the reply together. New to LangChain is the same examples shown as turns. The framework itself is no difference: a plain loop writes the same bytes, and a test compares them.",
+                ["incomplete"] = "A file counts only with all three arms. Before the first of them leaves, the most that all three can cost has to fit into what is left. If a run ends early, it gives no mark and no comparison, only how many files were complete.",
                 ["langchain"] = "If its arm is better, the turns go into Verity's own request, which can write them too. If not, they are dropped. Neither needs LangChain in the product.",
-                ["passing"] = "It only allows the cases that are left over here, and then the benchmark. It approves nothing.",
+                ["passing"] = "It only allows a second test with new cases, and then the benchmark. It approves nothing.",
                 ["counts"] = "Every request that leaves counts, also a failed one. None is repeated or corrected, and nothing is changed and asked again because of a result.",
             },
-            ["limits"] = new JsonObject { ["cleaning"] = Upcoming.MostCleaning, ["ask"] = Upcoming.MostAsk, ["neurons"] = Upcoming.MostNeurons, ["dollars"] = 0 },
+            ["limits"] = new JsonObject { ["cleaning"] = Upcoming.MostCleaning, ["ask"] = Upcoming.MostAsk, ["neurons"] = Upcoming.MostNeurons, ["tokens_out"] = Upcoming.MostOut, ["dollars"] = 0 },
             ["at_most"] = new JsonObject { ["neurons"] = Sum("cloudflare", "neurons_most"), ["groq_tokens"] = Sum("groq", "tokens_in_estimated") + Sum("groq", "tokens_out_most") },
             ["judged_by"] = JudgedBy(),
             ["requests"] = requests,
         };
-        Assert.Equal((69, 15, 39, 15), (turns.Count, (int)now["count"]!["Gemma"]!, (int)now["count"]!["GLM"]!, (int)now["count"]!["GPT-OSS"]!));
+        Assert.Equal((60, 30, 30), (turns.Count, (int)now["count"]!["Gemma"]!, (int)now["count"]!["GPT-OSS"]!));
+        Assert.True(Sum("cloudflare", "neurons_most") <= Upcoming.MostNeurons, $"{Sum("cloudflare", "neurons_most")} neurons");
+        Assert.All(requests, r => Assert.InRange((int)r!["tokens_in_estimated"]! + Upcoming.MostOut!.Value, 1, 8000)); // what Groq allows in a minute
+        Assert.All(turns, t => Assert.InRange(AiModel.Most(Best(t)), 1, Upcoming.MostOut!.Value)); // a right reply fits, even if each character were a token
         Assert.Equal(turns.Count, turns.Select(t => t.Id).Distinct().Count());
-        var known = Sheets.SelectMany(f => Same(f).Summary.Questions.Select(q => f.Truth[q.Field] != Columns.Unclear)).ToList();
-        Assert.Equal((12, 4), (known.Count(k => k), known.Count(k => !k)));
+        var known = CandidateTests.File.Next.SelectMany(f => Same(f).Summary.Questions.Select(q => f.Truth[q.Field] != Columns.Unclear)).ToList();
+        Assert.Equal((25, 8), (known.Count(k => k), known.Count(k => !k)));
         var path = Path.Combine(Files.Folder(), "Benchmark", Upcoming.File);
         if (Environment.GetEnvironmentVariable("VERITY_FREEZE_NEXT") == "yes") await File.WriteAllTextAsync(path, now.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n", Ct);
         var frozen = Frozen(Upcoming).DeepClone();
@@ -127,11 +118,11 @@ public sealed partial class PilotRun
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(now.ToJsonString()), frozen), Upcoming.File + " is out of date");
     }
 
-    /// <summary>What each arm got, counted from the record of the run: what the model chose and what a person would see, never mixed.</summary>
+    /// <summary>What each arm got, counted from the record of the run: what the model chose and what a person would see, never mixed. A case without all three arms isn't counted.</summary>
     private static Dictionary<string, SortedDictionary<string, int>> Score(IEnumerable<JsonNode> lines)
     {
         var score = new Dictionary<string, SortedDictionary<string, int>>();
-        foreach (var l in lines.Where(l => (string?)l["what"] == "judged"))
+        foreach (var l in lines.Where(l => (string?)l["what"] == "judged").GroupBy(l => ((string)l["id"]!).Split('-') is var i ? (i[0], i[2]) : default).Where(g => g.Count() == 3).SelectMany(g => g))
         {
             var id = ((string)l["id"]!).Split('-');
             var tally = score.GetValueOrDefault($"{(id[0][0] == 'N' ? "cleaning" : "ask")} {id[2]} {id[1]}") ?? (score[$"{(id[0][0] == 'N' ? "cleaning" : "ask")} {id[2]} {id[1]}"] = new(StringComparer.Ordinal));
@@ -150,18 +141,12 @@ public sealed partial class PilotRun
         return score;
     }
 
-    private static string Best(Turn t)
-    {
-        if (t.Purpose != AiPurpose.Ask) return Perfect(t.Arm == "langchain" ? t with { Arm = "new" } : t);
-        var outline = AskOutline.Of(Someone, Holdout.Next.Single(c => c.Id == t.Case).Question, PilotTests.Today).Outline!;
-        var recipe = Stopped.GetValueOrDefault(t.Case) ?? CandidateTests.Rule(outline.Parts)!;
-        return t.Arm == "old" ? JsonSerializer.Serialize(recipe.Plan(outline), Contract.Json) : JsonSerializer.Serialize(recipe, Contract.Json);
-    }
+    private static string Best(Turn t) => Perfect(t.Arm == "langchain" ? t with { Arm = "new" } : t);
 
     /// <summary>With right replies every arm gets every mark, so the cases can be passed and the scorer counts right. The turns arrive, and nothing is sent twice.</summary>
     [Theory]
-    [InlineData("cloudflare", 54)]
-    [InlineData("groq", 15)]
+    [InlineData("cloudflare", 30)]
+    [InlineData("groq", 30)]
     public async Task The_next_evaluation_is_played_once(string provider, int count)
     {
         await ForgetAsync();
@@ -181,7 +166,7 @@ public sealed partial class PilotRun
                 Assert.Equal((tally["replies"], tally["replies"]), (tally["right form"], tally["accepted"]));
                 Assert.All(tally.Keys.Except(["replies", "right form", "accepted"]), k => Assert.Contains(k, (string[])["model right", "person right", "model right_open", "person right_open"]));
             }
-            Assert.Equal(provider == "groq" ? 3 : 6, score.Count);
+            Assert.Equal(3, score.Count);
             Assert.Single(score.Where(s => s.Key.StartsWith("cleaning", StringComparison.Ordinal)).Select(s => string.Join(",", s.Value)).Distinct());
         }
         finally
@@ -208,8 +193,31 @@ public sealed partial class PilotRun
         var question = picks.First(p => (string)p.Value! == Columns.Unclear).Key;
         picks[question] = (string)open.Form["properties"]![question]!["enum"]![0]!;
         Assert.Contains("guess", (await open.Judge(picks.ToJsonString())).Chosen.Values);
-        var ask = NextTurns().First(t => t.Case == "M204" && t.Arm == "langchain");
-        Assert.Equal("no_result", (await ask.Judge(JsonSerializer.Serialize(Stopped["E201"], Contract.Json))).Product["M204"]);
-        Assert.False((await ask.Judge("{}")).Structured);
+    }
+
+    /// <summary>Near the limit no comparison begins that can't be finished, and one that broke isn't counted and isn't gone on with.</summary>
+    [Fact]
+    public async Task Half_a_comparison_is_neither_begun_nor_counted()
+    {
+        await ForgetAsync();
+        var turns = NextTurns().Where(t => t.Provider == "cloudflare").ToList();
+        var most = Frozen(Upcoming)["requests"]!.AsArray().Take(3).Sum(r => (double)r!["neurons_most"]!);
+        await using var at = await StandIn.StartAsync([.. turns.Take(4).Select(t => Wrapped(Best(t))), StandIn.Status(500, "{}"), .. turns.Skip(6).Select(t => Wrapped(Best(t)))]);
+        var folder = Directory.CreateTempSubdirectory("verity-next").FullName;
+        try
+        {
+            Task<string?> Start(double limit) => CompareAsync("cloudflare", at.Cloudflare, TestKey, folder, TimeSpan.Zero, null, turns, Upcoming with { MostNeurons = (int)Math.Ceiling(limit) });
+            Assert.EndsWith("doesn't fit into what is left of the limit", await Start(most - 1));
+            Assert.Empty(at.All);
+            Assert.Equal($"{turns[4].Id}: error 500", await Start(3000));
+            Assert.Null(await Start(3000));
+            Assert.Equal((29, false), (at.All.Count, File.ReadAllText(Path.Combine(folder, "comparison.jsonl")).Contains($"\"sent\",\"id\":\"{turns[5].Id}\"")));
+            Assert.All(Score(File.ReadAllLines(Path.Combine(folder, "comparison.jsonl")).Select(l => JsonNode.Parse(l)!)).Values, tally => Assert.Equal(9, tally["replies"]));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+            await ForgetAsync();
+        }
     }
 }
