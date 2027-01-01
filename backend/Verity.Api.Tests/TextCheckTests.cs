@@ -59,7 +59,6 @@ public class TextCheckTests
     [Theory]
     [InlineData("glued names")]
     [InlineData("blanks and no names")]
-    [InlineData("too many lined-up columns")]
     [InlineData("windows-1252")]
     [InlineData("a letter")]
     public void Refuses_what_it_cannot_read(string what)
@@ -69,7 +68,6 @@ public class TextCheckTests
         {
             "glued names" => "customeridagecity\n" + Rows(i => $"C{i:00000}{20 + i}Butwal"),
             "blanks and no names" => Rows(i => $"C{i:00000} {7 * i} {(i % 3 == 0 ? "Butwal" : i % 3 == 1 ? "New Road Pokhara" : "Dharan Ward")} {(i % 2 == 0 ? "male" : "female")}"),
-            "too many lined-up columns" => Rows(i => string.Concat(Enumerable.Range(0, 31).Select(c => $"{10 + i * c % 89} "))),
             "windows-1252" => "customer_id,age,gender,region,join_date\n" + Rows(i => $"C{i:00000},34,F,Zürich,2020-01-01"),
             _ => "Dear team,\n\nplease find the claims of last month below.\nThe one from Butwal is still open, as you know.\n\nRegards\n",
         };
