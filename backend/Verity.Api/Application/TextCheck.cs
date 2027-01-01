@@ -274,20 +274,20 @@ public static partial class TextCheck
 
         List<Way> Lined((int Line, List<(int Start, int End)> Runs, string[] Cells, int[] Filled) way)
         {
-        var (index, columns, cells, filled) = way;
-        if (columns.Count is < 2 or > MostAligned || cells.Any(c => c.Contains(gap == 1 ? " " : "  "))) return []; // with one blank between columns, nobody can tell a name of two words from two names
-        var records = lines - index - 1;
-        var values = tops.Skip(index + 1).Select(l => (l.Text, Cells: Cells(l.Text, columns))).ToArray();
-        if (values.Count(v => v.Cells.Any(c => c.Contains("  "))) > 1 || columns.Any(r => !Enumerable.Range(r.Start, r.End - r.Start).Any(i => 10 * filled[i] > records))) return []; // two columns under one name, or a name above nothing
-        var repeats = values.Any(v => v.Cells.Zip(cells).Any(c => c.First.Length > 0 && c.First.Equals(c.Second, StringComparison.OrdinalIgnoreCase)) && v.Text.Trim() != tops[index].Text.Trim());
-        if (index > 0 && (repeats || cells.Any(CsvCheck.LooksLikeData))) return [];
-        if (columns.Any(r => Enumerable.Range(r.Start, r.End - r.Start).Where(i => 10 * filled[i] > records).ToArray() is var at && at.Zip(at.Skip(1), (a, b) => b - a > 2).Any(x => x))) return [];
-        columns[0] = (0, columns[0].End);
-        var uneven = columns.Zip(columns.Skip(1), (a, b) => Enumerable.Range(a.End, b.Start - a.End).Max(i => filled[i])).Max(); // the least number of lines that reach into a gap
-        return [.. Named(cells, dataset, repeats).Select(names => new Way(columns.Count, records + (names ? 0 : 1), uneven, index, names, cells, new
-        {
-            kind = "aligned", starts = columns.ConvertAll(r => r.Start), ends = columns.ConvertAll(r => r.End), records = records + (names ? 0 : 1), columns = columns.Count, width = columns.Count, line = tops[index].Number, names, uneven,
-        }) { Columns = columns.Count })];
+            var (index, columns, cells, filled) = way;
+            if (columns.Count is < 2 or > MostAligned || cells.Any(c => c.Contains(gap == 1 ? " " : "  "))) return []; // with one blank between columns, nobody can tell a name of two words from two names
+            var records = lines - index - 1;
+            var values = tops.Skip(index + 1).Select(l => (l.Text, Cells: Cells(l.Text, columns))).ToArray();
+            if (values.Count(v => v.Cells.Any(c => c.Contains("  "))) > 1 || columns.Any(r => !Enumerable.Range(r.Start, r.End - r.Start).Any(i => 10 * filled[i] > records))) return []; // two columns under one name, or a name above nothing
+            var repeats = values.Any(v => v.Cells.Zip(cells).Any(c => c.First.Length > 0 && c.First.Equals(c.Second, StringComparison.OrdinalIgnoreCase)) && v.Text.Trim() != tops[index].Text.Trim());
+            if (index > 0 && (repeats || cells.Any(CsvCheck.LooksLikeData))) return [];
+            if (columns.Any(r => Enumerable.Range(r.Start, r.End - r.Start).Where(i => 10 * filled[i] > records).ToArray() is var at && at.Zip(at.Skip(1), (a, b) => b - a > 2).Any(x => x))) return [];
+            columns[0] = (0, columns[0].End);
+            var uneven = columns.Zip(columns.Skip(1), (a, b) => Enumerable.Range(a.End, b.Start - a.End).Max(i => filled[i])).Max(); // the least number of lines that reach into a gap
+            return [.. Named(cells, dataset, repeats).Select(names => new Way(columns.Count, records + (names ? 0 : 1), uneven, index, names, cells, new
+            {
+                kind = "aligned", starts = columns.ConvertAll(r => r.Start), ends = columns.ConvertAll(r => r.End), records = records + (names ? 0 : 1), columns = columns.Count, width = columns.Count, line = tops[index].Number, names, uneven,
+            }) { Columns = columns.Count })];
         }
     }
 

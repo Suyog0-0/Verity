@@ -32,6 +32,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | The new prompts in the code, with AI off and the old ones kept | [Done](next-evaluation.md#what-was-built) |
 | [Every answer of the last comparison](prompt-comparison-cases.md) told apart: right, guessed, usable or not | Done, and a test keeps the pages in step |
 | Text files: no row in a wrong column, also with only words and no names | Done for the [layouts it knows](text-files.md#limits), not for messy files in general. [120 fresh files](text-files.md#how-well-it-works): 0 wrong, 0 lost |
+| Text files: tables as programs print them, lined up closely or drawn | Done on 1 January 2027. [120 unseen files](text-files.md#tables-as-programs-print-them-1-january-2027): 0 wrong, 0 lost, 2 unclear lines accepted, and that is fixed |
 | Text files: torn records are [never joined](text-files.md#two-lines-are-never-joined) | Done on 1 January 2027 |
 | Ask: refuse a plan that means something else, and keep the right ones | Done. [40 fresh questions](architecture.md#ask-agent): 0 wrong accepted, 1 of 47 right ones refused |
 | Ask: answer a question with one meaning [without a model](architecture.md#ask-agent) | Done. 50 new questions, first run: 24 of 40 right, 1 wrong, 15 without an answer, and 1 of 10 answered that has no single answer |

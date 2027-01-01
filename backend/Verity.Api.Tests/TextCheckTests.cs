@@ -74,6 +74,22 @@ public class TextCheckTests
         Assert.Contains("Code", Json(text, encoding: what == "windows-1252" ? Encoding.Latin1 : null));
     }
 
+    /// <summary>These look like tables, but reading them as one would show two records as one, a label as a column or a word as a name. All were offered before 1 January 2027.</summary>
+    [Theory]
+    [InlineData("{0};{1};{2};{3}", "id=C{0:00000};age={1};sex={2};town={3}", true)]
+    [InlineData("id;age;sex;id;age;sex", "C{0:00000};{1};{2};D{0:00000};{1};{2}", true)]
+    [InlineData("id -> age -> sex -> town", "C{0:00000} -> {1} -> {2} -> {3}", true)]
+    [InlineData("id:age:sex:town", "C{0:00000}:{1}:{2}:{3}", false)]
+    [InlineData("\u2502 id     \u2502 age \u2502 sex    \u2502 town   \u2502", "\u2502 C{0:00000} \u2502 {1}  \u2502 {2,-6} \u2502 {3,-6} \u2502", false)]
+    [InlineData("id     age sex      town", "C{0:00000}  {1} {2,-6} {3,6}", false)]
+    public void Reads_a_table_and_nothing_that_only_looks_like_one(string names, string row, bool refused)
+    {
+        string Row(int i) => string.Format(row, i, 20 + i, i % 2 == 0 ? "male" : "female", i % 3 == 0 ? "Butwal" : "Dharan");
+        var found = Json((names.Contains('{') ? "" : names + "\n") + string.Concat(Enumerable.Range(1, 30).Select(i => Row(i) + "\n")));
+        Assert.Equal(refused, found.Contains("Code"));
+        if (!refused) Assert.Contains("\"columns\":4", found);
+    }
+
     /// <summary>Two stray marks with rows between them: they were read as one value before, and the rows were gone.</summary>
     [Fact]
     public void Whole_rows_never_end_up_in_one_value()
@@ -82,7 +98,7 @@ public class TextCheckTests
         Assert.Contains("\"uneven\":", Json(names + row + "C2,34,F,North,\"2020-01-01\n" + row + row + "\"\n" + row)); // so the careful reader gets it, and sets that row aside
     }
 
-    [Theory, InlineData("development"), InlineData("holdout"), InlineData("second"), InlineData("third"), InlineData("mixed"), InlineData("fresh"), InlineData("whole")]
+    [Theory, InlineData("development"), InlineData("holdout"), InlineData("second"), InlineData("third"), InlineData("mixed"), InlineData("fresh"), InlineData("whole"), InlineData("odd"), InlineData("odd-fresh"), InlineData("odd-last")]
     public void Finds_the_same_table_as_before(string set)
     {
         var found = Load($"{set}.json").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString()!, c => Found(c.GetProperty("text").GetString()!, c.GetProperty("dataset").GetString()!));

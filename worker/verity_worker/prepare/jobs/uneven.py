@@ -271,10 +271,9 @@ class Mender:
         return self.columns is not None and self.how["kind"] != "aligned" and len(a.cells) + len(b.cells) in (self.width, self.width + 1) and not (begins and begins[1].upper() in self.columns[0].letters)
 
     def rest(self, record: Record) -> bool:
-        """A line of a lined up table with nothing in the first column and half of the others at most, and only one value or one that doesn't fit: the rest of the row above."""
-        said = [(c.value, column) for c, column in zip(record.cells, self.columns) if c.value]
+        """A line of a lined up table with nothing in the first column and in half of the others at least: the rest of the row above, even if it looks like values."""
         first = self.text[record.start:min(record.start + self.how["starts"][1], record.end)]
-        return self.width > 2 and 2 * len(said) <= self.width and not first.strip() and (len(said) < 2 or not all(column.takes(value) and shape(value, column.looks) in column.usual for value, column in said))
+        return self.width > 2 and 0 < 2 * sum(bool(c.value) for c in record.cells) <= self.width and not first.strip()
 
     def goes_on(self, record: Record, before: Record | None, after: Record | None) -> bool:
         """A line with one value beside this row may be the rest of its last value, or the beginning of its first."""

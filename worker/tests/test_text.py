@@ -19,7 +19,9 @@ HERE = Path(__file__).parent / "text"
 FROZEN = {"development": "698f1ad5e32f8fe5fe29bceeb7ce3b60624c09f1eb621a90cdb84e8e3af373df", "holdout": "e642caab6fdc06a66b81f5225e5a817222c2358a493806f46384a9d52702b660",
           "second": "19009891a29ed148285666c28c63de746c40dcb573028a8fb6065c43d0d0c2a5",
           "third": "7c80b82ac824370ecde34a911f38b05870949fb5684029f1b13efd0150333238",
-          "mixed": "e3152ac2a1a092a65ac8f08ebde3035d9eec63fee285258e41bdd820310ce533", "fresh": "6779f89899d7195c1f5d1165c0eff25725803bff438de840f23869e950af1b94"}
+          "mixed": "e3152ac2a1a092a65ac8f08ebde3035d9eec63fee285258e41bdd820310ce533", "fresh": "6779f89899d7195c1f5d1165c0eff25725803bff438de840f23869e950af1b94",
+          "odd": "50ef2f0d06c0041fd53db661807487a0903223f2d7d9bfa10acdf221b28003a5", "odd-fresh": "e4d9b1fad14ee5329761fa6b0c2dc21f785cc3163f389510af93fe760080bd03",
+          "odd-last": "e6d82177ce86f48b9e846c292fc16028e31e7a69f76e8d2560095501f4fa76e2"}
 
 
 def judged(case: dict, how: dict) -> Counter:
@@ -141,6 +143,15 @@ def test_no_row_holds_values_of_two_torn_neighbours(note_at):
         a, b = a[:r.randint(8, len(a) - 1)], b[r.randint(1, len(b) - 1):]
         rows = read_job.reading("\n".join([";".join(names), *full, a, b, row(50, 50, "Butwal")]), how)[1][30:-1]
         assert len(rows) == 2, (a, b)  # each line stays a row of its own
+
+
+def test_the_rest_of_a_lined_up_value_is_no_row():
+    """Both words look like values of their columns. On 1 January 2027 they were accepted as a row, and the row above them without its rest."""
+    line = "{:<8}{:<8}{:<12}{:<10}".format
+    rows = [line(f"C{i:05d}", ("woman", "please")[i % 2], ("turn over", "San Jose")[i % 2], f"2024-01-{i:02d}") for i in range(1, 25)]
+    how = {"kind": "aligned", "starts": [0, 8, 16, 28], "ends": [6, 14, 25, 38], "width": 4, "line": 1, "names": True, "uneven": 0}
+    notes = [r[2] for r in read_job.reading("\n".join([line("Person", "Gender", "Town", "Since"), *rows, line("", "please", "turn over", ""), rows[0]]), how)[1]]
+    assert notes == [None] * 23 + ["unclear", "unclear", None]
 
 
 def test_a_value_that_could_be_two_is_never_chosen():

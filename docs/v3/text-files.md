@@ -6,7 +6,8 @@ How Verity turns a `.txt` file that somebody made by hand, or that came out of a
 
 1. Verity tries every way that a file can be read, and measures each. One way that fits is used. If several fit, a person sees each as a small table and chooses. If none fits, the file is refused.
 2. A row that is too short or too long no longer stops the file. Verity puts it right only if exactly one way makes sense. Otherwise the row is **set aside, whole, with its original text**.
-3. On a fresh set of 120 files that the reader had never seen, **4,248 of 4,501 rows were read right at the first run, none wrong and none lost.** Today it is 4,237, because Verity no longer [joins two lines](#two-lines-are-never-joined). The other 264 were set aside or refused. Three older sets got 130 rows wrong at their first try, and those faults are fixed. The [numbers](#how-well-it-works) show both.
+3. On a fresh set of 120 files that the reader had never seen, **4,248 of 4,501 rows were read right at the first run, none wrong and none lost.** Today it is 4,237, because Verity no longer [joins two lines](#two-lines-are-never-joined). The other 264 were set aside or refused. Three older sets got 130 rows wrong at their first try, and those faults are fixed.
+4. On 120 more unseen files of the kind that programs print, **4,095 of 4,592 rows were read right at the only run, none wrong and none lost.** The reader of the day before got 416 wrong and lost 311 in the same files. The [numbers](#how-well-it-works) show both.
 
 [What it can read](#what-it-can-read) · [How a layout is found](#how-a-layout-is-found) · [Uneven rows](#uneven-rows) · [What you see](#what-you-see) · [How it is checked](#how-it-is-checked) · [How well it works](#how-well-it-works) · [Limits](#limits)
 
@@ -17,7 +18,9 @@ How Verity turns a `.txt` file that somebody made by hand, or that came out of a
 | Commas, semicolons, tabs, bars, `^`, `~` | `C00001;34;North` |
 | Blanks between the values | `C00001   34   North` |
 | Lined up in columns, also with blanks inside a value | `C00001  Anna Lee      North West` |
-| A table drawn with bars and lines | `\| C00001 \| 34 \|` |
+| Lined up closely, with numbers at the right | `C00001  34 male   North` |
+| A table drawn with bars and lines, also `│`, `┃` and `║` | `\| C00001 \| 34 \|` |
+| Colons between all values, in three columns or more | `C00001:34:North` |
 | Titles above and totals below the table | `Customer report 2024` |
 | No line with names | The columns get numbers, and you say what they hold |
 | Only words, and perhaps no line with names | You are asked whether the first line holds names or is a record |
@@ -37,6 +40,8 @@ flowchart TB
   M -->|none fits| X[Refused, with the reason]
 ```
 
+**Where do two columns meet?** In a closely printed table only one blank may be between them, and a name such as "Full name" has one too. Verity takes a blank for a border only if it runs through the file **and** the values beside it show it: they have different lengths, and all end there or are filled up with blanks until there. In "Ruth Novak" and "Bo Silva" the shorter word pulls the next one into the gap, so that is one column. If the values don't show it, a person gets both readings.
+
 The API finds the layout at upload. The worker reads the file again with its own code, and has to find the same layout, the same number of records and the same columns. A test holds both to that.
 
 ## Uneven rows
@@ -48,6 +53,7 @@ The API finds the layout at upload. The worker reads the file again with its own
 | Too many values, and it is clear which belong | Keeps the row. The rest stays in the original text | `extra` |
 | Another separator than in the other rows | Reads that row with its own | `separator` |
 | One record on two lines, or the halves of two torn ones | [Never joins them](#two-lines-are-never-joined). Sets both lines aside, whole | `unclear` |
+| A short line below a lined-up row, with nothing in the first column | May be the rest of a value above it. Sets both lines aside, whole | `unclear` |
 | A quotation mark that isn't closed | Ends the value where the columns say so | `quotation` |
 | A value that is longer than its column | Moves the border for that row | `overlap` |
 | **More than one way makes sense, or none** | **Sets the row aside, whole** | `unclear` |
@@ -88,11 +94,47 @@ All files are invented, and each has the right table written beside it. A set co
 
 For 20 files a person has to say first whether the first line holds names. Their rows are counted with the right answer.
 
+### Tables as programs print them, 1 January 2027
+
+Every set before had simple columns that were lined up to the left. So on 1 January a [second program](../../worker/tests/text/odd.py) made tables that are lined up to the left, right or middle, one to three blanks apart, indented, drawn with five kinds of lines, with page headings, titles, totals and values that go on below. **The reader of the day before failed on many of them without a word,** for example by taking "Age Sex" for one column.
+
+The first unseen set found a fault in the new reader too. Two files had "Full name" cut in two. That was fixed, so that set proves nothing any more, and another one was frozen with other words before its only run:
+
+| | First set, 4,830 rows | **Second set, 4,592 rows** | The same second set with the old reader |
+|---|---|---|---|
+| Files read without a question | 100 of 120 | **106 of 120** | 70 of 120 |
+| Files with a choice that holds the right reading | 5 | **6** | not counted |
+| Files refused | 15 | **8** | not counted |
+| Rows read right, with the right choice | 3,979 | **4,095** | 1,839 in the 70 files |
+| **Rows read wrong** | **46** | **0** | 416 |
+| **Rows lost** | 0 | **0** | 311 |
+| Accepted though unclear | 0 | **2** | 6 |
+| Set aside, and nobody could read them for sure | 82 | **56** | 27 |
+| Set aside, although one reading was right | 8 | **3** | 34 |
+| Rows in refused files | 715 | **436** | not counted |
+
+**The 2 that were accepted though unclear:** "please turn over" stood below a row, and both pieces looked like values of their columns. It became a row of its own, and the row above it lost its rest. Such lines are set aside now. That was changed after the run, so the table stays as it is.
+
+After the last change, 2,400 more files of the same program had 0 wrong, 0 lost and 0 accepted though unclear. 125 of them asked a person, and 101 were refused. Their words were known, so they are no unseen test.
+
+**The price:** 4 files of the older sets are read with more care. 3 that were a choice or read before are refused, and 1 became a choice.
+
 ### Large files
 
 A file of 202,001 rows then showed a fault that no small file had: **two torn records were joined into one, without a word.** One had lost its end, and the next its beginning. For a day the reader joined two lines only if the file seemed to show that they belong together. That wasn't enough either, so it [doesn't join any more](#two-lines-are-never-joined).
 
 After that, 11 other large files with about 807,000 rows had 0 wrong and 0 lost. They come from the development words, so they are no unseen test.
+
+These were run on 1 January 2027, on a laptop and without the sandbox. Every row was compared with the right one:
+
+| File | Rows | Finding the layout | Reading and comparing | Memory of the worker | Result |
+|---|---|---|---|---|---|
+| Lined up, one blank apart | 200,000 | 1.1 s | 6.8 s | 512 MB | All right |
+| Drawn with `│` | 200,000 | 1.9 s | 7.8 s | 610 MB | All right |
+| 4% of the rows too short or too long | 200,000 | 1.5 s | 6.6 s | 510 MB | All right |
+| Ten empty lines after every row | 60,000 | 0.3 s | 1.1 s | 152 MB | All right |
+| Some values of 90,000 letters | 2,000 | 0.1 s | 0.3 s | 44 MB | All right |
+| A quotation mark that never closes, in every row | 60,000 | 0.8 s | | | Refused, as it should be |
 
 ### Two lines are never joined
 
@@ -133,7 +175,9 @@ Today all of them have 0 wrong, 0 accepted though unclear and 0 lost. **That isn
 |---|---|
 | A file with only words and no names, in which nothing of the first line comes again | **The first record is taken for the names.** Nothing in the file says otherwise. The preview shows it before anything is cleaned, so look at it |
 | A record that goes on in the next line | Both lines are [set aside](#two-lines-are-never-joined). Only a value in quotation marks may go on in the next line |
-| A list, a letter, or several records beside each other | Not a table. Refused, or asked about |
+| Names over two lines, such as "Policy" and "no" below it | The values are right, but the column is called "Policy", and "no" is a row that is set aside. You say what the column holds |
+| Columns that are only one blank apart, in which the values don't show the border | You get a choice, or the file is refused. In 4 of 2,400 files no choice was right, so look at the preview |
+| A list, a letter, `name=value`, or several records beside each other | Not a table. Refused, or asked about |
 | A line that was cut off inside its last value | Can't be seen. The shorter value is taken |
 | Names that are glued together, such as `customeridage` | Refused |
 | Blanks between values and no line with names | Refused |
@@ -145,4 +189,4 @@ Today all of them have 0 wrong, 0 accepted though unclear and 0 lost. **That isn
 
 ## Where it is
 
-[`TextCheck.cs`](../../backend/Verity.Api/Application/TextCheck.cs) finds the layout at upload, [`uneven.py`](../../worker/verity_worker/prepare/jobs/uneven.py) reads the rows, and [`audit_job.py`](../../worker/verity_worker/prepare/jobs/audit_job.py) checks them. The files are in [`worker/tests/text`](../../worker/tests/text), frozen by their fingerprint, and run with every push. [`mixed.py`](../../worker/tests/text/mixed.py) makes the fresh set again, byte for byte.
+[`TextCheck.cs`](../../backend/Verity.Api/Application/TextCheck.cs) finds the layout at upload, [`uneven.py`](../../worker/verity_worker/prepare/jobs/uneven.py) reads the rows, and [`audit_job.py`](../../worker/verity_worker/prepare/jobs/audit_job.py) checks them. The files are in [`worker/tests/text`](../../worker/tests/text), frozen by their fingerprint, and run with every push. [`mixed.py`](../../worker/tests/text/mixed.py) makes the fresh set again, byte for byte, and [`odd.py`](../../worker/tests/text/odd.py) the printed tables.
