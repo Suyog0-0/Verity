@@ -142,7 +142,8 @@ public sealed record SuggestionsView(bool Available, string Status, string? Fail
 /// <param name="Uses">The answers it would give to V2's questions. Nothing is answered until a person says so.</param>
 /// <param name="Unused">Values V2 has no question about, so nothing can be done with their meaning yet.</param>
 /// <param name="Alike">Other columns with the same facts as the chosen one, so the choice is a guess and the person is told.</param>
-public sealed record SuggestionView(string Kind, string Dataset, string Field, string[] From, ValueMeaning[] Values, string? Operation, string? Ask, string Reason, double? Confidence, string[] Evidence, SuggestionUse[] Uses, string[] Unused, string? Warning = null, string[]? Alike = null);
+/// <param name="Check">A column only: why a person has to look before they use it. Null: Verity has no doubt of its own, which proves nothing. Whoever approves the plan reads it there in place of the reason.</param>
+public sealed record SuggestionView(string Kind, string Dataset, string Field, string[] From, ValueMeaning[] Values, string? Operation, string? Ask, string Reason, double? Confidence, string[] Evidence, SuggestionUse[] Uses, string[] Unused, string? Warning = null, string[]? Alike = null, string? Check = null);
 public sealed record SuggestionUse(Guid Question, JsonNode Decision);
 
 // ---------- What the worker writes into the plan ----------

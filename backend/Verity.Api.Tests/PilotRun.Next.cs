@@ -322,7 +322,9 @@ public sealed partial class PilotRun
             {
                 TestContext.Current.TestOutputHelper!.WriteLine($"{arm}: {string.Join(", ", tally.Select(k => $"{k.Key} {k.Value}"))}");
                 Assert.Equal((tally["replies"], tally["replies"]), (tally["right form"], tally["accepted"]));
-                Assert.All(tally.Keys.Except(["replies", "right form", "accepted"]), k => Assert.Contains(k, (string[])["model right", "person right", "model right_open", "person right_open"]));
+                // Since 2 January 2027 Verity itself leaves two right answers open: "Contract opened" and "Contract closed" don't say start and end (docs/v3/suggestion-checks.md)
+                Assert.Equal((2, 2), (tally["person missed"], tally["right but not usable"]));
+                Assert.All(tally.Keys.Except(["replies", "right form", "accepted", "person missed", "right but not usable"]), k => Assert.Contains(k, (string[])["model right", "person right", "model right_open", "person right_open"]));
             }
             Assert.Equal(Arms(provider).Length, score.Count);
             var report = Outcomes(File.ReadAllLines(Path.Combine(folder, "comparison.jsonl")).Select(l => JsonNode.Parse(l)!));

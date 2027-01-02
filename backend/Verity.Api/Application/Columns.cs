@@ -1,12 +1,17 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Verity.Api.Application.Agent;
+using Verity.Api.Domain;
 
 namespace Verity.Api.Application;
 
 /// <summary>What a choice of a column rests on, worked out by Verity from the facts and never by the model.</summary>
 internal enum Standing { Supported, Ambiguous, Unsupported, Invalid }
+
+/// <summary>What the name of a column says about a field. <see cref="Standing"/> only says that a choice is allowed and isn't a riddle, never that it means the field. SaysMore: only a person can tell whether the rest changes the meaning.</summary>
+internal enum Meaning { Says, SaysMore, SaysNot }
 
 /// <summary>
 /// Questions about columns, asked with a form of their own. The facts stand under the column they are about, the model only names a column, and Verity adds the evidence. So a fact about another column can't become evidence: there is no place to write one.
@@ -55,8 +60,7 @@ internal static partial class Columns
     public static Round Of(DataSummary summary)
     {
         // Counted from the question itself, so also for a column that was kept from the model. This stays here.
-        var fitting = summary.Questions.ToDictionary(q => q, q => DataSummary.Choices(q.Behind[0]).Where(c => Whole.IsMatch(c.Value) && Fit.Match(c.Detail) is { Success: true } m
-            && int.Parse(m.Groups[1].Value) is var n && n >= DataSummary.LeastRows && 2 * n >= int.Parse(m.Groups[2].Value)).Select(c => c.Value).ToArray());
+        var fitting = summary.Questions.ToDictionary(q => q, q => DataSummary.Choices(q.Behind[0]).Where(c => Whole.IsMatch(c.Value) && Fits(c.Detail) == true).Select(c => c.Value).ToArray());
         var settled = fitting.Where(f => f.Value is [var one] && fitting.Count(o => o.Key.Dataset == f.Key.Dataset && o.Value.Contains(one)) == 1).ToDictionary(f => f.Key, f => f.Value[0]);
         var (asked, left) = (new Dictionary<SummaryQuestion, string[]>(), new Dictionary<SummaryQuestion, string[]>());
         foreach (var q in summary.Questions.Where(q => !settled.ContainsKey(q)))
@@ -81,6 +85,47 @@ internal static partial class Columns
         ["start_date"] = (["start"], ["date", "day", "policy", "type"]), ["end_date"] = (["end"], ["date", "day", "policy", "type"]),
         ["claim_date"] = (["occurred", "claim date", "claim day"], ["claim", "date", "day"]), ["amount"] = (["amount"], ["claim", "value", "currency"]), ["status"] = (["status"], ["claim", "code"]),
     };
+
+    /// <summary>More ways to say a field. They count only for a column that was suggested, because <see cref="Named"/> decides what a model is asked at all.</summary>
+    private static readonly Dictionary<string, string[]> AlsoCalled = new() { ["join_date"] = ["customer start"], ["premium"] = ["amount yearly"], ["amount"] = ["claim value"] };
+
+    /// <summary>
+    /// Whether the name speaks for the field. It is read here in full and never leaves, so a column whose name was kept from the model is judged too.
+    /// A topic that belongs to something else decides against it: a "Reported date" isn't the date of the damage, however well its values fit. A word nobody here knows decides nothing, so a person has to.
+    /// </summary>
+    public static Meaning Says(DataSummary summary, SummaryQuestion q, string choice) => Column.Matches(choice).Select(c =>
+    {
+        if (!summary.Names.TryGetValue($"{q.Dataset}.{c.Value}", out var known)) return Meaning.SaysNot;
+        // What the operation itself takes care of: the part of a year, or the parts of a date
+        var topics = known.Topics.Except(choice.Contains('*') ? ["monthly", "quarterly"] : choice.Contains('+') ? ["year", "month", "day"] : []).ToArray();
+        var (names, beside) = Called[q.Field];
+        var mine = names.Concat(AlsoCalled.GetValueOrDefault(q.Field) ?? []).Select(n => n.Split(' ')).Where(n => n.All(topics.Contains)).SelectMany(n => n).ToArray();
+        if (mine.Length == 0) return Meaning.SaysNot;
+        var more = topics.Except(mine).Except(beside).ToArray();
+        // "Region group" may still be a region. An "Age group" is no age
+        return more.Any(t => t != DataSummary.Unknown && !(t == "type" && Datasets.Find(q.Dataset)!.Categories.Contains(q.Field))) ? Meaning.SaysNot
+            : more.Length > 0 || known.Name.Any(char.IsAsciiDigit) || DataSummary.SaysTwice(known.Name) ? Meaning.SaysMore : Meaning.Says; // a number can be a year, as in "Age 2019"
+    }).DefaultIfEmpty(Meaning.SaysNot).Max();
+
+    /// <summary>Why a person has to look before they use this column, in Verity's words. Null: its name says the field and nothing else, no other column's does, and what was measured doesn't speak against it. Also then nothing is proven.</summary>
+    public static string? Doubt(DataSummary summary, SummaryQuestion q, string choice)
+    {
+        var fits = Fits(DataSummary.Choices(q.Behind[0]).First(c => c.Value == choice).Detail);
+        var why = Says(summary, q, choice) switch
+        {
+            Meaning.SaysNot => $"Verity can’t read {q.Field} from the name of this column.",
+            Meaning.SaysMore => $"The name says more than {q.Field}, and that can change what it means.",
+            _ when q.Choices.Keys.Any(o => o != choice && Says(summary, q, o) != Meaning.SaysNot) => $"Another column could be {q.Field} by its name too.",
+            // The words of a category are often codes that Verity can't read yet, so there few that fit are no objection
+            _ when Whole.IsMatch(choice) && (fits is null || fits == false && !Datasets.Find(q.Dataset)!.Categories.Contains(q.Field)) => fits is null ? $"Nobody measured whether its values look like {q.Field}." : $"Too few values in this column look like {q.Field}.",
+            _ => null,
+        };
+        return why is null ? null : why + " Look at your file before you use it.";
+    }
+
+    /// <summary>Null: nothing was measured.</summary>
+    private static bool? Fits(string detail) => Fit.Match(detail) is { Success: true } m ? Count(m.Groups[1].Value) is var n && n >= DataSummary.LeastRows && 2 * n >= Count(m.Groups[2].Value) : null;
+    private static int Count(string digits) => int.Parse(digits, NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
 
     private static Round Named(Round round)
     {
@@ -117,7 +162,7 @@ internal static partial class Columns
 
     /// <summary>
     /// The reply as the product stores it today, for the same check, the same page and the same approval by a person. The evidence and every sentence are Verity's.
-    /// A guess between columns with the same facts becomes an open question. So does a column that two questions want.
+    /// A guess between columns with the same facts becomes an open question. So does a column that two questions want, and one whose name doesn't say the field.
     /// </summary>
     public static SuggestionReply Reply(Round round, Dictionary<SummaryQuestion, string> picks)
     {
@@ -125,9 +170,13 @@ internal static partial class Columns
         foreach (var (q, choice) in picks)
         {
             var twice = picks.Any(p => p.Key != q && p.Key.Dataset == q.Dataset && p.Value == choice);
-            if (choice != Unclear && !twice && Judge(round.Summary, q, choice, round.Asked[q]) == Standing.Supported)
-                answers.Add(new(q.Id, [choice], q.Choices[choice], [.. Facts(round.Summary, q.Dataset, choice).Take(12).Select(f => f.Id)], "The facts about this column fit the field best.", 0)); // 0: this form asks for no confidence
-            else unclear.Add(new(q.Id, $"Which column holds {q.Field}?", "The facts fit several columns, or none."));
+            string? open = choice == Unclear ? "No column was suggested." : twice ? "One column was suggested for two fields." : Judge(round.Summary, q, choice, round.Asked[q]) != Standing.Supported ? "Nothing that AI was told sets the suggested column apart from another."
+                : Says(round.Summary, q, choice) == Meaning.SaysNot ? $"A column was suggested, but Verity can’t read {q.Field} from its name, so it isn’t shown as an answer." : null;
+            if (open is not null) { unclear.Add(new(q.Id, $"Which column holds {q.Field}?", open + " Look at your file.")); continue; }
+            // Only facts about this column AND this field: that its values would fit another field too is no reason to take it for this one
+            var evidence = Facts(round.Summary, q.Dataset, choice).Where(f => f.About.Length == 1 || f.About[0] == $"{q.Dataset}.{q.Field}").Take(12).Select(f => f.Id);
+            var fits = Fits(DataSummary.Choices(q.Behind[0]).First(c => c.Value == choice).Detail) == true;
+            answers.Add(new(q.Id, [choice], q.Choices[choice], [.. evidence], $"Its name can mean {q.Field}{(fits ? ", and most of its filled rows look like it" : "")}. That doesn’t prove that it is the right column.", 0)); // 0: this form asks for no confidence
         }
         return new(SuggestionCheck.Version, [.. answers], [], [.. unclear], []);
     }
@@ -136,5 +185,5 @@ internal static partial class Columns
     [GeneratedRegex(@"^c[0-9]+\z")] private static partial Regex Whole { get; }
     /// <summary>With "and something Verity doesn't know" behind it, the last topic is none that <see cref="Called"/> has.</summary>
     [GeneratedRegex("^The name of c[0-9]+ is about (.+)$")] private static partial Regex About { get; }
-    [GeneratedRegex("^([0-9]+) of ([0-9]+) rows look like")] private static partial Regex Fit { get; }
+    [GeneratedRegex("^([0-9,]+) of ([0-9,]+) rows? look like")] private static partial Regex Fit { get; }
 }

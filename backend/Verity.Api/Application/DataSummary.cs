@@ -43,6 +43,8 @@ public sealed partial class DataSummary
 
     public List<SummaryQuestion> Questions { get; } = [];
     public List<SummaryFact> Facts { get; } = [];
+    /// <summary>The name in the file and its topics, for each column such as customers.c3 whose name Verity can read. For Verity's own check of an answer (<see cref="Columns.Says"/>): the name is never sent.</summary>
+    internal Dictionary<string, (string Name, string[] Topics)> Names { get; } = [];
     /// <summary>What was kept from the model and why, for the person.</summary>
     public List<string> Withheld { get; } = [];
 
@@ -102,7 +104,7 @@ public sealed partial class DataSummary
                     closed.Add($"c{number}");
                     Withheld.Add($"“{name}” in {dataset}: the name points to personal details or free text, so nothing about it was sent.");
                 }
-                else if (Topics(name) is { } topics) says[$"c{number}"] = topics;
+                else if (Topics(name) is { } topics) (says[$"c{number}"], Names[$"{dataset}.c{number}"]) = (topics, (name, topics.Split(", ")));
                 else Withheld.Add($"“{name}” in {dataset}: Verity doesn’t know these words, or they read like an order. So at most what its values look like was sent.");
             }
 
@@ -268,9 +270,11 @@ public sealed partial class DataSummary
         string? About(string word, int at) => word == "no" && at == words.Length - 1 ? "number" : both && word is "m" or "f" ? "gender" : TopicOf.GetValueOrDefault(word);
         var found = words.Select(About).ToList();
         if (found.All(t => t is null)) return null;
-        return string.Join(", ", TopicList.Where(found.Contains)) + (words.Where((w, i) => found[i] is null && !Joining.Contains(w) && !w.All(char.IsAsciiDigit)).Any() ? Unknown : "");
+        return string.Join(", ", TopicList.Where(found.Contains)) + (words.Where((w, i) => found[i] is null && !Joining.Contains(w) && !w.All(char.IsAsciiDigit)).Any() ? ", " + Unknown : "");
     }
-    private const string Unknown = ", and something Verity doesn't know";
+    /// <summary>Two different words for one topic: then one of them describes the other, as in "Branch location", and the topic alone doesn't say which is meant.</summary>
+    internal static bool SaysTwice(string name) => Split(name).Distinct().Select(w => TopicOf.GetValueOrDefault(w)).OfType<string>().GroupBy(t => t).Any(t => t.Count() > 1);
+    internal const string Unknown = "and something Verity doesn't know";
 
     /// <summary>A name that announces personal details or free text, also when it is written like e_m_a_i_l or em4il.</summary>
     public static bool PersonalName(string name)
@@ -454,7 +458,7 @@ public sealed partial class DataSummary
     private const string Choice = $@"{OneColumn}(?:\*(?:2|4|12)|\[[12][-/|;, ]\])?";
     /// <summary>Every sentence there is.</summary>
     private static readonly Regex Sentence = new($"""
-        ^(?:The name of {OneColumn} is about (?<topics>[a-z]+(?:, [a-z]+)*)(?:{Regex.Escape(Unknown)})?|The name of {OneColumn} says that it isn't for a whole year|The names of {OneColumn}, {OneColumn}, {OneColumn} say year, month and day
+        ^(?:The name of {OneColumn} is about (?<topics>[a-z]+(?:, [a-z]+)*)(?:, {Regex.Escape(Unknown)})?|The name of {OneColumn} says that it isn't for a whole year|The names of {OneColumn}, {OneColumn}, {OneColumn} say year, month and day
         |Most filled rows in {Choice} look like a value for (?<field>[a-z_]+)|Verity reads values here as "(?<reading>[a-z ]+)"|Dates here can be read as (?:{string.Join('|', Written["date"].Select(Regex.Escape))})
         |Dates here are written like {Shape}, where 9 is a digit and A or a is a letter|Of those like {Shape}, (?:clearly more can only have the (?:day|month) first|it isn't clear whether the day or the month is first)
         |{PointFirst}|{CommaFirst}|{NeitherSign}|{IdInside})\z

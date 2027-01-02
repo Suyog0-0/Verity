@@ -24,7 +24,7 @@
             "choice": "c2"
           },
           "says": "The column “YrsOld” is used as age.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read age from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “YrsOld”",
@@ -72,7 +72,7 @@
             "choice": "c5"
           },
           "says": "The column “FirstSeen” is used as join_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read join_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "FirstSeen: 40 of 40 rows look like a date"
@@ -135,7 +135,7 @@
             "choice": "c4"
           },
           "says": "The column “AnnPrem” is used as premium.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read premium from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "AnnPrem: 40 of 40 rows look like a number"
@@ -150,7 +150,7 @@
             "choice": "c5"
           },
           "says": "The column “Incep” is used as start_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read start_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "Incep: 40 of 40 rows look like a date",
@@ -168,7 +168,7 @@
             "choice": "c6"
           },
           "says": "The column “Exp” is used as end_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read end_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "Exp: 40 of 40 rows look like a date",
@@ -186,7 +186,7 @@
             "choice": "c1"
           },
           "says": "The column “ClmRef” is used as claim_id.",
-          "reason": "It fits what was measured.",
+          "reason": "Another column could be claim_id by its name too. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “ClmRef”",
@@ -218,7 +218,7 @@
             "choice": "c3"
           },
           "says": "The column “LossDt” is used as claim_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read claim_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “LossDt”",
@@ -234,7 +234,7 @@
             "choice": "c4"
           },
           "says": "The column “Incurred” is used as amount.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read amount from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "Incurred: 40 of 40 rows look like a number"
@@ -629,7 +629,7 @@
             "choice": "c9"
           },
           "says": "The column “Sales territory” is used as region.",
-          "reason": "It fits what was measured.",
+          "reason": "The name says more than region, and that can change what it means. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Sales territory”",
@@ -693,7 +693,7 @@
             "choice": "c3"
           },
           "says": "The column “Line” is used as type.",
-          "reason": "It fits what was measured.",
+          "reason": "Another column could be type by its name too. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Line”"
@@ -741,7 +741,7 @@
             "choice": "c6"
           },
           "says": "The column “Cover to” is used as end_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read end_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Cover to”",
@@ -1109,7 +1109,7 @@
             "choice": "c2"
           },
           "says": "The column “Value 1” is used as age.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read age from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Value 1”",
@@ -1127,7 +1127,7 @@
             "choice": "c4"
           },
           "says": "The column “Class” is used as gender.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read gender from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Class”",
@@ -1159,7 +1159,7 @@
             "choice": "c6"
           },
           "says": "The column “Opened” is used as join_date.",
-          "reason": "It fits what was measured.",
+          "reason": "Verity can’t read join_date from the name of this column. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Opened”",

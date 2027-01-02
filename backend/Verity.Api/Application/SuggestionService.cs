@@ -135,7 +135,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
             var labels = DataSummary.Choices(q.Behind[0]).ToDictionary(c => c.Value, c => c.Label);
             JsonNode decision = q.Kind == "date" ? new JsonObject { ["formats"] = new JsonArray([.. a.Choices.Select(c => (JsonNode)c)]) } : new JsonObject { ["choice"] = a.Choices[0] };
             yield return new("answer", q.Dataset, q.Field, [.. a.Choices.Select(c => labels[c])], [], DataSummary.Named(a.Operation), null, Named(q.Dataset, a.Reason), a.Confidence > 0 ? a.Confidence : null, Shown(a.Evidence, SuggestionCheck.AboutChoice(q, a)), q.Whole ? [new(q.Behind[0].Id, decision)] : [], [],
-                Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])]);
+                Alike: [.. summary.Alike(q, a.Choices[0]).Select(c => labels[c])], Check: q.Kind == "column" ? Columns.Doubt(summary, q, a.Choices[0]) : null);
         }
         foreach (var m in reply.Meanings)
         {
@@ -174,7 +174,7 @@ public sealed partial class SuggestionService(TenantDb db, IAiGateway ai, ILogge
         var bodies = summary.Questions.SelectMany(q => q.Behind).DistinctBy(b => b.Id).ToDictionary(b => b.Id, b => b.Body);
         var items = Items(reply, summary).ToList();
         return new([.. bodies.Keys],
-            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Reason, i.Confidence ?? 0, i.Evidence, i.Alike ?? [])))],
+            [.. items.SelectMany(i => i.Uses.Select(u => new ProposedAnswer(u.Question, i.Operation!, u.Decision, AnswerReader.Describe(bodies[u.Question], JsonSerializer.SerializeToElement(u.Decision)), i.Check ?? i.Reason, i.Confidence ?? 0, i.Evidence, i.Alike ?? [])))],
             [.. items.Where(i => i.Kind is "unclear" or "warning").Select(i => new ProposedNote(i.Kind, i.Dataset, i.Field, i.Ask ?? i.Warning!, i.Reason, i.Evidence))]);
     }
 
