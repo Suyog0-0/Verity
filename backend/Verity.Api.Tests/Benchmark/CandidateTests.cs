@@ -58,21 +58,26 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("columns-holdout-5.json", "right 19, missed 6, wrong 0, open 8, guess 0")]
     public void A_simple_rule_gets_most_of_them(string file, string expected)
     {
-        var says = new Dictionary<string, string[]> { ["join_date"] = ["joined"], ["start_date"] = ["start"], ["end_date"] = ["end"], ["claim_date"] = ["claim", "date"] };
         var ends = new List<string>();
         foreach (var f in File.Of(file))
         {
             var round = Columns.Of(f.Summary);
             foreach (var (q, offered) in round.Asked)
             {
-                bool Mentions(string c) => round.Summary.Facts.Where(x => x.About.Contains($"{f.Dataset}.{c}") && x.Says.StartsWith("The name of", StringComparison.Ordinal))
-                    .Select(x => x.Says[(x.Says.IndexOf(" about ", StringComparison.Ordinal) + 7)..].Split(", ")).Any(t => (says.GetValueOrDefault(q.Field) ?? [q.Field]).All(t.Contains));
-                var (pick, truth) = (offered.Where(Mentions).ToArray() is [var one] ? one : Columns.Unclear, f.Truth[q.Field]);
+                var (pick, truth) = (Simple(round.Summary, q, offered), f.Truth[q.Field]);
                 ends.Add(pick == truth ? truth == Columns.Unclear ? "open" : "right" : truth == Columns.Unclear ? "guess" : pick == Columns.Unclear ? "missed" : "wrong");
                 if (ends[^1] is not ("right" or "open")) Say($"{f.Id} {q.Field}: {ends[^1]}, {pick} for {truth}");
             }
         }
         Assert.Equal(expected, string.Join(", ", new[] { "right", "missed", "wrong", "open", "guess" }.Select(e => $"{e} {ends.Count(x => x == e)}")));
+    }
+
+    internal static string Simple(DataSummary summary, SummaryQuestion q, string[] offered)
+    {
+        var says = new Dictionary<string, string[]> { ["join_date"] = ["joined"], ["start_date"] = ["start"], ["end_date"] = ["end"], ["claim_date"] = ["claim", "date"] };
+        bool Mentions(string c) => summary.Facts.Where(x => x.About.Contains($"{q.Dataset}.{c}") && x.Says.StartsWith("The name of", StringComparison.Ordinal))
+            .Select(x => x.Says[(x.Says.IndexOf(" about ", StringComparison.Ordinal) + 7)..].Split(", ")).Any(t => (says.GetValueOrDefault(q.Field) ?? [q.Field]).All(t.Contains));
+        return offered.Where(Mentions).ToArray() is [var one] ? one : Columns.Unclear;
     }
 
     /// <summary>What a name says in Verity's own words needs no model either. This is the least that one has to beat, so the files are those of the comparison of 31 December 2026 and of the plan after it.</summary>

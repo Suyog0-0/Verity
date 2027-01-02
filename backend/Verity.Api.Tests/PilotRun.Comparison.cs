@@ -24,7 +24,9 @@ public sealed partial class PilotRun
     private static readonly Guid Someone = new("11111111-1111-4111-8111-111111111111"); // no request names a person
     /// <param name="File">Every request with its fingerprint, frozen before the first one.</param>
     /// <param name="MostOut">The longest reply, for a suite whose cases are played and counted only with all their arms.</param>
-    private sealed record Suite(string File, int MostCleaning, int MostAsk, int MostNeurons, int? MostOut = null);
+    /// <param name="List">The requests of a suite that isn't one of the first two. It belongs to the suite, so a run can't take the list of another one.</param>
+    /// <param name="Folder">Where its plan is, if it isn't in the repository. Such a run is begun once and never gone on with.</param>
+    private sealed record Suite(string File, int MostCleaning, int MostAsk, int MostNeurons, int? MostOut = null, Func<List<Turn>>? List = null, string? Folder = null);
     /// <summary>The owner's limits of 31 December 2026: 24 requests for cleaning, 40 for Ask, 3,000 neurons. It was played on that day.</summary>
     private static readonly Suite Compared = new("prompt-comparison.json", 24, 40, 3000);
 
@@ -129,7 +131,8 @@ public sealed partial class PilotRun
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    private static JsonNode Frozen(Suite suite) => JsonNode.Parse(Files.Read(suite.File))!;
+    private static string Plan(Suite suite) => Path.Combine(suite.Folder ?? Path.Combine(Files.Folder(), "Benchmark"), suite.File);
+    private static JsonNode Frozen(Suite suite) => JsonNode.Parse(File.ReadAllText(Plan(suite)))!;
 
     /// <summary>Plays the turns of one provider. A folder that was used before goes on where it stopped: what was sent once is never sent again, whatever came of it.</summary>
     /// <returns>Why it stopped, or null if every turn was played.</returns>
@@ -139,13 +142,19 @@ public sealed partial class PilotRun
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, "comparison.jsonl");
         var before = File.Exists(path) ? File.ReadAllLines(path).Select(l => JsonNode.Parse(l)!).ToList() : [];
+        // A record belongs to one evaluation, one provider and one version of the plan. On 2 January 2027 two models shared one, and its 40 requests left none for the second
+        var mine = $"{suite.File} {provider} {Files.Sha256(Plan(suite))}";
+        if (before.Count > 0 && (string?)before[0]["plan"] != mine) return "this record belongs to another evaluation";
+        if (suite.Folder is not null && before.Count > 0) return "this evaluation was begun before, and it isn't gone on with";
         var sent = before.Where(l => (string?)l["what"] == "sent").Select(l => (string)l["id"]!).ToHashSet();
         await using var record = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         void Write(object line) => record.WriteLine(JsonSerializer.Serialize(line, JsonSerializerOptions.Web));
 
+        if (before.Count == 0) Write(new { plan = mine, at = DateTimeOffset.UtcNow });
+
         var groq = provider == "groq";
         var account = address.Segments.Select(p => p.Trim('/')).Where(p => Account().IsMatch(p));
-        var kept = replies is null || OperatingSystem.IsWindows() ? null : new PilotReplies(replies, "comparison-" + provider, [key, .. account]);
+        var kept = replies is null || OperatingSystem.IsWindows() ? null : new PilotReplies(replies, (suite.Folder is null ? "comparison-" : "second-evaluation-") + provider, [key, .. account]);
         var gate = new Gate(suite, address, groq, sent, before.Where(l => (string?)l["what"] == "reply").Sum(l => (double?)l["neurons"] ?? 0), Write, kept);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -155,7 +164,7 @@ public sealed partial class PilotRun
         }).Build();
         Uri closed = new("http://127.0.0.1:1/");
         var routes = AiRoutes.Candidates(config, TimeProvider.System, groq ? closed : address, groq ? address : closed, gate, groq ? null : key, groq ? key : null);
-        var (turns, judged) = ((only ?? (suite.File == Upcoming.File ? NextTurns() : Turns()).Where(t => t.Provider == provider)).ToList(), before.Where(l => (string?)l["what"] == "judged").Select(l => (string)l["id"]!).ToHashSet());
+        var (turns, judged) = ((only ?? (suite.List?.Invoke() ?? Turns()).Where(t => t.Provider == provider)).ToList(), before.Where(l => (string?)l["what"] == "judged").Select(l => (string)l["id"]!).ToHashSet());
         foreach (var turn in turns)
         {
             if (sent.Contains(turn.Id)) continue;
@@ -268,7 +277,7 @@ public sealed partial class PilotRun
     {
         static string Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException(name + " is missing.");
         Assert.Null(Environment.GetEnvironmentVariable("CI"));
-        var (provider, folder) = (Setting("VERITY_COMPARISON"), Setting("VERITY_PILOT_FOLDER"));
+        var (provider, folder) = (Setting("VERITY_COMPARISON"), suite.Folder is { } own ? Path.Combine(own, "run") : Setting("VERITY_PILOT_FOLDER")); // always the same place, so it can't begin twice
         string? stop;
         if (provider == "groq") stop = await CompareAsync("groq", new("https://api.groq.com/openai/v1/"), await KeyAsync(GroqKeychain, GroqKey()), folder, TimeSpan.FromSeconds(65), PilotReplies.Home, null, suite);
         else

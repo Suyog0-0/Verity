@@ -31,6 +31,7 @@ Two questions are kept apart. **May this column be chosen?** That is the old che
 |---|---|---|
 | says the field and nothing else | "Loss date" for `claim_date` | An ordinary suggestion |
 | says the field and something more that may change it | "Premium 2019", "Age confirmed" | Shown with a warning |
+| can be read in more than one way | "Age to", "Sector", "Branch" | Shown with a warning |
 | says something else, or nothing that Verity knows | "Date claim was received" for `claim_date`, "Column 7" | Not shown. The question stays open |
 
 - **Every field has its meaning in one table:** the topics that name it, and those that may stand beside it. Any other topic decides against the column. A new field needs one line there.
@@ -93,6 +94,27 @@ Two lists of names, each frozen before the code that it tests. Claude wrote both
 
 **False acceptances** are the 2 names above. Another 27 of the 89 wrong names are still shown, with the warning. **False refusals** are 12 of 78 right names, all with words Verity doesn't know or reads otherwise: Commencement, Valid until, Accident timestamp, Contribution, Years old, Decision, In force since, Insured until, Maturity, Enrolled, Compensation, Cost per annum.
 
+### After the second list
+
+**Later on 2 January 2027 the two names that had passed led to one more rule, and to a correction.**
+
+- **A name that stops in the middle is incomplete:** "Age to" is one end of a range. So a name that ends with a word like "to", "for" or "per" gets a warning. Dates don't, because "Valid until" is complete.
+- **Some words have a second common meaning:** a sector can be a region or a line of business. Eleven such words, such as segment, class, branch and stage, now bring a warning in place of an ordinary suggestion.
+- **"Valid" alone no longer means a start.** "Valid until" was read as start *and* end, and refused.
+
+| | Ordinary suggestion | With a warning | Not shown |
+|---|---|---|---|
+| First list: right, 48 | 39 | 4 | 5 |
+| First list: unsure or wrong, 79 | 0 | 34 | 45 |
+| Second list: right, 30 | 18 | 6 | **6 (20%)** |
+| Second list: unsure or wrong, 40 | **0** | 13 | 27 |
+
+The 60 saved replies end as before: 0 mistakes shown, 8 right answers held back.
+
+- **This isn't a fresh result.** The rule was written with both lists in view. The table further up keeps the first numbers.
+- **The 20% stays above the limit.** In these six names Verity misses the word for the field, or reads another topic. For the check, a name that it can't read is the same as a wrong name. Adding those words would only fit the list. Showing every unreadable name with a warning would also show more wrong ones. So neither was done.
+- **On [new files](second-evaluation.md#without-a-model),** written after the rule: no wrong or unsure column without a warning, and 5 of 31 right ones not shown (16%).
+
 ## What it can't do
 
 - **It reads names, not meaning.** A column with a wrong name and fitting values passes. Only somebody who knows the file can see that.
@@ -109,4 +131,4 @@ For one answer among 35 columns, the new check takes about 0.06 ms. The old one 
 
 **Verity's checks no longer stand in the way of a second evaluation, and they don't make a model safe.** The [roadmap](roadmap.md#the-next-step) has what that evaluation needs. In it, what a model chose and what Verity let through are counted apart, so a check that catches a mistake can't hide it.
 
-The two names that passed and the twelve that were refused show what to improve next. That needs a third list, best from somebody else.
+The [second evaluation](second-evaluation.md) is a draft with new files. What is still too weak: too many right names are held back, and nearly every suggestion in hard files has a warning.

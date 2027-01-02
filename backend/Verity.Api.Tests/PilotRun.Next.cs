@@ -15,7 +15,7 @@ namespace Verity.Api.Tests;
 /// </summary>
 public sealed partial class PilotRun
 {
-    private static readonly Suite Upcoming = new("next-evaluation-5.json", 40, 0, 3000, 1200);
+    private static readonly Suite Upcoming = new("next-evaluation-5.json", 40, 0, 3000, 1200, NextTurns);
     private const int MostThinking = 3000, MostShort = 300; // reasoning counts as output. Without it the longest reply so far in this form had 37 tokens
     private const int AllFiles = 10, Known = 25, Open = 8, MostlyRight = 23, ClearlyMore = 5;
     private const double GroqMargin = 1.25; // the last real requests had up to 5% more tokens than estimated

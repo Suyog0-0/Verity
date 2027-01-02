@@ -23,17 +23,28 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**Verity's own checks are repaired. Next come new cases from somebody else, and then Gemma with reasoning once more.** In the [evaluation of 2 January 2027](next-evaluation-results.md), 60 requests, one of six arms passed: Gemma with context and reasoning, 25 of 25 right, with no wrong answer and no guess. Its other three arms failed, and so did both of GPT-OSS. Verity's checks [accepted all 18 mistakes](next-evaluation-results.md#what-veritys-checks-let-through) of the failed arms. Judged again with the [new check](suggestion-checks.md), none of the 18 is shown, and neither are 8 of 126 right answers. On new names it did less well: of 40 wrong or unsure ones it let 2 through.
+**The [second evaluation](second-evaluation.md) is drafted and rehearsed, and nothing was sent. Next, somebody who didn't write its cases reviews them.** In the [evaluation of 2 January 2027](next-evaluation-results.md), 60 requests, one of six arms passed: Gemma with context and reasoning, 25 of 25 right, with no wrong answer and no guess. Its other three arms failed, and so did both of GPT-OSS. Verity's checks [accepted all 18 mistakes](next-evaluation-results.md#what-veritys-checks-let-through) of the failed arms. Judged again with the [new check](suggestion-checks.md), none of the 18 is shown, and neither are 8 of 126 right answers. On new names it did less well: of 40 wrong or unsure ones it let 2 through, and it held back 6 of 30 right ones. Since [one more rule](suggestion-checks.md#after-the-second-list) the 2 get a warning, and the 6 are still held back.
 
 | | 1. Repair the checks | 2. The second evaluation |
 |---|---|---|
-| State | **[Built](suggestion-checks.md) on 2 January 2027,** but for the record of the run program. That belongs to the next frozen plan | Not begun |
-| What | The sentence "The facts about this column fit the field best" goes, or says only what is known. A check asks if the name speaks for the field. The run program gives each model its own record | Files that no model, prompt or rule has seen, for `cleaning-columns-3` with reasoning. Each question several times, to see if the answer stays the same. Harder files too, to see if 3,000 tokens are enough |
-| Needs | No model, no provider, no cost. The ten files P1 to P10 may show the fault, and not prove the repair | The run program gives each model its own record, and a rehearsal plays both as a real run does. New cases, reviewed by somebody who didn't write them. The owner's yes to the exact requests |
+| State | **[Built](suggestion-checks.md) on 2 January 2027** | **[Draft](second-evaluation.md), not approved.** 23 new files, 50 questions, 42 requests. The review hasn't begun |
+| What | The sentence "The facts about this column fit the field best" goes, or says only what is known. A check asks if the name speaks for the field. The run program gives each model its own record | Files that no model, prompt or rule has seen, for `cleaning-columns-3` with reasoning. Each question twice, to see if the answer stays the same. Harder files too, to see if 3,000 tokens are enough |
+| Needs | No model, no provider, no cost. The ten files P1 to P10 may show the fault, and not prove the repair | The run program with a record of its own, rehearsed as in a real run: **done.** New cases: **written by Claude.** Still missing: a review by somebody who didn't write them. The owner's yes to the exact requests |
 | Passed if | No sentence of Verity claims more than Verity knows. The right answers of the saved replies aren't refused more often than a limit that is fixed first. **Held:** 6%, and the limit was 10%. The limits for new names were [missed](suggestion-checks.md#new-names) | The [marks](next-evaluation.md#the-marks) stay, in every repetition: nothing wrong, no guess, no refused reply, and as many right in proportion. It gets more right than the [rule without a model](next-evaluation-results.md#against-the-rule-without-a-model). What the model chose and what Verity stopped are counted apart |
 | Then | Step 2 | The [benchmark](benchmark-plan.md), and only after that a decision about the product. M2 stays open until then |
 
 Neither includes real data, other models, the product or a deployment. GPT-OSS isn't in step 2. It failed in both arms, and whether it would do better with more reasoning is a question of its own.
+
+**Six states that are easy to mix up:**
+
+| | Data Preparation |
+|---|---|
+| Built | Yes, switched off |
+| Tested without a model | Yes |
+| Passed with a real model | One arm, once, on 25 questions that can be known |
+| Passed again on new files | **No.** Drafted only |
+| Reviewed by somebody else | The first 33 questions, by two people. The new 50, **not yet** |
+| Approved for the product | **No** |
 
 What led there:
 
@@ -58,7 +69,7 @@ What led there:
 | An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Two people answered all 33 questions.** The first, 21 as expected, found [a fault in P4](case-review.md), now corrected. The [second](case-review-second.md), 31 as expected, left 2 open that were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Ask Gemma and GPT-OSS once | **Done on 2 January 2027,** [60 of 60 requests](next-evaluation-results.md), $0. Gemma passed in one of four arms, GPT-OSS in none of two |
 | Move the benchmark to the new prompts, for a model that passes | After that |
-| New cases, best from somebody else, for a model that passes | After that |
+| New cases, for a model that passes | [Written](second-evaluation.md), and not reviewed yet |
 | The benchmark, then M2 and M5 | Another yes |
 
 **Ask may not need a model.** Verity's own search gets [all 20 frozen questions right](next-evaluation.md#why-ask-gets-no-request), and the 12 before them. A model could only choose between several meanings, and the person can do that too. Whether Ask goes on without one is the owner's decision, and so is whether people get this search while AI is off. M5 stays open until then.
