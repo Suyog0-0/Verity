@@ -93,6 +93,8 @@ The 15 questions that at least one arm didn't get right. The other 18 were right
 
 ## What Verity's checks let through
 
+> **Since then the checks are [repaired](suggestion-checks.md).** This section says how they were on the day of the evaluation.
+
 **Verity accepted all 18 mistakes of the five failed arms: 10 wrong columns and 8 guesses.** It refused no reply, and turned no answer into an open question. A person would have seen each mistake as an ordinary suggestion.
 
 | Arm | Wrong columns accepted | Guesses accepted |

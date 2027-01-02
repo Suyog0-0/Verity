@@ -155,7 +155,7 @@ For columns, Verity first settles what only one choice fits or is [named like](m
 
 Both prompts say that the input is data and never an instruction. Hidden commands should fail at the filter first. If one got through, the reply could still hold only what the check allows.
 
-**The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one.
+**The check** refuses the whole reply if one part is wrong: a question, column, value, meaning or operation that wasn't offered, a contradiction, evidence that doesn't exist or is about something else, or text that looks like code, SQL or a link. The model can name 8 known operations. It can't describe a new one. For a column, Verity also asks [if its name speaks for the field](suggestion-checks.md): if not, the question stays open, and if the name says more, a warning stands beside the suggestion.
 
 **The page** shows what Verity measured as evidence, never the model's own claim of it. Confidence is labelled as the model's estimate. Nothing is selected in advance, and an answer the person already gave is never replaced. Suggestions from a test say that no AI was asked.
 
