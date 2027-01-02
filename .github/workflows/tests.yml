@@ -28,10 +28,12 @@ jobs:
       - if: steps.change.outputs.needed != 'false'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: backend/global.json }
-      - if: steps.change.outputs.needed != 'false'
+      - name: Get the database and build
+        if: steps.change.outputs.needed != 'false'
         run: ./scripts/at_once.sh "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" "cd backend && dotnet build"
       # One database can't serve several test classes at once, so each of these has its own. The third takes what the others leave.
-      - if: steps.change.outputs.needed != 'false'
+      - name: Run the tests
+        if: steps.change.outputs.needed != 'false'
         run: |
           run="./scripts/test_db.sh env -C backend dotnet test --no-build --"
           some="'Verity.Api.Tests.Benchmark.*' '*.PilotRun' '*.QuotaTests' '*.AskFilterTests'"
@@ -41,7 +43,7 @@ jobs:
             "$run --filter-not-class $some"
 
   worker:
-    # Real Spark takes about 45 minutes, so five machines share it, with two halves each. Every half has its own database.
+    # Real Spark takes about 45 minutes, so five machines share it, with two parts each. Every part has its own database.
     name: Workers, sandbox and invented data (part ${{ strategy.job-index }})
     strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }
     runs-on: ubuntu-24.04
@@ -62,24 +64,28 @@ jobs:
           sudo chown -R sandbox . && chmod a+x "$HOME"
           echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
       # The finished sandbox image and the built PySpark. The week is in the name, so both are made from nothing at least that often.
-      - if: steps.change.outputs.needed != 'false'
+      - name: Get what an earlier run built
+        if: steps.change.outputs.needed != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/kept
           key: worker-${{ runner.os }}-${{ runner.arch }}-${{ steps.user.outputs.week }}-${{ hashFiles('worker/sandbox/**', 'worker/uv.lock', 'worker/.python-version', '.github/workflows/tests.yml') }}
-      - if: steps.change.outputs.needed != 'false'
+      - name: Get the sandbox, the database and the packages
+        if: steps.change.outputs.needed != 'false'
         run: |
           mkdir -p ~/kept/uv && sudo chown -R sandbox ~/kept/uv
           ./scripts/at_once.sh \
             "docker load -i ~/kept/sandbox.tar || (docker build -t verity-sandbox:phase0 worker/sandbox && docker save verity-sandbox:phase0 -o ~/kept/sandbox.tar)" \
             "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" \
             "sudo pipx install --global uv==0.14.0 && sudo -u sandbox -H UV_CACHE_DIR=$HOME/kept/uv bash -c 'cd worker && (uv sync --locked || uv sync --locked --no-cache) && uv cache prune --ci'"
-      - if: steps.change.outputs.needed != 'false'
+      - name: Run both parts
+        if: steps.change.outputs.needed != 'false'
         env: { PART: "${{ strategy.job-index }}", PARTS: "${{ strategy.job-total }}" }
         run: |
           half() { echo "sudo -u sandbox -H JAVA_HOME=$JAVA_HOME_21_X64 VERITY_PART=$((2 * PART + $1))/$((2 * PARTS)) ./scripts/test_db.sh env -C worker uv run --locked pytest -q -rs -p no:cacheprovider --durations=0 --durations-min=5"; }
           ./scripts/at_once.sh "$(half 0)" "$(half 1)"
-      - if: strategy.job-index == 0 && steps.change.outputs.needed != 'false'
+      - name: Test the invented data
+        if: strategy.job-index == 0 && steps.change.outputs.needed != 'false'
         run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
 
   website:
