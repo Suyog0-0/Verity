@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,9 +17,14 @@ if not os.environ.get("VERITY_TEST_DB", "127.0.0.1:").startswith("127.0.0.1:"):
 
 
 def stays_together(item) -> str:
-    """The tests that start Docker take almost all the time and need nothing from each other, so each can go to another part. The rest stays with its file."""
-    alone = any("Docker" in m.kwargs.get("reason", "") for m in item.iter_markers("skipif")) and "result" not in item.fixturenames
-    return item.nodeid if alone else item.nodeid.split("::")[0]
+    """The tests that start Docker take almost all the time, so each can go to another part, except those that look at the same Spark run. The rest stays with its file."""
+    file = item.nodeid.split("::")[0]
+    if not any("Docker" in m.kwargs.get("reason", "") for m in item.iter_markers("skipif")):
+        return file
+    for run in ("result", "finished", "cleaned"):  # fixtures. One that is missing here only costs time: each part makes its own
+        if run in item.fixturenames:
+            return f"{file}::{run} {getattr(item, 'callspec', SimpleNamespace(params={})).params.get(run, '')}".strip()
+    return item.nodeid
 
 
 def share_out(groups, of: int) -> dict[str, int]:
