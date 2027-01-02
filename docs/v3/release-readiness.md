@@ -33,7 +33,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests and [marks](next-evaluation.md#the-marks) are frozen, and the owner allowed them once on 2 January 2027. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests and [marks](next-evaluation.md#the-marks) are frozen, and the owner allowed them on 2 January 2027. The [first start](next-evaluation.md#the-first-start) stopped itself with nothing sent, so the corrected plan needs a new yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 

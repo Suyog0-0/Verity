@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), which the owner allowed once on 2 January 2027.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,911 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), which the owner allowed on 2 January 2027.** Its [first start](next-evaluation.md#the-first-start) stopped itself with nothing sent. The fix gives the plan a new SHA-256, and that needs a yes. 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,911 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|

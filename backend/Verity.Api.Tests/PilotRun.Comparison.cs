@@ -155,7 +155,7 @@ public sealed partial class PilotRun
         }).Build();
         Uri closed = new("http://127.0.0.1:1/");
         var routes = AiRoutes.Candidates(config, TimeProvider.System, groq ? closed : address, groq ? address : closed, gate, groq ? null : key, groq ? key : null);
-        var (turns, judged) = ((only ?? Turns().Where(t => t.Provider == provider)).ToList(), before.Where(l => (string?)l["what"] == "judged").Select(l => (string)l["id"]!).ToHashSet());
+        var (turns, judged) = ((only ?? (suite.File == Upcoming.File ? NextTurns() : Turns()).Where(t => t.Provider == provider)).ToList(), before.Where(l => (string?)l["what"] == "judged").Select(l => (string)l["id"]!).ToHashSet());
         foreach (var turn in turns)
         {
             if (sent.Contains(turn.Id)) continue;

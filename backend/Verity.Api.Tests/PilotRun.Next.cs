@@ -15,7 +15,7 @@ namespace Verity.Api.Tests;
 /// </summary>
 public sealed partial class PilotRun
 {
-    private static readonly Suite Upcoming = new("next-evaluation-4.json", 40, 0, 3000, 1200);
+    private static readonly Suite Upcoming = new("next-evaluation-5.json", 40, 0, 3000, 1200);
     private const int MostThinking = 3000, MostShort = 300; // reasoning counts as output. Without it the longest reply so far in this form had 37 tokens
     private const int AllFiles = 10, Known = 25, Open = 8, MostlyRight = 23, ClearlyMore = 5;
     private const double GroqMargin = 1.25; // the last real requests had up to 5% more tokens than estimated
@@ -76,6 +76,7 @@ public sealed partial class PilotRun
     [InlineData("columns-holdout-3.json", "a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe")]
     [InlineData("next-evaluation-3.json", "66156cf668232f717dcf5ff31b705d33c301aab075a7536ae9232186e3b0508d")]
     [InlineData("columns-holdout-4.json", "5bdd192a401e1dfe736cf3bac0dab7e3744e18fd26d21e03de14a33ca993053d")]
+    [InlineData("next-evaluation-4.json", "c7028f8ec80e21706ed64fed713276de8527c47bcde94f8823072d0c238229e5")]
     public void The_plans_before_stay_as_they_were(string file, string sha256) => Assert.Equal(sha256, Files.Sha256(Path.Combine(Files.Folder(), "Benchmark", file)));
 
     /// <summary>Nobody can tell the two apart only if each of the six requests says the same about both, and offers both.</summary>
@@ -311,10 +312,11 @@ public sealed partial class PilotRun
         var folder = Directory.CreateTempSubdirectory("verity-next").FullName;
         try
         {
-            Task<string?> Start() => CompareAsync(provider, provider == "groq" ? at.Groq : at.Cloudflare, TestKey, folder, TimeSpan.Zero, null, turns, Upcoming);
+            Task<string?> Start() => CompareAsync(provider, provider == "groq" ? at.Groq : at.Cloudflare, TestKey, folder, TimeSpan.Zero, Path.Combine(folder, PilotReplies.Name), null, Upcoming); // the list is chosen as in a real run
             Assert.Null(await Start());
             Assert.Null(await Start());
             Assert.Equal(count, at.All.Count);
+            if (!OperatingSystem.IsWindows()) Assert.Equal(count, Directory.GetFiles(Path.Combine(folder, PilotReplies.Name), "*.txt", SearchOption.AllDirectories).Length);
             var score = Score(File.ReadAllLines(Path.Combine(folder, "comparison.jsonl")).Select(l => JsonNode.Parse(l)!));
             foreach (var (arm, tally) in score)
             {

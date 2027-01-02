@@ -1,8 +1,8 @@
 # The next evaluation
 
-**Frozen on 2 January 2027. No request has left yet.** 60 requests to two models, with invented data, on the free plans. On that day the owner allowed them once, for this plan after its correction, and only if both accounts are read again first and the cost is $0. The [benchmark](benchmark-plan.md), a second run, other models and production aren't allowed by that.
+**Frozen on 2 January 2027. No request has left yet.** 60 requests to two models, with invented data, on the free plans. On that day the owner allowed them once, after the correction below, and only if both accounts are read first and the cost is $0. [The first start stopped itself](#the-first-start) before anything was sent, and the program has changed since. So it needs the owner's yes to the new SHA-256. The [benchmark](benchmark-plan.md), a second run, other models and production aren't allowed by that.
 
-**Corrected twice before any model saw it,** each time after a person had reviewed the questions: [one name in P4](case-review.md), then [one name each in P4 and P10](case-review-second.md#the-correction). It takes the place of [three plans before](#the-plans-before), which were never sent.
+**Corrected twice before any model saw it,** each time after a person had reviewed the questions: [one name in P4](case-review.md), then [one name each in P4 and P10](case-review-second.md#the-correction). It takes the place of [four plans before](#the-plans-before), which were never sent.
 
 [What changed](#what-changed) · [What a right answer shows](#what-a-right-answer-shows) · [The arms](#the-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [The plans before](#the-plans-before) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
 
@@ -73,13 +73,21 @@ The prompts, the expected answers, the marks and the other 54 requests stayed th
 | GLM 4.7 Flash, for Ask | Cloudflare | | | [0](#why-ask-gets-no-request) |
 | **Together** | | | | **60** |
 
-[`next-evaluation-4.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-4.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the program asks for:
+[`next-evaluation-5.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-5.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the program asks for:
 
 ```text
-c7028f8ec80e21706ed64fed713276de8527c47bcde94f8823072d0c238229e5
+1004710f2b4ee270955a2eff775df8988c3b05315fa2dd92728de57128b5d308
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.
+
+### The first start
+
+**On 2 January 2027 the run was started once, and it stopped itself after a second. 0 requests were sent, and 0 neurons used.**
+
+- **What was wrong:** a real run took the list of requests of the [comparison before](prompt-comparison.md), H1 and so on, and not P1 to P10. The program compares each request with the frozen file before it leaves, so it refused the first one: "H1-old-cloudflare: this request isn't the frozen one".
+- **Why no test had found it:** the rehearsal was handed the right list, so it never chose one itself. Now it chooses the list and keeps the replies as a real run does. Without the fix it fails with the same message.
+- **What changed:** one line of the program, and that test. **All 60 requests are the same, byte for byte,** and so are the cases, the expected answers and the marks. The plan has a new SHA-256 because it also holds the fingerprints of the program.
 
 ## Why Ask gets no request
 
@@ -180,13 +188,13 @@ The [sheet](case-review-sheet.md) can be used again. The repository is public an
 
 ## Checked again
 
-On 1 January 2027, by reading only, for an earlier plan. The models, prices and limits are the same for this one. Nothing was changed and no model was asked.
+On 2 January 2027, by reading only, before the first start. Nothing was changed.
 
 | | Cloudflare | Groq |
 |---|---|---|
 | Model | There, under the same id, with the [same price](https://developers.cloudflare.com/workers-ai/platform/pricing/) as in the code: 9,091 neurons for a million tokens in, 27,273 out | There, and not among the [models that end](https://console.groq.com/docs/deprecations) |
-| Free limits | 10,000 neurons a day | The same as before for this account |
-| Plan | Free, and no payment method | Free |
+| Free limits | 10,000 neurons a day | 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day |
+| Plan | Free, and no payment method | Free. That plan has no page for a payment method |
 | Used | 0 of 10,000 neurons that day | Nothing in January |
 | What happens to the content | [Not kept and not used for training](https://developers.cloudflare.com/workers-ai/platform/data-usage/), says Cloudflare | Zero Data Retention is on, for everything |
 
@@ -206,6 +214,8 @@ Written on 1 January 2027, after the candidate prompt and after the rules. So th
 Tests check that Verity's rules answer none of the 33, that each column that can be known is among the choices, that no rule of the prompt names one of these questions, that two arms differ in exactly what the table says, and that no file can change in silence.
 
 ### The plans before
+
+**The third version of this plan,** [`next-evaluation-4.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-4.json), with SHA-256 `c7028f8ec80e21706ed64fed713276de8527c47bcde94f8823072d0c238229e5` and the same cases as now. **Started once, and nothing was sent:** [why](#the-first-start). Its program is in commit [`73c793b`](https://github.com/Suyog0-0/Verity/tree/73c793b0a7c14bd57ce1f434dc4869c77302522d).
 
 **The second version of this plan,** [`next-evaluation-3.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-3.json), with the cases in [`columns-holdout-4.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-4.json). **Never sent.** It differs in the two ages. Both people's answers are about these cases or older ones. A test holds both files, and commit [`10afb0d`](https://github.com/Suyog0-0/Verity/tree/10afb0dac16ab595ed0a656e91160f6076f661b9) has the program that makes them.
 
