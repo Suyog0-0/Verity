@@ -49,7 +49,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | Database | Eight changes, tested only in throwaway databases. Each refuses any other |
 | Workers | They never call a model. The sandbox, duplicates and exclusions work as in V2, with the same tests. They know [more cleaning steps](transformations.md): of 71 unseen messy values 70 end right and none wrong, where V2 got 35 right and 1 wrong. They also read [messy text files](text-files.md), and set a row aside when nobody can tell which value belongs where |
 | With AI off | Works as V2 does. V2's accuracy tests for Ask pass unchanged |
-| Tests on every push | API and database, workers and sandbox, website, and the secret scan |
+| Tests on every pull request and merge | API and database, workers and sandbox, website, and the secret scan |
 
 Three kinds of results must never be mixed up:
 

@@ -1,10 +1,11 @@
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from conftest import pytest_collection_modifyitems
+from conftest import pytest_collection_modifyitems, share_out
 
 
 def test_every_test_is_in_exactly_one_part_and_shared_ones_stay_together(monkeypatch):
@@ -22,6 +23,13 @@ def test_every_test_is_in_exactly_one_part_and_shared_ones_stay_together(monkeyp
     for one, other in (("db.py::a", "db.py::b"), ("spark.py::x", "spark.py::y")):
         assert all((one in p) == (other in p) for p in parts)
     assert min(map(len, parts)) >= 3
+
+
+def test_the_measured_tests_are_shared_out_evenly():
+    seconds = json.loads((Path(__file__).parent / "seconds.json").read_text(encoding="utf-8"))
+    parts = share_out([*seconds, "new.py"], 10)
+    work = [sum(seconds.get(key, 1) for key, at in parts.items() if at == part) for part in range(10)]
+    assert parts.keys() == {*seconds, "new.py"} and max(work) < 1.2 * min(work)
 
 
 def test_a_part_with_a_skipped_test_fails():

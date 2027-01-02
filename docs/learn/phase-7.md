@@ -134,7 +134,7 @@ The jobs, claims and tries from Phases 3 to 5 were already safe, so they stayed 
 ## Testing and validation
 
 - The automated tests of all parts were extended with each change. The latest results are in the [verification record](phase-summary.md#verification-record).
-- Since 26 December 2026, [GitHub runs them all](../development.md#testing) after every push. It only tests: it deploys nothing, and it isn't a host for the workers.
+- Since 26 December 2026, [GitHub runs them all](../development.md#testing) after every merge. It only tests: it deploys nothing, and it isn't a host for the workers.
 - The workers have tests for waking up, stopping in the middle of each kind of job, being killed, and all three carrying one batch from finished to loaded with five connections open.
 - `./scripts/workers.sh try` sends a made-up batch through the real containers. It checks the cleaned counts, that nothing loads before approval, that every row is loaded once, and that each email arrives once in the test mailbox.
 - On the MacBook, a killed prepare worker was started again by Docker and finished its batch on the second try. The test moved the 20-minute wait forward by hand. A stop in the middle of a job took about two seconds, and the other two workers carried on. All three came back after the database cut them off.

@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -20,15 +21,25 @@ def stays_together(item) -> str:
     return item.nodeid if alone else item.nodeid.split("::")[0]
 
 
+def share_out(groups, of: int) -> dict[str, int]:
+    """The longest first, each to the part with the least work so far. seconds.json only makes the parts even: a test that isn't in it still runs."""
+    seconds = json.loads((Path(__file__).parent / "seconds.json").read_text(encoding="utf-8"))
+    work, parts = [0] * of, {}
+    for key, needs in sorted(((g, seconds.get(g, 1)) for g in set(groups)), key=lambda g: (-g[1], g[0])):
+        parts[key] = work.index(min(work))
+        work[parts[key]] += needs
+    return parts
+
+
 def pytest_collection_modifyitems(config, items):
-    """VERITY_PART=0/5 runs the first of five parts. Every test is in exactly one of them. GitHub runs all parts at the same time."""
+    """VERITY_PART=0/10 runs the first of ten parts. Every test is in exactly one of them. GitHub runs all parts at the same time."""
     if not (part := os.environ.get("VERITY_PART")):
         return
     mine, of = map(int, part.split("/"))
     assert 0 <= mine < of, part
-    groups = {key: at for at, key in enumerate(dict.fromkeys(map(stays_together, items)))}
-    others = [i for i in items if groups[stays_together(i)] % of != mine]
-    items[:] = [i for i in items if groups[stays_together(i)] % of == mine]
+    parts = share_out(map(stays_together, items), of)
+    others = [i for i in items if parts[stays_together(i)] != mine]
+    items[:] = [i for i in items if parts[stays_together(i)] == mine]
     config.hook.pytest_deselected(items=others)
 
 
