@@ -225,8 +225,8 @@ A branch without a pull request isn't tested.
 
 Several tests run at the same time, each group with its own database:
 
-- **API:** three groups on one machine. The third takes every class the other two don't name, so a new class always runs.
-- **Workers:** real Spark takes about 45 minutes, so five machines share it with two parts each. `VERITY_PART=0/10` runs the first of the ten. Every test is in exactly one part, and without the setting they all run. A part also fails if one of its tests is skipped, because GitHub has everything they need. [`seconds.json`](../worker/tests/seconds.json) holds how long the slow tests take, only to make the parts even. Each log ends with the current times. Update the file when one machine takes much longer than the others.
+- **API:** three groups on one machine, built for release like the live API. The third takes every class the other two don't name, so a new class always runs.
+- **Workers:** real Spark takes about 45 minutes, so five machines share it with two parts each. `VERITY_PART=0/10` runs the first of the ten. Every test is in exactly one part, and without the setting they all run. Tests that look at the same Spark run stay together, so it runs once. A part also fails if one of its tests is skipped, because GitHub has everything they need. [`seconds.json`](../worker/tests/seconds.json) holds how long the slow tests take, only to make the parts even. Each log ends with the current times. Update the file when the same machine takes much longer than the others in several runs: GitHub's machines differ by a third from one run to the next.
 
 The workers' machines keep the finished sandbox image and the built PySpark for the next run. Both are made from nothing again every week, and whenever one of their files changes. Packages for the API and the website aren't kept, because fetching them from the cache took as long as downloading them.
 

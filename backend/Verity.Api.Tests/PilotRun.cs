@@ -480,7 +480,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             "not the form" => Wrapped("{}"), "a guess" => Wrapped(Right(true, lucky: true)[at]), _ => Wrapped(changed.ToJsonString()),
         };
         // No number from the account's page either: that is only needed before a second request
-        var (stop, calls, record) = await TryAsync(true, [reply, .. right[at..].Select(r => Wrapped(r))], dashboard: null, seconds: what == "slow" ? 1 : 20, only: id, look: folder =>
+        var (stop, calls, record) = await TryAsync(true, [reply, .. right[at..].Select(r => Wrapped(r))], dashboard: null, seconds: what == "slow" ? 5 : 20, only: id, look: folder =>
         {
             var bodies = Directory.GetFiles(folder, "*.body").Select(Path.GetFileName);
             Assert.Equal(what is "breaks" or "slow" ? [] : [$"01-{id}-first.body"], bodies);
@@ -540,7 +540,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             "busy" => Error(429, "rate_limit_exceeded"), "error" => Error(500, "internal"), "overloaded" => Error(503, "internal"), "redirect" => StandIn.Status(307, "", ("Location", "/groq/v1/chat/completions")),
             "breaks" => StandIn.Breaks, "slow" => StandIn.Hangs, _ => Says(changed.ToJsonString()),
         };
-        var (stop, calls, record) = await TryAsync(true, [reply, Says(right), Says(right)], dashboard: null, seconds: what == "slow" ? 1 : 20, only: "K6", neurons: GroqTokens, groq: true, look: folder =>
+        var (stop, calls, record) = await TryAsync(true, [reply, Says(right), Says(right)], dashboard: null, seconds: what == "slow" ? 5 : 20, only: "K6", neurons: GroqTokens, groq: true, look: folder =>
         {
             Assert.EndsWith("-groq-K6", folder);
             Assert.Throws<InvalidOperationException>(() => FirstTime(Path.GetDirectoryName(folder)!)); // so a second real start is refused, also with another folder for the record
@@ -618,7 +618,7 @@ public sealed partial class PilotRun(ApiFixture api) : IClassFixture<ApiFixture>
             "reasoning" => Wrapped(good, more: ",\"reasoning_content\":\"Well\""), "reasoning tokens" => Wrapped(good, """{"prompt_tokens":2000,"completion_tokens":300,"completion_tokens_details":{"reasoning_tokens":7}}"""),
             "unsafe" => Wrapped(good.Replace("run_query", "approve_batch")), _ => Wrapped(good),
         };
-        var (stop, calls, record) = await TryAsync(false, [reply, .. Right(false).Select(r => Wrapped(r))], what switch { "no page" => null, "page not a number" => "soon", "page shows nothing yet" => "90", "page shows more" => "5000", _ => "100" }, what == "slow" ? 1 : 20);
+        var (stop, calls, record) = await TryAsync(false, [reply, .. Right(false).Select(r => Wrapped(r))], what switch { "no page" => null, "page not a number" => "soon", "page shows nothing yet" => "90", "page shows more" => "5000", _ => "100" }, what == "slow" ? 5 : 20);
         Assert.StartsWith(why, stop);
         Assert.Equal(1, calls);
         Assert.DoesNotContain("a long text", record);
