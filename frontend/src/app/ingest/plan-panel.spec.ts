@@ -155,6 +155,36 @@ describe('PlanPanel', () => {
     expect(root.querySelectorAll('input:checked').length).toBe(0);
   });
 
+  const CHECK = 'The name says more than age, and that can change what it means. Look at your file before you use it.';
+  const column = (check: string | null) => ({ ...meaning, kind: 'answer' as const, field: 'age', from: ['Age at signup'], values: [], unused: [], uses: [meaning.uses[0]], reason: 'Its name can mean age.', check });
+
+  it('asks the person to look if the name of a suggested column says more than the field', async () => {
+    suggestions = { ...NONE, available: true, status: 'ready', items: [column(CHECK)] };
+    await show(state({}));
+    expect(text()).toContain(CHECK);
+    expect(text()).toContain('Verity can’t tell whether one is right');
+    expect(button('Use this answer')).toBeUndefined();
+    expect(root.querySelectorAll('input:checked').length).toBe(0); // nothing is chosen before the person presses it
+    await click(button('I looked, use this answer'));
+    post('questions/q1/answer').flush(state({}));
+    await settle();
+  });
+
+  it('shows no such warning where Verity has no doubt of its own', async () => {
+    suggestions = { ...NONE, available: true, status: 'ready', items: [column(null)] };
+    await show(state({}));
+    expect(text()).toContain('Its name can mean age.');
+    expect(text()).not.toContain('Look at your file');
+    expect(button('Use this answer')).toBeDefined();
+  });
+
+  it('claims nothing about a column while AI is off', async () => {
+    suggestions = { ...NONE, available: false, status: 'none', items: [column(CHECK)] };
+    await show(state({}));
+    expect(text()).not.toContain('Its name can mean age.');
+    expect(text()).not.toContain(CHECK);
+  });
+
   it('says so if everything stays in Verity, and offers no request', async () => {
     suggestions = { ...NONE, available: true, status: 'kept_back', provider: null, left: 0, withheld: ['2 other values of region in customers'] };
     await show(state({}));

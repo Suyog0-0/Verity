@@ -26,7 +26,7 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
           @if (v.status === 'working') { <p class="mt-2 text-muted">Suggestions are being made. <button class="link cursor-pointer" (click)="load()">Look again</button></p> }
           @if (v.status === 'failed') { <p class="mt-2">No suggestions this time. {{ failed(v.failure) }} You can answer the questions yourself.</p> }
           @if (v.status === 'kept_back') { <p class="mt-2 max-w-[70ch] text-muted">AI isn’t asked about these questions. The reasons are below. Nothing was sent. You can answer them yourself.</p> }
-          @if (v.status === 'ready') { <p class="mt-2 max-w-[70ch] text-muted">Nothing is answered until you use a suggestion. If one is wrong, answer that question below instead.</p> }
+          @if (v.status === 'ready') { <p class="mt-2 max-w-[70ch] text-muted">Nothing is answered until you use a suggestion. Verity can’t tell whether one is right. If one is wrong, answer that question below instead.</p> }
         </div>
         <div role="alert">@if (error()) { <p class="notice mt-3 bg-red-tint text-red"><app-icon name="alert" /><span>{{ error() }}</span></p> }</div>
         @if (v.status === 'none' || v.status === 'failed') {
@@ -49,12 +49,13 @@ export const isTest = (provider: string | null | undefined) => !!provider?.start
               @default { <p class="font-semibold">{{ warning(i.warning) }}</p> }
             }
             <p class="mt-1 max-w-[70ch] wrap-anywhere">{{ i.reason }}</p>
+            @if (i.check) { <p class="mt-1 max-w-[70ch] font-semibold wrap-anywhere">{{ i.check }}</p> }
             @if (i.alike?.length) { <p class="mt-1 max-w-[70ch] font-semibold wrap-anywhere">This is a guess: the AI was told exactly the same about {{ list(i.alike!) }}. Look at your file before you use it.</p> }
             @if (i.confidence !== null) { <p class="mt-1 text-sm text-muted">{{ percent(i.confidence) }}% sure by its own estimate. Nobody measured this.</p> }
             @if (i.evidence.length) { <details class="mt-1"><summary>What Verity measured</summary><ul class="list-disc pb-2 pl-5 text-muted">@for (e of i.evidence; track $index) { <li class="wrap-anywhere">{{ e }}</li> }</ul></details> }
             @if (i.unused.length) { <p class="mt-1 text-sm text-muted">Verity has no question about {{ list(i.unused) }}, so that meaning can’t be used yet.</p> }
             @if (open(i); as uses) {
-              @if (uses.length) { <button class="btn btn-secondary mt-3 max-sm:w-full" [disabled]="busy()" (click)="use.emit(uses)">{{ uses.length === 1 ? 'Use this answer' : 'Use these ' + uses.length + ' answers' }}</button> }
+              @if (uses.length) { <button class="btn btn-secondary mt-3 max-sm:w-full" [disabled]="busy()" (click)="use.emit(uses)">{{ i.check ? 'I looked, use this answer' : uses.length === 1 ? 'Use this answer' : 'Use these ' + uses.length + ' answers' }}</button> }
               @else if (i.uses.length) { <p class="mt-2 text-sm text-muted">You have answered this.</p> }
             }
           </li>

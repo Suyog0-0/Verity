@@ -102,6 +102,8 @@ export interface Suggestion {
   uses: SuggestionUse[];
   unused: string[];
   warning: string | null;
+  /** Why a person has to look before they use this column. null: Verity has no doubt of its own, which proves nothing. */
+  check?: string | null;
   /** Columns the AI was told exactly the same about as the one it chose. */
   alike: string[] | null;
 }
