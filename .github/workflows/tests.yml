@@ -33,13 +33,14 @@ jobs:
         if: steps.change.outputs.needed != 'false'
         run: ./scripts/at_once.sh "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" "cd backend && dotnet build -c Release"
       # One database can't serve several test classes at once, so each of these has its own. The third takes what the others leave.
+      # The first only calculates, on every processor it gets. It steps back (nice), because others test what happens when time runs out.
       - name: Run the tests
         if: steps.change.outputs.needed != 'false'
         run: |
           run="./scripts/test_db.sh env -C backend dotnet test --no-build -c Release --"
           some="'Verity.Api.Tests.Benchmark.*' '*.PilotRun' '*.QuotaTests' '*.AskFilterTests'"
           ./scripts/at_once.sh \
-            "$run --filter-class '*.MeaningTests'" \
+            "nice -n 19 $run --filter-class '*.MeaningTests'" \
             "$run --filter-class $some --filter-not-class '*.MeaningTests'" \
             "$run --filter-not-class $some"
 
