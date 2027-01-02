@@ -1,7 +1,7 @@
 # The second evaluation
 
 > [!IMPORTANT]
-> **DRAFT / NOT APPROVED FOR EXECUTION.** No request was sent. First somebody who didn't write the cases reviews them, then the owner decides about every disagreement, and then the owner approves one exact plan.
+> **DRAFT / NOT APPROVED FOR EXECUTION.** No request was sent. [A person has reviewed the 50 questions](#the-review). Next the owner decides about the differences, and then the owner approves one exact plan.
 
 Gemma passed the [first evaluation](next-evaluation-results.md) in one arm of four. This one asks if that holds on new files, and how Verity's [repaired checks](suggestion-checks.md) do beside it. **It can't approve the product.**
 
@@ -24,7 +24,7 @@ Gemma passed the [first evaluation](next-evaluation-results.md) in one arm of fo
 
 **Why this size.** Every reply can still be read by a person. The most it can cost fits into one free day. And 18 questions without an answer are more than twice the 8 of the first evaluation, because guessing is the mistake that hurts most.
 
-The cases, the answers, the separate scorer and the plan aren't in the repository until the review is done. Otherwise a reviewer could find them here.
+The cases, the answers, the separate scorer and the plan aren't in the repository. They stay private until the evaluation is over.
 
 ## What is kept apart
 
@@ -53,7 +53,7 @@ The owner hasn't approved them. They are fixed before any reply, and don't chang
 
 ## Without a model
 
-Measured on 2 January 2027, before any request. Claude wrote the files and the answers, and nobody has reviewed them yet.
+Measured on 2 January 2027, before any request. Claude wrote the files and the answers. The [review](#the-review) came later and changed nothing here.
 
 | Verity's own rules, 122 questions | |
 |---|---|
@@ -126,15 +126,30 @@ GitHub plays this with the ten files of the first evaluation. With the new files
 
 ## The review
 
-**Not begun.** The reviewer gets a Word file with the 50 questions, what the model is told about each column, and its instructions. It has no expected answers, no real names of columns, no marks and no earlier replies. A check looks for the real names in it.
+**A second person answered all 50 questions on 2 January 2027.** Their answers and the full comparison stay private. The reviewer got a Word file with the 50 questions, what the model is told about each column, and its instructions. It had no expected answers, no real names of columns, no marks and no earlier replies.
 
-**Whoever reviews it shouldn't read this page first.** After that: every disagreement is looked at, the owner decides about each correction, and the plan is made again with the state `FROZEN`. Only then can the owner approve its hash.
+| Compared with the expected answers | |
+|---|---|
+| The same | **47 of 50** |
+| A column, as expected | 31 of 32 |
+| "Nobody can tell", as expected | 16 of 18 |
+| "Nobody can tell", although an answer is expected | 1 |
+| A column, although "nobody can tell" is expected | 2 |
+| Another column than the expected one | 0 |
+
+- **The one left open keeps its answer.** What is said about the values tells the two columns apart.
+- **The two others can be read in two ways.** The instructions support the reviewer's answer as well as the expected one. Proposed, and not decided: ask them as before, but report them apart, outside the marks of the model. That makes passing easier, because there a guess would no longer fail a round. No mark and no request would change.
+- **With these answers a model would fail,** because no guess is allowed.
+- **Nothing says yet how the reviewer worked.** The sheet asks if they were alone, without an AI, and hadn't seen anything about the test. Those answers are missing, so this isn't called a blind or independent review.
+- **Claude judged the differences,** and wrote the cases too.
+
+**What comes next:** the owner decides about the two questions, and about which count the 15% for refused right answers means. Then the plan is made again with the state `FROZEN`. Only then can the owner approve its hash.
 
 The review covers what can be known from what the model is told. It doesn't cover the second answer, about the real names. That one stays Claude's own until somebody checks it too.
 
 ## Hashes
 
-They change with every correction. SHA-256:
+They change with every correction, and none was made since the review. SHA-256:
 
 | | |
 |---|---|
