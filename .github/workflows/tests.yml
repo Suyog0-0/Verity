@@ -28,14 +28,15 @@ jobs:
       - if: steps.change.outputs.needed != 'false'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: backend/global.json }
+      # Built as the live API is. It's also faster than the version for debugging.
       - name: Get the database and build
         if: steps.change.outputs.needed != 'false'
-        run: ./scripts/at_once.sh "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" "cd backend && dotnet build"
+        run: ./scripts/at_once.sh "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" "cd backend && dotnet build -c Release"
       # One database can't serve several test classes at once, so each of these has its own. The third takes what the others leave.
       - name: Run the tests
         if: steps.change.outputs.needed != 'false'
         run: |
-          run="./scripts/test_db.sh env -C backend dotnet test --no-build --"
+          run="./scripts/test_db.sh env -C backend dotnet test --no-build -c Release --"
           some="'Verity.Api.Tests.Benchmark.*' '*.PilotRun' '*.QuotaTests' '*.AskFilterTests'"
           ./scripts/at_once.sh \
             "$run --filter-class '*.MeaningTests'" \
