@@ -77,7 +77,7 @@ cd backend/Verity.Api.Tests && dotnet run -- -method '*The_baseline_of_V2*'
 docker build -t verity-sandbox:phase0 worker/sandbox && cd worker && uv run pytest tests/test_v2_baseline.py
 ```
 
-Both fail if a number on this page, a question or a generated file changes. GitHub runs them after every push. The generator's seed for this data is public, and isn't the one behind the live data.
+Both fail if a number on this page, a question or a generated file changes. GitHub runs them after every merge. The generator's seed for this data is public, and isn't the one behind the live data.
 
 ## What this doesn't show
 

@@ -1,7 +1,9 @@
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,20 +17,35 @@ if not os.environ.get("VERITY_TEST_DB", "127.0.0.1:").startswith("127.0.0.1:"):
 
 
 def stays_together(item) -> str:
-    """The tests that start Docker take almost all the time and need nothing from each other, so each can go to another part. The rest stays with its file."""
-    alone = any("Docker" in m.kwargs.get("reason", "") for m in item.iter_markers("skipif")) and "result" not in item.fixturenames
-    return item.nodeid if alone else item.nodeid.split("::")[0]
+    """The tests that start Docker take almost all the time, so each can go to another part, except those that look at the same Spark run. The rest stays with its file."""
+    file = item.nodeid.split("::")[0]
+    if not any("Docker" in m.kwargs.get("reason", "") for m in item.iter_markers("skipif")):
+        return file
+    for run in ("result", "finished", "cleaned"):  # fixtures. One that is missing here only costs time: each part makes its own
+        if run in item.fixturenames:
+            return f"{file}::{run} {getattr(item, 'callspec', SimpleNamespace(params={})).params.get(run, '')}".strip()
+    return item.nodeid
+
+
+def share_out(groups, of: int) -> dict[str, int]:
+    """The longest first, each to the part with the least work so far. seconds.json only makes the parts even: a test that isn't in it still runs."""
+    seconds = json.loads((Path(__file__).parent / "seconds.json").read_text(encoding="utf-8"))
+    work, parts = [0] * of, {}
+    for key, needs in sorted(((g, seconds.get(g, 1)) for g in set(groups)), key=lambda g: (-g[1], g[0])):
+        parts[key] = work.index(min(work))
+        work[parts[key]] += needs
+    return parts
 
 
 def pytest_collection_modifyitems(config, items):
-    """VERITY_PART=0/5 runs the first of five parts. Every test is in exactly one of them. GitHub runs all parts at the same time."""
+    """VERITY_PART=0/10 runs the first of ten parts. Every test is in exactly one of them. GitHub runs all parts at the same time."""
     if not (part := os.environ.get("VERITY_PART")):
         return
     mine, of = map(int, part.split("/"))
     assert 0 <= mine < of, part
-    groups = {key: at for at, key in enumerate(dict.fromkeys(map(stays_together, items)))}
-    others = [i for i in items if groups[stays_together(i)] % of != mine]
-    items[:] = [i for i in items if groups[stays_together(i)] % of == mine]
+    parts = share_out(map(stays_together, items), of)
+    others = [i for i in items if parts[stays_together(i)] != mine]
+    items[:] = [i for i in items if parts[stays_together(i)] == mine]
     config.hook.pytest_deselected(items=others)
 
 

@@ -12,7 +12,7 @@ for _ in {1..12}; do
   RUN=$(ask run list --repo "$REPO" --workflow Tests --commit "$SHA" --branch "$BRANCH" --limit 1 --json databaseId --jq '.[0].databaseId // empty') && [ -n "$RUN" ] && break
   sleep "${CI_WAIT_SECONDS:-10}"
 done
-[ -n "${RUN:-}" ] || { echo "No run found for $SHA on $BRANCH"; exit 2; }
+[ -n "${RUN:-}" ] || { echo "No run found for $SHA on $BRANCH. A branch is only tested once it has a pull request"; exit 2; }
 
 LOCK="${TMPDIR:-/tmp}/verity-ci-$RUN"
 if ! mkdir "$LOCK" 2>/dev/null; then

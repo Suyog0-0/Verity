@@ -1,51 +1,102 @@
-# Runs the tests of docs/development.md on every push. It deploys nothing, and needs no secret: all data and logins are made up.
+# Runs the tests of docs/development.md. It deploys nothing, and needs no secret: all data and logins are made up.
+# A pull request runs what its change can affect, and everything when in doubt. After a merge, and by hand, everything runs.
 name: Tests
-on: push
+on:
+  pull_request:
+  push: { branches: [main, v3-dev] }
+  workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+concurrency: # a newer commit in a pull request stops the run of the older one. A run after a merge is never stopped
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+env:
+  HEAD: ${{ github.event.pull_request.head.sha || github.sha }} # the commit itself, not a merge that GitHub makes up
+  BASE: ${{ github.event.pull_request.base.sha }}
 
 jobs:
   api:
     name: API and database
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with: { global-json-file: backend/global.json }
-      - run: ./scripts/test_db.sh bash -c 'cd backend && dotnet test'
-
-  worker:
-    # Real Spark takes about half an hour, so five machines share it. Each has its own database.
-    name: Workers, sandbox and invented data (part ${{ strategy.job-index }})
-    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - run: docker build -t verity-sandbox:phase0 worker/sandbox
-      # On Linux only the sandbox's own user can delete what it wrote, so the worker runs as that user, as it does in its container.
-      - name: Become the sandbox's user
-        run: |
-          sudo pipx install --global uv==0.14.0
-          sudo useradd --create-home --uid 10001 --groups docker sandbox
-          sudo chown -R sandbox . && chmod a+x "$HOME"
-      - run: sudo -u sandbox -H JAVA_HOME="$JAVA_HOME_21_X64" VERITY_PART="${{ strategy.job-index }}/${{ strategy.job-total }}" ./scripts/test_db.sh bash -c 'cd worker && uv run --locked pytest -q -rs'
-      - if: strategy.job-index == 0
-        run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
-
-  website:
-    name: Website and secret scan
-    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, ref: "${{ env.HEAD }}" }
+      - name: Can this change affect these tests?
+        id: change
+        run: python3 scripts/ci_select.py api "$BASE"
+      - if: steps.change.outputs.needed != 'false'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { global-json-file: backend/global.json }
+      # Built as the live API is. It's also faster than the version for debugging.
+      - name: Get the database and build
+        if: steps.change.outputs.needed != 'false'
+        run: ./scripts/at_once.sh "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" "cd backend && dotnet build -c Release"
+      # One database can't serve several test classes at once, so each of these has its own. The third takes what the others leave.
+      - name: Run the tests
+        if: steps.change.outputs.needed != 'false'
+        run: |
+          run="./scripts/test_db.sh env -C backend dotnet test --no-build -c Release --"
+          some="'Verity.Api.Tests.Benchmark.*' '*.PilotRun' '*.QuotaTests' '*.AskFilterTests'"
+          ./scripts/at_once.sh \
+            "$run --filter-class '*.MeaningTests'" \
+            "$run --filter-class $some --filter-not-class '*.MeaningTests'" \
+            "$run --filter-not-class $some"
+
+  worker:
+    # Real Spark takes about 45 minutes, so five machines share it, with two parts each. Every part has its own database.
+    name: Workers, sandbox and invented data (part ${{ strategy.job-index }})
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ env.HEAD }}" }
+      - name: Can this change affect these tests?
+        id: change
+        run: python3 scripts/ci_select.py workers "$BASE"
+      # On Linux only the sandbox's own user can delete what it wrote, so the worker runs as that user, as it does in its container.
+      # Without --skel, useradd copies 800 MB of GitHub's tools into the new home.
+      - name: Become the sandbox's user
+        id: user
+        if: steps.change.outputs.needed != 'false'
+        run: |
+          sudo useradd --create-home --skel "$(mktemp -d)" --uid 10001 --groups docker sandbox
+          sudo chown -R sandbox . && chmod a+x "$HOME"
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      # The finished sandbox image and the built PySpark. The week is in the name, so both are made from nothing at least that often.
+      - name: Get what an earlier run built
+        if: steps.change.outputs.needed != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/kept
+          key: worker-${{ runner.os }}-${{ runner.arch }}-${{ steps.user.outputs.week }}-${{ hashFiles('worker/sandbox/**', 'worker/uv.lock', 'worker/.python-version', '.github/workflows/tests.yml') }}
+      - name: Get the sandbox, the database and the packages
+        if: steps.change.outputs.needed != 'false'
+        run: |
+          mkdir -p ~/kept/uv && sudo chown -R sandbox ~/kept/uv
+          ./scripts/at_once.sh \
+            "docker load -i ~/kept/sandbox.tar || (docker build -t verity-sandbox:phase0 worker/sandbox && docker save verity-sandbox:phase0 -o ~/kept/sandbox.tar)" \
+            "docker pull -q $(sed -n 's/^IMAGE=//p' scripts/test_db.sh)" \
+            "sudo pipx install --global uv==0.14.0 && sudo -u sandbox -H UV_CACHE_DIR=$HOME/kept/uv bash -c 'cd worker && (uv sync --locked || uv sync --locked --no-cache) && uv cache prune --ci'"
+      - name: Run both parts
+        if: steps.change.outputs.needed != 'false'
+        env: { PART: "${{ strategy.job-index }}", PARTS: "${{ strategy.job-total }}" }
+        run: |
+          half() { echo "sudo -u sandbox -H JAVA_HOME=$JAVA_HOME_21_X64 VERITY_PART=$((2 * PART + $1))/$((2 * PARTS)) ./scripts/test_db.sh env -C worker uv run --locked pytest -q -rs -p no:cacheprovider --durations=0 --durations-min=5"; }
+          ./scripts/at_once.sh "$(half 0)" "$(half 1)"
+      - name: Test the invented data
+        if: strategy.job-index == 0 && steps.change.outputs.needed != 'false'
+        run: sudo -u sandbox -H uv run --locked --project worker pytest -q data_gen
+
+  website:
+    # Less than a minute, so it always runs in full.
+    name: Website and secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ env.HEAD }}" }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - run: npm ci && npx ng test --watch=false && npx ng build
@@ -53,3 +104,4 @@ jobs:
       - run: ./scripts/secret_scan.sh
       - run: python3 scripts/comparison_cases.py --check
       - run: python3 scripts/evaluation_answers.py --check
+      - run: python3 scripts/test_ci_select.py

@@ -211,9 +211,24 @@ The tests stop at once under another Python version, and Spark always starts its
 | `uv run --project worker pytest data_gen` | Invented data |
 | `scripts/secret_scan.sh` | That no passwords or keys would be published |
 
-GitHub runs all of them by itself after every push, with real Spark in the sandbox and a production build of the website. The [results](https://github.com/Suyog0-0/Verity/actions) are public. The [workflow](../.github/workflows/tests.yml) has no password or key, can only read the code, and deploys nothing. It costs nothing while the repository is public. GitHub shows a failed run beside the commit, but it doesn't block the push.
+GitHub runs them by itself, with real Spark in the sandbox and a production build of the website. The [results](https://github.com/Suyog0-0/Verity/actions) are public. The [workflow](../.github/workflows/tests.yml) has no password or key, can only read the code, and deploys nothing. It costs nothing while the repository is public. GitHub shows a failed run beside the commit, but it doesn't block a merge.
 
-The worker tests start real Spark about 35 times, which takes one machine half an hour. So GitHub shares them between five machines, each with its own database. `VERITY_PART=0/5` runs the first of the five parts. Every test is in exactly one part, and without the setting they all run. A part also fails if one of its tests is skipped, because GitHub has everything they need.
+| When | What runs |
+|---|---|
+| A pull request is opened or gets a new commit | The website's tests and the secret scan, always. The API and worker tests if the change can affect them. A newer commit stops the older run |
+| After a merge into `v3-dev` or `main` | Everything |
+| By hand: `gh workflow run Tests --ref <branch>` | Everything |
+
+A branch without a pull request isn't tested.
+
+[`scripts/ci_select.py`](../scripts/ci_select.py) decides what a change can affect. It lists what each group of tests never reads, such as `frontend/` for the workers. Anything else, also a file it doesn't know or a change it can't compare, runs the tests. Before the tests start on GitHub, the listed files are deleted there. So if a test starts to read one of them, it fails, and the list must be corrected. All seven checks always report. One that had nothing to do says so on the page of the run.
+
+Several tests run at the same time, each group with its own database:
+
+- **API:** three groups on one machine, built for release like the live API. The third takes every class the other two don't name, so a new class always runs.
+- **Workers:** real Spark takes about 45 minutes, so five machines share it with two parts each. `VERITY_PART=0/10` runs the first of the ten. Every test is in exactly one part, and without the setting they all run. Tests that look at the same Spark run stay together, so it runs once. A part also fails if one of its tests is skipped, because GitHub has everything they need. [`seconds.json`](../worker/tests/seconds.json) holds how long the slow tests take, only to make the parts even. Each log ends with the current times. Update the file when the same machine takes much longer than the others in several runs: GitHub's machines differ by a third from one run to the next.
+
+The workers' machines keep the finished sandbox image and the built PySpark for the next run. Both are made from nothing again every week, and whenever one of their files changes. Packages for the API and the website aren't kept, because fetching them from the cache took as long as downloading them.
 
 To wait for a result, run this in the background and go on working:
 
@@ -221,7 +236,7 @@ To wait for a result, run this in the background and go on working:
 scripts/ci_wait.sh "$(git rev-parse HEAD)" "$(git branch --show-current)"
 ```
 
-It checks this commit only, stops at the first failure and shows its reason. A second wait for the same run ends at once.
+It needs an open pull request or a merged commit. It checks this commit only, stops at the first failure and shows its reason. A second wait for the same run ends at once.
 
 ## Current limits
 
