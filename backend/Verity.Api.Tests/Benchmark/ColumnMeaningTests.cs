@@ -33,8 +33,8 @@ public sealed class ColumnMeaningTests
 
     /// <summary>Names that were written down before the check, or before its one change. Exact numbers and not only the limits, so that no later change of a word goes unseen.</summary>
     [Theory]
-    [InlineData("column-meanings.json", "right: used 38, check 4, open 6; unsure: used 0, check 15, open 6; wrong: used 0, check 19, open 39")]
-    [InlineData("column-meanings-2.json", "right: used 17, check 7, open 6; unsure: used 1, check 3, open 5; wrong: used 1, check 8, open 22")]
+    [InlineData("column-meanings.json", "right: used 39, check 4, open 5; unsure: used 0, check 15, open 6; wrong: used 0, check 19, open 39")]
+    [InlineData("column-meanings-2.json", "right: used 18, check 6, open 6; unsure: used 0, check 4, open 5; wrong: used 0, check 9, open 22")]
     public void Names_are_told_apart_by_what_they_mean(string file, string expected)
     {
         var ends = Cases(file).Select(c => (Case: c, End: Summary(c.Dataset, c.Field, c.Columns.Select(n => (n, $"{(c.ValuesFit ? 40 : 3)} of 40 rows look like it"))) is { } s ? Shown(s, "c1").End : "open")).ToList();
@@ -96,6 +96,23 @@ public sealed class ColumnMeaningTests
         Assert.Equal("Too few values in this column look like age. Look at your file before you use it.", Doubt(not));
         Assert.Equal("Nobody measured whether its values look like age. Look at your file before you use it.", Doubt("40 rows"));
         Assert.Equal("used", Shown(Summary("customers", "age", [("Age", fits)])!, "c1").End);
+    }
+
+    /// <summary>A name that stops in the middle or has a second common meaning is never shown without a warning. "Valid" says nothing alone, so "Valid to" is no start.</summary>
+    [Theory]
+    [InlineData("customers", "age", "Age for", "check")]
+    [InlineData("policies", "premium", "Price per", "check")]
+    [InlineData("customers", "region", "Branch", "check")]
+    [InlineData("policies", "type", "Segment", "check")]
+    [InlineData("policies", "start_date", "Valid from", "used")]
+    [InlineData("policies", "end_date", "Valid until", "used")]
+    [InlineData("policies", "start_date", "Valid until", "open")]
+    public void A_vague_name_needs_a_person(string dataset, string field, string name, string end)
+    {
+        var summary = Summary(dataset, field, [(name, "40 of 40 rows look like it")])!;
+        Assert.Equal(end, Shown(summary, "c1").End);
+        if (end == "check") Assert.Equal($"The name can be read in more than one way, and {field} is only one of them. Look at your file before you use it.", Columns.Doubt(summary, summary.Questions[0], "c1"));
+        Assert.Null(Summary(dataset, "start_date", [("Valid to", "40 of 40 rows look like it")])?.Names.GetValueOrDefault($"{dataset}.c1").Name); // no word of it says a start
     }
 
     /// <summary>A part of a year and the parts of a date are what the operation takes care of. Without it, a monthly price is no yearly one.</summary>

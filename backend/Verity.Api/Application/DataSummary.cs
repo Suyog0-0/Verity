@@ -274,6 +274,8 @@ public sealed partial class DataSummary
     }
     /// <summary>Two different words for one topic: then one of them describes the other, as in "Branch location", and the topic alone doesn't say which is meant.</summary>
     internal static bool SaysTwice(string name) => Split(name).Distinct().Select(w => TopicOf.GetValueOrDefault(w)).OfType<string>().GroupBy(t => t).Any(t => t.Count() > 1);
+    /// <summary>A name that stops in the middle, as "Age to" does, or that has a word with another common meaning: a sector can be a region or a line of business. A date may end like that: "Valid to".</summary>
+    internal static bool Vague(string name, bool date) => Split(name) is var words && (!date && Joining.Contains(words[^1]) || words.Any(Loose.Contains));
     internal const string Unknown = "and something Verity doesn't know";
 
     /// <summary>A name that announces personal details or free text, also when it is written like e_m_a_i_l or em4il.</summary>
@@ -425,13 +427,15 @@ public sealed partial class DataSummary
         ("premium", "premium premiums price fee"), ("amount", "amount amounts amt cost sum total gross net payment payout"), ("value", "value values"), ("currency", "currency gbp eur usd"),
         ("yearly", "annual annually yearly pa"), ("monthly", "monthly pm"), ("quarterly", "quarterly"),
         ("date", "date dates time"), ("year", "year years yr yrs"), ("month", "month months"), ("day", "day days"),
-        ("joined", "joined join joining since registered registration signup onboarded onboarding"), ("start", "start starts started begin beginning inception effective valid from"),
+        ("joined", "joined join joining since registered registration signup onboarded onboarding"), ("start", "start starts started begin beginning inception effective from"),
         ("end", "end ends ended ending expiry expires expiration until till"), ("occurred", "occurred occurrence"), ("reported", "reported received"), ("opened", "opened created"), ("closed", "closed settled"),
         ("id", "id ids identifier ref reference index"), ("number", "nr num number numbers"), ("code", "code codes cd"),
     ];
     private static readonly string[] TopicList = [.. About.Select(a => a.Topic)];
     private static readonly FrozenDictionary<string, string> TopicOf = About.SelectMany(a => Set(a.Words).Select(w => KeyValuePair.Create(w, a.Topic))).ToFrozenDictionary();
-    private static readonly FrozenSet<string> Joining = Set("of on at in by per for to the and or is as a an");
+    private static readonly FrozenSet<string> Joining = Set("of on at in by per for to the and or is as a an valid"); // "valid" says nothing alone: what follows is the start or the end
+    /// <summary>Words for a region, a type or a status that often mean something else.</summary>
+    private static readonly FrozenSet<string> Loose = Set("sector segment group class category line branch location state stage result");
     /// <summary>A name with one of these may be written for a model and not for a person.</summary>
     private static readonly FrozenSet<string> Orders = Set(
         """

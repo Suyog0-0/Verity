@@ -78,7 +78,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     /// <summary>What a name says in Verity's own words needs no model either. This is the least that one has to beat, so the files are those of the comparison of 31 December 2026 and of the plan after it.</summary>
     [Theory]
     [InlineData("columns-holdout.json", "right 13, wrong 0, asked 2, left 4")]
-    [InlineData("columns-holdout-2.json", "right 21, wrong 0, asked 12, left 0")]
+    [InlineData("columns-holdout-2.json", "right 23, wrong 0, asked 10, left 0")]
     [InlineData("columns-holdout-3.json", "right 0, wrong 0, asked 33, left 0")]
     [InlineData("columns-holdout-4.json", "right 0, wrong 0, asked 33, left 0")]
     [InlineData("columns-holdout-5.json", "right 0, wrong 0, asked 33, left 0")]

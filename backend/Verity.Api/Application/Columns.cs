@@ -10,8 +10,8 @@ namespace Verity.Api.Application;
 /// <summary>What a choice of a column rests on, worked out by Verity from the facts and never by the model.</summary>
 internal enum Standing { Supported, Ambiguous, Unsupported, Invalid }
 
-/// <summary>What the name of a column says about a field. <see cref="Standing"/> only says that a choice is allowed and isn't a riddle, never that it means the field. SaysMore: only a person can tell whether the rest changes the meaning.</summary>
-internal enum Meaning { Says, SaysMore, SaysNot }
+/// <summary>What the name of a column says about a field. <see cref="Standing"/> only says that a choice is allowed and isn't a riddle, never that it means the field. SaysMore: only a person can tell whether the rest changes the meaning. SaysVaguely: the name itself has more than one meaning.</summary>
+internal enum Meaning { Says, SaysMore, SaysVaguely, SaysNot }
 
 /// <summary>
 /// Questions about columns, asked with a form of their own. The facts stand under the column they are about, the model only names a column, and Verity adds the evidence. So a fact about another column can't become evidence: there is no place to write one.
@@ -104,6 +104,7 @@ internal static partial class Columns
         var more = topics.Except(mine).Except(beside).ToArray();
         // "Region group" may still be a region. An "Age group" is no age
         return more.Any(t => t != DataSummary.Unknown && !(t == "type" && Datasets.Find(q.Dataset)!.Categories.Contains(q.Field))) ? Meaning.SaysNot
+            : DataSummary.Vague(known.Name, q.Field.EndsWith("_date", StringComparison.Ordinal)) ? Meaning.SaysVaguely
             : more.Length > 0 || known.Name.Any(char.IsAsciiDigit) || DataSummary.SaysTwice(known.Name) ? Meaning.SaysMore : Meaning.Says; // a number can be a year, as in "Age 2019"
     }).DefaultIfEmpty(Meaning.SaysNot).Max();
 
@@ -115,6 +116,7 @@ internal static partial class Columns
         {
             Meaning.SaysNot => $"Verity can’t read {q.Field} from the name of this column.",
             Meaning.SaysMore => $"The name says more than {q.Field}, and that can change what it means.",
+            Meaning.SaysVaguely => $"The name can be read in more than one way, and {q.Field} is only one of them.",
             _ when q.Choices.Keys.Any(o => o != choice && Says(summary, q, o) != Meaning.SaysNot) => $"Another column could be {q.Field} by its name too.",
             // The words of a category are often codes that Verity can't read yet, so there few that fit are no objection
             _ when Whole.IsMatch(choice) && (fits is null || fits == false && !Datasets.Find(q.Dataset)!.Categories.Contains(q.Field)) => fits is null ? $"Nobody measured whether its values look like {q.Field}." : $"Too few values in this column look like {q.Field}.",

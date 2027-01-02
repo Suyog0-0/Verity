@@ -693,7 +693,7 @@
             "choice": "c3"
           },
           "says": "The column “Line” is used as type.",
-          "reason": "Another column could be type by its name too. Look at your file before you use it.",
+          "reason": "The name can be read in more than one way, and type is only one of them. Look at your file before you use it.",
           "confidence": 0.9,
           "evidence": [
             "The column is called “Line”"
