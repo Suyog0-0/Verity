@@ -139,8 +139,9 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 - **It found the fault in P4,** and that the first sheet didn't say what the fields mean.
 - **It doesn't confirm the 8 questions that nobody can know.** The reviewer named a column for each of them. That "nobody can tell" is right there is still the judgement of the one who wrote the cases.
 - **12 questions still need an independent person:** these 8, and the 4 others with different answers. [Which ones](case-review.md#what-still-needs-a-person).
+- **An [AI assessment](case-review-ai.md) doesn't count as a second review.** All its 33 answers are as expected, but the expected answers were in its view. Nothing was changed because of it.
 
-The [new sheet](case-review-sheet.md) is ready for that. Whoever fills it in shouldn't have read this page or the report before. A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
+The [new sheet](case-review-sheet.md) is ready for a person. The repository is public and has the expected answers in it, so the reviewer should get [only the text of the sheet](case-review-ai.md#what-the-next-reviewer-may-see). A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
 
 **If a review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
 
