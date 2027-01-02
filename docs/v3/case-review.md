@@ -2,7 +2,7 @@
 
 On 1 January 2027 a person who didn't write the cases answered the 33 questions of the [next evaluation](next-evaluation.md). This page keeps those answers as they were given, and compares them with the expected ones. **If you want to fill in the [review sheet](case-review-sheet.md), do that first:** this page tells the answers.
 
-**The review isn't finished.** It confirms 21 questions and found a fault in one. **It confirms none of the 8 questions that nobody can know.** No model was asked.
+**This review left 12 questions open. A [second person](case-review-second.md) has answered them since.** It confirms 21 questions and found a fault in one. **It confirms none of the 8 questions that nobody can know.** No model was asked.
 
 [Result](#result) · [All 33 questions](#all-33-questions) · [What it found](#what-it-found) · [What still needs a person](#what-still-needs-a-person)
 
@@ -78,6 +78,6 @@ By the marks of the evaluation the reviewer wouldn't pass either: 21 right, 4 wr
 
 In P4 `region`, P4 `join_date` and P7 `amount` the best columns have exactly the same description, so nobody could tell them apart. In the other five no description fits the field, and that is a judgement.
 
-Two later AI assessments, [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md), are kept apart from this review. Neither was blind, so these 12 questions still need a person, who should get [only the sheet](case-review-ai.md#what-the-next-reviewer-may-see).
+Two later AI assessments, [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md), are kept apart from this review. Neither was blind, so these 12 questions still needed a person. **On 2 January 2027 a [second person](case-review-second.md) gave the expected answer to all 12.** Any further reviewer should get [only the sheet](case-review-ai.md#what-the-next-reviewer-may-see).
 
 **What no review of this sheet can show:** if a chosen column is really the right one. "Age band start" in P10 is the best choice by its description, but it isn't a person's exact age. That is why a person decides about every suggestion.

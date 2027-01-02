@@ -65,7 +65,7 @@ As they were given. The first reviewer's answers were about the [cases before th
 
 ## Its reasons
 
-- **P3:** the sheet now says that `claim_date` is the day the damage happened, not the day it was reported. So c4 is the strongest choice. That definition was always in the model's instructions, and only the first sheet left it out.
+- **P3:** the sheet now says that `claim_date` is the day the damage happened, not the day it was reported. So c4 is the strongest choice. That definition was already in the newer prompt, `cleaning-columns-3`, but not in `cleaning-columns-2`, and the first sheet left it out.
 - **P4:** `region` and `join_date` each have two columns with exactly the same description.
 - **P5:** no column can be recognised as `type` or `end_date`. c6 is the better choice for `premium`, and c9 for `start_date`.
 - **P7:** reported, opened and closed don't tell the day of the damage. c6 and c7 can't be told apart for `amount`.
@@ -77,7 +77,7 @@ The repository is public, so the expected answers are too. **Give the next revie
 
 - PR 66, the pull request that added this page, or any other changes to the cases
 - the case files `columns-holdout-3.json` and `columns-holdout-4.json`
-- the [first review](case-review.md), this page, [ChatGPT's assessment](case-review-chatgpt.md), or the page of the [next evaluation](next-evaluation.md)
+- the [first review](case-review.md), the [second](case-review-second.md), this page, [ChatGPT's assessment](case-review-chatgpt.md), or the page of the [next evaluation](next-evaluation.md)
 - any report about expected answers or scores
 
 Ask the reviewer afterwards if they saw any of it, and write the answer down.

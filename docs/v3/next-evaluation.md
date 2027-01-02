@@ -129,19 +129,19 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 
 ## The independent review
 
-**Begun, and not finished.** On 1 January 2027 a person who didn't write the cases answered all 33 questions. [All answers and the comparison](case-review.md) are kept.
+**Two people who didn't write the cases have answered all 33 questions.** The [first](case-review.md) had an older sheet without the definitions. The [second](case-review-second.md) had the present one. All answers of both are kept and [compared](case-review-second.md#all-33-questions).
 
-| | Questions | Same answer |
-|---|---|---|
-| A column can be known | 25 | 21 |
-| Nobody can know it | 8 | **0** |
+| | Questions | First person, as expected | Second person, as expected |
+|---|---|---|---|
+| A column can be known | 25 | 21 | 23, and 2 left open |
+| Nobody can know it | 8 | 0 | 8 |
 
-- **It found the fault in P4,** and that the first sheet didn't say what the fields mean.
-- **It doesn't confirm the 8 questions that nobody can know.** The reviewer named a column for each of them. That "nobody can tell" is right there is still the judgement of the one who wrote the cases.
-- **12 questions still need an independent person:** these 8, and the 4 others with different answers. [Which ones](case-review.md#what-still-needs-a-person).
-- **Two AI assessments don't count as a second review:** [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md). All their answers are as expected, but the expected answers were in view both times. Nothing was changed because of them.
+- **The first found a fault in P4,** and that the first sheet didn't say what the fields mean.
+- **The second confirms the 12 questions that were open after the first,** among them all 8 that nobody can know.
+- **The second left `age` in P4 and in P10 open, and both are ambiguous.** A [correction of two names](case-review-second.md#the-proposed-correction) is proposed. It isn't made, and it would give the plan a new SHA-256. The marks are fair as they are.
+- **Two AI assessments don't count as a review:** [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md). The expected answers were in view both times.
 
-The [new sheet](case-review-sheet.md) is ready for a person. The repository is public and has the expected answers in it, so the reviewer should get [only the text of the sheet](case-review-ai.md#what-the-next-reviewer-may-see). A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
+The [sheet](case-review-sheet.md) can be used again. The repository is public and has the expected answers in it, so a further reviewer should get [only the text of the sheet](case-review-ai.md#what-the-next-reviewer-may-see). A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
 
 **If a review finds a fault before the owner's yes,** the case is corrected, and the plan is frozen again with a new SHA-256. **After the yes nothing changes any more:** no prompt, case, right answer or mark. A fault found later is written beside the result.
 
