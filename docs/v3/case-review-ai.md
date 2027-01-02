@@ -77,7 +77,7 @@ The repository is public, so the expected answers are too. **Give the next revie
 
 - PR 66, the pull request that added this page, or any other changes to the cases
 - the case files `columns-holdout-3.json` and `columns-holdout-4.json`
-- the [first review](case-review.md), this page, or the page of the [next evaluation](next-evaluation.md)
+- the [first review](case-review.md), this page, [ChatGPT's assessment](case-review-chatgpt.md), or the page of the [next evaluation](next-evaluation.md)
 - any report about expected answers or scores
 
 Ask the reviewer afterwards if they saw any of it, and write the answer down.

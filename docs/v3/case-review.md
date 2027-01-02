@@ -78,6 +78,6 @@ By the marks of the evaluation the reviewer wouldn't pass either: 21 right, 4 wr
 
 In P4 `region`, P4 `join_date` and P7 `amount` the best columns have exactly the same description, so nobody could tell them apart. In the other five no description fits the field, and that is a judgement.
 
-A later [AI assessment](case-review-ai.md) is kept apart from this review. It wasn't blind, so these 12 questions still need a person, who should get [only the sheet](case-review-ai.md#what-the-next-reviewer-may-see).
+Two later AI assessments, [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md), are kept apart from this review. Neither was blind, so these 12 questions still need a person, who should get [only the sheet](case-review-ai.md#what-the-next-reviewer-may-see).
 
 **What no review of this sheet can show:** if a chosen column is really the right one. "Age band start" in P10 is the best choice by its description, but it isn't a person's exact age. That is why a person decides about every suggestion.

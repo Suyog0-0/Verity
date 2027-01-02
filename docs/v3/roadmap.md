@@ -43,7 +43,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | Find out [why Gemma missed](models.md#why-gemma-missed), and what settings, forms and training could bring | Done, without asking a model |
 | Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plans-before) was never sent |
 | The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
-| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Begun.** A person answered all 33 questions, 21 as expected. That found [a fault in P4](case-review.md), now corrected. None of the 8 questions that nobody can know is confirmed. An [AI assessment](case-review-ai.md) wasn't blind and doesn't count |
+| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Begun.** A person answered all 33 questions, 21 as expected. That found [a fault in P4](case-review.md), now corrected. None of the 8 questions that nobody can know is confirmed. Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Ask Gemma and GPT-OSS once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | New cases, best from somebody else, for a model that passes | After that |
