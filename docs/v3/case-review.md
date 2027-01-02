@@ -80,4 +80,4 @@ In P4 `region`, P4 `join_date` and P7 `amount` the best columns have exactly the
 
 Two later AI assessments, [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md), are kept apart from this review. Neither was blind, so these 12 questions still needed a person. **On 2 January 2027 a [second person](case-review-second.md) gave the expected answer to all 12.** Any further reviewer should get [only the sheet](case-review-ai.md#what-the-next-reviewer-may-see).
 
-**What no review of this sheet can show:** if a chosen column is really the right one. "Age band start" in P10 is the best choice by its description, but it isn't a person's exact age. That is why a person decides about every suggestion.
+**What no review of this sheet can show:** if a chosen column is really the right one. "Age band start" in P10 was the best choice by its description, but it isn't a person's exact age, and it was [replaced](case-review-second.md#the-correction) later. That is why a person decides about every suggestion.

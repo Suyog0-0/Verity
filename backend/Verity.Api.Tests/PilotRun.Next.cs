@@ -15,7 +15,7 @@ namespace Verity.Api.Tests;
 /// </summary>
 public sealed partial class PilotRun
 {
-    private static readonly Suite Upcoming = new("next-evaluation-3.json", 40, 0, 3000, 1200);
+    private static readonly Suite Upcoming = new("next-evaluation-4.json", 40, 0, 3000, 1200);
     private const int MostThinking = 3000, MostShort = 300; // reasoning counts as output. Without it the longest reply so far in this form had 37 tokens
     private const int AllFiles = 10, Known = 25, Open = 8, MostlyRight = 23, ClearlyMore = 5;
     private const double GroqMargin = 1.25; // the last real requests had up to 5% more tokens than estimated
@@ -74,6 +74,8 @@ public sealed partial class PilotRun
     [InlineData("next-evaluation.json", "d4884d97dca26095b4ba74a62635f4955d96f56026737a17d648a3578d25f500")]
     [InlineData("next-evaluation-2.json", "7191df35834dce0aa327fbc0f9b7ec80a67e995472473eee5f953fcbd2d7218a")]
     [InlineData("columns-holdout-3.json", "a7d713744ef3a28d8f881281ccb124d26eb2efc832507dea718585ba3391ffbe")]
+    [InlineData("next-evaluation-3.json", "66156cf668232f717dcf5ff31b705d33c301aab075a7536ae9232186e3b0508d")]
+    [InlineData("columns-holdout-4.json", "5bdd192a401e1dfe736cf3bac0dab7e3744e18fd26d21e03de14a33ca993053d")]
     public void The_plans_before_stay_as_they_were(string file, string sha256) => Assert.Equal(sha256, Files.Sha256(Path.Combine(Files.Folder(), "Benchmark", file)));
 
     /// <summary>Nobody can tell the two apart only if each of the six requests says the same about both, and offers both.</summary>
@@ -153,7 +155,7 @@ public sealed partial class PilotRun
         var now = new JsonObject
         {
             ["status"] = "FROZEN, NOT ALLOWED YET. No request has left. The owner says yes to the SHA-256 of this file.",
-            ["frozen_at"] = "2027-01-01",
+            ["frozen_at"] = "2027-01-02",
             ["arms"] = new JsonObject
             {
                 ["now"] = "cleaning-columns-2, as it is in the code.",
@@ -162,7 +164,7 @@ public sealed partial class PilotRun
                 ["thinking"] = "context, and the model may reason first, with replies of up to 3,000 tokens. Gemma only.",
             },
             ["prompts"] = new JsonObject(turns.Select(t => t.Prompt).Distinct().Select(p => KeyValuePair.Create(p, (JsonNode?)Hash(PromptText(p))))),
-            ["cases"] = new JsonObject { ["columns-holdout-4.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-4.json")) },
+            ["cases"] = new JsonObject { ["columns-holdout-5.json"] = Files.Sha256(Path.Combine(Files.Folder(), "Benchmark/columns-holdout-5.json")) },
             ["chosen"] = "All 10 files: " + string.Join(" ", CandidateTests.File.Hard.Select(f => f.Id)),
             ["not_asked"] = "Ask gets no request. Verity's own search answers each of its 20 frozen questions without a model, and a model's plan has to pass the same checks, so it could only tie.",
             ["settings"] = "Temperature 0, no stream, one reply for each request, no correction, no second try, no second model. At most 1,200 tokens for each reply of GPT-OSS, 300 for Gemma, and 3,000 where Gemma reasons. Gemma reasons only in that arm. GPT-OSS reasons at its lowest level, and the reasoning isn't sent back.",

@@ -23,7 +23,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**The [next evaluation](next-evaluation.md), and it needs the owner's yes.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,910 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
+**The [next evaluation](next-evaluation.md), which the owner allowed once on 2 January 2027.** 60 requests for Data Preparation with 10 new files: four arms for Gemma and two for GPT-OSS. Invented data, free plans, and at most 2,911 of the 3,000 neurons allowed. Every request, the marks and the scorer are frozen, and no model has seen the cases.
 
 | Step | State |
 |---|---|
@@ -43,7 +43,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 | Find out [why Gemma missed](models.md#why-gemma-missed), and what settings, forms and training could bring | Done, without asking a model |
 | Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plans-before) was never sent |
 | The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
-| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Two people answered all 33 questions.** The first, 21 as expected, found [a fault in P4](case-review.md), now corrected. The [second](case-review-second.md), 31 as expected, left 2 open that are ambiguous. A correction of those two awaits the owner. Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
+| An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Two people answered all 33 questions.** The first, 21 as expected, found [a fault in P4](case-review.md), now corrected. The [second](case-review-second.md), 31 as expected, left 2 open that were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Ask Gemma and GPT-OSS once | **Waits for a yes** |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | New cases, best from somebody else, for a model that passes | After that |

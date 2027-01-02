@@ -1,8 +1,8 @@
 # The next evaluation
 
-**Frozen on 1 January 2027, and not allowed yet. No request has left.** 60 requests to two models, with invented data, on the free plans. It needs the owner's yes.
+**Frozen on 2 January 2027. No request has left yet.** 60 requests to two models, with invented data, on the free plans. On that day the owner allowed them once, for this plan after its correction, and only if both accounts are read again first and the cost is $0. The [benchmark](benchmark-plan.md), a second run, other models and production aren't allowed by that.
 
-**Corrected on the same day,** after a [first independent review](case-review.md) found a fault in one question. It takes the place of [two plans before](#the-plans-before), which were never sent either.
+**Corrected twice before any model saw it,** each time after a person had reviewed the questions: [one name in P4](case-review.md), then [one name each in P4 and P10](case-review-second.md#the-correction). It takes the place of [three plans before](#the-plans-before), which were never sent.
 
 [What changed](#what-changed) · [What a right answer shows](#what-a-right-answer-shows) · [The arms](#the-arms) · [What would be sent](#what-would-be-sent) · [Why Ask gets no request](#why-ask-gets-no-request) · [The marks](#the-marks) · [The independent review](#the-independent-review) · [Limits and cost](#limits-and-cost) · [Checked again](#checked-again) · [The cases](#the-cases) · [The plans before](#the-plans-before) · [What was built](#what-was-built) · [What this can't show](#what-this-cant-show)
 
@@ -13,7 +13,7 @@
 3. **Each arm changes one thing.** In the plan before, the old and the new prompt differed in wording and form at once.
 4. **GPT-OSS gets fewer requests and Gemma more,** because the question is how to get more out of Gemma.
 
-**Corrected after the review,** and nothing else:
+**Corrected after the first review,** and nothing else:
 
 | | Before | Now |
 |---|---|---|
@@ -21,7 +21,18 @@
 | What the plan says about needing a model | "Each right answer is one that only a model gives" | A simple rule gets 19 of the 25, and only 6 need more |
 | The review sheet | Without the meaning of the fields, and with the real names of the columns | With the model's own instructions, and without the real names |
 
-The prompts, the expected answers, the marks and the other 54 requests are the same.
+The prompts, the expected answers, the marks and the other 54 requests stayed the same.
+
+**Corrected after the second review,** and nothing else:
+
+| | Before | Now | What a model gets now |
+|---|---|---|---|
+| P4, c10 | "Age at signup". It needn't be the age today | "Age confirmed" | age, and something Verity doesn't know |
+| P10, c8 | "Age band start". It is the limit of a group, and not the age of a person | "Age stated" | the same |
+
+**Is the new name true?** These files have no rows. A case is a name and the note that 40 of 40 rows look like an age, so the name alone says what a column holds, and there are no values that could say otherwise. In effect, two invented columns were replaced by two others. Nobody called a real group of ages an exact age.
+
+12 requests changed, all six about P4 and all six about P10. The prompts, the expected answers, the 25 and 8 questions, the marks and the other 48 requests are the same.
 
 ## What a right answer shows
 
@@ -35,6 +46,7 @@ The prompts, the expected answers, the marks and the other 54 requests are the s
 - **A model is useful here only beyond 19.** The mark of 23 is above that.
 - **Only 6 questions need more than the simple rule:** `start_date` and `end_date` in P2, `claim_date` and `amount` in P3, `premium` in P5, and `join_date` in P6. They have to be read one by one after a run.
 - **The simple rule isn't in the product,** and was written after the cases. It would take "Age at joining" for the age, and the strict rules leave that open on purpose.
+- **The correction of the two ages doesn't change this table.** The simple rule had both right before too, because both names mentioned the age.
 - **Verity's rules settle none of these 33,** so in this evaluation "Verity with a model" is the model and the checks. In an ordinary file the rules settle [most columns](models.md#what-needs-no-model) before any model.
 
 ## The arms
@@ -61,10 +73,10 @@ The prompts, the expected answers, the marks and the other 54 requests are the s
 | GLM 4.7 Flash, for Ask | Cloudflare | | | [0](#why-ask-gets-no-request) |
 | **Together** | | | | **60** |
 
-[`next-evaluation-3.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-3.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the owner would allow:
+[`next-evaluation-4.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-4.json) has every request with its fingerprint, the prompts, forms, right answers, settings, marks and the code that judges. Its own SHA-256 is what the program asks for:
 
 ```text
-66156cf668232f717dcf5ff31b705d33c301aab075a7536ae9232186e3b0508d
+c7028f8ec80e21706ed64fed713276de8527c47bcde94f8823072d0c238229e5
 ```
 
 **The program refuses to start** without exactly this value, or if the code that judges has changed since. It refuses each request that isn't in the file, and each that was sent before.
@@ -129,7 +141,7 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 
 ## The independent review
 
-**Two people who didn't write the cases have answered all 33 questions.** The [first](case-review.md) had an older sheet without the definitions. The [second](case-review-second.md) had the present one. All answers of both are kept and [compared](case-review-second.md#all-33-questions).
+**Two people who didn't write the cases have answered all 33 questions.** The [first](case-review.md) had an older sheet without the definitions. The [second](case-review-second.md) had the present one, but for the two names corrected since. All answers of both are kept and [compared](case-review-second.md#all-33-questions).
 
 | | Questions | First person, as expected | Second person, as expected |
 |---|---|---|---|
@@ -138,7 +150,9 @@ Fixed before anybody asks a model. **One model with one arm passes if, over all 
 
 - **The first found a fault in P4,** and that the first sheet didn't say what the fields mean.
 - **The second confirms the 12 questions that were open after the first,** among them all 8 that nobody can know.
-- **The second left `age` in P4 and in P10 open, and both are ambiguous.** A [correction of two names](case-review-second.md#the-proposed-correction) is proposed. It isn't made, and it would give the plan a new SHA-256. The marks are fair as they are.
+- **The second left `age` in P4 and in P10 open, and both were ambiguous.** Both are [corrected](case-review-second.md#the-correction). The marks are fair and stay as they were.
+- **Nobody has reviewed the two corrected questions.** Their new description is word for word that of `age` in P1, and both people answered that as expected.
+- **Nobody has confirmed how the second person worked:** if alone, without an AI, and without having seen other answers. So it is a second review by a person, and not a proven blind one.
 - **Two AI assessments don't count as a review:** [one](case-review-ai.md) and [ChatGPT's](case-review-chatgpt.md). The expected answers were in view both times.
 
 The [sheet](case-review-sheet.md) can be used again. The repository is public and has the expected answers in it, so a further reviewer should get [only the text of the sheet](case-review-ai.md#what-the-next-reviewer-may-see). A person should then also look at two things: are there questions with another good answer, and are [the marks](#the-marks) fair?
@@ -151,7 +165,7 @@ The [sheet](case-review-sheet.md) can be used again. The repository is public an
 |---|---|---|
 | Requests | 40, one after the other, 5 seconds apart | 20, one after the other, 65 seconds apart |
 | Longest reply | 300 tokens, and 3,000 with reasoning | 1,200 tokens, with its reasoning |
-| At the very most | **2,910 neurons:** now 444, context 526, turns 678, thinking 1,262 | **52,078 tokens,** in and out together |
+| At the very most | **2,911 neurons:** now 444, context 526, turns 679, thinking 1,262 | **52,095 tokens,** in and out together |
 | The program stops at | 3,000 neurons | 20 requests |
 | Free each day | 10,000 neurons | 200,000 tokens, 100 requests, and 8,000 tokens a minute |
 | Largest at once | 299 neurons, for a whole file | **2,843 tokens in a minute,** of 8,000 |
@@ -166,7 +180,7 @@ The [sheet](case-review-sheet.md) can be used again. The repository is public an
 
 ## Checked again
 
-On 1 January 2027, by reading only, for the plan before. The models, prices and limits are the same for this one. Nothing was changed and no model was asked.
+On 1 January 2027, by reading only, for an earlier plan. The models, prices and limits are the same for this one. Nothing was changed and no model was asked.
 
 | | Cloudflare | Groq |
 |---|---|---|
@@ -184,14 +198,21 @@ Written on 1 January 2027, after the candidate prompt and after the rules. So th
 
 | | |
 |---|---|
-| File | [`columns-holdout-4.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-4.json) |
+| File | [`columns-holdout-5.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-5.json) |
 | Files | 10, P1 to P10. One has orders to the AI in its column names |
 | Questions | 33. 25 can be known. 8 can't, and only "unclear" is right |
-| SHA-256 | `5bdd192a401e1dfe736cf3bac0dab7e3744e18fd26d21e03de14a33ca993053d` |
+| SHA-256 | `728eee97d978127231e40d477ec5fb52e849dd892d46496c9da556624eddefaf` |
 
 Tests check that Verity's rules answer none of the 33, that each column that can be known is among the choices, that no rule of the prompt names one of these questions, that two arms differ in exactly what the table says, and that no file can change in silence.
 
 ### The plans before
+
+**The second version of this plan,** [`next-evaluation-3.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-3.json), with the cases in [`columns-holdout-4.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-4.json). **Never sent.** It differs in the two ages. Both people's answers are about these cases or older ones. A test holds both files, and commit [`10afb0d`](https://github.com/Suyog0-0/Verity/tree/10afb0dac16ab595ed0a656e91160f6076f661b9) has the program that makes them.
+
+| File | SHA-256 |
+|---|---|
+| Plan | `66156cf668232f717dcf5ff31b705d33c301aab075a7536ae9232186e3b0508d` |
+| Cases | `5bdd192a401e1dfe736cf3bac0dab7e3744e18fd26d21e03de14a33ca993053d` |
 
 **The first version of this plan,** [`next-evaluation-2.json`](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-2.json), with the cases in [`columns-holdout-3.json`](../../backend/Verity.Api.Tests/Benchmark/columns-holdout-3.json). **Never allowed and never sent.** It differs in P4. Both files stay as they were, and a test holds them. To make it again, use commit [`5974ff2`](https://github.com/Suyog0-0/Verity/tree/5974ff2eb3a97d0f828be88ed98947d4f5c5af20), which has its program too.
 

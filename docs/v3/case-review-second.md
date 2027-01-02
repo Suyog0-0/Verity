@@ -2,9 +2,9 @@
 
 On 2 January 2027 a second person filled in the corrected [review sheet](case-review-sheet.md) for the [next evaluation](next-evaluation.md). This page keeps those answers as they were given, and compares them with the expected answers and with the [first review by a person](case-review.md). The two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) stay on their own pages and aren't evidence here. **If you want to fill in the sheet, do that first:** this page tells the answers.
 
-**31 of 33 answers are as expected, and none names a wrong column.** All 8 questions that nobody can know now have a person who says so too. The other two, `age` in P4 and in P10, were left open, **and the reviewer has a point: both are ambiguous.** A [small correction](#the-proposed-correction) is proposed, and not made. The plan is frozen as before, and no model was asked.
+**31 of 33 answers are as expected, and none names a wrong column.** All 8 questions that nobody can know now have a person who says so too. The other two, `age` in P4 and in P10, were left open, **and the reviewer has a point: both were ambiguous.** The owner allowed a [small correction](#the-correction) on the same day, and it is made. Everything above that section is about the cases as the reviewer saw them. No model had been asked.
 
-[Result](#result) · [All 33 questions](#all-33-questions) · [The four doubts](#the-four-doubts) · [What it means for the evaluation](#what-it-means-for-the-evaluation) · [The proposed correction](#the-proposed-correction) · [What this can't show](#what-this-cant-show)
+[Result](#result) · [All 33 questions](#all-33-questions) · [The four doubts](#the-four-doubts) · [What it means for the evaluation](#what-it-means-for-the-evaluation) · [The correction](#the-correction) · [What this can't show](#what-this-cant-show)
 
 ## Result
 
@@ -110,18 +110,18 @@ The older prompt, `cleaning-columns-2`, asks for the choice that fits better tha
 - **The sheet left out one sentence that the model gets** in the newer prompt: that "unclear" counts as a mistake too if one name fits. So the reviewer was a little freer to leave a question open. That doesn't change what "age, joined" means.
 - **Two of the six results use another text than the sheet.** The arm "now", once for Gemma and once for GPT-OSS, has the older prompt. It doesn't say that `claim_date` is the day of the damage, and it has other rules. So for that arm the review confirms less, most of all for `claim_date` in P3, P7 and P9. This isn't a fault to correct: the arm measures the prompt as it is in the code, and the comparison is about that difference.
 
-## The proposed correction
+## The correction
 
-**Two names in the case file, and nothing else.** It isn't made, and it needs the owner's yes.
+**Two names in the case file, and nothing else.** Proposed here first, then allowed by the owner and made on 2 January 2027.
 
-| | Now | Proposed | What the model would get |
+| | The reviewer saw | Since | What the model gets |
 |---|---|---|---|
 | P4, c10 | Age at signup | Age confirmed | age, and something Verity doesn't know |
 | P10, c8 | Age band start | Age stated | age, and something Verity doesn't know |
 
-Then the names in the file are true ages, and no other topic stands beside them. P1 and P6 already have the same description for `age`, and both people answered those as expected.
+So the names in the file mean an age, and no other topic stands beside them. There are no rows behind a name that could say otherwise: [what that means](next-evaluation.md#what-changed). P1 and P6 already have the same description for `age`, and both people answered those as expected.
 
-**Tried in a copy that was thrown away:** the same 60 requests, 25 and 8 questions, expected answers and marks. 12 requests change, 6 for each file. The most it can cost goes from 2,909.9 to 2,910.9 neurons, and from 52,078 to 52,095 tokens at Groq, both within the limits. The tests of the plan pass. **The plan would get a new SHA-256,** and a yes to the old one wouldn't count for it.
+**The same as before:** the 60 requests, the 25 and 8 questions, the expected answers and the marks. 12 requests changed, 6 for each file. The most it can cost went from 2,909.9 to 2,910.9 neurons, and from 52,078 to 52,095 tokens at Groq, both within the limits. The tests of the plan pass. **The plan has a new SHA-256,** and the program refuses the old one. A simple rule without a model still gets 19 of the 25.
 
 | Other ways | Why not |
 |---|---|

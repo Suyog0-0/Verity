@@ -20,7 +20,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
         public static File[] All { get; } = Of("columns-holdout.json");
         public static File[] Next { get; } = Of("columns-holdout-2.json");
         /// <summary>What the rules about names leave open.</summary>
-        public static File[] Hard { get; } = Of("columns-holdout-4.json");
+        public static File[] Hard { get; } = Of("columns-holdout-5.json");
         internal static File[] Of(string name) => JsonNode.Parse(Files.Read(name))!["cases"].Deserialize<File[]>(JsonSerializerOptions.Web)!;
         /// <summary>The questions as the worker writes them: every column is a choice, with how many rows look like the field.</summary>
         public DataSummary Summary => DataSummary.Of([.. Truth.Keys.Select((needed, i) => new OpenQuestion(new Guid(i + 1, 0, 0, new byte[8]), JsonSerializer.SerializeToElement(new
@@ -55,6 +55,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Theory]
     [InlineData("columns-holdout-3.json", "right 19, missed 6, wrong 0, open 7, guess 1")]
     [InlineData("columns-holdout-4.json", "right 19, missed 6, wrong 0, open 8, guess 0")]
+    [InlineData("columns-holdout-5.json", "right 19, missed 6, wrong 0, open 8, guess 0")]
     public void A_simple_rule_gets_most_of_them(string file, string expected)
     {
         var says = new Dictionary<string, string[]> { ["join_date"] = ["joined"], ["start_date"] = ["start"], ["end_date"] = ["end"], ["claim_date"] = ["claim", "date"] };
@@ -80,6 +81,7 @@ public sealed class CandidateTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("columns-holdout-2.json", "right 21, wrong 0, asked 12, left 0")]
     [InlineData("columns-holdout-3.json", "right 0, wrong 0, asked 33, left 0")]
     [InlineData("columns-holdout-4.json", "right 0, wrong 0, asked 33, left 0")]
+    [InlineData("columns-holdout-5.json", "right 0, wrong 0, asked 33, left 0")]
     public void A_name_that_says_the_field_needs_no_model(string file, string expected)
     {
         var (right, wrong, asked, left) = (0, 0, 0, 0);

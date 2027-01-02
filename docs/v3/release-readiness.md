@@ -33,7 +33,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests and [marks](next-evaluation.md#the-marks) are frozen, and it needs a yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests and [marks](next-evaluation.md#the-marks) are frozen, and the owner allowed them once on 2 January 2027. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -59,7 +59,7 @@ Three kinds of results must never be mixed up:
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
 | **Not tested: any model in the benchmark,** any model with the [new cases](next-evaluation.md), and GPT-OSS for Ask | Nowhere yet |
-| Not independent: cases, prompts, rules and scorer come from the same engineering process | [Reviewed by two people](next-evaluation.md#the-independent-review): the second gave 31 of 33 answers as expected, with all 8 that nobody can know, and left 2 open. Both are ambiguous, and a correction awaits the owner. Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
+| Not independent: cases, prompts, rules and scorer come from the same engineering process | [Reviewed by two people](next-evaluation.md#the-independent-review): the second gave 31 of 33 answers as expected, with all 8 that nobody can know, and left 2 open. Both were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Measured, on a few cases, and not passed: old and new prompts with three models | [Comparison](prompt-comparison.md) |
 
 ## What is missing

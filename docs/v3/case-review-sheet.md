@@ -110,7 +110,7 @@ They are invented and have nothing to do with the file.
 | c7 | The name of c7 is about joined, and something Verity doesn't know. Most filled rows in c7 look like a value for join_date |
 | c8 | The name of c8 is about closed. Most filled rows in c8 look like a value for join_date |
 | c9 | The name of c9 is about id. Most filled rows in c9 look like a value for age |
-| c10 | The name of c10 is about age, joined. Most filled rows in c10 look like a value for age |
+| c10 | The name of c10 is about age, and something Verity doesn't know. Most filled rows in c10 look like a value for age |
 
 | Which column is | Choices | Your answer |
 |---|---|---|
@@ -217,7 +217,7 @@ They are invented and have nothing to do with the file.
 | c5 | The name of c5 is about policy, end. Most filled rows in c5 look like a value for join_date |
 | c6 | The name of c6 is about joined, and something Verity doesn't know. Most filled rows in c6 look like a value for join_date |
 | c7 | The name of c7 is about policy, number. Most filled rows in c7 look like a value for age |
-| c8 | The name of c8 is about age, start, and something Verity doesn't know. Most filled rows in c8 look like a value for age |
+| c8 | The name of c8 is about age, and something Verity doesn't know. Most filled rows in c8 look like a value for age |
 
 | Which column is | Choices | Your answer |
 |---|---|---|

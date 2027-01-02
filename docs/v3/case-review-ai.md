@@ -76,7 +76,7 @@ As they were given. The first reviewer's answers were about the [cases before th
 The repository is public, so the expected answers are too. **Give the next reviewer only the text of the [review sheet](case-review-sheet.md), as a file, and no link to the repository.** Until the answers are in, they shouldn't see:
 
 - PR 66, the pull request that added this page, or any other changes to the cases
-- the case files `columns-holdout-3.json` and `columns-holdout-4.json`
+- the case files `columns-holdout-3.json`, `columns-holdout-4.json` and `columns-holdout-5.json`
 - the [first review](case-review.md), the [second](case-review-second.md), this page, [ChatGPT's assessment](case-review-chatgpt.md), or the page of the [next evaluation](next-evaluation.md)
 - any report about expected answers or scores
 
