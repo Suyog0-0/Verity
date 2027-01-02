@@ -13,7 +13,7 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 |---|---|---|---|
 | **M0** Versions and decisions | Tags, releases, the V3 branch and these pages | V1, V2 and V3 are easy to tell apart on GitHub | **Done** |
 | **M1** Gateway without a provider | The [AI gateway](architecture.md#ai-gateway) with limits, a record and a fake model for tests. No feature uses it yet | [V2's own results](evaluation-baseline.md) are measured, to compare with later | **Done** |
-| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: on 2 January 2027 Gemma [passed its first test](next-evaluation-results.md), 25 of 25 right, in the one arm where it may reason first. That allows a second test, and no more. GPT-OSS has no result there, and the benchmark hasn't begun |
+| **M2** Cleaning suggestions | Suggestions for columns, codes and questions | They beat V2 on unfamiliar files, and no safety test fails | **Built. [Quality still open](evaluation-m2.md#still-open)**: on 2 January 2027 Gemma [passed its first test](next-evaluation-results.md), 25 of 25 right, in the one arm where it may reason first. That allows a second test, and no more. GPT-OSS got 19 and 21 and failed. Verity's checks [stopped none of the mistakes](next-evaluation-results.md#what-veritys-checks-let-through), and the benchmark hasn't begun |
 | **M3** AI cleaning plan | Suggestions become part of a plan that a person approves | An invented batch passes from start to finish on a computer | **Built.** It passes, [with invented suggestions](architecture.md#cleaning-agent). No real model yet |
 | **M4** Explanations | Why checks failed, why rows were set aside, what changed | Every statement leads back to a saved result | **Built.** Verity writes them [without AI](architecture.md#explanations). A model may only reword them, and no real one has |
 | **M5** Ask agent | Questions that need several queries, with evidence | No unsupported number, and V2's questions give the same answers | **Built,** [without a provider](architecture.md#ask-agent). A model only plans, and never sees a result. GLM got [8 of 12 right](prompt-comparison.md#what-happened) with the new prompt, and 11 were needed. No number was wrong |
@@ -23,15 +23,16 @@ V3 counts in milestones, M0 to M6. The word "phase" already belongs to [V1 and V
 
 ### The next step
 
-**A second evaluation of Gemma with reasoning, with new cases.** In the [evaluation of 2 January 2027](next-evaluation-results.md) Gemma got 25 of 25 right when it might reason first, with no wrong answer and no guess. The other three arms failed. One test with ten invented files isn't enough to build on.
+**First repair Verity's own checks, then ask Gemma with reasoning once more, with new cases.** In the [evaluation of 2 January 2027](next-evaluation-results.md), 60 requests, one of six arms passed: Gemma with context and reasoning, 25 of 25 right, with no wrong answer and no guess. Its other three arms failed, and so did both of GPT-OSS. Verity's checks [accepted all 18 mistakes](next-evaluation-results.md#what-veritys-checks-let-through) of the failed arms.
 
-| The second evaluation | |
-|---|---|
-| Comes after | The 20 requests to GPT-OSS that were [never sent](next-evaluation-results.md#why-gpt-oss-has-no-result), or the owner's decision to leave them out. The new cases written and reviewed by somebody else before they are frozen. The owner's yes to the exact requests |
-| What it asks | Files that no model and no prompt has seen, for `cleaning-columns-3` with reasoning. Each question several times, to see if the answer stays the same. Harder files too, to see if 3,000 tokens are enough |
-| Passed if | The [marks](next-evaluation.md#the-marks) stay: nothing wrong, no guess, no refused reply, and as many right in proportion, in every repetition. It also has to get more right than the [rule without a model](next-evaluation-results.md#against-the-rule-without-a-model) |
-| Then | The [benchmark](benchmark-plan.md), and only after that a decision about the product. M2 stays open until then |
-| Doesn't include | Real data, other models, the product, a deployment |
+| | 1. Repair the checks | 2. The second evaluation |
+|---|---|---|
+| What | The sentence "The facts about this column fit the field best" goes, or says only what is known. A check asks if the name speaks for the field. The run program gives each model its own record | Files that no model, prompt or rule has seen, for `cleaning-columns-3` with reasoning. Each question several times, to see if the answer stays the same. Harder files too, to see if 3,000 tokens are enough |
+| Needs | No model, no provider, no cost. The ten files P1 to P10 may show the fault, and not prove the repair | Step 1. New cases, reviewed by somebody who didn't write them. The owner's yes to the exact requests |
+| Passed if | No sentence of Verity claims more than Verity knows. The right answers of the saved replies aren't refused more often than a limit that is fixed first. A rehearsal plays both models as a real run does | The [marks](next-evaluation.md#the-marks) stay, in every repetition: nothing wrong, no guess, no refused reply, and as many right in proportion. It gets more right than the [rule without a model](next-evaluation-results.md#against-the-rule-without-a-model). What the model chose and what Verity stopped are counted apart |
+| Then | Step 2 | The [benchmark](benchmark-plan.md), and only after that a decision about the product. M2 stays open until then |
+
+Neither includes real data, other models, the product or a deployment. GPT-OSS isn't in step 2. It failed in both arms, and whether it would do better with more reasoning is a question of its own.
 
 What led there:
 
@@ -52,10 +53,9 @@ What led there:
 | Columns: answer what a name says [without a model](models.md#what-needs-no-model) | Done on 1 January 2027. 13 of 14 and 21 of 25 right on known files, 0 wrong |
 | Find out [why Gemma missed](models.md#why-gemma-missed), and what settings, forms and training could bring | Done, without asking a model |
 | Freeze the exact requests | [Done](next-evaluation.md#what-would-be-sent). The [plan before](next-evaluation.md#the-plans-before) was never sent |
-| Ask the two models | **Gemma: done on 2 January 2027,** 40 of 40 requests, [passed in one of four arms](next-evaluation-results.md). **GPT-OSS: 0 of 20 sent,** open |
 | The [marks](next-evaluation.md#the-marks) in the code, for all files together | Done on 1 January 2027 |
 | An [independent review](next-evaluation.md#the-independent-review) of cases and marks | **Two people answered all 33 questions.** The first, 21 as expected, found [a fault in P4](case-review.md), now corrected. The [second](case-review-second.md), 31 as expected, left 2 open that were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
-| Ask Gemma and GPT-OSS once | **Waits for a yes** |
+| Ask Gemma and GPT-OSS once | **Done on 2 January 2027,** [60 of 60 requests](next-evaluation-results.md), $0. Gemma passed in one of four arms, GPT-OSS in none of two |
 | Move the benchmark to the new prompts, for a model that passes | After that |
 | New cases, best from somebody else, for a model that passes | After that |
 | The benchmark, then M2 and M5 | Another yes |

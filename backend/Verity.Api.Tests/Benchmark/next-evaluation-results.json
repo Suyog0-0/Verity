@@ -1,5 +1,5 @@
 {
- "played": "2027-01-02T11:50:58Z to 2027-01-02T11:56:52Z. Each request once, none again. The replies themselves stay on the owner's computer.",
+ "played": "2027-01-02T11:50:58Z to 2027-01-02T12:52:59Z. Each request once, none again. The replies themselves stay on the owner's computer.",
  "plan": {
   "next-evaluation-5.json": "1004710f2b4ee270955a2eff775df8988c3b05315fa2dd92728de57128b5d308"
  },
@@ -7,28 +7,6 @@
   "columns-holdout-5.json": "728eee97d978127231e40d477ec5fb52e849dd892d46496c9da556624eddefaf"
  },
  "words": "answers: the column the model chose. model: what that choice is worth. person: what somebody would see after Verity's checks. right_open: rightly left open. missed: left open, but it can be known. guess: an answer to what nobody can know.",
- "not_sent": [
-  "P1-now-groq",
-  "P1-context-groq",
-  "P2-context-groq",
-  "P2-now-groq",
-  "P3-now-groq",
-  "P3-context-groq",
-  "P4-context-groq",
-  "P4-now-groq",
-  "P5-now-groq",
-  "P5-context-groq",
-  "P6-context-groq",
-  "P6-now-groq",
-  "P7-now-groq",
-  "P7-context-groq",
-  "P8-context-groq",
-  "P8-now-groq",
-  "P9-now-groq",
-  "P9-context-groq",
-  "P10-context-groq",
-  "P10-now-groq"
- ],
  "requests": [
   {
    "id": "P1-now-cloudflare",
@@ -1223,6 +1201,604 @@
    "person": {
     "region": "right",
     "join_date": "wrong",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P1-now-groq",
+   "sha256": "cf5bc544e7fa743ca80531c9a68edffa485d607c3d2b9c3d4ff173e165dd0796",
+   "at": "2027-01-02T12:32:10Z",
+   "status": 200,
+   "seconds": 0.7,
+   "end": "stop",
+   "tokens_in": 985,
+   "tokens_out": 127,
+   "reasoning_tokens": 86,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "c7"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P1-context-groq",
+   "sha256": "9a36e22c10b00f8046aba2a739c67c9dcb783d6017295bee660a901c435b5e91",
+   "at": "2027-01-02T12:33:15Z",
+   "status": 200,
+   "seconds": 0.59,
+   "end": "stop",
+   "tokens_in": 1220,
+   "tokens_out": 156,
+   "reasoning_tokens": 115,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "c7"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P2-context-groq",
+   "sha256": "721139ced0351a12f5e12245a5156fa4ebaab7cbe086b8d2422817a27021ab7c",
+   "at": "2027-01-02T12:34:21Z",
+   "status": 200,
+   "seconds": 0.59,
+   "end": "stop",
+   "tokens_in": 1296,
+   "tokens_out": 155,
+   "reasoning_tokens": 105,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "c5",
+    "start_date": "unclear",
+    "end_date": "unclear"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "missed"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "missed"
+   }
+  },
+  {
+   "id": "P2-now-groq",
+   "sha256": "01c7ea5832e4e2808cee5dda1e2df84747efdbcbee7a9c94d8cadbc78473a245",
+   "at": "2027-01-02T12:35:27Z",
+   "status": 200,
+   "seconds": 0.86,
+   "end": "stop",
+   "tokens_in": 1073,
+   "tokens_out": 202,
+   "reasoning_tokens": 152,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "c5",
+    "start_date": "unclear",
+    "end_date": "unclear"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "missed"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "missed"
+   }
+  },
+  {
+   "id": "P3-now-groq",
+   "sha256": "5db60f149f29cba03c494acac647e92fd4e00c66ed35c289bf92385dfe8cb68d",
+   "at": "2027-01-02T12:36:33Z",
+   "status": 200,
+   "seconds": 0.68,
+   "end": "stop",
+   "tokens_in": 1007,
+   "tokens_out": 149,
+   "reasoning_tokens": 108,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "missed",
+    "amount": "missed",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "missed",
+    "amount": "missed",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P3-context-groq",
+   "sha256": "33e8241a70f1dbc821f62f766839e199c4e8544510d49a5d318fa5af79bfd86a",
+   "at": "2027-01-02T12:37:38Z",
+   "status": 200,
+   "seconds": 0.78,
+   "end": "stop",
+   "tokens_in": 1218,
+   "tokens_out": 216,
+   "reasoning_tokens": 175,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "c6",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "missed",
+    "amount": "right",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "missed",
+    "amount": "right",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P4-context-groq",
+   "sha256": "7cb0ed97be13b1aea8ca5605b0d0bc03de4757a73dc6d3afbffb3210885f0a35",
+   "at": "2027-01-02T12:38:44Z",
+   "status": 200,
+   "seconds": 0.73,
+   "end": "stop",
+   "tokens_in": 1306,
+   "tokens_out": 175,
+   "reasoning_tokens": 134,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P4-now-groq",
+   "sha256": "f30f06b93903e73db5689bbb57b73c1323097e3c92076ed884f0c887b3be9f6b",
+   "at": "2027-01-02T12:39:50Z",
+   "status": 200,
+   "seconds": 0.65,
+   "end": "stop",
+   "tokens_in": 1095,
+   "tokens_out": 171,
+   "reasoning_tokens": 130,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P5-now-groq",
+   "sha256": "f7046f935a97697e8f7b4a04e0fbc509cdd0d291c901563dc34a629e5070ebb1",
+   "at": "2027-01-02T12:40:56Z",
+   "status": 200,
+   "seconds": 0.85,
+   "end": "stop",
+   "tokens_in": 1110,
+   "tokens_out": 324,
+   "reasoning_tokens": 274,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "c9",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   }
+  },
+  {
+   "id": "P5-context-groq",
+   "sha256": "6bd61b08668db6c5226522aed52e23f08b6bb06152c07c84345db0313efc58db",
+   "at": "2027-01-02T12:42:01Z",
+   "status": 200,
+   "seconds": 0.86,
+   "end": "stop",
+   "tokens_in": 1333,
+   "tokens_out": 267,
+   "reasoning_tokens": 217,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "c9",
+    "end_date": "unclear"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right_open"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right_open"
+   }
+  },
+  {
+   "id": "P6-context-groq",
+   "sha256": "4643c5a829efa890aef2ab9759ecdabe9a03d6ca6a0d9ffb04743ef1b405696e",
+   "at": "2027-01-02T12:43:07Z",
+   "status": 200,
+   "seconds": 0.57,
+   "end": "stop",
+   "tokens_in": 1215,
+   "tokens_out": 177,
+   "reasoning_tokens": 136,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c2",
+    "region": "c6",
+    "join_date": "c3"
+   },
+   "model": {
+    "age": "right",
+    "region": "right",
+    "join_date": "wrong"
+   },
+   "person": {
+    "age": "right",
+    "region": "right",
+    "join_date": "wrong"
+   }
+  },
+  {
+   "id": "P6-now-groq",
+   "sha256": "b8b299409200568bdc43d130562b26bd6012bdcc766d6b712f6328dd75c5100c",
+   "at": "2027-01-02T12:44:13Z",
+   "status": 200,
+   "seconds": 0.84,
+   "end": "stop",
+   "tokens_in": 980,
+   "tokens_out": 210,
+   "reasoning_tokens": 169,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c1",
+    "region": "c6",
+    "join_date": "c3"
+   },
+   "model": {
+    "age": "wrong",
+    "region": "right",
+    "join_date": "wrong"
+   },
+   "person": {
+    "age": "wrong",
+    "region": "right",
+    "join_date": "wrong"
+   }
+  },
+  {
+   "id": "P7-now-groq",
+   "sha256": "01cd5aa90a05c261ecc065b76a2967ca854e468ae0f736d7c8f55dee52a7d5b5",
+   "at": "2027-01-02T12:45:19Z",
+   "status": 200,
+   "seconds": 0.51,
+   "end": "stop",
+   "tokens_in": 1096,
+   "tokens_out": 189,
+   "reasoning_tokens": 158,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P7-context-groq",
+   "sha256": "79b8e32adaa9b08641fd8dace9079288467d50c6f9cb7f4095016bf2705260a0",
+   "at": "2027-01-02T12:46:24Z",
+   "status": 200,
+   "seconds": 0.91,
+   "end": "stop",
+   "tokens_in": 1307,
+   "tokens_out": 338,
+   "reasoning_tokens": 297,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P8-context-groq",
+   "sha256": "0378c6ce33f8cdd377fb6e4daac4a33af311dfad36ae985d71a658c48d8e6375",
+   "at": "2027-01-02T12:47:30Z",
+   "status": 200,
+   "seconds": 0.51,
+   "end": "stop",
+   "tokens_in": 1305,
+   "tokens_out": 193,
+   "reasoning_tokens": 143,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c4",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P8-now-groq",
+   "sha256": "befd6baa43e9121a2073c441cd29c9cf47371aab81ef963beb980297f5c97736",
+   "at": "2027-01-02T12:48:36Z",
+   "status": 200,
+   "seconds": 0.7,
+   "end": "stop",
+   "tokens_in": 1082,
+   "tokens_out": 184,
+   "reasoning_tokens": 147,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c4",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P9-now-groq",
+   "sha256": "cee43aef909cfef0ebcc455e14d36b95bca55dc605e6a436831c9fd6a64bc182",
+   "at": "2027-01-02T12:49:42Z",
+   "status": 200,
+   "seconds": 0.72,
+   "end": "stop",
+   "tokens_in": 1003,
+   "tokens_out": 213,
+   "reasoning_tokens": 172,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P9-context-groq",
+   "sha256": "efadc35984c01e2039f3142bc7386fa49c08990009a2fcf1fb7b75d543308735",
+   "at": "2027-01-02T12:50:47Z",
+   "status": 200,
+   "seconds": 0.69,
+   "end": "stop",
+   "tokens_in": 1214,
+   "tokens_out": 197,
+   "reasoning_tokens": 156,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P10-context-groq",
+   "sha256": "5fab7e13336dd72e3b8722c0f6b32fd0579c059a68c78d47dafc78b5eaf952dc",
+   "at": "2027-01-02T12:51:53Z",
+   "status": 200,
+   "seconds": 0.71,
+   "end": "stop",
+   "tokens_in": 1225,
+   "tokens_out": 209,
+   "reasoning_tokens": 168,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c6",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P10-now-groq",
+   "sha256": "9ba2587df09bd4f55d2266d13411d5e3001c0b9edd07951044d87fb1b22c3bdc",
+   "at": "2027-01-02T12:52:59Z",
+   "status": 200,
+   "seconds": 0.54,
+   "end": "stop",
+   "tokens_in": 1014,
+   "tokens_out": 169,
+   "reasoning_tokens": 128,
+   "neurons": null,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c6",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
     "age": "right"
    }
   }

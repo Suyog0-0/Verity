@@ -1,6 +1,6 @@
 # Getting more out of the models
 
-What could make Gemma 4 and GLM-4.7-Flash better at Verity's tasks, what was found, and what was built. Everything here comes from saved replies, tests without a model, and public pages read on 1 January 2027. **No model was asked for it, so nothing here shows that a model got better.** The [evaluation of 2 January 2027](next-evaluation-results.md) measured it for Gemma: 17 of 25 right before, 22 with the new input and prompt, and 25 when it may also reason.
+What could make Gemma 4 and GLM-4.7-Flash better at Verity's tasks, what was found, and what was built. Everything here comes from saved replies, tests without a model, and public pages read on 1 January 2027. **No model was asked for it, so nothing here shows that a model got better.** The [evaluation of 2 January 2027](next-evaluation-results.md) measured it for Gemma: 17 of 25 right before, 22 with the new input and prompt, and 25 when it may also reason. GPT-OSS went from 19 to 21.
 
 [Why Gemma missed](#why-gemma-missed) · [What needs no model](#what-needs-no-model) · [Settings](#settings) · [The form of a reply](#the-form-of-a-reply) · [Training (LoRA)](#training-lora) · [GLM](#glm)
 

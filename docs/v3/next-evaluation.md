@@ -1,6 +1,6 @@
 # The next evaluation
 
-**Played in part on 2 January 2027: 40 of 60 requests. [What it showed](next-evaluation-results.md).** Gemma got all its 40, and passes in one of four arms. GPT-OSS got none of its 20, because [the second start](#the-second-start) stopped itself, so the evaluation is incomplete. The owner had allowed these 60 once, with this SHA-256, invented data, free plans and $0. What follows is the plan as it was frozen before. The 20 that are left need a new yes. The [benchmark](benchmark-plan.md), a second run, other models and production aren't allowed by that.
+**Played on 2 January 2027, all 60 requests, each once. [What it showed](next-evaluation-results.md):** Gemma passes in one of four arms, and GPT-OSS in none of two. The owner had allowed these 60 once, with this SHA-256, invented data, free plans and $0. What follows is the plan as it was frozen before. The [benchmark](benchmark-plan.md), a second run, other models and production aren't allowed by that.
 
 **Corrected twice before any model saw it,** each time after a person had reviewed the questions: [one name in P4](case-review.md), then [one name each in P4 and P10](case-review-second.md#the-correction). It takes the place of [four plans before](#the-plans-before), which were never sent.
 
@@ -89,17 +89,17 @@ The prompts, the expected answers, the marks and the other 54 requests stayed th
 - **Why no test had found it:** the rehearsal was handed the right list, so it never chose one itself. Now it chooses the list and keeps the replies as a real run does. Without the fix it fails with the same message.
 - **What changed:** one line of the program, and that test. **All 60 requests are the same, byte for byte,** and so are the cases, the expected answers and the marks. The plan has a new SHA-256 because it also holds the fingerprints of the program.
 
-### The second start
+### The second and the third start
 
 **On 2 January 2027, 11:50 UTC, with the owner's yes to this SHA-256.** Both accounts were read right before: free plans, no use that day, no payment method at Cloudflare.
 
 | | Gemma | GPT-OSS |
 |---|---|---|
-| Sent | **40 of 40,** once each | **0 of 20** |
-| State | Complete | Incomplete, no mark |
-| Used | 822 neurons, $0 | Nothing |
+| Second start, 11:50 | **40 of 40,** once each | 0 of 20. It stopped itself |
+| Third start, 12:32 | Not touched | **20 of 20,** once each |
+| Used | 822 neurons, $0 | 27,105 tokens, $0 |
 
-GPT-OSS stopped with "the limit of requests is reached". Both models had been given the same record, and one record holds 40 requests. [More about it](next-evaluation-results.md#why-gpt-oss-has-no-result). It wasn't started again, and neither the program nor the plan has changed.
+GPT-OSS first stopped with "the limit of requests is reached". Both models had been given the same record, and one record holds 40 requests. The owner then allowed the 20 again, with a record of their own. Neither the program nor the plan has changed. [More about it](next-evaluation-results.md#how-it-was-played).
 
 ## Why Ask gets no request
 

@@ -13,9 +13,9 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 
 | Needed | State | Why |
 |---|---|---|
-| Data Preparation AI passes its real evaluation | **Begun** | 2 January 2027, [ten new files](next-evaluation-results.md): Gemma with reasoning got 25 of 25 right, with nothing wrong and no guess. Its three other arms failed, and GPT-OSS wasn't asked. Still missing: a second test with new cases, and the [benchmark](benchmark-plan.md). Before, on 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
+| Data Preparation AI passes its real evaluation | **Begun** | 2 January 2027, [ten new files](next-evaluation-results.md): Gemma with reasoning got 25 of 25 right, with nothing wrong and no guess. Its three other arms failed, and so did GPT-OSS with 19 and 21. Still missing: [better checks](next-evaluation-results.md#what-veritys-checks-let-through), a second test with new cases, and the [benchmark](benchmark-plan.md). Before, on 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
 | Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. Since 1 January 2027 Verity answers those 12 and 20 more [without a model](next-evaluation.md#why-ask-gets-no-request). That isn't a pass for a model |
-| The second model is evaluated | **Blocked** | GPT-OSS 120B did best at column questions, in 13 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
+| The second model is evaluated | **Blocked** | GPT-OSS 120B [failed in both arms](next-evaluation-results.md#the-results) on 2 January 2027, and has had 33 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
 | M2 and M5 | **Blocked** | Built, and open until a model passes |
 | M6 | **Blocked** | Begun: security audit, and a rehearsal with invented data. The rest needs the rows above and below |
@@ -33,7 +33,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is a [second evaluation with new cases](roadmap.md#the-next-step),** for Gemma with reasoning, in Data Preparation only. 20 requests to GPT-OSS from the [first one](next-evaluation-results.md#why-gpt-oss-has-no-result) were never sent. Both need the owner's yes. Until a model passes all of it, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is to [repair Verity's own checks, and then a second evaluation with new cases](roadmap.md#the-next-step),** for Gemma with reasoning, in Data Preparation only. The evaluation needs the owner's yes. Until a model passes all of it, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -58,7 +58,7 @@ Three kinds of results must never be mixed up:
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
-| **Not tested: any model in the benchmark,** GPT-OSS and GLM with the [new cases](next-evaluation-results.md), and GPT-OSS for Ask | Nowhere yet |
+| **Not tested: any model in the benchmark,** GLM with the [new cases](next-evaluation-results.md), and GPT-OSS for Ask | Nowhere yet |
 | Not independent: cases, prompts, rules and scorer come from the same engineering process | [Reviewed by two people](next-evaluation.md#the-independent-review): the second gave 31 of 33 answers as expected, with all 8 that nobody can know, and left 2 open. Both were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Measured, on a few cases, and not passed: old and new prompts with three models | [Comparison](prompt-comparison.md) |
 
@@ -76,6 +76,8 @@ Three kinds of results must never be mixed up:
 **[Ready for a provider's adapter?](ai-provider-integration-readiness.md)** is the handoff for these six. The review also lists [what has to be built](provider-data-boundary-review.md#9-what-has-to-be-built) and [findings to fix](provider-data-boundary-review.md#10-findings-most-important-first) before a first call, and before real data.
 
 **Before a release**
+
+**Before any model is connected, also in a test with people:** the checks of column suggestions. On 2 January 2027 they [accepted all 18 mistakes](next-evaluation-results.md#what-veritys-checks-let-through) of the models, and Verity's own sentence beside each says that the facts fit best.
 
 7. All [pass marks](benchmark-plan.md#pass-marks), and cases from somebody who didn't write the rules.
 8. A rehearsal on a copy of the live database. [With invented data it worked](#rehearsal-with-invented-data), so the old API could come back. A copy of the live one is still missing.
@@ -128,6 +130,7 @@ The [security audit](security-audit.md) of 30 December 2026 found nothing critic
 ## Known limits
 
 - **No filter finds everything.** [Limits](privacy.md#limits). The [findings about files](provider-data-boundary-review.md#6-the-privacy-filters) are fixed since 28 December 2026: codes for illnesses, exact counts and orders in column names. A personal column with a harmless name can still get through, if none of its values gives it away.
+- **The checks of column suggestions don't stop a wrong column.** They ask if a choice is allowed and distinct, and not if the facts speak for it. [18 of 18 mistakes](next-evaluation-results.md#what-veritys-checks-let-through) got through. AI is off, so nobody has seen one.
 - **A model can misread a question for Ask.** Verity refused every wrong plan for 40 fresh questions, but refused 1 right one too, and 4 questions were not sent at all. The queries stand beside the numbers, so that the person can check them.
 - **A list of words can't judge a sentence.** This matters for [explanations](architecture.md#explanations), where the facts always stand beside a model's words.
 - **Plans that were approved in V2 and haven't run yet need a new approval,** because they don't say which version of each step they mean.

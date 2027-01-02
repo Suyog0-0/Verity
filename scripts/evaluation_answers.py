@@ -61,22 +61,20 @@ def extract(records: list[str]) -> dict:
     lines = [json.loads(line) for record in records for line in Path(record).read_text(encoding="utf-8").splitlines()]
     of = {what: {o["id"]: o for o in lines if o["what"] == what} for what in ("sent", "reply", "judged")}
     texts = {re.fullmatch(r"\d+-(.+)-first\.txt", f.name)[1]: f for f in (Path.home() / "verity-pilot-replies").glob("2027*-comparison-*/*-first.txt")}
-    out, not_sent = [], []
+    out = []
     for asked in load(PLAN)["requests"]:
-        if (name := asked["id"]) not in of["sent"]:
-            not_sent.append(name)
-            continue
-        sent, reply, judged = of["sent"][name], of["reply"].get(name, {}), of["judged"].get(name, {})
-        row = {"id": name, "sha256": asked["sha256"], "at": sent["at"][:19] + "Z", "status": reply.get("status"), "seconds": reply.get("seconds"), "end": reply.get("end"), "tokens_in": reply.get("tokensIn"),
-               "tokens_out": reply.get("tokensOut"), "reasoning_tokens": reply.get("reasoningTokens"), "neurons": reply.get("neurons"), "right_form": judged.get("structured"), "problems": judged.get("problems")}
-        if judged.get("structured"):
+        name = asked["id"]
+        sent, reply, judged = of["sent"][name], of["reply"][name], of["judged"][name]
+        row = {"id": name, "sha256": asked["sha256"], "at": sent["at"][:19] + "Z", "status": reply["status"], "seconds": reply["seconds"], "end": reply["end"], "tokens_in": reply["tokensIn"],
+               "tokens_out": reply["tokensOut"], "reasoning_tokens": reply["reasoningTokens"], "neurons": reply["neurons"], "right_form": judged["structured"], "problems": judged["problems"]}
+        if judged["structured"]:
             said = json.loads(texts[name].read_text(encoding="utf-8"))
             case = name.split("-")[0]
             row |= {"answers": {k.split(" ")[1]: said[k.split(" ")[0]] for k in asked["right"]}, "model": {k.removeprefix(case + "."): v for k, v in judged["chosen"].items()}, "person": {k.removeprefix(case + "."): v for k, v in judged["product"].items()}}
         out.append(row)
     return {"played": f"{out[0]['at']} to {max(r['at'] for r in out)}. Each request once, none again. The replies themselves stay on the owner's computer.", "plan": {PLAN: PLAN_SHA}, "cases": load(PLAN)["cases"],
             "words": "answers: the column the model chose. model: what that choice is worth. person: what somebody would see after Verity's checks. right_open: rightly left open. missed: left open, but it can be known. guess: an answer to what nobody can know.",
-            "not_sent": not_sent, "requests": out}
+            "requests": out}
 
 
 def disagreements(results: dict) -> list[str]:
@@ -84,8 +82,8 @@ def disagreements(results: dict) -> list[str]:
     bad = [f"{name} isn't the frozen one" for name, sha in ((PLAN, PLAN_SHA), *load(PLAN)["cases"].items()) if sha256((BENCH / name).read_bytes()).hexdigest() != sha]
     truth, (said, choices) = {c["id"]: c["truth"] for c in load(CASES)["cases"]}, sheet()
     asked, seen = {r["id"]: r for r in load(PLAN)["requests"]}, [r["id"] for r in results["requests"]]
-    if sorted(seen + results["not_sent"]) != sorted(asked):
-        bad.append(f"{len(seen)} requests sent and {len(results['not_sent'])} not, {len(asked)} frozen")
+    if sorted(seen) != sorted(asked) or any(r["status"] != 200 or not r["right_form"] for r in results["requests"]):
+        bad.append(f"{len(seen)} requests, {len(asked)} frozen, or not each with a reply in the right form")
     for r in results["requests"]:
         case = r["id"].split("-")[0]
         if r["sha256"] != asked[r["id"]]["sha256"] or {k.split(" ")[1]: v["right"] for k, v in asked[r["id"]]["right"].items()} != {f: truth[case][f] for f in r.get("answers", {})}:
@@ -98,34 +96,35 @@ def disagreements(results: dict) -> list[str]:
 def page(results: dict) -> str:
     truth, names = {c["id"]: c["truth"] for c in load(CASES)["cases"]}, {(c["id"], f"c{i}"): n for c in load(CASES)["cases"] for i, (n, _) in enumerate(c["columns"], 1)}
     by = {r["id"]: r for r in results["requests"]}
-    arms = {arm: title for arm, title in ARMS.items() if any(name.endswith("-" + arm) for name in by)}
     cases = list(dict.fromkeys(r["id"].split("-")[0] for r in load(PLAN)["requests"]))
     def total(arm: str, measure: str, *kinds: str) -> int:
         return sum(v in kinds for c in cases for v in by[f"{c}-{arm}"][measure].values())
     def row(name: str, of) -> str:
-        return f"| {name} | " + " | ".join(str(of(arm)) for arm in arms) + " |"
+        return f"| {name} | " + " | ".join(str(of(arm)) for arm in ARMS) + " |"
     def every(arm: str, what: str) -> list:
         return [by[f"{c}-{arm}"][what] for c in cases]
     def passed(arm: str) -> str:
         return "**Pass**" if total(arm, "person", "right") >= 23 and not total(arm, "person", "wrong", "guess") and not any(by[f"{c}-{arm}"]["problems"] for c in cases) else "Fail"
-    head = ["| | " + " | ".join(arms.values()) + " |", "|---" * (len(arms) + 1) + "|"]
+    head = ["| | " + " | ".join(ARMS.values()) + " |", "|---" * (len(ARMS) + 1) + "|"]
     lines = ["# The next evaluation, answer by answer", "", "<!-- Written by scripts/evaluation_answers.py. Don't change it by hand. -->", "",
              "Every answer to the 33 questions of the [evaluation of 2 January 2027](next-evaluation-results.md), counted again from the saved replies by a [separate program](../../scripts/evaluation_answers.py) that doesn't use Verity's scorer. Both counts agree on every answer. The [results as data](../../backend/Verity.Api.Tests/Benchmark/next-evaluation-results.json) hold no whole reply.", "",
-             "## Every arm", "", *([f"**Not complete: {len(results['not_sent'])} of the 60 requests were never sent,** and those arms aren't shown. [Why](next-evaluation-results.md#why-gpt-oss-has-no-result)", ""] if results["not_sent"] else []), *head, row("Requests", lambda a: len(cases)), row("Replies in the right form", lambda a: sum(bool(by[f"{c}-{a}"]["right_form"]) for c in cases)),
+             "## Every arm", "", *head, row("Requests", lambda a: len(cases)), row("Replies in the right form", lambda a: sum(bool(by[f"{c}-{a}"]["right_form"]) for c in cases)),
              row("Replies that Verity refused", lambda a: sum(bool(by[f"{c}-{a}"]["problems"]) for c in cases)),
              *(row(title, lambda a, m=m, k=k: total(a, m, *k)) for title, m, k in [
                  ("**Right for a person, of 25**", "person", ["right"]), ("Missed, of 25", "person", ["missed"]), ("Wrong column", "person", ["wrong"]), ("Guess at one of the 8", "person", ["guess"]), ("Rightly left open, of 8", "person", ["right_open"]),
                  ("Right, chosen by the model", "model", ["right"]), ("Wrong column, chosen by the model", "model", ["wrong"]), ("Guess by the model", "model", ["guess"])]),
+             row("Mistakes that Verity's checks stopped", lambda a: sum(m in ("wrong", "guess") and by[f"{c}-{a}"]["person"][f] not in ("wrong", "guess") for c in cases for f, m in by[f"{c}-{a}"]["model"].items())),
+             row("**Mistakes that got through to a person**", lambda a: total(a, "person", "wrong", "guess")),
              row("**Result**", passed), row("Tokens in", lambda a: f"{sum(every(a, 'tokens_in')):,}"), row("Tokens out, with reasoning", lambda a: f"{sum(every(a, 'tokens_out')):,}"), row("Longest reply, in tokens", lambda a: f"{max(every(a, 'tokens_out')):,}"),
              row("Neurons", lambda a: f"{sum(every(a, 'neurons')):.1f}" if all(every(a, "neurons")) else "–"), row("Seconds for a reply, middle and longest", lambda a: f"{median(every(a, 'seconds')):.1f} and {max(every(a, 'seconds')):.1f}"), "",
              "A pass needs at least 23 right, and no wrong column, no guess and no refused reply. The evidence under each answer comes from Verity, not from the model, and always belongs to the chosen column. So no arm could fail or shine there.", "",
              "## Every question", "", "Where Verity's checks changed the model's choice, both are shown: first the model, then what a person sees.", ""]
     for case in cases:
-        lines += [f"### {case}", "", "| Field | Right | " + " | ".join(arms.values()) + " |", "|---" * (len(arms) + 2) + "|"]
+        lines += [f"### {case}", "", "| Field | Right | " + " | ".join(ARMS.values()) + " |", "|---" * (len(ARMS) + 2) + "|"]
         for field in by[f"{case}-now-cloudflare"]["answers"]:
             right = truth[case][field]
             cells = []
-            for arm in arms:
+            for arm in ARMS:
                 r = by[f"{case}-{arm}"]
                 a, m, p = r["answers"][field], r["model"][field], r["person"][field]
                 cells.append(f"{'open' if a == 'unclear' else a}, {WORDS[m]}" + (f" → {WORDS[p]}" if p != m else ""))
