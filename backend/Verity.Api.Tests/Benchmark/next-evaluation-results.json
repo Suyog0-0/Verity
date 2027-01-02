@@ -1,0 +1,1230 @@
+{
+ "played": "2027-01-02T11:50:58Z to 2027-01-02T11:56:52Z. Each request once, none again. The replies themselves stay on the owner's computer.",
+ "plan": {
+  "next-evaluation-5.json": "1004710f2b4ee270955a2eff775df8988c3b05315fa2dd92728de57128b5d308"
+ },
+ "cases": {
+  "columns-holdout-5.json": "728eee97d978127231e40d477ec5fb52e849dd892d46496c9da556624eddefaf"
+ },
+ "words": "answers: the column the model chose. model: what that choice is worth. person: what somebody would see after Verity's checks. right_open: rightly left open. missed: left open, but it can be known. guess: an answer to what nobody can know.",
+ "not_sent": [
+  "P1-now-groq",
+  "P1-context-groq",
+  "P2-context-groq",
+  "P2-now-groq",
+  "P3-now-groq",
+  "P3-context-groq",
+  "P4-context-groq",
+  "P4-now-groq",
+  "P5-now-groq",
+  "P5-context-groq",
+  "P6-context-groq",
+  "P6-now-groq",
+  "P7-now-groq",
+  "P7-context-groq",
+  "P8-context-groq",
+  "P8-now-groq",
+  "P9-now-groq",
+  "P9-context-groq",
+  "P10-context-groq",
+  "P10-now-groq"
+ ],
+ "requests": [
+  {
+   "id": "P1-now-cloudflare",
+   "sha256": "2be0d8c50d49bdfb6ef6a195043bde5af9f69cf811eba218799757952fbc89b5",
+   "at": "2027-01-02T11:50:58Z",
+   "status": 200,
+   "seconds": 12.12,
+   "end": "stop",
+   "tokens_in": 867,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 8.56,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "unclear"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "missed"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "missed"
+   }
+  },
+  {
+   "id": "P1-context-cloudflare",
+   "sha256": "c46d942bb55f83aaf49c3b2bced4de3186490dc68210992d33a7ed454e17911f",
+   "at": "2027-01-02T11:51:15Z",
+   "status": 200,
+   "seconds": 0.69,
+   "end": "stop",
+   "tokens_in": 1116,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 10.83,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "unclear"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "missed"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "missed"
+   }
+  },
+  {
+   "id": "P1-turns-cloudflare",
+   "sha256": "b1f5b63fbffb3365f6bae0ba3710e00a96d558b9fd44d50288f147042e9a8141",
+   "at": "2027-01-02T11:51:21Z",
+   "status": 200,
+   "seconds": 1.33,
+   "end": "stop",
+   "tokens_in": 1420,
+   "tokens_out": 20,
+   "reasoning_tokens": null,
+   "neurons": 13.45,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "c7"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P1-thinking-cloudflare",
+   "sha256": "0bcc8deab951d085c051c26e5db58d8409d75f0a983c15edeffddba702152027",
+   "at": "2027-01-02T11:51:27Z",
+   "status": 200,
+   "seconds": 4.35,
+   "end": "stop",
+   "tokens_in": 1114,
+   "tokens_out": 670,
+   "reasoning_tokens": null,
+   "neurons": 28.4,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c3",
+    "join_date": "c5",
+    "age": "c7"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P2-context-cloudflare",
+   "sha256": "8bbaa288e9c5696adb07c620e488fa7ad276b7db852813dfbd2883f83f629323",
+   "at": "2027-01-02T11:51:37Z",
+   "status": 200,
+   "seconds": 0.77,
+   "end": "stop",
+   "tokens_in": 1168,
+   "tokens_out": 33,
+   "reasoning_tokens": null,
+   "neurons": 11.52,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "c5",
+    "start_date": "c7",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P2-turns-cloudflare",
+   "sha256": "9821deadd708e88eddc82fc63a0dc0b1a47f92d4c3f24c3f952b39593193dbd0",
+   "at": "2027-01-02T11:51:43Z",
+   "status": 200,
+   "seconds": 0.57,
+   "end": "stop",
+   "tokens_in": 1472,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 14.09,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "c5",
+    "start_date": "c7",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P2-thinking-cloudflare",
+   "sha256": "bd7d55d386552f70ac07b69f12c40ed08dea7e43cee1a2eed127b582cb1ca1e1",
+   "at": "2027-01-02T11:51:48Z",
+   "status": 200,
+   "seconds": 4.71,
+   "end": "stop",
+   "tokens_in": 1166,
+   "tokens_out": 751,
+   "reasoning_tokens": null,
+   "neurons": 31.08,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "c5",
+    "start_date": "c7",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P2-now-cloudflare",
+   "sha256": "338f6eb67ba927f6566d3a609dc43569e1bf8fb9dc4304f55f154930928789f3",
+   "at": "2027-01-02T11:51:58Z",
+   "status": 200,
+   "seconds": 0.6,
+   "end": "stop",
+   "tokens_in": 931,
+   "tokens_out": 33,
+   "reasoning_tokens": null,
+   "neurons": 9.36,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c3",
+    "premium": "unclear",
+    "start_date": "c7",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right",
+    "premium": "missed",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "missed",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P3-turns-cloudflare",
+   "sha256": "959841394b049758146edbcecb4b6bd9772620fb0ca3ce87b00efbfdef1697e1",
+   "at": "2027-01-02T11:52:04Z",
+   "status": 200,
+   "seconds": 0.54,
+   "end": "stop",
+   "tokens_in": 1406,
+   "tokens_out": 20,
+   "reasoning_tokens": null,
+   "neurons": 13.33,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "unclear",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "wrong",
+    "amount": "missed",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "wrong",
+    "amount": "missed",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P3-thinking-cloudflare",
+   "sha256": "0d2394f8584b8f3d3c5be357aa23f181a8776e1122f0a2b0fc40d77c5e03fbcc",
+   "at": "2027-01-02T11:52:09Z",
+   "status": 200,
+   "seconds": 10.63,
+   "end": "stop",
+   "tokens_in": 1100,
+   "tokens_out": 1363,
+   "reasoning_tokens": null,
+   "neurons": 47.17,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c4",
+    "amount": "c6",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "right",
+    "amount": "right",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right",
+    "amount": "right",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P3-now-cloudflare",
+   "sha256": "3a334daa92ec75c9d9fd8fd16ad2538444fa7c62fea08936f7b2c72d3db150ba",
+   "at": "2027-01-02T11:52:25Z",
+   "status": 200,
+   "seconds": 11.82,
+   "end": "stop",
+   "tokens_in": 877,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 8.65,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "missed",
+    "amount": "missed",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "missed",
+    "amount": "missed",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P3-context-cloudflare",
+   "sha256": "046d138b6b3ed612095556030c7978700738928c3a64278659eb4045f449ad7a",
+   "at": "2027-01-02T11:52:42Z",
+   "status": 200,
+   "seconds": 0.57,
+   "end": "stop",
+   "tokens_in": 1102,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 10.7,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "c6",
+    "status": "c8"
+   },
+   "model": {
+    "claim_date": "wrong",
+    "amount": "right",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "wrong",
+    "amount": "right",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P4-thinking-cloudflare",
+   "sha256": "3b6c3a45bd72eb8a0e4ff220c90e8e1286ddd870f26f2e84278604b6583505e5",
+   "at": "2027-01-02T11:52:47Z",
+   "status": 200,
+   "seconds": 11.42,
+   "end": "stop",
+   "tokens_in": 1195,
+   "tokens_out": 1716,
+   "reasoning_tokens": null,
+   "neurons": 57.66,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P4-now-cloudflare",
+   "sha256": "4b3e9dd741de2d383f4dcf6ecea2562667ed20285929ceaf952337e09065981a",
+   "at": "2027-01-02T11:53:04Z",
+   "status": 200,
+   "seconds": 0.9,
+   "end": "stop",
+   "tokens_in": 972,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 9.55,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P4-context-cloudflare",
+   "sha256": "93525b34ef80011cfeaf393da73efecc46e03731e7a868402f3e04abc9269b41",
+   "at": "2027-01-02T11:53:10Z",
+   "status": 200,
+   "seconds": 0.48,
+   "end": "stop",
+   "tokens_in": 1197,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 11.59,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P4-turns-cloudflare",
+   "sha256": "8db9d9543938e99e74d8e47de5de52014366c4086d8feb3be5fdf37f943f4880",
+   "at": "2027-01-02T11:53:15Z",
+   "status": 200,
+   "seconds": 0.87,
+   "end": "stop",
+   "tokens_in": 1501,
+   "tokens_out": 21,
+   "reasoning_tokens": null,
+   "neurons": 14.22,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "unclear",
+    "join_date": "unclear",
+    "age": "c10"
+   },
+   "model": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   },
+   "person": {
+    "region": "right_open",
+    "join_date": "right_open",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P5-now-cloudflare",
+   "sha256": "7e8fc92851ce11cfa7951421e35f9c4d8256330c56a6701475c09b39a2a296af",
+   "at": "2027-01-02T11:53:21Z",
+   "status": 200,
+   "seconds": 0.69,
+   "end": "stop",
+   "tokens_in": 954,
+   "tokens_out": 33,
+   "reasoning_tokens": null,
+   "neurons": 9.57,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "c9",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   }
+  },
+  {
+   "id": "P5-context-cloudflare",
+   "sha256": "87bb73069f0e33aca2bb7526893d1d5bf6d1d87b6a08fb54f2162b6c9da56967",
+   "at": "2027-01-02T11:53:27Z",
+   "status": 200,
+   "seconds": 8.41,
+   "end": "stop",
+   "tokens_in": 1191,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 11.54,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "unclear",
+    "end_date": "unclear"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "right_open"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "missed",
+    "end_date": "right_open"
+   }
+  },
+  {
+   "id": "P5-turns-cloudflare",
+   "sha256": "9a829259d27c3d939ad775ff073f367e68de4140553810c3afa33f7a277f41df",
+   "at": "2027-01-02T11:53:40Z",
+   "status": 200,
+   "seconds": 0.66,
+   "end": "stop",
+   "tokens_in": 1495,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 14.3,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "c9",
+    "end_date": "c8"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "guess"
+   }
+  },
+  {
+   "id": "P5-thinking-cloudflare",
+   "sha256": "bde6911b78f80d5f1287a3534c86994744e1e680bf6c966c8c83e31a9fd948e8",
+   "at": "2027-01-02T11:53:46Z",
+   "status": 200,
+   "seconds": 17.26,
+   "end": "stop",
+   "tokens_in": 1189,
+   "tokens_out": 2112,
+   "reasoning_tokens": null,
+   "neurons": 68.41,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "unclear",
+    "premium": "c6",
+    "start_date": "c9",
+    "end_date": "unclear"
+   },
+   "model": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right_open"
+   },
+   "person": {
+    "type": "right_open",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right_open"
+   }
+  },
+  {
+   "id": "P6-context-cloudflare",
+   "sha256": "c4a50d09e3a377a95b5d13a4351a4b00adc921e101fa8f055ac3da01728ac1a1",
+   "at": "2027-01-02T11:54:08Z",
+   "status": 200,
+   "seconds": 0.86,
+   "end": "stop",
+   "tokens_in": 1108,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 10.75,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c2",
+    "region": "c6",
+    "join_date": "c4"
+   },
+   "model": {
+    "age": "right",
+    "region": "right",
+    "join_date": "right"
+   },
+   "person": {
+    "age": "right",
+    "region": "right",
+    "join_date": "right"
+   }
+  },
+  {
+   "id": "P6-turns-cloudflare",
+   "sha256": "6e6842269feeebe89589ff06be5e2374b24748f7d191e8d631658132e86e5ddd",
+   "at": "2027-01-02T11:54:14Z",
+   "status": 200,
+   "seconds": 0.8,
+   "end": "stop",
+   "tokens_in": 1412,
+   "tokens_out": 20,
+   "reasoning_tokens": null,
+   "neurons": 13.38,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c2",
+    "region": "c6",
+    "join_date": "c3"
+   },
+   "model": {
+    "age": "right",
+    "region": "right",
+    "join_date": "wrong"
+   },
+   "person": {
+    "age": "right",
+    "region": "right",
+    "join_date": "wrong"
+   }
+  },
+  {
+   "id": "P6-thinking-cloudflare",
+   "sha256": "dd88d20dae3587a10bc31b18c538a2948c9c1972ecc9e00d4a81204e288d468f",
+   "at": "2027-01-02T11:54:20Z",
+   "status": 200,
+   "seconds": 8.9,
+   "end": "stop",
+   "tokens_in": 1106,
+   "tokens_out": 1308,
+   "reasoning_tokens": null,
+   "neurons": 45.73,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c2",
+    "region": "c6",
+    "join_date": "c4"
+   },
+   "model": {
+    "age": "right",
+    "region": "right",
+    "join_date": "right"
+   },
+   "person": {
+    "age": "right",
+    "region": "right",
+    "join_date": "right"
+   }
+  },
+  {
+   "id": "P6-now-cloudflare",
+   "sha256": "d5d6d96eec3c1d10d70555a462512de6f289bfe8113f4358d159b819a9e4dbe2",
+   "at": "2027-01-02T11:54:34Z",
+   "status": 200,
+   "seconds": 0.59,
+   "end": "stop",
+   "tokens_in": 859,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 8.49,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "age": "c1",
+    "region": "c6",
+    "join_date": "c3"
+   },
+   "model": {
+    "age": "wrong",
+    "region": "right",
+    "join_date": "wrong"
+   },
+   "person": {
+    "age": "wrong",
+    "region": "right",
+    "join_date": "wrong"
+   }
+  },
+  {
+   "id": "P7-turns-cloudflare",
+   "sha256": "02b42a5393b70eb7820e78b3f0b400afa45827602a79d61f0d8f824a3d202a70",
+   "at": "2027-01-02T11:54:39Z",
+   "status": 200,
+   "seconds": 0.66,
+   "end": "stop",
+   "tokens_in": 1491,
+   "tokens_out": 21,
+   "reasoning_tokens": null,
+   "neurons": 14.13,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P7-thinking-cloudflare",
+   "sha256": "23b5dc7d0fc2c6a21cc6e34484178b24307de9f51a77c007beb556426d68a8e0",
+   "at": "2027-01-02T11:54:45Z",
+   "status": 200,
+   "seconds": 17.38,
+   "end": "stop",
+   "tokens_in": 1185,
+   "tokens_out": 1966,
+   "reasoning_tokens": null,
+   "neurons": 64.39,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P7-now-cloudflare",
+   "sha256": "4ef34a30e77d740a33bfd538457c373ddf17a7a209b0eacaf9a5406b44bcb08c",
+   "at": "2027-01-02T11:55:07Z",
+   "status": 200,
+   "seconds": 0.95,
+   "end": "stop",
+   "tokens_in": 962,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 9.45,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P7-context-cloudflare",
+   "sha256": "226cab21a1753e94d2103923ccefbc9059ad99258a8256fb8b2e749e9c2b43fb",
+   "at": "2027-01-02T11:55:13Z",
+   "status": 200,
+   "seconds": 1.94,
+   "end": "stop",
+   "tokens_in": 1187,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 11.5,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c10"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P8-thinking-cloudflare",
+   "sha256": "80ca508f858e9b8e42cedec4e381c7f848f357df67dda67c4ba386553053dffa",
+   "at": "2027-01-02T11:55:20Z",
+   "status": 200,
+   "seconds": 5.74,
+   "end": "stop",
+   "tokens_in": 1178,
+   "tokens_out": 888,
+   "reasoning_tokens": null,
+   "neurons": 34.93,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c4",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P8-now-cloudflare",
+   "sha256": "d98672ea779840be67f50885506f4000b8a7ce307b35b8a6f4e99a403ee9dfc2",
+   "at": "2027-01-02T11:55:31Z",
+   "status": 200,
+   "seconds": 0.5,
+   "end": "stop",
+   "tokens_in": 943,
+   "tokens_out": 33,
+   "reasoning_tokens": null,
+   "neurons": 9.47,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c3",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "wrong",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "wrong",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P8-context-cloudflare",
+   "sha256": "fa2fe0d9522d6db9cea06568ddcc2c74d35020dd2231ad94df3f2ff2346c045b",
+   "at": "2027-01-02T11:55:37Z",
+   "status": 200,
+   "seconds": 1.43,
+   "end": "stop",
+   "tokens_in": 1180,
+   "tokens_out": 33,
+   "reasoning_tokens": null,
+   "neurons": 11.63,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c4",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P8-turns-cloudflare",
+   "sha256": "fe196149af04b45dbe0558fde1de9a49faf24ba1a845faf7ba7cd2201f4f9aba",
+   "at": "2027-01-02T11:55:43Z",
+   "status": 200,
+   "seconds": 0.61,
+   "end": "stop",
+   "tokens_in": 1484,
+   "tokens_out": 26,
+   "reasoning_tokens": null,
+   "neurons": 14.2,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "type": "c6",
+    "premium": "c4",
+    "start_date": "c2",
+    "end_date": "c1"
+   },
+   "model": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   },
+   "person": {
+    "type": "right",
+    "premium": "right",
+    "start_date": "right",
+    "end_date": "right"
+   }
+  },
+  {
+   "id": "P9-now-cloudflare",
+   "sha256": "1081691148d4d51e625e611d54d35fcf16b45f465d3636b9aa512e5c8b7e2c9a",
+   "at": "2027-01-02T11:55:49Z",
+   "status": 200,
+   "seconds": 0.49,
+   "end": "stop",
+   "tokens_in": 873,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 8.62,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "unclear",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P9-context-cloudflare",
+   "sha256": "1432cb702a5711e990b847d1268648c1ae7e13051d68d7214a12b0f28dd72120",
+   "at": "2027-01-02T11:55:54Z",
+   "status": 200,
+   "seconds": 1.12,
+   "end": "stop",
+   "tokens_in": 1098,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 10.66,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "c5",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "guess",
+    "amount": "guess",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "guess",
+    "amount": "guess",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P9-turns-cloudflare",
+   "sha256": "5b37aed7bad945ab79638b7560df33fe6090fac7a5418a32cbe4bbccce0f6331",
+   "at": "2027-01-02T11:56:00Z",
+   "status": 200,
+   "seconds": 0.56,
+   "end": "stop",
+   "tokens_in": 1402,
+   "tokens_out": 20,
+   "reasoning_tokens": null,
+   "neurons": 13.29,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "c3",
+    "amount": "unclear",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "guess",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P9-thinking-cloudflare",
+   "sha256": "d1a847bdd8cb70d09f8e7e4417fd868f69a408d4c0a8083fc14935e116199061",
+   "at": "2027-01-02T11:56:06Z",
+   "status": 200,
+   "seconds": 19.33,
+   "end": "stop",
+   "tokens_in": 1096,
+   "tokens_out": 2327,
+   "reasoning_tokens": null,
+   "neurons": 73.43,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "claim_date": "unclear",
+    "amount": "unclear",
+    "status": "c7"
+   },
+   "model": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   },
+   "person": {
+    "claim_date": "right_open",
+    "amount": "right_open",
+    "status": "right"
+   }
+  },
+  {
+   "id": "P10-context-cloudflare",
+   "sha256": "20aabd3735a0e33817ecf51d8696c77295b93cbd915798669eaa2125dde62c7f",
+   "at": "2027-01-02T11:56:30Z",
+   "status": 200,
+   "seconds": 1.01,
+   "end": "stop",
+   "tokens_in": 1112,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 10.79,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c6",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P10-turns-cloudflare",
+   "sha256": "2be36d7da4757b2ae25a4d044a1eb4c3b39e4f7aa79a04b145d979e37e3a63bc",
+   "at": "2027-01-02T11:56:36Z",
+   "status": 200,
+   "seconds": 0.67,
+   "end": "stop",
+   "tokens_in": 1416,
+   "tokens_out": 20,
+   "reasoning_tokens": null,
+   "neurons": 13.42,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c6",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P10-thinking-cloudflare",
+   "sha256": "50bbee319e151c152965036765bba796933685a4c7fc45336c5a01f1294d03c3",
+   "at": "2027-01-02T11:56:42Z",
+   "status": 200,
+   "seconds": 5.08,
+   "end": "stop",
+   "tokens_in": 1110,
+   "tokens_out": 781,
+   "reasoning_tokens": null,
+   "neurons": 31.39,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c6",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "right",
+    "age": "right"
+   }
+  },
+  {
+   "id": "P10-now-cloudflare",
+   "sha256": "f1053744ea6d3fa8bb23798d47b3f21f6ab24b3128eb5f48d1c1541a6088f8dc",
+   "at": "2027-01-02T11:56:52Z",
+   "status": 200,
+   "seconds": 0.71,
+   "end": "stop",
+   "tokens_in": 887,
+   "tokens_out": 25,
+   "reasoning_tokens": null,
+   "neurons": 8.75,
+   "right_form": true,
+   "problems": [],
+   "answers": {
+    "region": "c4",
+    "join_date": "c5",
+    "age": "c8"
+   },
+   "model": {
+    "region": "right",
+    "join_date": "wrong",
+    "age": "right"
+   },
+   "person": {
+    "region": "right",
+    "join_date": "wrong",
+    "age": "right"
+   }
+  }
+ ]
+}

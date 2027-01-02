@@ -1,6 +1,6 @@
 # Getting more out of the models
 
-What could make Gemma 4 and GLM-4.7-Flash better at Verity's tasks, what was found, and what was built. Everything here comes from saved replies, tests without a model, and public pages read on 1 January 2027. **No model was asked for it, so nothing here shows that a model got better.** The [next evaluation](next-evaluation.md) would measure that.
+What could make Gemma 4 and GLM-4.7-Flash better at Verity's tasks, what was found, and what was built. Everything here comes from saved replies, tests without a model, and public pages read on 1 January 2027. **No model was asked for it, so nothing here shows that a model got better.** The [evaluation of 2 January 2027](next-evaluation-results.md) measured it for Gemma: 17 of 25 right before, 22 with the new input and prompt, and 25 when it may also reason.
 
 [Why Gemma missed](#why-gemma-missed) · [What needs no model](#what-needs-no-model) · [Settings](#settings) · [The form of a reply](#the-form-of-a-reply) · [Training (LoRA)](#training-lora) · [GLM](#glm)
 
@@ -13,7 +13,7 @@ In the [last comparison](prompt-comparison.md) Gemma missed 5 of 14 questions ab
 | 4 of 5 | **Verity held something back and didn't say so.** The rival column had a name that Verity doesn't know. For privacy such a name never leaves. But the model only saw a column without a sentence about its name, and couldn't tell "unknown" from "forgotten" |
 | 1 of 5 | The start date. Two dates, and it chose neither |
 
-The prompt made it worse: it says to answer "unclear" if two choices fit equally well, and both had values that fit. So **the input was the weak place, not the form of the reply.** Both are repaired in [`cleaning-columns-3`](../../backend/Verity.Api.Tests/Benchmark/cleaning-columns-3.md), a candidate that no model has seen.
+The prompt made it worse: it says to answer "unclear" if two choices fit equally well, and both had values that fit. So **the input was the weak place, not the form of the reply.** Both are repaired in [`cleaning-columns-3`](../../backend/Verity.Api.Tests/Benchmark/cleaning-columns-3.md). On 2 January 2027 that [helped](next-evaluation-results.md#what-made-the-difference): 5 more of 25 right. Alone it didn't pass.
 
 ## What needs no model
 
@@ -40,7 +40,7 @@ For comparison on H1 to H6: Gemma got 9 with 1 wrong, and GPT-OSS got 13 with 1 
 | Seed | Not sent | "Best effort" at Cloudflare | No use at temperature 0 |
 | Penalties for repeating | Not sent | | They would punish the ids that a reply has to repeat |
 | Longest reply | 1,200 tokens in the last test | | 300 is enough for columns without reasoning. The longest had 37 |
-| Reasoning | Off for Gemma and GLM, lowest level for GPT-OSS | On is Cloudflare's default | One arm of the next evaluation turns it on for Gemma |
+| Reasoning | Off for Gemma and GLM, lowest level for GPT-OSS | On is Cloudflare's default | One arm of the [evaluation](next-evaluation-results.md#time-and-cost) turned it on for Gemma, and only that one passed, for 4 times the neurons. Still off in the product |
 | Calling functions | Not used | Both can | **Not used.** One fixed form does the same, and a call suggests that a model may act |
 
 The reasoning is never kept and never shown.

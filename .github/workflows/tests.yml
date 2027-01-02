@@ -52,3 +52,4 @@ jobs:
         working-directory: frontend
       - run: ./scripts/secret_scan.sh
       - run: python3 scripts/comparison_cases.py --check
+      - run: python3 scripts/evaluation_answers.py --check

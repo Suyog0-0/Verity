@@ -1,6 +1,6 @@
 # Is V3 ready to be released?
 
-**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Three models were tried with invented cases on 31 December 2026, and [none passed](prompt-comparison.md#what-happened), also not with new prompts. Those are [in the code](next-evaluation.md#what-was-built) now, switched off. This page is the read-only check for M6, from 28 December 2026, updated on 31 December. It releases nothing.
+**No.** The parts that need no real model are built and tested, but the running API isn't connected to one, and nobody can allow it yet, because the texts for that aren't approved. Three models were tried with invented cases on 31 December 2026, and [none passed](prompt-comparison.md#what-happened), also not with new prompts. On 2 January 2027 Gemma passed [a first test with new cases](next-evaluation-results.md) in one of four arms, which allows a second test and nothing else. The new prompts are [in the code](next-evaluation.md#what-was-built) now, switched off. This page is the read-only check for M6, from 28 December 2026, updated on 2 January 2027. It releases nothing.
 
 > [!IMPORTANT]
 > **Whether any data may go to an outside AI company isn't decided.** The owner allowed only [pilots with invented data](ai-provider-integration-readiness.md#the-first-pilot) and one [comparison](prompt-comparison.md), which have ended. Until the owner decides more, nothing leaves and AI stays off. What would leave, what each provider says, the risks and the options are in the [review of what could leave Verity](provider-data-boundary-review.md).
@@ -13,7 +13,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 
 | Needed | State | Why |
 |---|---|---|
-| Data Preparation AI passes its real evaluation | **Fail** | 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
+| Data Preparation AI passes its real evaluation | **Begun** | 2 January 2027, [ten new files](next-evaluation-results.md): Gemma with reasoning got 25 of 25 right, with nothing wrong and no guess. Its three other arms failed, and GPT-OSS wasn't asked. Still missing: a second test with new cases, and the [benchmark](benchmark-plan.md). Before, on 31 December 2026, [six unseen files](prompt-comparison.md#what-happened), new prompt, as a person would see it: Gemma 14 of 19 right and 1 wrong. GPT-OSS 17 of 19 right, after Verity stopped 1 guess. Before that, Gemma failed [K6](ai-provider-integration-readiness.md#both-models-on-31-december-2026) |
 | Ask AI passes its real evaluation | **Fail** | 31 December 2026, [12 unseen questions](prompt-comparison.md#what-happened): GLM got 8 right with the new prompt and 3 with the old one, and no wrong answer got through. 11 were needed. Before that, [none of 8 plans](ai-provider-integration-readiness.md#both-models-on-31-december-2026) could be used. Since 1 January 2027 Verity answers those 12 and 20 more [without a model](next-evaluation.md#why-ask-gets-no-request). That isn't a pass for a model |
 | The second model is evaluated | **Blocked** | GPT-OSS 120B did best at column questions, in 13 requests in all. The full [benchmark](benchmark-plan.md#pass-marks) needs 60 replies. It has had nothing for Ask |
 | M3 and M4 | Pass | Explanations need no model |
@@ -33,7 +33,7 @@ V3 can be released when nothing here fails or is blocked. Checked on 31 December
 | All checks on GitHub pass | Pass | For every commit in `v3-dev` |
 | It costs nothing | Pass | Free plans only, without a payment card |
 
-**The next step is the [next evaluation](next-evaluation.md),** with new cases, for Data Preparation only. Its 60 requests and [marks](next-evaluation.md#the-marks) are frozen, and the owner allowed them on 2 January 2027. The [first start](next-evaluation.md#the-first-start) stopped itself with nothing sent, so the corrected plan needs a new yes. Until a model passes, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
+**The next step is a [second evaluation with new cases](roadmap.md#the-next-step),** for Gemma with reasoning, in Data Preparation only. 20 requests to GPT-OSS from the [first one](next-evaluation-results.md#why-gpt-oss-has-no-result) were never sent. Both need the owner's yes. Until a model passes all of it, connecting the API or releasing V3 brings nobody anything that V2 doesn't have.
 
 ## What is ready
 
@@ -58,7 +58,7 @@ Three kinds of results must never be mixed up:
 | Measured: V2 without AI | [Baseline](evaluation-baseline.md) |
 | Simulated: fake replies, which only prove the checks | [Simulation](benchmark-simulation.md), [M2](evaluation-m2.md) |
 | Measured, but not scored: six replies from Gemma to one invented case, none with a right answer that could be used | [First pilot](ai-provider-integration-readiness.md#result-of-the-first-run), [once more](ai-provider-integration-readiness.md#k6-once-more), [with clearer instructions](ai-provider-integration-readiness.md#k6-with-the-clearer-instructions), [with a length limit](ai-provider-integration-readiness.md#k6-with-the-length-limit) |
-| **Not tested: any model in the benchmark,** any model with the [new cases](next-evaluation.md), and GPT-OSS for Ask | Nowhere yet |
+| **Not tested: any model in the benchmark,** GPT-OSS and GLM with the [new cases](next-evaluation-results.md), and GPT-OSS for Ask | Nowhere yet |
 | Not independent: cases, prompts, rules and scorer come from the same engineering process | [Reviewed by two people](next-evaluation.md#the-independent-review): the second gave 31 of 33 answers as expected, with all 8 that nobody can know, and left 2 open. Both were ambiguous and are [corrected](case-review-second.md#the-correction). Two AI assessments ([one](case-review-ai.md), [ChatGPT's](case-review-chatgpt.md)) weren't blind and don't count |
 | Measured, on a few cases, and not passed: old and new prompts with three models | [Comparison](prompt-comparison.md) |
 
