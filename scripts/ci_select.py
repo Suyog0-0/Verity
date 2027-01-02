@@ -14,7 +14,7 @@ import sys
 # suite: (what its tests never read, and what they do read inside it)
 UNUSED = {
     "api": (("frontend/", "data_gen/", "docs/", "README.md", "CLAUDE.md"), ("docs/v3/",)),
-    "workers": (("frontend/", "backend/", "docs/", "README.md", "CLAUDE.md"), ("backend/Verity.Api/Application/Explanations.cs",)),
+    "workers": (("frontend/", "backend/", "docs/", "README.md", "CLAUDE.md"), ("backend/Verity.Api/Application/Explanations.cs", "backend/Verity.Api/Prompts/")),
 }
 
 

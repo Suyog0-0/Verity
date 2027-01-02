@@ -25,6 +25,7 @@ class Rules(unittest.TestCase):
             (API, "backend/global.json"),
             (API, "docs/v3/next-evaluation.md"),  # API tests compare pages of docs/v3 with their data
             (BOTH, "backend/Verity.Api/Application/Explanations.cs"),  # a worker test reads it
+            (BOTH, "backend/Verity.Api/Prompts/ask-recipe-2.md"),  # so does candidate.py, which a worker test starts
             (BOTH, "worker/verity_worker/load.py"),
             (BOTH, "worker/tests/held_out.json"),
             (BOTH, "worker/tests/test_load.py"),
